@@ -24,7 +24,8 @@ summary = "summary: two or three sentences on what changed and what the findings
 
 [labels]
 wait_for = ["Gemini review", "Reflection review"]
-wait_for_checks = ["Greptile Review"]
+# Add "Greptile Review" here if the Greptile GitHub App is enabled on this repo.
+wait_for_checks = []
 
 [agents]
 tools = ["claude", "codex", "gemini"]
