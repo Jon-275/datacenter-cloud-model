@@ -334,7 +334,7 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
         v = values.get(node[1])
         return 0.0 if v is None else v
     if op == "RANGE":
-        return [[0.0 if (v := values.get(cell)) is None else v for cell in row] for row in node[1]]
+        return [[values.get(cell) for cell in row] for row in node[1]]
     if op == "NEG":
         return -_to_num(_eval_ast(node[1], values))
     if op == "POS":
@@ -486,14 +486,17 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
         if fn == "INDEX":
             arr = args[0]
             if not isinstance(arr, list):
-                return arr
+                return 0.0 if arr is None else arr
             r_idx = int(round(_to_num(args[1])))
             if len(args) >= 3:
                 c_idx = int(round(_to_num(args[2])))
-                return arr[r_idx - 1][c_idx - 1]
+                res = arr[r_idx - 1][c_idx - 1]
+                return 0.0 if res is None else res
             if len(arr) == 1:
-                return arr[0][r_idx - 1]
-            return arr[r_idx - 1][0]
+                res = arr[0][r_idx - 1]
+                return 0.0 if res is None else res
+            res = arr[r_idx - 1][0]
+            return 0.0 if res is None else res
         if fn == "COUNTIF":
             flat = _flat([args[0]])
             crit = args[1]
