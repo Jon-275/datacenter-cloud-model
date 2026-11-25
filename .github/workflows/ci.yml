@@ -4,7 +4,6 @@ name: CI
   push:
     branches: [main]
   pull_request:
-    branches: [main]
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
@@ -31,36 +30,40 @@ jobs:
     timeout-minutes: 15
     env:
       CODE: ${{ needs.hygiene.outputs.code != 'false' }}
+      DOC_TESTS: ${{ needs.hygiene.outputs.doc_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.CODE == 'true'
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
-        if: env.CODE == 'true'
         with:
           python-version: "3.12"
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Install locked environment
-        if: env.CODE == 'true'
         run: uv sync --locked
+      - name: Install pinned devloop CLI for council drift check
+        if: env.CODE == 'true'
+        run: uv tool install "git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc"
       - name: Lint Python model & test code (ruff)
         if: env.CODE == 'true'
         run: |
-          if [ -d tools ] || [ -d tests ]; then
-            .venv/bin/ruff check tools tests
-          fi
-      - name: Build & verify 13-sheet workbook DAG and 12 stress scenarios
+          .venv/bin/ruff check tools tests
+          .venv/bin/ruff format --check tools tests
+      - name: Build workbook and run full verification suites
         if: env.CODE == 'true'
         run: |
-          if [ -f tools/build_workbook.py ] && [ -f tests/verify_workbook.py ]; then
-            .venv/bin/python tools/build_workbook.py
-            .venv/bin/python tests/verify_workbook.py
-          fi
-      - name: Documentation-only fast pass
+          .venv/bin/python tools/build_workbook.py
+          .venv/bin/python tests/verify_workbook.py
+          .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Run documentation & claim verification suites
         if: env.CODE != 'true'
-        run: echo "passed (documentation only)"
+        run: |
+          for tf in $DOC_TESTS; do
+            if [ -f "$tf" ]; then
+              .venv/bin/python "$tf"
+            fi
+          done
 
   main-health:
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
