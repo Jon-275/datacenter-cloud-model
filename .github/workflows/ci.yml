@@ -1,0 +1,74 @@
+name: CI
+
+'on':
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && '-label' || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  hygiene:
+    uses: Jon-275/dev-loop/.github/workflows/pr-hygiene.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+
+  checks:
+    name: Model & Formula Checks
+    needs: [hygiene]
+    if: ${{ always() && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      CODE: ${{ needs.hygiene.outputs.code != 'false' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.CODE == 'true'
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        if: env.CODE == 'true'
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked environment
+        if: env.CODE == 'true'
+        run: uv sync --locked
+      - name: Lint Python model & test code (ruff)
+        if: env.CODE == 'true'
+        run: |
+          if [ -d tools ] || [ -d tests ]; then
+            .venv/bin/ruff check tools tests
+          fi
+      - name: Build & verify 13-sheet workbook DAG and 12 stress scenarios
+        if: env.CODE == 'true'
+        run: |
+          if [ -f tools/build_workbook.py ] && [ -f tests/verify_workbook.py ]; then
+            .venv/bin/python tools/build_workbook.py
+            .venv/bin/python tests/verify_workbook.py
+          fi
+      - name: Documentation-only fast pass
+        if: env.CODE != 'true'
+        run: echo "passed (documentation only)"
+
+  main-health:
+    if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: [checks]
+    uses: Jon-275/dev-loop/.github/workflows/main-health.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    permissions:
+      contents: read
+      issues: write
+    with:
+      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+      needs: ${{ toJSON(needs) }}

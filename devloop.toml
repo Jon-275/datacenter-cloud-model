@@ -1,0 +1,43 @@
+# devloop configuration: the only place this project differs from the framework.
+
+[framework]
+version = "0.11"
+
+[pr]
+max_lines = 800
+exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx"]
+large_label = "large-pr-approved"
+
+[tiers]
+1 = ["tools/model_data.py", "tools/excel_eval.py", "tools/sheets_*.py", "tools/build_workbook.py", "tests/*"]
+3 = ["docs/**", "*.md", "changes/*"]
+
+[review]
+files = ["*.py", "*.toml", "*.yml", "*.yaml", "*.sh"]
+high_effort = ["tools/*", "tests/*"]
+blocking_severities = ["P1", "P2"]
+lenses_dir = "devloop/lenses"
+
+[review.reviewers.reflection]
+dimensions = { D1 = "Accounting and three-statement reconciliation", D2 = "Excel formula integrity and non-circularity", D3 = "Physical power, cooling and space constraints", D4 = "Debt sizing and lender covenants", D5 = "Unit economics and token throughput math", D6 = "Test coverage and edge cases" }
+summary = "summary: two or three sentences on what changed and what the findings mean for financial accuracy and model integrity; do not say it is safe to merge."
+
+[labels]
+wait_for = ["Gemini review", "Reflection review"]
+wait_for_checks = ["Greptile Review"]
+
+[agents]
+tools = ["claude", "codex", "gemini"]
+skills_targets = [".claude/skills", ".agents/skills", ".github/skills"]
+commit_attribution = false
+
+[skills]
+include = ["address-review", "council-build", "council-design", "council-review", "decision-record", "devloop-setup", "lessons-intake", "pr-workflow", "python-package", "release", "review-locally", "split-stack", "stateful-change", "testing-and-ci"]
+project = "devloop/skills"
+
+[changelog]
+code = ["tools/*", "tests/*", ".github/*", "pyproject.toml"]
+
+[docs]
+files = ["README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "changes/*.md", "docs/*"]
+tests = ["tests/verify_workbook.py"]

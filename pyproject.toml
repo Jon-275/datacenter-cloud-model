@@ -1,0 +1,25 @@
+[project]
+name = "datacenter-cloud-model"
+version = "0.1.0"
+description = "13-sheet Data Center, Neocloud & Compute Financial Model (.xlsx) with physical chip/cooling/power coupling and automated DAG verification."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "lxml>=6.0.0",
+    "numpy>=2.0.0",
+    "numpy-financial>=1.0.0",
+    "openpyxl>=3.1.5",
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8.0",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
