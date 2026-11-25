@@ -58,6 +58,32 @@ class ExcelEvalTests(unittest.TestCase):
         with self.assertRaises(FormulaEvalError):
             evaluate_workbook_dict({("S", "A1"): -5.0, ("S", "A2"): 2.0}, {("S", "B1"): "=MAX(ABS(A1:A2))"}, sheets)
 
+    def test_blank_ref_semantics_and_quoted_none_literals(self) -> None:
+        sheets = {"S"}
+        vals, _ = evaluate_workbook_dict(
+            {("S", "A1"): 0, ("S", "A2"): 10.0},
+            {
+                ("S", "B1"): '=Z99=""',
+                ("S", "B2"): "=COUNTA(Z99)",
+                ("S", "B3"): "=COUNT(Z99)",
+                ("S", "B4"): "=ISNUMBER(Z99)",
+                ("S", "B5"): "=AVERAGE(Z99, A2)",
+                ("S", "B6"): '=IF(A1=0,"None","Active")',
+                ("S", "B7"): "=Z99",
+            },
+            sheets,
+        )
+        self.assertTrue(vals[("S", "B1")])
+        self.assertEqual(vals[("S", "B2")], 0.0)
+        self.assertEqual(vals[("S", "B3")], 0.0)
+        self.assertFalse(vals[("S", "B4")])
+        self.assertEqual(vals[("S", "B5")], 10.0)
+        self.assertEqual(vals[("S", "B6")], "None")
+        self.assertEqual(vals[("S", "B7")], 0.0)
+
+        with self.assertRaises(FormulaEvalError):
+            compile_workbook({("S", "C1"): "=PNone+1"}, sheets)
+
     def test_precompiled_ast_evaluates_12_scenarios_under_one_second(self) -> None:
         xlsx = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
         literals, formulas, valid_sheets = load_workbook_cells(xlsx)

@@ -331,8 +331,7 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
     if op == "LIT":
         return node[1]
     if op == "REF":
-        v = values.get(node[1])
-        return 0.0 if v is None else v
+        return values.get(node[1])
     if op == "RANGE":
         return [[values.get(cell) for cell in row] for row in node[1]]
     if op == "NEG":
@@ -544,7 +543,8 @@ class CompiledWorkbook:
         values: dict[tuple[str, str], Any] = dict(literals)
         for key, f_str, ast_node in self.compiled_nodes:
             try:
-                values[key] = _eval_ast(ast_node, values)
+                res = _eval_ast(ast_node, values)
+                values[key] = 0.0 if res is None else res
             except Exception as exc:
                 raise FormulaEvalError(f"Evaluation failed at {key[0]}!{key[1]} ({f_str}): {exc}") from exc
         return values
@@ -556,7 +556,8 @@ def compile_workbook(formulas: dict[tuple[str, str], str], valid_sheets: set[str
     in_deg: dict[tuple[str, str], int] = {}
 
     for node, f_str in formulas.items():
-        if "None" in f_str:
+        f_unquoted = re.sub(r'"(?:""|[^"])*"', "", f_str)
+        if "None" in f_unquoted:
             raise FormulaEvalError(f"Unbound None coordinate in {node[0]}!{node[1]}: {f_str}")
         raw_deps = extract_dependencies(f_str, node[0])
         for sh, _ in raw_deps:
