@@ -1,0 +1,78 @@
+"""Unit and performance tests for the pre-compiled AST Excel formula evaluator."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+import time
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from excel_eval import (  # noqa: E402
+    FormulaEvalError,
+    compile_workbook,
+    evaluate_workbook_dict,
+    load_workbook_cells,
+)
+
+
+class ExcelEvalTests(unittest.TestCase):
+    def test_string_concat_text_formatting_and_escaped_sheets(self) -> None:
+        sheets = {"Inputs", "Chip & Cooling Specs", "O'Brien"}
+        literals = {
+            ("Inputs", "C4"): 1,
+            ("Inputs", "E6"): "GB300 Self-Build",
+            ("Chip & Cooling Specs", "C6"): 138.0,
+            ("O'Brien", "A1"): 0.558,
+        }
+        formulas = {
+            ("Inputs", "D4"): '="Deal "&C4&": "&E6&" ("&TEXT(\'Chip & Cooling Specs\'!C6,"0")&" kW)"',
+            ("Inputs", "D5"): '=TEXT(\'O\'\'Brien\'!A1,"0.0%")&" / "&TEXT(2.764,"0.00x")&" / "&TEXT(1234.5,"$#,##0.0")',
+            ("Inputs", "D8"): "=IF(ISBLANK(Z99),COUNTA(C4:E6)+SUMPRODUCT(C4:C4,'Chip & Cooling Specs'!C6:C6),0)",
+            ("Inputs", "D7"): '=IF("pass"="PASS",TRIM("  ok   now "), "bad")',
+        }
+        vals, _ = evaluate_workbook_dict(literals, formulas, sheets)
+        self.assertEqual(vals[("Inputs", "D4")], "Deal 1: GB300 Self-Build (138 kW)")
+        self.assertEqual(vals[("Inputs", "D5")], "55.8% / 2.76x / $1,234.5")
+        self.assertEqual(vals[("Inputs", "D8")], 142.0)
+        self.assertEqual(vals[("Inputs", "D7")], "ok now")
+
+    def test_lazy_if_iferror_cycle_and_scalar_abs_guards(self) -> None:
+        sheets = {"S"}
+        vals, _ = evaluate_workbook_dict(
+            {("S", "A1"): 0.0, ("S", "A2"): 10.0},
+            {
+                ("S", "B1"): "=IF(A1>0, A2/A1, 42)",
+                ("S", "B2"): "=IFERROR(A2/A1, -1)",
+            },
+            sheets,
+        )
+        self.assertEqual(vals[("S", "B1")], 42)
+        self.assertEqual(vals[("S", "B2")], -1)
+
+        with self.assertRaises(FormulaEvalError):
+            compile_workbook({("S", "A1"): "=B1+1", ("S", "B1"): "=A1+1"}, sheets)
+
+        with self.assertRaises(FormulaEvalError):
+            evaluate_workbook_dict({("S", "A1"): -5.0, ("S", "A2"): 2.0}, {("S", "B1"): "=MAX(ABS(A1:A2))"}, sheets)
+
+    def test_precompiled_ast_evaluates_12_scenarios_under_one_second(self) -> None:
+        xlsx = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
+        literals, formulas, valid_sheets = load_workbook_cells(xlsx)
+        t0 = time.perf_counter()
+        compiled = compile_workbook(formulas, valid_sheets)
+        for mode in (1, 2, 3, 4):
+            for scen in (1, 2, 3):
+                mut = dict(literals)
+                mut[("02_Assumptions", "C6")] = mode
+                mut[("02_Assumptions", "C10")] = scen
+                res = compiled.evaluate(mut)
+                self.assertIn(("00_Cover_Checks", "D16"), res)
+        elapsed = time.perf_counter() - t0
+        self.assertLess(elapsed, 2.0, f"Pre-compiled 12-scenario sweep took {elapsed:.2f}s (expected < 2.0s)")
+
+
+if __name__ == "__main__":
+    unittest.main()

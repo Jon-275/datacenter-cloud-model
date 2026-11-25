@@ -1,0 +1,1 @@
+- **Pre-compiled AST Excel formula evaluator.** Upgrades tools/excel_eval.py with string concatenation, TEXT/ISBLANK/COUNTA/SUMPRODUCT, deterministic zip output, and CompiledWorkbook AST evaluation.
