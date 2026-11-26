@@ -2,7 +2,7 @@
 
 Operational guide for repository maintainers publishing the static showcase website, synthetic four-page Investment Committee PDF/PNG previews, and checksum-verified GitHub Releases.
 
-[Documentation hub](README.md) · [Workbook build and test guide](../tests/README.md) · [Enterprise operations](development/enterprise-operations.md)
+[Documentation hub](README.md) · [Glossary](glossary.md) · [Workbook build and test guide](../tests/README.md) · [Enterprise operations](development/enterprise-operations.md)
 
 ## Static showcase website
 

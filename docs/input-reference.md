@@ -5,7 +5,7 @@ This dictionary documents every parameter row on **Inputs** in exact top-to-bott
 - **Mode scope codes:** `All` = active in Operating Modes `1-4`; `M1` = Self-Build Neocloud; `M2` = Leased-Colo Neocloud; `M3` = Full-Stack Token Factory; `M4` = Turnkey PropCo Landlord.
 - **Dollar and unit basis:** enter amounts in nominal dollars for the units shown (`$M`, `$M / MW`, `$/kW-mo`, `$/Chip-hr`, `$ / MWh`, `$ / 1M Tok`). Percentages are stored as decimals (`0.00` to `1.00`, formatted as `%`).
 
-[Workbook guide](model-guide.md#inputs) · [Calculation rules](model-methods.md) · [Try the synthetic 100 MW example](getting-started.md)
+[Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Try the synthetic 100 MW example](getting-started.md)
 
 ## Selector code tables
 
@@ -219,20 +219,69 @@ Use whole-number codes in selector rows:
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
 
-**Pre-NTP & Queue Security** (`Tab 9`, Section 1, `Cols E:I -> Active Col D`) hosts the 20 pre-construction permitting, air-quality, queue-security, transformer-slot, `ASC 805-50`, and `ASC 410-20` inputs indexed dynamically by `Inputs!C4`:
+**Pre-NTP & Queue Security** (`Tab 9`, Section 1) stores pre-construction permitting, backup-generator air rules, utility queue collateral, transformer slot deposits, [ASC 805-50](glossary.md#asc-805-50) connection rights, and [ASC 410-20](glossary.md#asc-410-20) brownfield [ARO](glossary.md#aro) assumptions across Deals `1` to `5` (`Cols E:I`, copied into Active Column `D` via `Inputs!C4`):
 
-| Sheet range | Assumption group | Units & bounds | Underwriting scope |
-| --- | --- | --- | --- |
-| `E8:I11 -> D8:D11` | Interconnection Regime (`1-5`), Zoning/Water, Queue Study & HV MPT Lead Times | `Code 1..5`, `0..24 Qtrs` | Drives critical-path pre-NTP lead time (`3Q` industrial brownfield vs. `8Q` greenfield) |
-| `E12:I14 -> D12:D14` | Air Permit Pathway (`1-3`), Standby Engine Share & Annual Runtime | `Code 1..3`, `0%..150%`, `0..500 hrs/yr` | Evaluates annual `NOx` (`tpy`) against `100 tpy` Title V Minor (`0.67 g/kWh` SCR) and `250 tpy` PSD caps |
-| `E20:I25 -> D20:D25` | Queue CRD, Substation Upgrade & Retail ESA Security, Standby L/C Share, L/C Fee & Release Tenor | `>= $0.00M/MW`, `0%..100%`, `bps`, `1..40 Qtrs` | Splits utility/lease collateral between off-B/S Standby L/Cs (OpEx fee) and Balance Sheet `Restricted Cash` |
-| `E26:I32 -> D26:D32` | HV MPT Slot Deposit %, Pre-NTP DevEx & Pursuit Share, `ASC 805-50` ESA Rights & Life, `ASC 410` Brownfield ARO & Discount Rate | `0%..100%`, `$M/MW`, `5..40 yrs`, `1%..25%` | Models `T-1Q` transformer slot deposits, Q1 pursuit OpEx, ESA intangible amortization, and ARO accretion |
+| Pre-NTP row | Parameter | Units | Default | Bounds | Notes |
+| ---: | --- | --- | ---: | --- | --- |
+| 8 | Interconnection & Tariff Regime (1-5) | Code 1-5 | 1 | 1..5 | `1`=FERC 2023 Cluster, `2`=PJM M14H/GS-5, `3`=ERCOT SB 6, `4`=Brownfield, `5`=Hydro. |
+| 9 | Pre-NTP Site Control, Zoning & Closed-Loop Water Lead Time | Quarters | 2 | 0..24 | Deed/option, zoning, stormwater, and closed-loop water entitlement lead time. |
+| 10 | ISO/RTO Cluster, Batch & Facilities Study Lead Time | Quarters | 5 | 0..24 | Grid impact and facilities study quarters ahead of NTP (`0` in Mode 2 colo). |
+| 11 | HV Main Power Transformer (115-500 kV MPT) Lead Time | Quarters | 8 | 0..24 | Custom high-voltage transformer and breaker delivery lead time (`2` on brownfield). |
+| 12 | Air Quality Permit Pathway (1-3) | Code 1-3 | 1 | 1..3 | `1`=Tier-4 SCR Minor (`<100 tpy`), `2`=Tier-2 PSD (`<250 tpy`), `3`=HV Grid Exempt. |
+| 13 | Standby Diesel / BTM Engine Fleet Sizing (% IT MW) | % IT MW | 100.0% | 0%..150% | Installed backup generator MW relative to Critical IT MW. |
+| 14 | Annual Generator Testing & Outage Runtime Allowance | Hrs / Yr | 50.0 | 0..500 | Permitted annual maintenance and outage runtime per standby engine. |
+| 15 | Calculated Annual Facility NOx Emissions | Tons / Yr | 3.7 | Calculated | Annual `NOx` output (`0.67 g/kWh` Tier-4 SCR vs. `6.40 g/kWh` Tier-2 diesel). |
+| 16 | Statutory Air Permit NOx Ceiling | Tons / Yr | 100.0 | Calculated | Statutory cap (`100 tpy` Title V Synthetic Minor; `250 tpy` PSD). |
+| 17 | Implied Air Permitting Lead Time | Quarters | 2 | Calculated | Air permit review duration (`2Q` Minor SCR, `6Q` Title V/PSD, `1Q` HV exempt). |
+| 18 | Critical-Path Pre-NTP Prerequisite Lead Time | Quarters | 8 | Calculated | `MAX(Zoning + Queue, Air, MPT)` lead time required ahead of `Q1'27` NTP. |
+| 19 | Pre-NTP Air Quality & Entitlement Gate Status | Flag 0/1 | 1 | Calculated | Feeds `Checks!CHK-12` (`1` = within `NOx` cap; `0` = exceeds permit ceiling). |
+| 20 | ISO/RTO Study & Commercial Readiness Deposit (CRD) | $M / MW | $0.045 | >= 0 | Refundable queue study and readiness collateral per un-energized IT MW. |
+| 21 | Utility Substation & Network Upgrade Security | $M / MW | $0.260 | >= 0 | Transmission and switchyard build security per un-energized IT MW. |
+| 22 | Retail Large-Load ESA / Colocation Lease Security | $M / MW | $0.175 | >= 0 | Minimum utility demand collateral (Modes `1, 3, 4`) or colo lease L/C (Mode `2`). |
+| 23 | Standby L/C & Surety Bond Substitution Share | % | 65.0% | 0%..100% | Share of gross utility/lease security posted via off-B/S Standby L/Cs vs. cash. |
+| 24 | Standby L/C & Surety Annual Commitment Fee | bps / yr | 175.0 | >= 0 | Annualized fee charged to cash OpEx on posted Standby L/Cs and surety bonds. |
+| 25 | Post-Stabilization Collateral Release Tenor | Quarters | 16 | 1..40 | Quarters after Phase 3 RFS before retail ESA / lease collateral releases to `$0`. |
+| 26 | HV Transformer & Switchgear Slot Reservation Deposit | % MEP | 15.0% | 0%..100% | Paid `1` quarter before phase S-curve start and credited into MEP CapEx. |
+| 27 | Pre-NTP Site Pursuit, Permitting & Engineering DevEx | $M / MW | $0.080 | >= 0 | Pre-construction legal, geotechnical, wetland, and grid engineering spend. |
+| 28 | Early Pursuit Share Expensed at Q1 (vs. Capitalized) | % | 25.0% | 0%..100% | Speculative site-screening share expensed in `Q1` OpEx under `ASC 970-360`. |
+| 29 | Acquired Shovel-Ready ESA / Connection Rights Intangible | $M / MW | $0.120 | >= 0 | Purchased power connection rights capitalized under `ASC 805-50`. |
+| 30 | ESA & Pre-NTP Development Rights Amortization Life | Years | 20 | 5..40 | Straight-line amortization life starting as each campus phase hits RFS. |
+| 31 | Brownfield Environmental & Asbestos Remediation ARO | $M / MW | $0.000 | >= 0 | Day-one present value of industrial cleanup obligations (`$0.035M/MW` Deal 5). |
+| 32 | ARO Credit-Adjusted Risk-Free Accretion Rate | % | 6.80% | 1%..25% | Annual rate accreting brownfield `ARO` liability across 40 quarters. |
 
 ## Corporate Roll-Up portfolio and HoldCo assumptions (Tab 7)
 
-**Corporate Roll-Up** (`Tab 7`, Sections 1-2) configures multi-campus platform consolidation and parent HoldCo capital structure:
+**Corporate Roll-Up** (`Tab 7`) configures up to five regional campus slots (`Rows 6-10`) plus 16 parent [HoldCo](glossary.md#holdco) overhead, treasury, and tax inputs (`Rows 14-21`).
 
-| Sheet range | Assumption group | Units & bounds | Underwriting scope |
-| --- | --- | --- | --- |
-| `B6:I10` | 5-Cluster Regional Portfolio Matrix (Enabled, Archetype `0-5`, IT MW, NTP Year `1-8`, Consolidation Mode `1-3`, Sponsor Stake %, Pipeline Mult) | `0/1`, `0..5`, `0..10,000 MW`, `Yr 1..8`, `Mode 1..3`, `0%..100%` | Scales Wholly-Owned (`1`), Consolidated VIE w/ NCI (`2`), and Equity-Method JV + HoldCo Fee (`3`) clusters |
-| `D14:D21 & J14:J21` | HoldCo G&A/R&D/SBC, JV Fee %, Revolving L/C Commitment & Target Sub %, Convert Notes, Federal NOL Pool (`IRC Sec. 172` `80%` cap + VA toggle), Ke & Exit Mult | `$M/yr`, `%`, `bps`, `$M`, `0/1`, `x` | Substitutes HoldCo L/Cs for campus cash escrows, services HoldCo converts, and shields consolidated taxes |
+### Regional campus portfolio columns (`Rows 6-10`)
+
+| Column | Header | Units | Bounds | Preloaded Slots 1-5 (`Rows 6-10`) | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `B` | Enabled | Binary | 0, 1 | `1, 1, 1, 1, 1` | `1` includes the regional cluster in the roll-up; `0` turns it off. |
+| `D` | Archetype (0-5) | Code 0-5 | 0..5 | `1, 2, 3, 4, 5` | `0` links directly to the active single campus; `1..5` select Deals `1..5`. |
+| `E` | Critical IT MW | MW | 0..10,000 | `300, 150, 100, 400, 250` | Target stabilized Critical IT MW for the regional cluster (`1,200 MW` total). |
+| `F` | NTP Start Yr | Year 1-8 | 1..8 | `1, 1, 2, 1, 2` | Fiscal year (`1 = FY27` .. `8 = FY34`) when campus construction begins. |
+| `G` | Consol. Mode | Code 1-3 | 1..3 | `1, 1, 1, 3, 2` | `1` = Wholly-Owned, `2` = Consolidated VIE w/ NCI, `3` = Equity-Method JV. |
+| `H` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Parent equity ownership share in the cluster (`100%` in Mode `1`). |
+| `I` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | Pre-NTP queue and early pipeline multiple above active cluster MW. |
+
+### Parent HoldCo overhead, L/C line, convertible notes & NOL inputs (`Rows 14-21`)
+
+| Cell | Parameter | Units | Default | Bounds | Notes |
+| --- | --- | --- | ---: | --- | --- |
+| `D14` | Unallocated HoldCo Executive & Public-Co G&A | $M / Yr | $28.0 | >= 0 | Fixed annual corporate executive, legal, audit, and listing overhead. |
+| `D15` | HoldCo Variable G&A (% Consol. Ex-Power Rev) | % | 1.50% | 0%..100% | Variable corporate G&A scaled off consolidated revenue excluding pass-through power. |
+| `D16` | Shared Corporate Platform & Orchestration R&D | $M / Yr | $20.0 | >= 0 | Fixed annual multi-cluster orchestration, networking, and software R&D. |
+| `D17` | Corporate Stock-Based Compensation (% Rev) | % | 2.00% | 0%..100% | Non-cash employee equity pay deducted in GAAP EBIT and added back to FCFE. |
+| `D18` | Unconsolidated JV Asset & Dev Mgmt Fee (% Rev) | % | 4.00% | 0%..100% | Recurring HoldCo management fee earned on gross unconsolidated JV revenue. |
+| `D19` | Opening Federal Net Operating Loss (NOL) Pool | $M | $120.0 | >= 0 | Opening corporate Federal NOL carryforward available at `FY2027E` start. |
+| `D20` | IRC Sec. 172 Annual NOL Taxable Offset Cap | % | 80.0% | 0%..100% | Maximum share of positive annual corporate `EBT` sheltered by Federal NOLs. |
+| `D21` | Corporate Sponsor Cost of Equity (Ke) | % | 14.5% | 1%..50% | Discount rate applied to annual Corporate `FCFE` to compute Platform Equity NPV. |
+| `J14` | HoldCo Revolving L/C Facility Commitment | $M | $250.0 | >= 0 | Parent Standby L/C line limit used to unlock campus cash utility escrows. |
+| `J15` | Target Campus Cash Escrow L/C Substitution | % | 80.0% | 0%..100% | Target share of consolidated campus `Restricted Cash` replaced by HoldCo L/Cs. |
+| `J16` | HoldCo Issued Standby L/C Annual Fee | bps / yr | 150.0 | >= 0 | Annual fronting and letter-of-credit spread paid on issued HoldCo L/Cs. |
+| `J17` | HoldCo Undrawn L/C Revolver Commitment Fee | bps / yr | 35.0 | >= 0 | Annual commitment fee paid on unused HoldCo L/C revolver capacity. |
+| `J18` | HoldCo Convertible Senior Notes Principal | $M | $400.0 | >= 0 | Parent-level convertible senior notes balance carried on the HoldCo stack. |
+| `J19` | HoldCo Convertible Senior Notes Coupon | % | 2.75% | 0%..100% | Annual cash coupon rate paid on HoldCo convertible senior notes. |
+| `J20` | ASC 740 Full Valuation Allowance Toggle (0/1) | Binary | 0 | 0, 1 | `1` blocks NOL tax-shield utilization; `0` allows `IRC Sec. 172` NOL offsets. |
+| `J21` | Corporate Platform Terminal EV / EBITDA Mult | x | 6.50x | > 0 | Exit valuation multiple applied on consolidated Year-10 corporate EBITDA. |
