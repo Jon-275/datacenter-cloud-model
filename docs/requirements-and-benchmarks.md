@@ -4,9 +4,9 @@
 
 ## 1. Executive purpose
 
-Modern infrastructure models underwrite a power-and-compute stack priced in **megawatts (`MW`)**, **`$/GPU-hour`**, and **`$/1M tokens`** rather than square feet[6][7][8].
+**Core thesis:** Institutional digital-infrastructure underwriting no longer prices square feet; it prices **megawatts (`MW`)**, **`$/GPU-hour`**, and **`$/1M tokens`** across one coupled physical-and-financial stack[6][7][8].
 
-Chip choice sets **token output** on the revenue side and **rack `kW`, liquid cooling, floor load, and electrical CapEx** on the facility side[6][19][21]. Rather than treating GPUs or megawatts as generic units, the workbook couples a physical chip-and-cooling catalog to three commercial layers: **Data Center Landlord ([PropCo](glossary.md#propco))**, **GPU Cloud Operator ([OpCo](glossary.md#opco))**, and **Managed Inference ([Token Factory](glossary.md#token-factory))**[7][8].
+Because chip selection sets **token revenue capacity** and **rack `kW`, liquid cooling, slab load, and electrical CapEx** at the same time, GPUs and megawatts cannot be modeled independently[6][19][21]. This specification grounds the workbook's three commercial layers (**[PropCo](glossary.md#propco) Landlord**, **[OpCo](glossary.md#opco) GPU Cloud**, and **[Token Factory](glossary.md#token-factory)**) plus its pre-NTP permitting and corporate consolidation modules in primary SEC filings, grid tariffs, and silicon benchmarks[7][8].
 
 ### 1.1 Primary analysis lenses
 

@@ -7,6 +7,25 @@ This dictionary documents every parameter row on **Inputs** in exact top-to-bott
 
 [Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Try the synthetic 100 MW example](getting-started.md)
 
+<a id="top-10-high-impact-assumptions-start-here"></a>
+
+## Top 10 high-impact assumptions (start here)
+
+Roughly `80%` of return, unit-cost, and covenant movement comes from ten inputs across Tabs `2`, `9`, and `7`. Test these levers first before adjusting minor working-capital or overhead rows:
+
+| Sheet & cells | Assumption | Deal 1 default | Primary outputs driven |
+| --- | --- | --- | --- |
+| `Inputs!E8:I8` | Operating Mode (`1-4`) | `1` (Self-Build) | Switches PropCo build, `ASC 842` colo lease, token API, or landlord rent |
+| `Inputs!E9:I9` | Gen-1 Chip Architecture (`1-9`) | `4` (`GB300 NVL72`) | Chips per MW, hardware BOM, rack `kW`/weight, and `$/1M` token speed |
+| `Inputs!E11:I11` | Facility Cooling Tier (`1-4`) | `4` (`ASHRAE W45`) | `Effective PUE`, MEP CapEx, `CDU` count, and `AUTO-RETROFIT` flag |
+| `Inputs!E12:I12` | GPU GAAP Useful Life (`4-6` yrs) | `5` years | Hourly hardware D&A (`$/Chip-hr` TCO) and Burdened Compute Gross Margin |
+| `Inputs!E23:I27` | Phase 1-3 Base RFS Quarters | `Q3, Q5, Q8` | Construction `IDC`, revenue start dates, and sponsor equity cures |
+| `Inputs!E50:I50` | Committed Rate Override (`$/hr`) | `$0.00` (`$5.45` cat.) | Contracted [RPO](glossary.md#rpo) backlog, `DSCR`, `Debt Yield`, and project IRR |
+| `Inputs!E55:I55` | Upfront Customer Prepayment (`%`) | `20.0%` | Net unprepaid GPU [DDTL](glossary.md#ddtl) loan size and upfront sponsor equity |
+| `Inputs!E74:I74` | Utility Grid Power Tariff (`$/MWh`) | `$62.00` | Metered site power COGS, `Joules / Token` energy cost, and unit margin |
+| `Tab 9!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | Off-balance-sheet L/Cs vs. trapped Balance Sheet `Restricted Cash` |
+| `Tab 7!G6:G10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
+
 ## Selector code tables
 
 Use whole-number codes in selector rows:
