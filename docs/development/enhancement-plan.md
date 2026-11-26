@@ -15,7 +15,7 @@ Rather than applying surface formatting over V1 schedules, the Council identifie
    - Exact 1:1 IRS MACRS tax depreciation parity (`39-yr` shell, `15-yr` MEP/repowering, `5-yr` maintenance & bonus/MACRS IT) between `model_data.py` and Excel.
    - Causal initial-build `idc_mult` (zero Year-6 lookahead leakage into Year-1 D&A), escalated ASC 842 PV & straight-line lease accounting, Mode-4 NNN pass-through tariff neutrality (`ex_pwr_rev`), exit unearned `def_end[Q40]` deduction, and bounded payback (`>10.0 yrs` guard).
 4. **Thermodynamic Cooling, Space & Pareto SLA Coupling:**
-   - Heat-split + `ASHRAE W45` (`max_inlet_c >= 43°C`) `Eff_PUE` (applying trim-chiller penalty to `40°C`-capped SKUs in Tier 4 and air loop PUE to `0%`-liquid SKUs), exact `750 mm / 600 mm = 1.25x` OCP ORW rack pitch, refresh-gated dual `kg` & `kN/m²` slab checks, non-zero Tier-A auto-retrofit CDU sizing, Gen-2 thermal load factors in Years 6–10, `Joules/Token` active-power separation in `Unit Economics`, and 4-regime Pareto SLA curves (`Pre-Training`, `Frontier Decode`, `Low-Latency Agentic`, `Batch Reasoning` + SLA ceiling guard).
+   - Heat-split + `ASHRAE W45` (`max_inlet_c >= 43°C`) `Eff_PUE` (applying trim-chiller penalty to `40°C`-capped SKUs in Tier 4 and air loop PUE to `0%`-liquid SKUs), exact `750 mm / 600 mm = 1.25x` OCP ORW rack pitch, refresh-gated dual `kg` & `kN/m²` slab checks, non-zero Tier-A auto-retrofit CDU sizing, Gen-2 thermal load factors in Years 6–10, `Joules/Token` active-power separation in `Unit Economics`, and 4-regime Pareto SLA curves (`Chat`, `Reasoning`, `Agentic`, `Batch`).
 5. **15-Tab Decision-First UX, 4-Page Printable `Summary`, Native Charts & Guardrails:**
    - `1. Start Here` → `2. Inputs` → `3. Summary` → `4. Unit Economics` → `5. Chip & Cooling Specs` → `6. Sensitivities` → `7. Appendix` → `8. Capacity & Power` → `9. CapEx & D&A` → `10. Revenue & RPO` → `11. OpEx & Leases` → `12. Debt & Preferred` → `13. Three Statements` → `14. Valuation & Returns` → `15. Checks`.
    - 4-page `Letter`/`A4` portrait `Summary` (`Cols B:I`, non-printing rail `Col K`) ending with Page 4 (**Input & Financing Decisions Record**), native stacked-below `openpyxl` charts, plain-English `<dataValidations>`, passwordless `<sheetProtection>`, and bit-for-bit deterministic `.xlsx` packaging.
@@ -27,7 +27,7 @@ Rather than applying surface formatting over V1 schedules, the Council identifie
 
 ## 2. Six-PR Modular Stack (`split-stack`)
 
-Each pull request builds cleanly, ships with dedicated invariant/regression tests and changelog fragments, and passes CI, `Gemini review`, `Reflection review`, `Review labels`, and `Council review`:
+Each pull request builds cleanly, ships with dedicated invariant/regression tests and changelog fragments, and passes CI and automated model and council review gates:
 
 | Stack # | Branch | Base | Scope & Key Deliverables | Verification Gates |
 | ---: | --- | --- | --- | --- |

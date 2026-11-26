@@ -1,0 +1,218 @@
+# Inputs reference
+
+This dictionary documents every parameter row on **Inputs** in exact top-to-bottom row order. Select an active reference deal (`1` to `5`) in **C4** and a global stress overlay (`1` to `4`) in **C5**. Column `C` displays the resolved **Active Value** used across all downstream sheets, Column `D` flags whether each assumption is `SHARED` or `VARIES` across preloaded deals, and Columns `E:I` hold the editable blue inputs for Deals 1 through 5.
+
+- **Mode scope codes:** `All` = active in Operating Modes `1-4`; `M1` = Self-Build Neocloud; `M2` = Leased-Colo Neocloud; `M3` = Full-Stack Token Factory; `M4` = Turnkey PropCo Landlord.
+- **Dollar and unit basis:** enter amounts in nominal dollars for the units shown (`$M`, `$M / MW`, `$/kW-mo`, `$/Chip-hr`, `$ / MWh`, `$ / 1M Tok`). Percentages are stored as decimals (`0.00` to `1.00`, formatted as `%`).
+
+[Workbook guide](model-guide.md#inputs) · [Calculation rules](model-methods.md) · [Try the synthetic 100 MW example](getting-started.md)
+
+## Selector code tables
+
+Use whole-number codes in selector rows:
+
+| Selector | Valid codes and meanings |
+| --- | --- |
+| Reference Deal (`C4`) | `1` = 100 MW GB300 Self-Build · `2` = 100 MW GB300 Leased-Colo · `3` = 100 MW Rubin Token Factory · `4` = 100 MW Turnkey PropCo · `5` = 100 MW Air Retrofit / Custom |
+| Global Stress (`C5`) | `1` = Base Case · `2` = Upside Case · `3` = Downside Case · `4` = 6-Mo Energization Delay (`+2` qtr RFS slip, `+8%` CapEx, `-3.0%` spot/inference utilization delta, `+5.0%` electricity tariff multiplier, `+75 bps` spread) |
+| Operating Mode | `1` = Self-Build Neocloud (`M1`) · `2` = Leased-Colo Neocloud (`M2`) · `3` = Full-Stack Token Factory (`M3`) · `4` = Turnkey PropCo Landlord (`M4`) |
+| Accelerator SKU | `1` = HGX H200 Air · `2` = DGX/HGX B200 · `3` = GB200 NVL72 · `4` = GB300 NVL72 · `5` = Vera Rubin VR200 NVL72 · `6` = Instinct MI355X · `7` = Helios MI455X · `8` = TPU v7 Ironwood · `9` = Trainium3 UltraServer |
+| Cooling Tier | `1` = Tier A Air (`<=50 kW`) · `2` = Tier B Air + L2A Sidecar (`<=145 kW`) · `3` = Tier C Chiller DLC (`<=260 kW`) · `4` = Tier D Warm-Water Chillerless DLC (`ASHRAE W45`, `<=300 kW`) |
+| GPU Useful Life | `4`, `5`, or `6` years straight-line GAAP book life |
+| Workload SLA | `1` = Chat (`60 tok/s/user`) · `2` = Reasoning (`75 tok/s/user`) · `3` = Agentic (`100 tok/s/user`) · `4` = Batch (`20 tok/s/user`) |
+| Terminal Method | `1` = Exit Cap Rate (`M4`) or Terminal EV/EBITDA (`M1-M3`) · `2` = Facility & Hardware Asset Salvage |
+
+<!-- BEGIN SYNC:INPUTS_DICTIONARY -->
+<a id="deal-and-stress-controls"></a>
+
+## Deal and stress controls
+
+**Rows 4-5.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 4 | Active Reference Deal (1-5) | Deal 1-5 | 1 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
+| 5 | Global Stress Overlay (1-4) | Scen 1-4 | 1 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
+
+<a id="architecture-operating-mode-and-accounting-selectors"></a>
+
+## Architecture, operating mode & accounting selectors
+
+**Rows 8-20.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 8 | Operating Mode Selector (1-4) | Code 1-4 | 1 | 1..4 | All | 1=Self-Build Neocloud, 2=Leased-Colo, 3=Token Factory, 4=Turnkey PropCo. |
+| 9 | Gen-1 Primary Chip Architecture (1-9) | SKU 1-9 | 4 | 1..9 | All | Gen-1 accelerator SKU deployed across Phases 1-3 at initial RFS. |
+| 10 | Gen-2 Fleet Refresh Chip Architecture (1-9) | SKU 1-9 | 5 | 1..9 | M1, M2, M3 | Gen-2 accelerator SKU deployed at Year-6 fleet refresh when enabled. |
+| 11 | Facility Cooling Architecture Tier (1-4) | Tier 1-4 | 4 | 1..4 | All | 1=Air Hall, 2=Air+L2A Sidecar, 3=Chiller DLC, 4=Warm-Water ASHRAE W45. |
+| 12 | GPU & Networking GAAP Useful Life | Years | 5 | 4..6 | M1, M2, M3 | GAAP book straight-line life (4y Nebius, 5y Lambda, 6y CoreWeave). |
+| 13 | Target Inference Workload / SLA Profile (1-4) | Prof 1-4 | 2 | 1..4 | M1, M2, M3 | 1=Chat 60 tok/s, 2=Reasoning 75 tok/s, 3=Agentic 100 tok/s, 4=Batch 20 tok/s. |
+| 14 | Enable Native FP4 / MXFP4 Serving (0/1) | Binary | 1 | 0..1 | M1, M2, M3 | Enables native FP4/MXFP4 throughput multiplier on supported silicon. |
+| 15 | Enable Mid-Life Fleet Refresh After Contract 1 (0/1) | Binary | 1 | 0..1 | M1, M2, M3 | Replaces Gen-1 racks with Gen-2 SKU after initial contract term. |
+| 16 | Active Flag: Owns / Builds Facility (PropCo) | Flag | 1 | Calculated | All | Active in Modes 1, 3, 4 |
+| 17 | Active Flag: Owns / Operates GPU Fleet (OpCo) | Flag | 1 | Calculated | All | Active in Modes 1, 2, 3 |
+| 18 | Active Flag: Leases Turnkey Colocation (ASC 842) | Flag | 0 | Calculated | All | Active in Mode 2 |
+| 19 | Active Flag: Monetizes via Token API (Layer 3) | Flag | 0 | Calculated | All | Active in Mode 3 |
+| 20 | Active Flag: Pure Turnkey Landlord (Layer 1) | Flag | 0 | Calculated | All | Active in Mode 4 |
+
+<a id="phased-campus-critical-it-capacity-and-base-energization-rfs-schedule"></a>
+
+## Phased campus critical IT capacity & base energization (RFS) schedule
+
+**Rows 22-31.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 22 | Phase 1 Critical IT Load | MW | 25.0 | >= 0 | All | Anchor hall Critical IT power capacity energized at Phase 1 RFS. |
+| 23 | Phase 1 Base RFS Quarter (1-32) | Qtr # | 3 | 1..32 | All | Base Ready-for-Service quarter for Phase 1 before schedule delay. |
+| 24 | Phase 2 Critical IT Load | MW | 35.0 | >= 0 | All | Second hall Critical IT power capacity energized at Phase 2 RFS. |
+| 25 | Phase 2 Base RFS Quarter (1-32) | Qtr # | 5 | 1..32 | All | Base Ready-for-Service quarter for Phase 2 before schedule delay. |
+| 26 | Phase 3 Critical IT Load | MW | 40.0 | >= 0 | All | Third hall Critical IT power capacity completing the 100 MW campus. |
+| 27 | Phase 3 Base RFS Quarter (1-32) | Qtr # | 8 | 1..32 | All | Base Ready-for-Service quarter for Phase 3 before schedule delay. |
+| 28 | Total Planned Critical IT Capacity | MW | 100.0 | Calculated | All | Sum of Phases 1-3 |
+| 29 | Effective Phase 1 RFS Quarter (incl. Delay) | Qtr # | 3 | Calculated | All | Base RFS + Delay |
+| 30 | Effective Phase 2 RFS Quarter (incl. Delay) | Qtr # | 5 | Calculated | All | Base RFS + Delay |
+| 31 | Effective Phase 3 RFS Quarter (incl. Delay) | Qtr # | 8 | Calculated | All | Base RFS + Delay |
+
+<a id="facility-development-propco-tax-exemption-and-nnn-lease-terms"></a>
+
+## Facility development (PropCo), tax exemption & NNN lease terms
+
+**Rows 33-46.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 33 | Powered Land & Substation Interconnect Cost | $M / MW | $0.85 | >= 0 | M1, M3, M4 | Non-depreciable powered land and utility substation basis per IT MW. |
+| 34 | Core & Shell Civil / Structural Cost | $M / MW | $1.65 | >= 0 | M1, M3, M4 | Powered shell civil and structural cost per Critical IT MW. |
+| 35 | Base Electrical & Mechanical (Air Baseline) | $M / MW | $8.40 | >= 0 | M1, M3, M4 | Baseline air-cooled electrical and mechanical plant per IT MW. |
+| 36 | Construction S-Curve Duration per Phase | Quarters | 4 | 1..120 | M1, M3, M4 | Quarters of straight-line construction S-curve spend prior to RFS. |
+| 37 | State & Local Statutory Sales Tax Rate | % | 6.50% | 0%..100% | All | Statutory state and local sales tax rate before data center exemptions. |
+| 38 | Data Center Tax Incentive Exemption Share | % | 85.0% | 0%..100% | All | Share of qualified MEP and IT equipment exempt from sales tax. |
+| 39 | Effective After-Exemption Equipment Tax Multiplier | x | 1.01x | Calculated | All | 1 + SalesTax * (1 - Exemption%) |
+| 40 | Core & Shell GAAP Useful Life | Years | 30 | 1..60 | M1, M3, M4 | GAAP straight-line depreciation life for core and shell. |
+| 41 | Electrical, Mechanical & Cooling Useful Life | Years | 15 | 1..60 | M1, M3, M4 | GAAP straight-line depreciation life for electrical, cooling, and CDUs. |
+| 42 | Recurring Facility Maintenance CapEx (% Ex-Pwr Rev) | % | 1.20% | 0%..100% | All | Recurring facility CapEx deducted in REIT AFFO and lender CFADS. |
+| 43 | PropCo Base Triple-Net Lease Rate | $/kW-mo | $152.00 | >= 0 | M4 | Base triple-net landlord lease rate billed per Critical IT kW-month. |
+| 44 | Annual Lease Escalator | % | 3.00% | 0%..100% | M2, M4 | Annual compounding rent escalator applied to NNN and colocation leases. |
+| 45 | Electricity & Water Pass-Through Recovery (NNN) | % | 100.0% | 0%..100% | M4 | Share of metered utility power passed through to PropCo tenants. |
+| 46 | Interconnection / Cross-Connect Fee | $/rack-mo | $300.00 | >= 0 | M4 | Monthly recurring fiber cross-connect fee per active rack. |
+
+<a id="compute-fleet-deal-desk-pricing-override-rpo-and-asc-842-colocation"></a>
+
+## Compute fleet, deal-desk pricing override, RPO & ASC 842 colocation
+
+**Rows 48-62.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 48 | Compute Racks Share of Critical IT Power | % | 88.0% | 0%..100% | All | Share of Critical IT MW allocated to compute racks vs fabric/storage. |
+| 49 | Hot-Spare / RMA Non-Billable GPU Buffer | % | 3.00% | 0%..100% | M1, M2, M3 | Non-billable hot-spare GPU share reserved for RMA replacements. |
+| 50 | Committed Rate Override (0 = Use Chip Catalog) | $/Chip-hr | $0.00 | >= 0 | M1, M2 | Custom committed $/chip-hr override (0 uses Chip & Cooling Specs catalog). |
+| 51 | Effective Gen-1 Committed Rate (incl. Stress) | $/Chip-hr | $5.45 | Calculated | M1, M2, M3 | Resolved Gen-1 committed $/chip-hr rate from custom override or catalog times stress. |
+| 52 | Effective Gen-2 Committed Rate (incl. Stress) | $/Chip-hr | $7.85 | Calculated | M1, M2, M3 | Resolved Gen-2 committed $/chip-hr rate from custom override or catalog times stress. |
+| 53 | Committed Take-or-Pay Capacity Share | % | 85.0% | 0%..100% | M1, M2 | Share of billable fleet contracted under multi-year take-or-pay RPO. |
+| 54 | Committed Compute Contract Duration | Quarters | 20 | 1..120 | M1, M2, M3 | Duration of committed take-or-pay compute contracts in quarters. |
+| 55 | Upfront Customer Prepayment (% Committed CapEx) | % | 20.0% | 0%..100% | M1, M2 | Upfront customer prepayment as a share of committed IT CapEx. |
+| 56 | On-Demand / Spot Pool Base Utilization | % | 68.0% | 0%..100% | M1, M2 | Baseline utilization achieved on the uncontracted spot GPU pool. |
+| 57 | Post-Contract Secondary Rental Rate Retention | % | 50.0% | 0%..100% | M1, M2 | Post-contract rental rate retention when Year-6 refresh is off. |
+| 58 | OEM / GPU Vendor Prepayment Deposit | % | 20.0% | 0%..100% | M1, M2, M3 | OEM hardware deposit paid two quarters ahead of tranche RFS. |
+| 59 | CapEx Incurred-but-Unpaid Quarter-End AP | % | 20.0% | 0%..100% | M1, M2, M3 | Share of delivered IT CapEx settled in cash one quarter post-RFS. |
+| 60 | Leased Turnkey Colocation Rate (Mode 2) | $/kW-mo | $165.00 | >= 0 | M2 | Turnkey third-party colocation lease rate paid per Critical IT kW-month. |
+| 61 | Colocation Lease Term (ASC 842) | Quarters | 40 | 1..120 | M2 | Contractual colocation lease term discounted under ASC 842 at RFS. |
+| 62 | ASC 842 Incremental Borrowing Rate | % | 7.20% | 1%..50% | M2 | Incremental borrowing rate used to value ASC 842 ROU assets and liabilities. |
+
+<a id="token-factory-managed-inference-api-pricing-and-serving-multipliers"></a>
+
+## Token factory / managed inference API pricing & serving multipliers
+
+**Rows 64-72.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 64 | API Uncached Input Token Price | $ / 1M Tok | $0.45 | >= 0 | M1, M2, M3 | Uncached prompt prefill API price per 1 million input tokens. |
+| 65 | Prompt-Cached Input Price Ratio | % of Input | 20.0% | 0%..100% | M1, M2, M3 | Price ratio billed on prefix-cached input tokens relative to uncached. |
+| 66 | API Output Decode Token Price | $ / 1M Tok | $4.20 | >= 0 | M1, M2, M3 | Bandwidth-bound decode API price per 1 million output tokens. |
+| 67 | Output Tokens Share of Total Token Volume | % | 8.00% | 0%..100% | M1, M2, M3 | Decode output token share of total served token volume. |
+| 68 | Prompt Prefix Cache Hit Rate | % | 78.0% | 0%..100% | M1, M2, M3 | Share of input prefill tokens hitting KV prefix cache. |
+| 69 | Native FP4 / MXFP4 Serving Throughput Uplift | x | 1.35x | > 0 | M1, M2, M3 | Throughput uplift when native FP4/MXFP4 serving is active. |
+| 70 | Prefill/Decode Disagg + Speculative Decoding Mult | x | 1.15x | > 0 | M1, M2, M3 | Throughput uplift from prefill/decode disaggregation and speculative decode. |
+| 71 | 24/7 Latency-Bounded Serving Utilization | % | 48.0% | 0%..100% | M1, M2, M3 | 24x7 diurnal latency-bounded serving utilization ceiling. |
+| 72 | Effective Realized Revenue per 1M Total Tokens | $ / 1M Tok | $0.492 | Calculated | All | Blended across input/output mix, cache hits & stress |
+
+<a id="power-procurement-site-cogs-corporate-opex-and-working-capital"></a>
+
+## Power procurement, site COGS, corporate OpEx & working capital
+
+**Rows 74-89.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 74 | Utility Grid Firm Electricity Tariff | $ / MWh | $62.00 | >= 0 | All | Firm utility substation electricity tariff in dollars per MWh. |
+| 75 | Behind-the-Meter (BTM) Gas Generation Share | % | 20.0% | 0%..100% | All | Share of site electricity supplied by behind-the-meter generation. |
+| 76 | Behind-the-Meter All-In Generation Cost | $ / MWh | $78.00 | >= 0 | All | All-in fuel and O&M generation cost for behind-the-meter power. |
+| 77 | Annual Electricity Tariff Escalation | % | 2.50% | 0%..100% | All | Annual compounding escalation rate on blended electricity tariffs. |
+| 78 | Year-1 Blended Electricity Cost | $ / MWh | $65.20 | Calculated | All | Grid + BTM weighted power rate x Stress |
+| 79 | Cooling Water, Glycol & Loop Treatment | $ / MWh | $1.80 | >= 0 | All | Cooling tower makeup water and closed-loop glycol/PG-25 treatment per MWh. |
+| 80 | Site Technicians, Critical Ops & Security | $M/MW-yr | $0.095 | >= 0 | All | 24x7 critical facility engineers, rack technicians, and site security. |
+| 81 | Hardware Maintenance, Optics & Spare Parts | % IT BOM/yr | 2.20% | 0%..100% | M1, M2, M3 | Annualized out-of-warranty optics, NIC, and server maintenance % of IT BOM. |
+| 82 | Property Tax & Facility Insurance | $M/MW-yr | $0.075 | >= 0 | M1, M3, M4 | Annual real-property tax and facility insurance per Critical IT MW. |
+| 83 | Cloud Orchestration & SRE Personnel (% Ex-Pwr Rev) | % | 5.50% | 0%..100% | M1, M2, M3 | Cloud orchestration and SRE payroll reported in Tech & Infrastructure. |
+| 84 | Platform R&D Fixed Base | $M / Qtr | $4.50 | >= 0 | M1, M2, M3 | Fixed quarterly platform and kernel R&D payroll ($0 in Mode 4). |
+| 85 | Platform R&D Variable (% Ex-Pwr Rev) | % | 5.50% | 0%..100% | M1, M2, M3 | Variable R&D scaling with revenue in operating modes 1-3. |
+| 86 | Corporate SG&A Fixed Base | $M / Qtr | $4.50 | >= 0 | All | Fixed quarterly corporate G&A base ($1.50M/qtr override in Mode 4). |
+| 87 | Sales, Deal-Desk & G&A Variable (% Ex-Pwr Rev) | % | 5.00% | 0%..100% | All | Variable sales, deal-desk, and administrative expense % of revenue. |
+| 88 | Accounts Receivable Days (DSO on Cash Billed) | Days | 35.0 | >= 0 | All | Days sales outstanding applied strictly to non-prepaid cash-billed revenue. |
+| 89 | Operating Accounts Payable Days (DPO) | Days | 35.0 | >= 0 | All | Days payable outstanding applied to direct cash COGS and cash OpEx. |
+
+<a id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"></a>
+
+## Capital markets, 4-way lender covenants, tax & valuation parameters
+
+**Rows 91-116.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 91 | Benchmark Reference Rate (SOFR) | % | 4.10% | 0%..100% | All | Floating benchmark interest rate for PropCo senior and GPU DDTL debt. |
+| 92 | PropCo Construction / Term Loan Max LTC | % | 65.0% | 0%..100% | M1, M3, M4 | Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx. |
+| 93 | PropCo Debt Credit Spread over SOFR | bps | 250.0 | >= 0 | M1, M3, M4 | Senior PropCo credit spread in basis points over SOFR. |
+| 94 | PropCo Term Loan Amortization Schedule | Quarters | 80 | 1..120 | M1, M3, M4 | Post-stabilization straight-line amortization horizon for PropCo debt. |
+| 95 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Minimum Debt Service Coverage Ratio covenant benchmark. |
+| 96 | Lender Minimum Debt Yield Sizing & Covenant Target | % | 9.50% | 1%..50% | All | Minimum annualized EBITDA-to-Debt Yield covenant benchmark. |
+| 97 | Enable PropCo Perpetual Preferred Tranche (0/1) | Binary | 1 | 0..1 | M1, M3, M4 | Enables structured perpetual preferred equity tranche on facility build. |
+| 98 | Preferred Equity Share of Facility Build | % | 10.0% | 0%..100% | M1, M3, M4 | Share of facility CapEx funded by perpetual preferred equity. |
+| 99 | Preferred Dividend Rate (PIK in Build, Cash Post) | % | 12.75% | 0%..100% | M1, M3, M4 | Annual preferred dividend rate (PIK during build, cash post-Phase 3 RFS). |
+| 100 | Preferred Equity Liquidation MOIC Floor | x | 1.80x | > 0 | M1, M3, M4 | Minimum multiple on invested preferred capital at Q40 exit waterfall. |
+| 101 | GPU DDTL Advance Rate (% Unprepaid IT CapEx) | % | 65.0% | 0%..100% | M1, M2, M3 | GPU SPV DDTL advance rate against net unprepaid IT hardware CapEx. |
+| 102 | GPU DDTL Credit Spread over SOFR | bps | 275.0 | >= 0 | M1, M2, M3 | GPU DDTL credit spread in basis points over SOFR. |
+| 103 | GPU DDTL Amortization Tenor | Quarters | 16 | 1..120 | M1, M2, M3 | Cohort straight-line principal repayment quarters inside RPO contract life. |
+| 104 | Upfront Debt Arrangement / Structuring Fee | % | 1.50% | 0%..100% | All | Capitalized arrangement and structuring fee paid on debt draws. |
+| 105 | Debt Issuance Cost Amortization Period | Quarters | 20 | 1..120 | All | Straight-line non-cash amortization window for debt issuance fees. |
+| 106 | Effective Corporate Income Tax Rate | % | 21.0% | 0%..100% | All | Blended federal and state statutory corporate income tax rate. |
+| 107 | Year-1 Accelerated Tax Bonus Depreciation | % | 60.0% | 0%..100% | All | First-year accelerated tax bonus depreciation on qualified IT hardware. |
+| 108 | Minimum Operating Cash Balance Floor | $M | $25.0 | >= 0 | All | Minimum operating cash floor maintained via non-circular sponsor equity cures. |
+| 109 | Excess Cash Distribution Threshold | $M | $75.0 | >= 0 | All | Post-stabilization cash balance above which excess cash sweeps to equity. |
+| 110 | Quarterly Distributable Surplus Sweep Share | % | 75.0% | 0%..100% | All | Share of post-ramp surplus cash above threshold distributed quarterly. |
+| 111 | Weighted Average Cost of Capital (WACC) | % | 9.50% | 1%..50% | All | Weighted Average Cost of Capital used to discount Unlevered Project NPV. |
+| 112 | Levered Cost of Equity (Ke) | % | 14.50% | 1%..50% | All | Sponsor Cost of Equity hurdle rate used to discount Levered Equity NPV. |
+| 113 | PropCo Exit Capitalization Rate | % | 6.50% | 1%..50% | M4 | Exit capitalization rate applied to Year-10 Site NOI in Mode 4. |
+| 114 | Neocloud / Token Terminal EV/EBITDA Multiple | x | 4.50x | > 0 | M1, M2, M3 | Terminal EV / Year-10 Adjusted EBITDA multiple in Modes 1-3. |
+| 115 | Terminal Valuation Method (1=Mult/Cap, 2=Salvage) | Code 1-2 | 1 | 1..2 | All | 1 = Exit Cap Rate (Mode 4) or EV/EBITDA (Modes 1-3); 2 = Asset Salvage. |
+| 116 | End-of-Horizon Hardware Salvage (% Active BOM) | % | 10.0% | 0%..100% | M1, M2, M3 | Terminal hardware residual value % of active gross IT BOM under Method 2. |
+
+<a id="global-stress-overlay-matrix-indexed-via-c-5-across-cols-e-h"></a>
+
+## Global stress overlay matrix (indexed via $C$5 across Cols E:H)
+
+**Rows 119-125.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 119 | Commercial Pricing Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
+| 120 | Spot / Inference Utilization Delta | % | 0.0% | -50%..50% | All | Indexed via Global Stress Overlay $C$5 |
+| 121 | Facility & Hardware CapEx Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
+| 122 | Energization / RFS Schedule Slip | Quarters | 0 | 0..8 | All | Indexed via Global Stress Overlay $C$5 |
+| 123 | Electricity Tariff Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
+| 124 | Debt Credit Spread Delta | bps | 0.0 | -500..1000 | All | Indexed via Global Stress Overlay $C$5 |
+| 125 | Post-Contract Secondary Rate Delta | % | 0.0% | -50%..50% | All | Indexed via Global Stress Overlay $C$5 |
+<!-- END SYNC:INPUTS_DICTIONARY -->
