@@ -362,17 +362,18 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (8, "Page 3 · Capital & Covenants", "Summary!B73", "Jump to Page 3 Sources & Uses & Covenants"),
         (9, "Page 4 · Decisions Record", "Summary!B109", "Jump to Page 4 Input & Financing Decisions Record"),
         (11, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
-        (12, "Open Chip & Cooling Specs →", "'Chip & Cooling Specs'!A1", "Inspect silicon & cooling specs"),
-        (13, "Open Sensitivities →", "Sensitivities!A1", "Inspect 2D stress matrices"),
-        (14, "Open Appendix & Schedules →", "Appendix!B3", "Inspect 40-quarter schedules"),
-        (15, "Open Master Checks →", "Checks!A1", "Inspect 11 audit & covenant gates"),
+        (12, "Open Pre-NTP & Queue →", "'Pre-NTP & Queue Security'!A1", "Inspect queue escrows & L/Cs"),
+        (13, "Open Corporate Roll-Up →", "'Corporate Roll-Up'!A1", "Inspect multi-campus JV consolidation"),
+        (14, "Open Sensitivities →", "Sensitivities!A1", "Inspect 2D stress matrices"),
+        (15, "Open Appendix & Schedules →", "Appendix!B3", "Inspect 40-quarter schedules"),
+        (16, "Open Master Checks →", "Checks!A1", "Inspect 13 audit & covenant gates"),
     ]
     for nr, ntxt, nloc, ntip in nav_links:
         _set_link(ws, f"K{nr}", ntxt, nloc, ntip)
 
-    ws.cell(17, 11, "Print / Export PDF").font = FONT_RPT_LABEL_B
-    ws.cell(17, 11).alignment = ALIGN_LEFT
-    c_pnote = ws.cell(18, 11, "File → Print → Active Sheets (4 Portrait Pages, Letter/A4).")
+    ws.cell(18, 11, "Print / Export PDF").font = FONT_RPT_LABEL_B
+    ws.cell(18, 11).alignment = ALIGN_LEFT
+    c_pnote = ws.cell(19, 11, "File → Print → Active Sheets (4 Portrait Pages, Letter/A4).")
     c_pnote.font = FONT_NAV_NOTE
     c_pnote.alignment = ALIGN_L_WRAP
 
@@ -395,7 +396,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="1 / Investment Committee & Deal-Desk Summary   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
-    _merge_write(ws, 3, 2, 3, 9, "Infrastructure & Compute Underwriting Report", font=FONT_RPT_TITLE)
+    p1_title_formula = (
+        '=TEXT(I10,"0.0%")&" Equity IRR ("&TEXT(I8,"0.0%")&" Project)  •  "'
+        f'&IF({is_prop_only}=1,TEXT(E10,"$0")&"/kW-mo NNN Lease ("&TEXT(E12,"0.0%")&" YoC)",'
+        f'IF({is_tok}=1,TEXT({u_tco_mtok},"$0.00")&"/1M Tok Cost vs. "&TEXT(E11,"$0.00")&" API Price",'
+        'TEXT(E10,"$0.00")&"/hr TCO vs. "&TEXT(E11,"$0.00")&"/hr Rate"))'
+    )
+    _merge_write(ws, 3, 2, 3, 9, p1_title_formula, font=FONT_RPT_PAGE_TITLE)
 
     g1_ix = f"IF({g1_id}>=1,{g1_id},99)"
     cool_ix = f"IF({cool_id}>=1,{cool_id},99)"
@@ -501,11 +508,12 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ]
     for off_k, (ll, lu, lv, lfmt, rl, ru, rv_f, rfmt) in enumerate(p1_kpis, start=8):
         ws.row_dimensions[off_k].height = 18.5
-        alt_f = FILL_RPT_ALT if off_k % 2 == 0 else None
-        _merge_write(ws, off_k, 2, off_k, 3, ll, font=FONT_RPT_LABEL, fill=alt_f, border=BDR_RPT_CELL)
-        _merge_write(
-            ws, off_k, 4, off_k, 4, lu, font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=alt_f, border=BDR_RPT_CELL
-        )
+        is_focal_kpi = off_k in (10, 11, 13)
+        alt_f = FILL_RPT_BAND if is_focal_kpi else (FILL_RPT_ALT if off_k % 2 == 0 else None)
+        bdr_k = BDR_RPT_SUB if off_k in (10, 13) else BDR_RPT_CELL
+        lbl_fnt = FONT_RPT_LABEL_B if is_focal_kpi else FONT_RPT_LABEL
+        _merge_write(ws, off_k, 2, off_k, 3, ll, font=lbl_fnt, fill=alt_f, border=bdr_k)
+        _merge_write(ws, off_k, 4, off_k, 4, lu, font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=alt_f, border=bdr_k)
         _merge_write(
             ws,
             off_k,
@@ -517,12 +525,10 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             align=ALIGN_RIGHT,
             num_fmt=lfmt,
             fill=alt_f,
-            border=BDR_RPT_CELL,
+            border=bdr_k,
         )
-        _merge_write(ws, off_k, 6, off_k, 7, rl, font=FONT_RPT_LABEL, fill=alt_f, border=BDR_RPT_CELL)
-        _merge_write(
-            ws, off_k, 8, off_k, 8, ru, font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=alt_f, border=BDR_RPT_CELL
-        )
+        _merge_write(ws, off_k, 6, off_k, 7, rl, font=lbl_fnt, fill=alt_f, border=bdr_k)
+        _merge_write(ws, off_k, 8, off_k, 8, ru, font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=alt_f, border=bdr_k)
         _merge_write(
             ws,
             off_k,
@@ -534,7 +540,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             align=ALIGN_RIGHT,
             num_fmt=rfmt,
             fill=alt_f,
-            border=BDR_RPT_CELL,
+            border=bdr_k,
         )
 
     ws.row_dimensions[14].height = 6
@@ -604,7 +610,24 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 border=rb,
             )
 
-    ws.row_dimensions[24].height = 5
+    ws.row_dimensions[24].height = 22
+    p1_takeaway_formula = (
+        '="Decision Takeaway: Stabilized FY29E Adjusted EBITDA reaches "'
+        '&TEXT(G19,"$#,##0.0")&"M on "&TEXT(-E21,"$#,##0.0")&"M 10-yr CapEx, "'
+        '&"generating "&TEXT(E23,"$#,##0.0")&"M cumulative levered sponsor cash flow."'
+    )
+    _merge_write(
+        ws,
+        24,
+        2,
+        24,
+        9,
+        p1_takeaway_formula,
+        font=FONT_RPT_LABEL_B,
+        align=ALIGN_L_WRAP,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_BANNER,
+    )
     # Chart 1 zone: B25:I36 (strictly empty cells, explicit row heights)
     for r_ch1 in range(25, 37):
         ws.row_dimensions[r_ch1].height = 18
@@ -626,7 +649,12 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="2 / Unit Economics, Pricing Floors & Margin Geography   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
-    _merge_write(ws, 38, 2, 38, 9, "Megawatts to Compute & Token Margins", font=FONT_RPT_PAGE_TITLE)
+    p2_title_formula = (
+        f"=IF({is_prop_only}=1,"
+        '"Triple-Net Facility Margin Bridge: "&TEXT(I44,"0.0%")&" Site NOI & "&TEXT(I49,"0.0%")&" Adjusted EBITDA",'
+        '"GAAP GM ("&TEXT(I46,"0.0%")&") Bridges to "&TEXT(I48,"0.0%")&" Burdened GM  •  "&TEXT(E48,"$0.00")&"/1M Token Floor")'
+    )
+    _merge_write(ws, 38, 2, 38, 9, p2_title_formula, font=FONT_RPT_PAGE_TITLE)
     _merge_write(
         ws,
         39,
@@ -807,9 +835,21 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for idx_b, sku_off in enumerate(featured_sku_offsets):
         r_sku = 52 + idx_b
         ur = u_tbl_start + sku_off
-        ws.row_dimensions[r_sku].height = 18
-        rf = FILL_RPT_ALT if r_sku % 2 == 0 else None
-        _merge_write(ws, r_sku, 2, r_sku, 3, f"={sh_ue}!B{ur}", font=FONT_RPT_LABEL, fill=rf, border=BDR_RPT_CELL)
+        is_focal_sku = sku_off == 3  # GB300 default reference baseline
+        ws.row_dimensions[r_sku].height = 18.5 if is_focal_sku else 18
+        rf = FILL_RPT_BAND if is_focal_sku else (FILL_RPT_ALT if r_sku % 2 == 0 else None)
+        rb_sku = BDR_RPT_SUB if is_focal_sku else BDR_RPT_CELL
+        _merge_write(
+            ws,
+            r_sku,
+            2,
+            r_sku,
+            3,
+            f"={sh_ue}!B{ur}",
+            font=FONT_RPT_LABEL_B if is_focal_sku else FONT_RPT_LABEL,
+            fill=rf,
+            border=rb_sku,
+        )
         sku_cols = (
             (4, "E", FMT_DEC_1),
             (5, "H", FMT_INT),
@@ -827,14 +867,31 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 r_sku,
                 c_dest,
                 cell_f,
-                font=FONT_RPT_VAL_B if c_dest in (7, 9) else FONT_RPT_VAL,
+                font=FONT_RPT_VAL_B if (is_focal_sku or c_dest in (7, 9)) else FONT_RPT_VAL,
                 align=ALIGN_RIGHT,
                 num_fmt=c_fmt,
                 fill=rf,
-                border=BDR_RPT_CELL,
+                border=rb_sku,
             )
 
-    ws.row_dimensions[58].height = 5
+    ws.row_dimensions[58].height = 22
+    p2_takeaway_formula = (
+        f"=IF({is_prop_only}=1,"
+        '"Decision Takeaway: Tenant funds & depreciates IT servers directly; Landlord retains "&TEXT(I44,"0.0%")&" NNN Site NOI margin.",'
+        '"Decision Takeaway: Server & fabric D&A ("&TEXT(-I47,"0.0%")&" of rev) drives the GAAP-to-Burdened GM gap; GB300 cuts token TCO vs. H200.")'
+    )
+    _merge_write(
+        ws,
+        58,
+        2,
+        58,
+        9,
+        p2_takeaway_formula,
+        font=FONT_RPT_LABEL_B,
+        align=ALIGN_L_WRAP,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_BANNER,
+    )
     # Chart 2 zone: B59:I72 (strictly empty cells)
     for r_ch2 in range(59, 73):
         ws.row_dimensions[r_ch2].height = 18
@@ -856,7 +913,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="3 / Capital Markets, Debt Sizing & Lender Covenants   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
-    _merge_write(ws, 74, 2, 74, 9, "Capital Stack, Debt Service Coverage & Exit Waterfall", font=FONT_RPT_PAGE_TITLE)
+    p3_title_formula = (
+        '="Balanced "&TEXT(D84,"$#,##0")&"M Capital Stack  •  Stabilized DSCR "&TEXT(E88,"0.00x")'
+        f'&" vs. "&TEXT({min_dscr},"0.00x")&" Lender Floor"'
+    )
+    _merge_write(ws, 74, 2, 74, 9, p3_title_formula, font=FONT_RPT_PAGE_TITLE)
     _merge_write(
         ws,
         75,
@@ -1170,7 +1231,23 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 border=rb,
             )
 
-    ws.row_dimensions[94].height = 5
+    ws.row_dimensions[94].height = 22
+    p3_takeaway_formula = (
+        '="Decision Takeaway: Senior/DDTL debt & customer prepays fund "&TEXT(E78+E79+E80,"0.0%")'
+        '&" of 10-yr uses (zero circular IDC), leaving "&TEXT(E93,"$#,##0.0")&"M net common exit proceeds."'
+    )
+    _merge_write(
+        ws,
+        94,
+        2,
+        94,
+        9,
+        p3_takeaway_formula,
+        font=FONT_RPT_LABEL_B,
+        align=ALIGN_L_WRAP,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_BANNER,
+    )
     # Chart 3 zone: B95:I108 (strictly empty cells)
     for r_ch3 in range(95, 109):
         ws.row_dimensions[r_ch3].height = 18
@@ -1192,14 +1269,22 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="4 / Input & Financing Decisions Record   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
-    _merge_write(ws, 110, 2, 110, 9, "Active Assumptions & Capital Structure Provenance", font=FONT_RPT_PAGE_TITLE)
+    _merge_write(
+        ws,
+        110,
+        2,
+        110,
+        9,
+        "Active Assumptions & Top-10 High-Impact Value Drivers (Shaded)",
+        font=FONT_RPT_PAGE_TITLE,
+    )
     _merge_write(
         ws,
         111,
         2,
         111,
         9,
-        "Every output on Pages 1–3 derives deterministically from the live Inputs settings below. Mode-inactive inputs display N/A.",
+        "Shaded bold items mark the Top-10 (80/20) return drivers; every output on Pages 1–3 derives from the live Inputs settings below.",
         font=FONT_RPT_RIBBON,
     )
 
@@ -1211,6 +1296,23 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     commit_ovr = ar("commit_rate_override_hr", "0")
     eff_g1_rate = ar("eff_g1_commit_rate_hr", u_price_hr)
     eff_g2_rate = ar("eff_g2_commit_rate_hr", eff_g1_rate)
+
+    p4_top10_labels: frozenset[str] = frozenset(
+        {
+            "Active Reference Deal (1-5)",
+            "Operating Mode (1-4)",
+            "Gen-1 Primary Chip SKU",
+            "Facility Cooling Tier (1-4)",
+            "GPU GAAP Useful Life (Yrs)",
+            "Phase 1 IT MW & Eff. RFS Qtr",
+            "Commit Rate G1 / G2 ($/hr)",
+            "Committed Take-or-Pay Share",
+            "PropCo NNN Rent ($/kW-mo)",
+            "Grid Power Tariff ($/MWh)",
+            "PropCo Max LTC, Spread & Amort",
+            "GPU DDTL Adv, Spread & Amort",
+        }
+    )
 
     def _write_p4_band(row_idx: int, left_title: str, right_title: str) -> None:
         ws.row_dimensions[row_idx].height = 17
@@ -1224,8 +1326,22 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         curr_r = start_r
         for l_lbl, l_f, l_fmt, r_lbl, r_f, r_fmt in pairs:
             ws.row_dimensions[curr_r].height = 15.5
-            rf = FILL_RPT_ALT if curr_r % 2 == 0 else None
-            _merge_write(ws, curr_r, 2, curr_r, 4, l_lbl, font=FONT_P4_LBL, fill=rf, border=BDR_RPT_CELL)
+            base_rf = FILL_RPT_ALT if curr_r % 2 == 0 else None
+            l_hi = l_lbl in p4_top10_labels
+            r_hi = r_lbl in p4_top10_labels
+            lf = FILL_RPT_BAND if l_hi else base_rf
+            rf = FILL_RPT_BAND if r_hi else base_rf
+            _merge_write(
+                ws,
+                curr_r,
+                2,
+                curr_r,
+                4,
+                l_lbl,
+                font=FONT_P4_SIGN if l_hi else FONT_P4_LBL,
+                fill=lf,
+                border=BDR_RPT_CELL,
+            )
             _merge_write(
                 ws,
                 curr_r,
@@ -1236,10 +1352,20 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 font=FONT_P4_VAL,
                 align=ALIGN_RIGHT,
                 num_fmt=l_fmt,
+                fill=lf,
+                border=BDR_RPT_CELL,
+            )
+            _merge_write(
+                ws,
+                curr_r,
+                6,
+                curr_r,
+                8,
+                r_lbl,
+                font=FONT_P4_SIGN if r_hi else FONT_P4_LBL,
                 fill=rf,
                 border=BDR_RPT_CELL,
             )
-            _merge_write(ws, curr_r, 6, curr_r, 8, r_lbl, font=FONT_P4_LBL, fill=rf, border=BDR_RPT_CELL)
             _merge_write(
                 ws,
                 curr_r,

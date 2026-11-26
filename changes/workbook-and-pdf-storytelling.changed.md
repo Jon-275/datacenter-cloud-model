@@ -1,0 +1,1 @@
+Apply cognitive-load chunking, `80/20` Top-10 driver highlighting, BLUF takeaway titles, `Decision Takeaway` callout banners, active-SKU preattentive bar focus, `1.25x` lender-floor reference lines, and an 8th native Pre-NTP collateral chart across `workbook/datacenter-neocloud-model.xlsx`, `docs/examples/datacenter-ic-example.pdf`, and `docs/images/*.png`.

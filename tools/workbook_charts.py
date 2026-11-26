@@ -293,7 +293,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             ch1.type = "col"
             ch1.grouping = "clustered"
             ch1.gapWidth = 125
-            _set_chart_title(ch1, "10-Year Revenue, Adjusted EBITDA & Cumulative Sponsor Cash Flow ($M)")
+            _set_chart_title(ch1, "Stabilized Revenue & Adjusted EBITDA Scale to Pay Back Equity by Mid-Term ($M)")
 
             ch1.add_data(
                 Reference(ws_ts, min_col=5, max_col=14, min_row=rev_r, max_row=rev_r),
@@ -349,7 +349,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
                 u_end_r=u_end_r,
                 c_start_r=c_start_r,
                 c_end_r=c_end_r,
-                title_text="Cross-Architecture Unit TCO Stack vs. Market Committed Rate ($/Chip-hr)",
+                title_text="Hardware D&A Dominates $/Chip-hr TCO While Committed Rates Preserve Spread",
             )
             placed.append(
                 _attach_chart(
@@ -373,7 +373,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             ch3.type = "col"
             ch3.grouping = "clustered"
             ch3.gapWidth = 135
-            _set_chart_title(ch3, "10-Year Ending Infrastructure Debt ($M) & Consolidated DSCR (x)")
+            _set_chart_title(ch3, "Senior & DDTL Debt Amortize Cleanly While DSCR Holds Above Lender Floor (x)")
             ch3.add_data(
                 Reference(ws_debt, min_col=5, max_col=14, min_row=debt_end_r, max_row=debt_end_r),
                 from_rows=True,
@@ -425,7 +425,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             u_end_r=u_end_r,
             c_start_r=c_start_r,
             c_end_r=c_end_r,
-            title_text="100 MW Benchmark — All-In $/Chip-hr TCO Stack vs. Committed Market Rate",
+            title_text="100 MW Benchmark — Hardware D&A Drives $/Chip-hr TCO Across All 9 SKUs",
         )
         placed.append(
             _attach_chart(
@@ -445,7 +445,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
         ue_ch2.type = "col"
         ue_ch2.grouping = "clustered"
         ue_ch2.gapWidth = 115
-        _set_chart_title(ue_ch2, "100 MW Benchmark — All-In Serving Cost ($ / 1M Blended Tokens)")
+        _set_chart_title(ue_ch2, "100 MW Benchmark — Rack-Scale Liquid-Cooled SKUs Cut $/1M Token Cost >80% vs. H200")
         ue_ch2.add_data(
             Reference(ws_ue, min_col=16, max_col=16, min_row=u_start_r - 1, max_row=u_end_r),
             titles_from_data=True,
@@ -487,7 +487,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
         s_ch.type = "col"
         s_ch.grouping = "clustered"
         s_ch.gapWidth = 120
-        _set_chart_title(s_ch, "Burdened Unit Operating Margin (%) by Rental Rate & Fleet Utilization")
+        _set_chart_title(s_ch, "Rate Compression Dominates Utilization Swings in Burdened Unit Margin (%)")
         s_ch.add_data(
             Reference(ws_sens, min_col=3, max_col=7, min_row=m2_hdr_r, max_row=m2_end_r),
             titles_from_data=True,
@@ -529,9 +529,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
         c_ch.type = "col"
         c_ch.grouping = "clustered"
         c_ch.gapWidth = 95
-        _set_chart_title(
-            c_ch, "Corporate Portfolio Roll-Up — Consolidated Revenue, Adj. EBITDA ($M) & Active Managed MW"
-        )
+        _set_chart_title(c_ch, "Multi-Campus Portfolio — Consolidated Revenue & Adj. EBITDA ($M) vs. Managed IT MW")
         for r_ser, lbl_ser, col_hex in (
             (rev_c_r, "Consolidated Corporate Revenue ($M)", BLUE),
             (ebitda_c_r, "Consolidated Corporate Adj. EBITDA ($M)", INK),
@@ -567,6 +565,57 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
                 alt_text=(
                     "Combo column and line chart tracking consolidated multi-campus corporate revenue ($M), "
                     "consolidated corporate adjusted EBITDA ($M), and active managed critical IT MW across FY2027E to FY2036E."
+                ),
+            )
+        )
+
+    # 5. Pre-NTP & Queue Security Stacked-Below Chart (strictly below Section 2, within Cols A..J)
+    ws_pr = _sheet_or_none(wb, "Pre-NTP & Queue Security")
+    pr_map = ref.get("prentp", {})
+    if (
+        ws_pr is not None
+        and isinstance(pr_map, dict)
+        and "restr_cash_end" in pr_map
+        and "lc_posted" in pr_map
+        and "mpt_end" in pr_map
+    ):
+        ws_pr._charts.clear()  # type: ignore[attr-defined]
+        pr_last_r = max(int(pr_map.get("aro_liab_end", ws_pr.max_row)), ws_pr.max_row)
+        pr_top = pr_last_r + 2
+        pr_bot = pr_top + 15
+        pr_hdr_r = int(pr_map["gross_sec"]) - 1
+
+        pr_ch = BarChart()
+        pr_ch.type = "col"
+        pr_ch.grouping = "stacked"
+        pr_ch.overlap = 100
+        pr_ch.gapWidth = 105
+        _set_chart_title(pr_ch, "Standby L/Cs Shift Queue Security Off-Balance-Sheet & Release After Energization ($M)")
+        for r_ser, lbl_ser, col_hex in (
+            (int(pr_map["restr_cash_end"]), "Restricted Cash Queue Escrow ($M)", INK),
+            (int(pr_map["lc_posted"]), "Off-B/S Standby L/C & Surety Posted ($M)", TEAL),
+            (int(pr_map["mpt_end"]), "HV Transformer Slot Deposits ($M)", SLATE_LIGHT),
+        ):
+            pr_ch.add_data(
+                Reference(ws_pr, min_col=5, max_col=14, min_row=r_ser, max_row=r_ser),
+                from_rows=True,
+                titles_from_data=False,
+            )
+            pr_ch.series[-1].title = SeriesLabel(v=lbl_ser)
+            _color_bar_series(pr_ch.series[-1], col_hex)
+        pr_ch.set_categories(Reference(ws_pr, min_col=5, max_col=14, min_row=pr_hdr_r, max_row=pr_hdr_r))
+        _style_axes_and_legend(pr_ch, y_num_fmt="$#,##0")
+
+        placed.append(
+            _attach_chart(
+                ws_pr,
+                pr_ch,
+                f"A{pr_top}",
+                f"J{pr_bot}",
+                shape_name="Pre-NTP Queue Collateral Chart",
+                alt_text=(
+                    "Stacked column chart comparing ending restricted cash utility queue escrows, off-balance-sheet "
+                    "Standby L/C security, and HV transformer slot deposits ($M) across FY2027E to FY2036E."
                 ),
             )
         )

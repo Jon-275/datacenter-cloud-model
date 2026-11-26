@@ -409,7 +409,7 @@ class SummaryCellSpan:
 @dataclass(frozen=True)
 class SummaryRowRender:
     excel_row: int
-    kind: str  # "title", "kicker", "section", "thead", "subtotal", "data", "spacer"
+    kind: str  # "title", "kicker", "section", "callout", "thead", "subtotal", "data", "spacer"
     spans: tuple[SummaryCellSpan, ...]
 
 
@@ -427,6 +427,11 @@ class ChartSpec:
     line_right_axis: bool
     y_prefix: str
     y_suffix: str
+    focal_cat_idx: int | None = None
+    ref_line_val: float | None = None
+    ref_line_label: str = ""
+    callout_idx: int | None = None
+    callout_text: str = ""
 
 
 class _ContentStream:
@@ -711,6 +716,9 @@ def _parse_summary_pages(
                 elif not seen_title and (f_sz >= 13.0 or r_idx <= r_start + 2):
                     row_kind = "title"
                     seen_title = True
+                elif first_disp.startswith("Decision Takeaway:"):
+                    row_kind = "callout"
+                    seen_title = True
                 elif f_bold or first_bg in ("1B365D", "2C5282", "182C42", "EDF4F7", "D9E2EC"):
                     row_kind = "section"
                     seen_title = True
@@ -718,7 +726,11 @@ def _parse_summary_pages(
                     row_kind = "data"
             elif (
                 first_bg in ("1B365D", "182C42", "2C5282", "D9E2EC")
-                or (len(populated) >= 3 and all(bool(c.font and c.font.bold) for _, c, _, _ in populated))
+                or (
+                    first_bg is None
+                    and len(populated) >= 3
+                    and all(bool(c.font and c.font.bold) for _, c, _, _ in populated)
+                )
             ) and all(isinstance(v, str) for _, _, v, _ in populated):
                 row_kind = "thead"
                 seen_title = True
@@ -737,6 +749,7 @@ def _parse_summary_pages(
                     "title",
                     "kicker",
                     "section",
+                    "callout",
                     "thead",
                     "subtotal",
                 )
@@ -750,7 +763,7 @@ def _parse_summary_pages(
                 else:
                     c_end = c_idx
 
-                if row_kind in ("title", "kicker", "section") and len(populated) == 1:
+                if row_kind in ("title", "kicker", "section", "callout") and len(populated) == 1:
                     c_start_eff, c_end_eff = 2, 9
                 else:
                     c_start_eff, c_end_eff = c_idx, min(9, c_end)
@@ -761,7 +774,7 @@ def _parse_summary_pages(
                     align = "right" if is_num else "left"
                 if row_kind == "thead" and c_start_eff == c_end_eff and c_idx >= 4 and disp not in ("Units", "Basis"):
                     align = "right"
-                if row_kind in ("title", "kicker", "section") and len(populated) == 1:
+                if row_kind in ("title", "kicker", "section", "callout") and len(populated) == 1:
                     align = "left"
 
                 cell_bg_hex = _rgb_hex_from_cell(cell)
@@ -775,6 +788,9 @@ def _parse_summary_pages(
                 elif row_kind == "section":
                     bg_rgb = C_BAND
                     fg_rgb = C_NAVY
+                elif row_kind == "callout":
+                    bg_rgb = (0xE8 / 255.0, 0xF3 / 255.0, 0xF0 / 255.0)
+                    fg_rgb = C_NAVY
                 elif row_kind == "thead":
                     bg_rgb = C_NAVY
                     fg_rgb = C_WHITE
@@ -782,6 +798,8 @@ def _parse_summary_pages(
                     bg_rgb = C_SUBTOTAL
                 elif cell_bg_hex == "D4EDDA" or "ALL CHECKS PASS" in disp:
                     bg_rgb = C_OK_BG
+                elif cell_bg_hex == "EDF4F7":
+                    bg_rgb = C_BAND
 
                 spans.append(
                     SummaryCellSpan(
@@ -872,9 +890,36 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
     ebitda_vals = tuple(_num_val(ws_fin, fin_name, r_ebitda, 5 + i, fallback) for i in range(10))
     bgp_vals = tuple(_num_val(ws_fin, fin_name, r_bgp, 5 + i, fallback) for i in range(10))
 
+    # Optional active chip SKU & covenant floor from Inputs (if present)
+    focal_sku_idx: int | None = 3
+    min_dscr_floor: float = 1.25
+    if "Inputs" in wb.sheetnames:
+        ws_in = wb["Inputs"]
+        r_sku_in = _find_row_by_keywords(ws_in, "Inputs", fallback, ("primary", "chip")) or _find_row_by_keywords(
+            ws_in, "Inputs", fallback, ("accelerator", "sku")
+        )
+        if r_sku_in is not None:
+            try:
+                sku_raw = int(round(_num_val(ws_in, "Inputs", r_sku_in, 3, fallback)))
+                if 1 <= sku_raw <= 9:
+                    focal_sku_idx = sku_raw - 1
+            except ValueError:
+                pass
+        r_dscr_in = _find_row_by_keywords(ws_in, "Inputs", fallback, ("min", "dscr"))
+        if r_dscr_in is not None:
+            try:
+                cand_floor = _num_val(ws_in, "Inputs", r_dscr_in, 3, fallback)
+                if 0.5 <= cand_floor <= 5.0:
+                    min_dscr_floor = cand_floor
+            except ValueError:
+                pass
+
+    y3_ebitda = ebitda_vals[2] if len(ebitda_vals) >= 3 else max(ebitda_vals, default=0.0)
+    y3_rev = rev_vals[2] if len(rev_vals) >= 3 else max(rev_vals, default=1.0)
+    y3_eb_pct = (100.0 * y3_ebitda / y3_rev) if y3_rev > 0 else 0.0
     chart1 = ChartSpec(
-        title="10-Year Financial Profile ($M)",
-        subtitle="Annual GAAP Revenue, Adjusted EBITDA, and Burdened Gross Profit",
+        title=f"Stabilized ${y3_ebitda:,.0f}M Adj. EBITDA ({y3_eb_pct:.0f}% Margin) Scales by FY29",
+        subtitle="Annual GAAP Revenue, Adjusted EBITDA, and Burdened Gross Profit ($M)",
         alt_text="Page 1 combo chart of 10-year annual GAAP revenue, adjusted EBITDA, and burdened gross profit in millions of dollars.",
         categories=fy_cats,
         bar_series=(
@@ -888,6 +933,8 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
         line_right_axis=False,
         y_prefix="$",
         y_suffix="M",
+        callout_idx=2,
+        callout_text=f"FY29: ${y3_rev:,.0f}M Rev / ${y3_ebitda:,.0f}M EBITDA",
     )
 
     # --- Page 2 Chart: Unit Economics (9-SKU $/Chip-hr TCO Stack vs Committed Rate) ---
@@ -942,15 +989,18 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
     if len(sku_labels) != 9:
         raise ValueError(f"Expected 9 accelerator SKUs on {ue_name!r}, found {len(sku_labels)}")
 
+    f_idx = focal_sku_idx if (focal_sku_idx is not None and 0 <= focal_sku_idx < len(sku_labels)) else 3
+    act_tco = hw_list[f_idx] + fp_list[f_idx] + in_list[f_idx]
+    hw_share = (100.0 * hw_list[f_idx] / act_tco) if act_tco > 0 else 0.0
     chart2 = ChartSpec(
-        title="Cross-Architecture Unit Cost Stack ($/Chip-hr)",
-        subtitle="Stacked All-In Cost Components vs. Market Committed Contract Rate",
+        title=f"Active {sku_labels[f_idx]} (${act_tco:.2f}/hr TCO vs. ${rate_list[f_idx]:.2f} Rate) — HW D&A is {hw_share:.0f}% of Cost",
+        subtitle="Stacked $/Chip-hr Cost vs. Market Committed Rate (Active Deal SKU Highlighted vs. Muted Peers)",
         alt_text="Page 2 stacked bar and line chart comparing hardware depreciation, facility and power cost, and allocated debt interest per chip-hour against committed contract rates across nine accelerator architectures.",
         categories=tuple(sku_labels),
         bar_series=(
             ("HW D&A", tuple(hw_list), C_NAVY),
-            ("Fac+Pwr+Ops", tuple(fp_list), C_SLATE),
-            ("Debt Int", tuple(in_list), C_GRAY),
+            ("Fac+Pwr+Ops", tuple(fp_list), C_TEAL),
+            ("Debt Int", tuple(in_list), C_BLUE),
         ),
         stacked=True,
         line_label="Commit Rate",
@@ -959,6 +1009,9 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
         line_right_axis=False,
         y_prefix="$",
         y_suffix="",
+        focal_cat_idx=f_idx,
+        callout_idx=f_idx,
+        callout_text=f"${act_tco:.2f} TCO",
     )
 
     # --- Page 3 Chart: Debt & Preferred (Stacked Ending Capital + DSCR Line) ---
@@ -973,10 +1026,14 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
     pref_vals = tuple(_num_val(ws_debt, d_name, r_pref, 5 + i, fallback) for i in range(10))
     dscr_vals = tuple(_num_val(ws_debt, d_name, r_dscr, 5 + i, fallback) for i in range(10))
 
+    stack_totals = [prop_vals[i] + ddtl_vals[i] + pref_vals[i] for i in range(10)]
+    peak_idx = max(range(10), key=lambda i: stack_totals[i])
+    peak_cap = stack_totals[peak_idx]
+    min_stab_dscr = min((v for v in dscr_vals[2:6] if v > 0), default=max(dscr_vals, default=0.0))
     chart3 = ChartSpec(
-        title="10-Year Capital Balances ($M) & DSCR Coverage (x)",
-        subtitle="Stacked Ending PropCo Debt, GPU DDTL, and Preferred Equity with Consolidated DSCR",
-        alt_text="Page 3 stacked bar and line chart showing ending PropCo senior debt, GPU DDTL SPV debt, and preferred equity balances alongside consolidated debt service coverage ratios across ten fiscal years.",
+        title=f"Stack De-Levers from ${peak_cap:,.0f}M Peak; Stabilized DSCR >={min_stab_dscr:.2f}x vs. {min_dscr_floor:.2f}x Floor",
+        subtitle="Stacked Ending PropCo Debt, GPU DDTL & Preferred ($M) with Consolidated DSCR & Lender Floor",
+        alt_text="Page 3 stacked bar and line chart showing ending PropCo senior debt, GPU DDTL SPV debt, and preferred equity balances alongside consolidated debt service coverage ratios and minimum covenant floor across ten fiscal years.",
         categories=fy_cats,
         bar_series=(
             ("PropCo Debt", prop_vals, C_NAVY),
@@ -990,6 +1047,10 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
         line_right_axis=True,
         y_prefix="$",
         y_suffix="M",
+        ref_line_val=min_dscr_floor,
+        ref_line_label=f"{min_dscr_floor:.2f}x Floor",
+        callout_idx=peak_idx,
+        callout_text=f"Peak ${peak_cap:,.0f}M",
     )
 
     return chart1, chart2, chart3
@@ -1029,17 +1090,24 @@ def _draw_chart_panel(
 
     # Legend items top-right
     leg_x = X_RIGHT - 6.0
-    all_leg = [(lbl, clr, True) for lbl, _, clr in spec.bar_series] + [(spec.line_label, spec.line_color, False)]
-    for lbl, clr, is_bar in reversed(all_leg):
-        tw = measure_text_pt(lbl, bold=False, size=6.5)
+    all_leg: list[tuple[str, tuple[float, float, float], str]] = [
+        (lbl, clr, "bar") for lbl, _, clr in spec.bar_series
+    ] + [(spec.line_label, spec.line_color, "line")]
+    if spec.ref_line_val is not None and spec.ref_line_label:
+        all_leg.append((spec.ref_line_label, C_AMBER, "dash"))
+    for lbl, clr, kind_l in reversed(all_leg):
+        tw = measure_text_pt(lbl, bold=False, size=6.4)
         leg_x -= tw
-        cs.text(leg_x, panel_top - 12.0, lbl, bold=False, size=6.5, rgb=C_NAVY)
-        leg_x -= 11.0
-        if is_bar:
-            cs.rect_fill(leg_x, panel_top - 11.5, 8.0, 5.5, clr)
+        cs.text(leg_x, panel_top - 12.0, lbl, bold=False, size=6.4, rgb=C_NAVY)
+        leg_x -= 10.5
+        if kind_l == "bar":
+            cs.rect_fill(leg_x, panel_top - 11.5, 7.8, 5.5, clr)
+        elif kind_l == "dash":
+            cs.line(leg_x, panel_top - 9.0, leg_x + 3.4, panel_top - 9.0, clr, width=1.4)
+            cs.line(leg_x + 5.2, panel_top - 9.0, leg_x + 8.6, panel_top - 9.0, clr, width=1.4)
         else:
             cs.line(leg_x, panel_top - 9.0, leg_x + 8.5, panel_top - 9.0, clr, width=1.8)
-        leg_x -= 8.0
+        leg_x -= 7.0
 
     plot_x0 = X_LEFT + 44.0
     plot_x1 = X_RIGHT - (38.0 if spec.line_right_axis else 12.0)
@@ -1117,36 +1185,72 @@ def _draw_chart_panel(
     slot_w = plot_w / max(1, n_cats)
     group_w = slot_w * 0.62
 
+    # Muted contextual slates when focal_cat_idx highlights one bar stack against peers
+    muted_stack_palette: tuple[tuple[float, float, float], ...] = (
+        (0.54, 0.62, 0.69),
+        (0.67, 0.74, 0.80),
+        (0.78, 0.83, 0.88),
+    )
+
     # Draw bars (upward from zero_y when >= 0, downward from zero_y when < 0)
+    bar_tops: list[float] = [zero_y for _ in range(n_cats)]
     for i, cat in enumerate(spec.categories):
         cx = plot_x0 + (i + 0.5) * slot_w
+        is_muted_peer = spec.focal_cat_idx is not None and i != spec.focal_cat_idx
+        is_focal_cat = spec.focal_cat_idx is not None and i == spec.focal_cat_idx
         if spec.stacked:
             pos_base = zero_y
             neg_base = zero_y
             bx = cx - group_w / 2.0
-            for _, vals, clr in spec.bar_series:
+            for s_idx, (_, vals, clr) in enumerate(spec.bar_series):
                 v_i = vals[i]
                 bh = (abs(v_i) / y_span) * plot_h
+                use_clr = muted_stack_palette[s_idx % len(muted_stack_palette)] if is_muted_peer else clr
                 if bh > 0.0:
                     if v_i >= 0.0:
-                        cs.rect_fill(bx, pos_base, group_w, bh, clr)
+                        cs.rect_fill(bx, pos_base, group_w, bh, use_clr)
                         pos_base += bh
                     else:
                         neg_base -= bh
-                        cs.rect_fill(bx, neg_base, group_w, bh, clr)
+                        cs.rect_fill(bx, neg_base, group_w, bh, use_clr)
+            bar_tops[i] = pos_base
         else:
             n_b = len(spec.bar_series)
             sub_w = group_w / max(1, n_b)
             start_bx = cx - group_w / 2.0
+            max_by = zero_y
             for s_idx, (_, vals, clr) in enumerate(spec.bar_series):
                 v_i = vals[i]
                 bh = (abs(v_i) / y_span) * plot_h
+                use_clr = muted_stack_palette[s_idx % len(muted_stack_palette)] if is_muted_peer else clr
                 if bh > 0.0:
                     by_start = zero_y if v_i >= 0.0 else (zero_y - bh)
-                    cs.rect_fill(start_bx + s_idx * sub_w, by_start, sub_w * 0.92, bh, clr)
+                    cs.rect_fill(start_bx + s_idx * sub_w, by_start, sub_w * 0.92, bh, use_clr)
+                    max_by = max(max_by, by_start + bh)
+            bar_tops[i] = max_by
 
-        cat_w = measure_text_pt(cat, bold=False, size=6.3)
-        cs.text(cx - cat_w / 2.0, plot_y0 - 10.0, cat, bold=False, size=6.3, rgb=C_NAVY)
+        cat_w = measure_text_pt(cat, bold=is_focal_cat, size=6.5 if is_focal_cat else 6.3)
+        cs.text(
+            cx - cat_w / 2.0,
+            plot_y0 - 10.0,
+            cat,
+            bold=is_focal_cat,
+            size=6.5 if is_focal_cat else 6.3,
+            rgb=C_TEAL if is_focal_cat else C_NAVY,
+        )
+
+    # Optional dashed reference threshold line (e.g., 1.25x DSCR lender covenant floor)
+    if spec.ref_line_val is not None:
+        ref_frac = (
+            ((spec.ref_line_val - r_min) / r_span) if spec.line_right_axis else ((spec.ref_line_val - y_min) / y_span)
+        )
+        if 0.0 <= ref_frac <= 1.0:
+            ref_y = plot_y0 + ref_frac * plot_h
+            dx = plot_x0
+            while dx < plot_x1 - 0.5:
+                seg_end = min(plot_x1, dx + 5.0)
+                cs.line(dx, ref_y, seg_end, ref_y, C_AMBER, width=0.95)
+                dx += 8.5
 
     # Draw combo polyline
     pts = [
@@ -1157,6 +1261,21 @@ def _draw_chart_panel(
         for i, v in enumerate(spec.line_values)
     ]
     cs.polyline(pts, spec.line_color, width=1.6)
+
+    # Optional direct data callout annotation on focal/peak bar
+    if spec.callout_idx is not None and 0 <= spec.callout_idx < n_cats and spec.callout_text:
+        c_idx_slot = spec.callout_idx
+        cx_call = plot_x0 + (c_idx_slot + 0.5) * slot_w
+        bar_top_y = bar_tops[c_idx_slot]
+        line_pt_y = pts[c_idx_slot][1] if c_idx_slot < len(pts) else zero_y
+        # Place right above bar top when well below polyline; otherwise clear above both
+        if line_pt_y - bar_top_y >= 11.0:
+            lbl_y = bar_top_y + 2.4
+        else:
+            lbl_y = min(plot_y1 - 4.0, max(bar_top_y, line_pt_y) + 3.0)
+        ct_w = measure_text_pt(spec.callout_text, bold=True, size=5.9)
+        ct_x = max(plot_x0 + 1.0, min(plot_x1 - ct_w - 1.0, cx_call - ct_w / 2.0))
+        cs.text(ct_x, lbl_y, spec.callout_text, bold=True, size=5.9, rgb=C_NAVY)
 
     cs.raw("EMC")
 
@@ -1175,7 +1294,7 @@ def _render_page_stream(
     cs.raw("EMC")
 
     y_top_limit = PAGE_H - 26.0
-    y_bottom_limit = 204.0 if chart is not None else 36.0
+    y_bottom_limit = 210.0 if chart is not None else 36.0
     avail_h = y_top_limit - y_bottom_limit
 
     # Compute base weights per row so all rows fit comfortably inside avail_h
@@ -1185,16 +1304,17 @@ def _render_page_stream(
 
     for r_obj in rows:
         if r_obj.kind == "spacer":
-            base_heights.append(4.5)
+            base_heights.append(8.5 if chart is not None else 4.5)
             base_font_sizes.append(0.0)
             wrapped_per_row.append([])
             continue
 
         target_fs = {
             "kicker": 8.0,
-            "title": 11.0,
+            "title": 10.8,
             "section": 8.2,
-            "thead": 7.4,
+            "callout": 7.7,
+            "thead": 7.5,
             "subtotal": 7.6,
             "data": 7.5,
         }[r_obj.kind]
@@ -1204,28 +1324,31 @@ def _render_page_stream(
         for sp in r_obj.spans:
             sx0 = col_x[sp.col_start - 2]
             sx1 = col_x[sp.col_end - 1]
-            avail_cell_w = max(14.0, (sx1 - sx0) - 6.0)
+            pad_w = 12.0 if r_obj.kind == "callout" else 6.0
+            avail_cell_w = max(14.0, (sx1 - sx0) - pad_w)
             lines, used_fs = _wrap_text_to_width(sp.text, avail_cell_w, bold=sp.is_bold, base_size=target_fs)
             max_lines = max(max_lines, len(lines))
             row_wrapped.append((sp, lines, used_fs))
 
         base_h = {
-            "kicker": 13.0,
-            "title": 21.0,
-            "section": 15.5,
-            "thead": 15.0,
-            "subtotal": 14.5,
-            "data": 13.5,
+            "kicker": 14.0,
+            "title": 22.0,
+            "section": 16.5,
+            "callout": 19.5,
+            "thead": 16.0,
+            "subtotal": 15.0,
+            "data": 14.2 if chart is not None else 13.5,
         }[r_obj.kind]
         if max_lines >= 2:
-            base_h += 7.5
+            base_h += 8.0
         base_heights.append(base_h)
         base_font_sizes.append(target_fs)
         wrapped_per_row.append(row_wrapped)
 
     tot_req_h = sum(base_heights) if base_heights else 1.0
-    scale = min(1.08, avail_h / tot_req_h) if tot_req_h > 0 else 1.0
-    fs_scale = min(1.0, max(0.76, scale))
+    max_scale = 1.24 if chart is not None else 1.08
+    scale = min(max_scale, avail_h / tot_req_h) if tot_req_h > 0 else 1.0
+    fs_scale = min(1.04 if chart is not None else 1.0, max(0.76, scale))
 
     # Split MCID 0 (header/title rows) vs MCID 1 (table body)
     header_cutoff = 0
@@ -1263,6 +1386,11 @@ def _render_page_stream(
             elif r_obj.kind == "section":
                 cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, C_BAND)
                 cs.line(X_LEFT, row_bottom, X_RIGHT, row_bottom, C_NAVY, width=0.6)
+            elif r_obj.kind == "callout":
+                cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, (0xE8 / 255.0, 0xF3 / 255.0, 0xF0 / 255.0))
+                cs.rect_fill(X_LEFT, row_bottom, 3.2, rh, C_TEAL)
+                cs.line(X_LEFT, cur_y, X_RIGHT, cur_y, C_GRID, width=0.45)
+                cs.line(X_LEFT, row_bottom, X_RIGHT, row_bottom, C_TEAL, width=0.65)
             elif r_obj.kind == "thead":
                 cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, C_NAVY)
             elif r_obj.kind == "subtotal":
@@ -1276,12 +1404,12 @@ def _render_page_stream(
                 cs.line(X_LEFT, row_bottom, X_RIGHT, row_bottom, C_GRID, width=0.3)
                 data_zebra_idx += 1
 
-            # Individual span backgrounds (e.g., green PASS pill) & text
+            # Individual span backgrounds (e.g., green PASS pill or Top-10 / focal band) & text
             for sp, lines, used_fs in r_spans:
                 sx0 = col_x[sp.col_start - 2]
                 sx1 = col_x[sp.col_end - 1]
-                if sp.bg_rgb == C_OK_BG and r_obj.kind == "data":
-                    cs.rect_fill(sx0 + 1.0, row_bottom + 0.8, (sx1 - sx0) - 2.0, rh - 1.6, C_OK_BG)
+                if sp.bg_rgb in (C_OK_BG, C_BAND) and r_obj.kind == "data":
+                    cs.rect_fill(sx0 + 0.5, row_bottom + 0.6, (sx1 - sx0) - 1.0, rh - 1.2, sp.bg_rgb)
 
                 eff_fs = used_fs * fs_scale
                 n_ln = len(lines)
@@ -1296,7 +1424,8 @@ def _render_page_stream(
                     elif sp.align == "center":
                         tx = max(sx0 + 2.5, sx0 + (sx1 - sx0 - tw) / 2.0)
                     else:
-                        tx = sx0 + (5.0 if r_obj.kind == "title" else 3.0)
+                        left_pad = 7.5 if r_obj.kind == "callout" else (5.0 if r_obj.kind == "title" else 3.0)
+                        tx = sx0 + left_pad
                     ty = first_baseline - ln_i * line_step
                     cs.text(tx, ty, ln_txt, bold=sp.is_bold, size=eff_fs, rgb=sp.fg_rgb)
 
@@ -1309,7 +1438,7 @@ def _render_page_stream(
         cs.raw("/H1 <</MCID 0>> BDC EMC /Table <</MCID 1>> BDC EMC")
 
     if chart is not None:
-        _draw_chart_panel(cs, chart, panel_bottom=38.0, panel_top=196.0)
+        _draw_chart_panel(cs, chart, panel_bottom=38.0, panel_top=200.0)
 
     # Pagination footer wrapped as PDF Artifact
     cs.raw("/Artifact BMC")
@@ -1496,11 +1625,11 @@ def _build_social_preview_pdf(
 
     cs.text(28.0, ch - 48.0, "SYNTHETIC 100 MW REFERENCE BENCHMARK", bold=True, size=8.5, rgb=C_SOCIAL_MINT)
     cs.text(28.0, ch - 72.0, "Data Center, Neocloud & Compute", bold=True, size=20.0, rgb=C_WHITE)
-    cs.text(28.0, ch - 95.0, "15-Tab Financial & Thermodynamic Model", bold=True, size=17.0, rgb=C_WHITE)
+    cs.text(28.0, ch - 95.0, "17-Tab Financial & Thermodynamic Model", bold=True, size=17.0, rgb=C_WHITE)
     cs.text(
         28.0,
         ch - 116.0,
-        "40 Quarters  •  9 Accelerator SKUs  •  4 Cooling Tiers  •  GAAP & Burdened Economics",
+        "40 Quarters  •  9 Accelerator SKUs  •  Pre-NTP Queue & Corporate JV Roll-Up",
         bold=False,
         size=8.5,
         rgb=(0.82, 0.89, 0.92),

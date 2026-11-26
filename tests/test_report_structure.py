@@ -1568,11 +1568,13 @@ class ReportStructureTests(unittest.TestCase):
         ws_sens_c = self.wb_charts["Sensitivities"]
 
         ws_corp_c = self.wb_charts["Corporate Roll-Up"]
+        ws_pr_c = self.wb_charts["Pre-NTP & Queue Security"]
 
         self.assertEqual(len(ws_sum_c._charts), 3)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_ue_c._charts), 2)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_sens_c._charts), 1)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_corp_c._charts), 1)  # type: ignore[attr-defined]
+        self.assertEqual(len(ws_pr_c._charts), 1)  # type: ignore[attr-defined]
 
         # Verify Summary chart zones (B25:I36, B59:I72, B95:I108) contain zero cell data
         for r1, r2 in ((25, 36), (59, 72), (95, 108)):
@@ -1594,6 +1596,10 @@ class ReportStructureTests(unittest.TestCase):
         for ch in ws_corp_c._charts:  # type: ignore[attr-defined]
             self.assertGreater(ch.anchor._from.row + 1, corp_meta["sec5_end_row"])
             self.assertLessEqual(ch.anchor.to.col, 10)
+        pr_meta: dict[str, int] = self.ref["prentp"]  # type: ignore[assignment]
+        for ch in ws_pr_c._charts:  # type: ignore[attr-defined]
+            self.assertGreater(ch.anchor._from.row + 1, pr_meta["aro_liab_end"])
+            self.assertLessEqual(ch.anchor.to.col, 10)
 
         # Inspect serialized OOXML in saved .xlsx using hardened XMLParser (SEC-P2-01)
         chart_refs_seen: list[str] = []
@@ -1602,8 +1608,8 @@ class ReportStructureTests(unittest.TestCase):
             drawing_parts = sorted(
                 n for n in zf.namelist() if n.startswith("xl/drawings/drawing") and n.endswith(".xml")
             )
-            self.assertEqual(len(chart_parts), 7)
-            self.assertEqual(len(drawing_parts), 4)
+            self.assertEqual(len(chart_parts), 8)
+            self.assertEqual(len(drawing_parts), 5)
 
             for cpart in chart_parts:
                 croot = _safe_xml_fromstring(zf.read(cpart))
@@ -1627,7 +1633,7 @@ class ReportStructureTests(unittest.TestCase):
                     descr = cnv.get("descr")
                     self.assertTrue(descr and len(descr) > 20, f"Missing chart alt-text descr in {dpart}")
                     descr_count += 1
-            self.assertEqual(descr_count, 7)
+            self.assertEqual(descr_count, 8)
 
 
 if __name__ == "__main__":

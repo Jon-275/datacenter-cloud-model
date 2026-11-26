@@ -49,6 +49,22 @@ SH_DEBT = "Debt & Preferred"
 SPEC_CHIP_START_ROW = 6
 SPEC_CHIP_END_ROW = SPEC_CHIP_START_ROW + len(CHIP_CATALOG) - 1  # 14
 
+# Top-10 (80/20) load-bearing assumptions visually highlighted on Inputs Col D
+TOP_10_DRIVER_KEYS: frozenset[str] = frozenset(
+    {
+        "operating_mode",
+        "primary_chip_id",
+        "cooling_tier_id",
+        "gpu_useful_life_yrs",
+        "phase1_mw",
+        "commit_rate_override_hr",
+        "committed_share",
+        "propco_lease_kw_mo",
+        "grid_power_mwh",
+        "propco_max_ltc",
+    }
+)
+
 
 # Validation rules for Inputs & Catalogs
 RULE_DEAL_ID = ValidationRule("whole", "between", "1", "5", "Choose reference deal 1, 2, 3, 4, or 5.")
@@ -219,9 +235,11 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         rule: ValidationRule = RULE_NONNEG,
     ) -> str:
         nonlocal r
+        is_top10 = key in TOP_10_DRIVER_KEYS
+        row_hl = FILL_SELECTED if is_top10 else None
         set_row_height(ws, r, HT_INPUT_ROW)
-        write_cell(ws, r, 1, label, border=BORDER_GRID)
-        write_cell(ws, r, 2, unit, align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(ws, r, 1, label, bold=is_top10, fill=row_hl, border=BORDER_GRID)
+        write_cell(ws, r, 2, unit, align=ALIGN_CENTER, fill=row_hl, border=BORDER_GRID)
         write_cell(
             ws,
             r,
@@ -233,14 +251,23 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             border=BORDER_GRID,
             font=FONT_INPUT_SELECTED,
         )
-        write_cell(
+        comp_f = (
+            f'="TOP-10 • "&IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))'
+            if is_top10
+            else f'=IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))'
+        )
+        c_comp = write_cell(
             ws,
             r,
             4,
-            f'=IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))',
+            comp_f,
+            bold=is_top10,
             align=ALIGN_CENTER,
+            fill=row_hl,
             border=BORDER_GRID,
-        ).font = FONT_NOTE
+        )
+        if not is_top10:
+            c_comp.font = FONT_NOTE
         for d_idx, dd in enumerate(deal_dicts):
             write_cell(ws, r, 5 + d_idx, dd[key], num_fmt=fmt, is_input=True, fill=FILL_INPUT, border=BORDER_GRID)
         c_n = ws.cell(r, 10, note)
