@@ -604,6 +604,28 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract(
                 "docs/getting-started.md", "UC4 ConsolRev", f"${float(ev_uc4_m1[('Corporate Roll-Up', 'D38')]):,.1f}M"
             ),
+            # Deal-1 worked checks in docs/model-methods.md
+            ClaimContract(
+                "docs/model-methods.md", "GB300 CritMW", f"{float(ev_base[('Unit Economics', 'E9')]):.2f} MW"
+            ),
+            ClaimContract(
+                "docs/model-methods.md",
+                "GB300 Billable",
+                f"{int(round(float(ev_base[('Unit Economics', 'H9')]))):,} billable GPUs",
+            ),
+            ClaimContract(
+                "docs/model-methods.md", "GB300 HwDA", f"${float(ev_base[('Unit Economics', 'J9')]):.2f}/chip-hr"
+            ),
+            ClaimContract(
+                "docs/model-methods.md",
+                "GB300 Joules",
+                f"{float(ev_base[('Unit Economics', 'C28')]):.3f} Joules / Token",
+            ),
+            ClaimContract(
+                "docs/model-methods.md",
+                "GB300 ServeTCO",
+                f"${float(ev_base[('Unit Economics', 'C30')]):.2f} / 1M blended tokens",
+            ),
             # Deal 1..5 in docs/getting-started.md answer key
             ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
             ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.2f}/hr rate"),
@@ -972,21 +994,25 @@ class DocsAndClaimsTests(unittest.TestCase):
                 self.assertNotIn(bad_tok, body, f"{label}: developer token {bad_tok!r} leaked into user guide")
 
         # 4. Plain-language sentence length budgets across all 14 documentation files
+        remediation_hint = (
+            "Remediation: split multi-clause sentences (>42w) and link acronyms to docs/glossary.md "
+            "(see docs/publishing.md#visual-report-and-dashboard-design-standards)."
+        )
         doc_budgets: tuple[tuple[str, float], ...] = (
-            ("README.md", 25.0),
-            ("docs/README.md", 25.0),
-            ("docs/glossary.md", 25.0),
-            ("docs/getting-started.md", 25.0),
-            ("docs/model-guide.md", 25.0),
-            ("docs/input-reference.md", 25.0),
-            ("docs/workbook-schedules.md", 25.0),
-            ("docs/model-methods.md", 27.0),
-            ("docs/requirements-and-benchmarks.md", 27.0),
-            ("docs/publishing.md", 27.0),
-            ("docs/development/enterprise-operations.md", 27.0),
-            ("docs/development/model-contracts.md", 27.0),
-            ("docs/development/enhancement-plan.md", 27.0),
-            ("tests/README.md", 27.0),
+            ("README.md", 23.5),
+            ("docs/README.md", 23.5),
+            ("docs/glossary.md", 23.5),
+            ("docs/getting-started.md", 23.5),
+            ("docs/model-guide.md", 23.5),
+            ("docs/input-reference.md", 23.5),
+            ("docs/workbook-schedules.md", 24.5),
+            ("docs/model-methods.md", 25.5),
+            ("docs/requirements-and-benchmarks.md", 25.5),
+            ("docs/publishing.md", 25.5),
+            ("docs/development/enterprise-operations.md", 25.5),
+            ("docs/development/model-contracts.md", 25.5),
+            ("docs/development/enhancement-plan.md", 25.5),
+            ("tests/README.md", 25.5),
         )
         for rel, max_avg in doc_budgets:
             raw_md = (ROOT / rel).read_text(encoding="utf-8").split("## Sources", 1)[0]
@@ -1001,11 +1027,17 @@ class DocsAndClaimsTests(unittest.TestCase):
                     wc = len(s.split())
                     if wc >= 4:
                         self.assertLessEqual(
-                            wc, 45, f"{rel}:{ln_no}: prose sentence exceeds 45-word cap ({wc}w): {s!r}"
+                            wc,
+                            45,
+                            f"{rel}:{ln_no}: prose sentence exceeds 45-word cap ({wc}w): {s!r}. {remediation_hint}",
                         )
                         sent_lengths.append(wc)
             avg_wc = sum(sent_lengths) / max(1, len(sent_lengths))
-            self.assertLessEqual(avg_wc, max_avg, f"{rel}: average sentence length {avg_wc:.1f}w exceeds {max_avg}w")
+            self.assertLessEqual(
+                avg_wc,
+                max_avg,
+                f"{rel}: average sentence length {avg_wc:.1f}w exceeds {max_avg}w. {remediation_hint}",
+            )
 
         # 5. Full Tab 9 (Pre-NTP) and Tab 7 (Corporate Roll-Up) row/cell bijection on docs/input-reference.md
         ir_lines = (ROOT / "docs" / "input-reference.md").read_text(encoding="utf-8").splitlines()
@@ -1064,6 +1096,90 @@ class DocsAndClaimsTests(unittest.TestCase):
                 places=4,
                 msg=f"Corporate {coord} default",
             )
+
+    def test_pillar7_storytelling_cognitive_and_visual_standards(self) -> None:
+        """Enforce cognitive chunking, 80/20 input discrimination, decision stories, and visual standards."""
+        std_hint = "Remediation: see docs/publishing.md#visual-report-and-dashboard-design-standards."
+
+        # 1. 4-chunk working-memory role router on docs/README.md
+        hub_paths = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Choose your path (4 roles)")
+        self.assertEqual(
+            len(hub_paths),
+            4,
+            f"docs/README.md must present exactly 4 role/time routing chunks (found {len(hub_paths)}). {std_hint}",
+        )
+
+        # 2. 80/20 Top-10 high-impact assumptions shortlist on docs/input-reference.md
+        top10_rows = _parse_md_table_under_heading(
+            ROOT / "docs" / "input-reference.md", "## Top 10 high-impact assumptions (start here)"
+        )
+        self.assertEqual(
+            len(top10_rows),
+            10,
+            f"docs/input-reference.md must surface exactly 10 high-impact inputs up front (found {len(top10_rows)}). {std_hint}",
+        )
+
+        # 3. 4-mode Business Model Canvas, 4-branch MECE Return-Driver Tree, and Decision user stories
+        mg_text = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "### Four operating models at a glance", mg_text, f"Missing 4-mode canvas in model-guide.md. {std_hint}"
+        )
+        self.assertIn(
+            "### Four return drivers (how the 17 tabs connect)",
+            mg_text,
+            f"Missing MECE tree in model-guide.md. {std_hint}",
+        )
+        self.assertGreaterEqual(
+            mg_text.count("**Decision supported:**"),
+            8,
+            f"Every working tab in docs/model-guide.md must open with '**Decision supported:**'. {std_hint}",
+        )
+
+        sched_text = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
+        self.assertGreaterEqual(
+            sched_text.count("**Decision supported:**"),
+            9,
+            f"Every schedule section in docs/workbook-schedules.md must open with '**Decision supported:**'. {std_hint}",
+        )
+
+        # 4. Data storytelling Aha takeaways in docs/getting-started.md & Intuition + Worked Checks in model-methods.md
+        gs_text = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "### What these comparisons reveal", gs_text, f"Missing Aha insights in getting-started.md. {std_hint}"
+        )
+        self.assertGreaterEqual(
+            gs_text.count("**Decision takeaway:**"),
+            2,
+            f"Walkthrough probes in docs/getting-started.md must state '**Decision takeaway:**'. {std_hint}",
+        )
+
+        mm_text = (ROOT / "docs" / "model-methods.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "## First-principles facts versus load-bearing assumptions",
+            mm_text,
+            f"Missing DARE facts/assumptions table. {std_hint}",
+        )
+        self.assertGreaterEqual(
+            mm_text.count("**Intuition:**"),
+            8,
+            f"Each method section in docs/model-methods.md must explain '**Intuition:**' before equations. {std_hint}",
+        )
+        self.assertGreaterEqual(
+            mm_text.count("**Deal 1 worked check"),
+            4,
+            f"docs/model-methods.md must anchor equations with '**Deal 1 worked check' examples. {std_hint}",
+        )
+
+        # 5. Visual, report, and dashboard design standards + QA checklist in docs/publishing.md
+        pub_text = (ROOT / "docs" / "publishing.md").read_text(encoding="utf-8")
+        self.assertIn(
+            "## Visual, report and dashboard design standards",
+            pub_text,
+            f"Missing visual standards section. {std_hint}",
+        )
+        self.assertGreaterEqual(
+            pub_text.count("- [ ] "), 6, f"Expected >= 6 visual/story QA checklist items in publishing.md. {std_hint}"
+        )
 
 
 if __name__ == "__main__":
