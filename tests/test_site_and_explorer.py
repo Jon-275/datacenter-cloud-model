@@ -331,14 +331,35 @@ class SiteAndExplorerTests(unittest.TestCase):
             self.assertEqual(r_cells[2], f"{ct.base_pue:.2f}")
             self.assertEqual(r_cells[3], f"{ct.max_rack_kw_native:.0f} kW")
 
-        # Verify 4-role Guided Safari + 4-mode Business Model Canvas on index.html and story callouts on explorer.html
+        # Verify 4-card Getting Started grid + 4-mode Operating Models table on index.html and summary callouts on explorer.html
         idx_html = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-        self.assertEqual(idx_html.count('class="safari-card"'), 4)
+        self.assertEqual(idx_html.count('class="guide-card"'), 4)
         self.assertIn('id="canvas-heading"', idx_html)
         exp_html = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
         self.assertEqual(exp_html.count('class="story-callout"'), 3)
         self.assertIn('class="focal-row"', exp_html)
         self.assertIn("bar-cost", exp_html)
+
+        for name, raw_html in (("index.html", idx_html), ("explorer.html", exp_html)):
+            low_html = raw_html.lower()
+            for banned_web in (
+                "choose your path",
+                "the ic report",
+                "underwriting",
+                "underwrite",
+                "non-circular",
+                "executive verdict",
+                "safari",
+                "executive / ic",
+                "deal desk",
+                "decision takeaway",
+                "/releases",
+            ):
+                self.assertNotIn(
+                    banned_web,
+                    low_html,
+                    f"site/{name} contains retired phrase {banned_web!r}",
+                )
 
     def test_export_web_fixtures_fail_closed_and_atomic_write(self) -> None:
         """Verify fail-closed workbook loading unless `--allow-python-fallback` is set, plus atomic writes."""

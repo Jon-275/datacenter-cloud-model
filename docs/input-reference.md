@@ -48,7 +48,7 @@ Use whole-number codes in selector rows:
 
 **Rows 4-5.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 4 | Active Reference Deal (1-5) | Deal 1-5 | 1 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
 | 5 | Global Stress Overlay (1-4) | Scen 1-4 | 1 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
@@ -59,7 +59,7 @@ Use whole-number codes in selector rows:
 
 **Rows 8-20.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 8 | Operating Mode Selector (1-4) | Code 1-4 | 1 | 1..4 | All | 1=Self-Build Neocloud, 2=Leased-Colo, 3=Token Factory, 4=Turnkey PropCo. |
 | 9 | Gen-1 Primary Chip Architecture (1-9) | SKU 1-9 | 4 | 1..9 | All | Gen-1 accelerator SKU deployed across Phases 1-3 at initial RFS. |
@@ -81,7 +81,7 @@ Use whole-number codes in selector rows:
 
 **Rows 22-31.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 22 | Phase 1 Critical IT Load | MW | 25.0 | >= 0 | All | Anchor hall Critical IT power capacity energized at Phase 1 RFS. |
 | 23 | Phase 1 Base RFS Quarter (1-32) | Qtr # | 3 | 1..32 | All | Base Ready-for-Service quarter for Phase 1 before schedule delay. |
@@ -100,7 +100,7 @@ Use whole-number codes in selector rows:
 
 **Rows 33-46.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 33 | Powered Land & Substation Interconnect Cost | $M / MW | $0.85 | >= 0 | M1, M3, M4 | Non-depreciable powered land and utility substation basis per IT MW. |
 | 34 | Core & Shell Civil / Structural Cost | $M / MW | $1.65 | >= 0 | M1, M3, M4 | Powered shell civil and structural cost per Critical IT MW. |
@@ -117,13 +117,13 @@ Use whole-number codes in selector rows:
 | 45 | Electricity & Water Pass-Through Recovery (NNN) | % | 100.0% | 0%..100% | M4 | Share of metered utility power passed through to PropCo tenants. |
 | 46 | Interconnection / Cross-Connect Fee | $/rack-mo | $300.00 | >= 0 | M4 | Monthly recurring fiber cross-connect fee per active rack. |
 
-<a id="compute-fleet-deal-desk-pricing-override-rpo-and-asc-842-colocation"></a>
+<a id="compute-fleet-contract-pricing-override-rpo-and-asc-842-colocation"></a>
 
-## Compute fleet, deal-desk pricing override, RPO & ASC 842 colocation
+## Compute fleet, contract pricing override, RPO & ASC 842 colocation
 
 **Rows 48-62.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 48 | Compute Racks Share of Critical IT Power | % | 88.0% | 0%..100% | All | Share of Critical IT MW allocated to compute racks vs fabric/storage. |
 | 49 | Hot-Spare / RMA Non-Billable GPU Buffer | % | 3.00% | 0%..100% | M1, M2, M3 | Non-billable hot-spare GPU share reserved for RMA replacements. |
@@ -147,7 +147,7 @@ Use whole-number codes in selector rows:
 
 **Rows 64-72.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 64 | API Uncached Input Token Price | $ / 1M Tok | $0.45 | >= 0 | M1, M2, M3 | Uncached prompt prefill API price per 1 million input tokens. |
 | 65 | Prompt-Cached Input Price Ratio | % of Input | 20.0% | 0%..100% | M1, M2, M3 | Price ratio billed on prefix-cached input tokens relative to uncached. |
@@ -165,7 +165,7 @@ Use whole-number codes in selector rows:
 
 **Rows 74-89.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 74 | Utility Grid Firm Electricity Tariff | $ / MWh | $62.00 | >= 0 | All | Firm utility substation electricity tariff in dollars per MWh. |
 | 75 | Behind-the-Meter (BTM) Gas Generation Share | % | 20.0% | 0%..100% | All | Share of site electricity supplied by behind-the-meter generation. |
@@ -180,7 +180,7 @@ Use whole-number codes in selector rows:
 | 84 | Platform R&D Fixed Base | $M / Qtr | $4.50 | >= 0 | M1, M2, M3 | Fixed quarterly platform and kernel R&D payroll ($0 in Mode 4). |
 | 85 | Platform R&D Variable (% Ex-Pwr Rev) | % | 5.50% | 0%..100% | M1, M2, M3 | Variable R&D scaling with revenue in operating modes 1-3. |
 | 86 | Corporate SG&A Fixed Base | $M / Qtr | $4.50 | >= 0 | All | Fixed quarterly corporate G&A base ($1.50M/qtr override in Mode 4). |
-| 87 | Sales, Deal-Desk & G&A Variable (% Ex-Pwr Rev) | % | 5.00% | 0%..100% | All | Variable sales, deal-desk, and administrative expense % of revenue. |
+| 87 | Sales & G&A Variable (% Ex-Pwr Rev) | % | 5.00% | 0%..100% | All | Variable sales, general, and administrative expense % of revenue. |
 | 88 | Accounts Receivable Days (DSO on Cash Billed) | Days | 35.0 | >= 0 | All | Days sales outstanding applied strictly to non-prepaid cash-billed revenue. |
 | 89 | Operating Accounts Payable Days (DPO) | Days | 35.0 | >= 0 | All | Days payable outstanding applied to direct cash COGS and cash OpEx. |
 
@@ -190,7 +190,7 @@ Use whole-number codes in selector rows:
 
 **Rows 91-116.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 91 | Benchmark Reference Rate (SOFR) | % | 4.10% | 0%..100% | All | Floating benchmark interest rate for PropCo senior and GPU DDTL debt. |
 | 92 | PropCo Construction / Term Loan Max LTC | % | 65.0% | 0%..100% | M1, M3, M4 | Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx. |
@@ -209,7 +209,7 @@ Use whole-number codes in selector rows:
 | 105 | Debt Issuance Cost Amortization Period | Quarters | 20 | 1..120 | All | Straight-line non-cash amortization window for debt issuance fees. |
 | 106 | Effective Corporate Income Tax Rate | % | 21.0% | 0%..100% | All | Blended federal and state statutory corporate income tax rate. |
 | 107 | Year-1 Accelerated Tax Bonus Depreciation | % | 60.0% | 0%..100% | All | First-year accelerated tax bonus depreciation on qualified IT hardware. |
-| 108 | Minimum Operating Cash Balance Floor | $M | $25.0 | >= 0 | All | Minimum operating cash floor maintained via non-circular sponsor equity cures. |
+| 108 | Minimum Operating Cash Balance Floor | $M | $25.0 | >= 0 | All | Minimum operating cash floor maintained via sponsor equity cures. |
 | 109 | Excess Cash Distribution Threshold | $M | $75.0 | >= 0 | All | Post-stabilization cash balance above which excess cash sweeps to equity. |
 | 110 | Quarterly Distributable Surplus Sweep Share | % | 75.0% | 0%..100% | All | Share of post-ramp surplus cash above threshold distributed quarterly. |
 | 111 | Weighted Average Cost of Capital (WACC) | % | 9.50% | 1%..50% | All | Weighted Average Cost of Capital used to discount Unlevered Project NPV. |
@@ -225,7 +225,7 @@ Use whole-number codes in selector rows:
 
 **Rows 119-125.**
 
-| Row | Parameter | Units | Default | Bounds | Modes | Underwriting notes |
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 119 | Commercial Pricing Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
 | 120 | Spot / Inference Utilization Delta | % | 0.0% | -50%..50% | All | Indexed via Global Stress Overlay $C$5 |

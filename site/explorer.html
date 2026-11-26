@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Deal &amp; Chip Architecture Explorer | Data Center &amp; Cloud Model</title>
-    <meta name="description" content="Read-only benchmark explorer comparing 5 synthetic 100 MW data center deals, 9 AI accelerator SKUs, and 4 cooling tiers reconciled to the Excel model.">
-    <meta property="og:title" content="5 Reference Deals &amp; 9 Accelerator SKUs | Read-Only Explorer">
-    <meta property="og:description" content="Inspect reconciled $/chip-hr TCO, $/1M token costs, GAAP vs. burdened margins, debt covenants, and IRR/MOIC across operating modes.">
+    <title>Deal &amp; Chip Benchmark Explorer | Data Center &amp; Cloud Model</title>
+    <meta name="description" content="Benchmark comparison across 5 synthetic 100 MW data center cases, 9 AI accelerator SKUs, and 4 cooling tiers exported from the Excel model.">
+    <meta property="og:title" content="5 Reference Cases &amp; 9 Accelerator SKUs | Benchmark Explorer">
+    <meta property="og:description" content="Compare $/chip-hr TCO, $/1M token costs, GAAP vs. burdened margins, debt coverage, and IRR/MOIC across operating modes.">
     <meta property="og:type" content="website">
     <meta property="og:image" content="https://jon-275.github.io/datacenter-cloud-model/assets/social-preview.png">
     <meta name="theme-color" content="#122d36">
@@ -20,33 +20,32 @@
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
-        <a href="index.html#report">The IC Report</a>
+        <a href="index.html#overview">Getting Started</a>
+        <a href="index.html#report">Summary Report</a>
         <a href="explorer.html" aria-current="page">Deal &amp; Chip Explorer</a>
-        <a href="index.html#start">Get Started</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model">GitHub</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
       </nav>
     </header>
     <div class="subnav-bar">
       <nav class="subnav wrap" aria-label="Explorer sections">
-        <a href="#deals">1. Five Reference Deals</a>
+        <a href="#deals">1. Five Reference Cases</a>
         <a href="#chips">2. Nine Accelerator SKUs</a>
         <a href="#cooling">3. Four Cooling Tiers</a>
-        <a href="#methodology">4. Provenance &amp; Checksums</a>
+        <a href="#methodology">4. Checksums &amp; Details</a>
       </nav>
     </div>
     <main id="main">
       <section class="page-hero wrap">
-        <p class="eyebrow">Reconciled W1 Read-Only Benchmark Explorer</p>
-        <h1>Compare 5 reference deals, 9 chips, and 4 cooling tiers.</h1>
-        <p class="lead">Every figure on this page is exported deterministically from the 17-tab Excel model (ModelContracts/v2, catalog 2026.11.v2) with zero client-side JavaScript. Download the workbook to customize <code>Inputs</code>, prerequisite queue collateral on <code>Pre-NTP &amp; Queue Security</code>, or multi-campus platform consolidation on <code>Corporate Roll-Up</code>.</p>
+        <p class="eyebrow">Reference Case &amp; Hardware Benchmarks</p>
+        <h1>Compare 5 reference cases, 9 chips, and 4 cooling tiers.</h1>
+        <p class="lead">Every figure on this page comes directly from the 17-tab Excel workbook (ModelContracts/v2, catalog 2026.11.v2). Download the workbook to edit <code>Inputs</code>, queue collateral on <code>Pre-NTP &amp; Queue Security</code>, or multi-site portfolios on <code>Corporate Roll-Up</code>.</p>
         <div class="actions">
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
-          <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page IC PDF</a>
+          <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF)</a>
         </div>
         <div class="kpi-strip">
           <div class="kpi-card">
-            <span class="kpi-label">Default Campus Envelope</span>
+            <span class="kpi-label">Default Campus Capacity</span>
             <span class="kpi-val">100.0 MW IT</span>
             <span class="kpi-note">114.0 MW utility @ 1.14 PUE</span>
           </div>
@@ -69,17 +68,17 @@
       </section>
 
       <section id="deals" class="wrap section-tight">
-        <h2 id="deals-heading">1. Five synthetic 100 MW reference deals</h2>
-        <p>Corresponds to selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Default baseline <strong>Deal 1 (GB300 Self-Build)</strong> is shaded for rapid side-by-side comparison.</p>
+        <h2 id="deals-heading">1. Five synthetic 100 MW reference cases</h2>
+        <p>Matches selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Default baseline <strong>Deal 1 (GB300 Self-Build)</strong> is shaded for comparison.</p>
         <div class="story-callout">
-          <strong>Decision Takeaway (Own vs. Lease):</strong> Leasing colocation in <strong>Deal 2</strong> cuts 10-year capital uses from <strong>$8,305.3M</strong> to <strong>$6,847.1M</strong> and lifts Levered Equity IRR from <strong>54.1%</strong> to <strong>69.7%</strong>, while <strong>Deal 4 (Pure PropCo)</strong> isolates <strong>66.2%</strong> triple-net facility EBITDA margin with zero GPU refresh risk.
+          <strong>Own vs. Lease:</strong> Leasing colocation in <strong>Deal 2</strong> lowers 10-year capital uses from <strong>$8,305.3M</strong> to <strong>$6,847.1M</strong> and raises Levered Equity IRR from <strong>54.1%</strong> to <strong>69.7%</strong>, while <strong>Deal 4 (Pure PropCo)</strong> earns a <strong>66.2%</strong> triple-net facility EBITDA margin with no GPU refresh exposure.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
           <table class="data-table">
-            <caption>Side-by-side underwriting comparison across all 5 preloaded 100 MW reference deals (40-quarter horizon, FY2027E to FY2036E)</caption>
+            <caption>Side-by-side financial comparison across all 5 preloaded 100 MW reference cases (40-quarter horizon, FY2027E to FY2036E)</caption>
             <thead>
               <tr>
-                <th scope="col">Underwriting Metric</th>
+                <th scope="col">Financial &amp; Operating Metric</th>
                 <th scope="col" class="col-text">Units</th>
                 <th scope="col" class="focal-head">1: GB300 Self-Build</th><th scope="col">2: GB300 Leased-Colo</th><th scope="col">3: Rubin Token Factory</th><th scope="col">4: Turnkey PropCo</th><th scope="col">5: Air Retrofit / Custom</th>
               </tr>
@@ -110,7 +109,7 @@
               <tr><th scope="row">Average Stabilized DSCR</th><td class="unit">x</td><td class="num strong focal-col">2.55x</td><td class="num strong">2.82x</td><td class="num strong">5.00x</td><td class="num strong">1.85x</td><td class="num strong">2.55x</td></tr>
               <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td><td class="num focal-col">83.0%</td><td class="num">133.6%</td><td class="num">161.7%</td><td class="num">21.6%</td><td class="num">84.0%</td></tr>
               <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td><td class="num focal-col">40.84%</td><td class="num">48.96%</td><td class="num">68.18%</td><td class="num">14.25%</td><td class="num">41.15%</td></tr>
-              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns and Engineering Audit</th></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns and Check Status</th></tr>
               <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td><td class="num strong focal-col">29.8%</td><td class="num strong">39.3%</td><td class="num strong">49.7%</td><td class="num strong">20.0%</td><td class="num strong">30.6%</td></tr>
               <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td><td class="num focal-col">$4,289.2M</td><td class="num">$3,922.9M</td><td class="num">$9,763.1M</td><td class="num">$1,340.4M</td><td class="num">$4,344.3M</td></tr>
               <tr><th scope="row">Unlevered Project MOIC</th><td class="unit">x</td><td class="num focal-col">2.35x</td><td class="num">2.43x</td><td class="num">4.61x</td><td class="num">3.72x</td><td class="num">2.36x</td></tr>
@@ -118,12 +117,12 @@
               <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num focal-col">$3,042.1M</td><td class="num">$2,860.8M</td><td class="num">$6,922.9M</td><td class="num">$863.7M</td><td class="num">$3,028.0M</td></tr>
               <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num focal-col">10.66x</td><td class="num">12.61x</td><td class="num">22.20x</td><td class="num">10.82x</td><td class="num">10.76x</td></tr>
               <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td><td class="num focal-col">3.00 yrs</td><td class="num">2.50 yrs</td><td class="num">3.00 yrs</td><td class="num">7.00 yrs</td><td class="num">3.00 yrs</td></tr>
-              <tr><th scope="row">Engineering &amp; Covenant Audit</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
+              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
             </tbody>
           </table>
         </div>
         <details class="drawer">
-          <summary>Inspect 10-year capital sources and uses ($M) across all 5 reference deals</summary>
+          <summary>Inspect 10-year capital sources and uses ($M) across all 5 reference cases</summary>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Ten-year capital sources and uses breakdown">
             <table class="data-table">
               <caption>Balanced 10-year cumulative capital sources and uses ($M, including Year-6 refresh where enabled)</caption>
@@ -155,13 +154,13 @@
 
       <section id="chips" class="wrap section-tight">
         <h2 id="chips-heading">2. Nine accelerator SKUs normalized to 100 MW utility power</h2>
-        <p>Reconciled to <code>Unit Economics</code> under default Deal 1 baselines (Reasoning SLA <code>75 tok/s/user</code>, native FP4 enabled where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling baseline).</p>
+        <p>Matches <code>Unit Economics</code> under Deal 1 defaults (Reasoning SLA <code>75 tok/s/user</code>, native FP4 where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling).</p>
         <div class="story-callout">
-          <strong>Decision Takeaway (Silicon Physics to Token Cost):</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) cuts serving cost by <strong>82%</strong> versus air-cooled <strong>H200</strong> (<strong>$0.21</strong> vs. <strong>$1.14 / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 multiply token output per megawatt.
+          <strong>Hardware &amp; Token Cost:</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) lowers token cost by <strong>82%</strong> relative to air-cooled <strong>H200</strong> (<strong>$0.21</strong> vs. <strong>$1.14 / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 increase token output per megawatt.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="chips-heading">
           <table class="data-table">
-            <caption>Cross-architecture physics, deployed CapEx, $/chip-hour TCO, and $/1M token serving cost across 9 accelerator SKUs</caption>
+            <caption>Cross-architecture specs, deployed CapEx, $/chip-hour TCO, and $/1M token cost across 9 accelerator SKUs</caption>
             <thead>
               <tr>
                 <th scope="col">SKU &amp; Rack Platform</th>
@@ -329,20 +328,20 @@
           </table>
         </div>
         <details class="drawer">
-          <summary>How effective token throughput and Joules per token are calculated</summary>
-          <p>Each SKU's effective throughput scales base workload tokens/sec/chip by native FP4 support, prefill/decode disaggregation, and scale-up MoE memory domain efficiency (penalizing 8-GPU node domains when 1T+ parameter MoE weights and KV caches spill across scale-out networks, while preserving full efficiency on 72-GPU rack-scale NVLink and UALink domains). Campus-burdened inference energy intensity in <code>Joules / Token</code> (<code>Unit Economics!C28</code>) divides 100 MW campus inference draw by billable chip throughput (incorporating facility PUE, non-compute IT fabric share, and RMA spare buffers) alongside fixed slot depreciation so power tariff changes flow strictly through metered electricity.</p>
+          <summary>How token throughput and Joules per token are calculated</summary>
+          <p>Each SKU's throughput scales base tokens/sec/chip by native FP4 support, prefill/decode disaggregation, and scale-up MoE memory domain efficiency (penalizing 8-GPU node domains when 1T+ parameter MoE weights and KV caches cross scale-out networks, while keeping full efficiency on 72-GPU rack-scale NVLink and UALink domains). Campus inference energy in <code>Joules / Token</code> (<code>Unit Economics!C28</code>) divides 100 MW campus inference draw by billable chip throughput (including facility PUE, network share, and spare buffers).</p>
         </details>
       </section>
 
       <section id="cooling" class="wrap section-tight">
-        <h2 id="cooling-heading">3. Four facility cooling tiers and physical guardrails</h2>
-        <p>Reconciled to <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab ceiling automatically triggers retrofit CapEx and PUE adjustments rather than allowing physically invalid assumptions.</p>
+        <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
+        <p>Matches <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab limit automatically adds retrofit CapEx and PUE adjustments.</p>
         <div class="story-callout">
-          <strong>Decision Takeaway (Thermodynamics to IT Capacity):</strong> Moving from <strong>Tier 1 Air (1.38 PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water (1.14 PUE, shaded)</strong> redirects over <strong>13 MW</strong> of cooling overhead into revenue-generating IT racks on a fixed 100 MW grid interconnection.
+          <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air (1.38 PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water (1.14 PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="cooling-heading">
           <table class="data-table">
-            <caption>Facility cooling architecture tiers, native rack density limits, structural slab ratings, and MEP multipliers</caption>
+            <caption>Facility cooling tiers, native rack density limits, slab ratings, and MEP cost multipliers</caption>
             <thead>
               <tr>
                 <th scope="col">Cooling Tier</th>
@@ -410,14 +409,14 @@
           </table>
         </div>
         <details class="drawer">
-          <summary>Physical coupling rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Deploying a rack whose steady-state kW exceeds the hall's native ceiling sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Deploying wet rack mass above the hall's structural rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab-on-grade construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
+          <p>Deploying a rack above the hall's native kW limit sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
       <section id="methodology" class="wrap section-tight">
-        <h2 id="methodology-heading">4. Reconciliation provenance and custom underwriting</h2>
-        <p>All browser tables above are read-only projections of the tracked synthetic release candidate. Download the macro-free <code>.xlsx</code> workbook to model confidential customer RPO schedules, power tariffs, or lender term sheets offline.</p>
+        <h2 id="methodology-heading">4. File checksums and model verification</h2>
+        <p>All tables above are exported directly from the tracked synthetic workbook. Download the <code>.xlsx</code> file to enter private contract schedules, power tariffs, or financing terms offline.</p>
         <div class="provenance-box">
           <dl class="provenance-grid">
             <div>
@@ -426,15 +425,15 @@
             </div>
             <div>
               <dt>Workbook SHA-256 Digest</dt>
-              <dd><code>48f1d4f30750d5e637975f6b90190f423ef1f15997a604479995f5f9d6ef259a</code></dd>
+              <dd><code>ab5b0e951531b46b8995ee93ddeefc3fc26789e9b97d7da467e84ca54146372b</code></dd>
             </div>
             <div>
-              <dt>Formula Graph &amp; Horizon</dt>
-              <dd>13,396 non-circular formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
+              <dt>Formula Count &amp; Horizon</dt>
+              <dd>13,396 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
             </div>
             <div>
-              <dt>Accounting Conservation</dt>
-              <dd>40-quarter Balance Sheet identity verified (&lt; $0.01M tolerance across all modes)</dd>
+              <dt>Balance Sheet Check</dt>
+              <dd>40-quarter Balance Sheet equality verified (&lt; $0.01M tolerance across all modes)</dd>
             </div>
           </dl>
         </div>
@@ -446,12 +445,11 @@
       </section>
     </main>
     <footer class="wrap">
-      <span>Data Center &amp; Cloud Model · Read-only synthetic explorer</span>
+      <span>Data Center &amp; Cloud Model · Synthetic 100 MW benchmarks</span>
       <div>
         <a href="index.html">Home</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose">Get help</a>
         <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>
     </footer>

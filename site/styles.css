@@ -670,14 +670,14 @@ details p {
   background: var(--blue);
 }
 
-.safari-grid {
+.guide-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 18px;
   margin-top: 24px;
 }
 
-.safari-card {
+.guide-card {
   background: var(--paper);
   border: 1px solid var(--line);
   border-top: 3px solid var(--teal);
@@ -687,14 +687,14 @@ details p {
   flex-direction: column;
 }
 
-.safari-card p {
+.guide-card p {
   font-size: 0.92rem;
   line-height: 1.55;
   flex-grow: 1;
   margin-bottom: 14px;
 }
 
-.safari-time {
+.guide-time {
   display: inline-block;
   font-size: 0.75rem;
   font-weight: 700;
@@ -821,7 +821,7 @@ footer div {
 
 @media (max-width: 1024px) {
   .kpi-strip,
-  .safari-grid {
+  .guide-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .report-grid {
@@ -873,7 +873,7 @@ footer div {
     transform: none;
   }
   .kpi-strip,
-  .safari-grid,
+  .guide-grid,
   .question-grid,
   .section-heading,
   .report-grid,

@@ -24,7 +24,7 @@ Leave `C4 = 1` (**100 MW GB300 Self-Build**) and `C5 = 1` (**Base Case**), then 
 Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
-| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & Avg DSCR | Audit status |
+| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & Avg DSCR | Check status |
 | --- | --- | --- | --- | --- | --- | --- |
 | **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.79/chip-hr TCO / $5.45/hr rate | 89.2% GAAP / 55.8% Burdened | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | `ALL CHECKS PASS` |
 | **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.45/hr rate | 82.5% GAAP / 54.5% Burdened | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | `ALL CHECKS PASS` |
@@ -32,8 +32,8 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 | **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% GAAP / 42.1% Burdened | 20.0% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | `ALL CHECKS PASS` |
 | **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.28/chip-hr TCO / $5.45/hr rate | 89.0% GAAP / 47.3% Burdened | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` |
 
-- **Global stress overlay probe (`Inputs!C4 = 1`, `Inputs!C5 = 4` 6-Mo Energization Delay):** Unlevered IRR shifts to `26.0%`, Levered IRR shifts to `44.6%`, Sponsor Common Equity rises to `$1,254.2M`, and Average Stabilized DSCR moves to `2.24x`.
-- **GPU useful life probe on Deal 1 (`4 yr` vs. `6 yr` GAAP life):** All-in unit TCO shifts from `$3.28/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$2.47/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) remains unchanged.
+- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** Unlevered IRR moves to `26.0%`, Levered IRR moves to `44.6%`, Sponsor Common Equity rises to `$1,254.2M`, and Average Stabilized DSCR moves to `2.24x`.
+- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** All-in unit TCO moves from `$3.28/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$2.47/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) does not change.
 <!-- END SYNC:DEAL_ANSWER_KEY -->
 
 ### What these comparisons reveal

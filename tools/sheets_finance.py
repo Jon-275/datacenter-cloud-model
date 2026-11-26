@@ -815,7 +815,7 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     write_ts_row(
         ws_op,
         o["sga_exp"],
-        "Sales, Deal-Desk & General Administrative (SG&A)",
+        "Sales, General & Administrative (SG&A)",
         "$M",
         "Fixed base + % of Ex-Power Revenue",
         lambda q, cl, pl: f"={a['sga_base_qtr_m']}+{q_rev}!{cl}{rv['ex_pwr_rev']}*{a['sga_pct_rev']}",
@@ -874,7 +874,7 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     setup_timeseries_headers(
         ws,
         "External Lender & Capital Markets Schedule: Project Debt, GPU DDTL & Preferred",
-        "Non-circular 4-way PropCo loan sizing, un-energized MW IDC, RPO-backed GPU DDTL SPV, Preferred & Covenants",
+        "4-way PropCo loan sizing, construction IDC, RPO-backed GPU DDTL SPV, Preferred & Covenants",
         reg=reg,
     )
     d: dict[str, int] = {}
@@ -1903,7 +1903,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     write_ts_row(
         ws,
         f["pre_eq_cash"],
-        "  Pre-Common-Equity Cash Balance (Non-Circular)",
+        "  Pre-Common-Equity Cash Balance",
         "$M",
         "Beg Cash + CFO + CFI + Net Debt/Pref CFF",
         lambda q, cl, pl: f"={cl}{f['cash_beg']}+{cl}{f['cfo']}+{cl}{f['cfi']}+{cl}{f['debt_pref_cff']}",
@@ -2685,7 +2685,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    add_section_row(ws, r, "2. Institutional Return & Underwriting Summary (Unlevered vs. Levered)", 8, reg=reg)
+    add_section_row(ws, r, "2. Project & Sponsor Return Summary (Unlevered vs. Levered)", 8, reg=reg)
     r += 1
     q_rng_u = f"{q_col(1)}{v['unlev_tot_cf']}:{q_col(40)}{v['unlev_tot_cf']}"
     q_rng_l = f"{q_col(1)}{v['lev_tot_cf']}:{q_col(40)}{v['lev_tot_cf']}"

@@ -233,7 +233,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         2,
         9,
-        "DIGITAL INFRASTRUCTURE, CLOUD & COMPUTE UNDERWRITING WORKBOOK",
+        "DATA CENTER, CLOUD & COMPUTE FINANCIAL MODEL",
         font=FONT_KICKER,
         align=ALIGN_LEFT,
     )
@@ -252,8 +252,8 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Scope: Underwrite phased 100 MW data center campuses, Pre-NTP utility queue & permitting prerequisites, "
-            "ASC 842 leases, $/Chip-hr & $/1M-token TCO, senior PropCo + DDTL debt, and 1..N corporate portfolio roll-ups."
+            "Scope: Model phased 100 MW data center campuses, Pre-NTP utility queue & permitting prerequisites, "
+            "ASC 842 leases, $/Chip-hr & $/1M-token costs, senior PropCo + DDTL debt, and multi-site portfolios."
         ),
         font=FONT_BODY,
     )
@@ -281,13 +281,13 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         font=FONT_CAPTION,
     )
 
-    # Step 2: Role-Based Guided Safari — Deal Desk & Pre-NTP Prerequisites (15 min)
+    # Step 2: Scenario & Grid Setup
     _merge_band(
         ws,
         10,
         2,
         9,
-        "2. Deal Desk & Grid Path (15 min) — Test Deals 1-5, Top-10 levers & Pre-NTP security",
+        "2. Scenario & Grid Setup — Select a reference case, key inputs & queue security",
         font=FONT_SECTION,
         align=ALIGN_LEFT,
     )
@@ -297,25 +297,25 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Switch 5 reference 100 MW deals (GB300 Self-Build, Leased-Colo, Rubin Token Factory, PropCo Landlord, "
-            "Air Retrofit) and Top-10 key levers on Inputs, or size queue escrows vs. Standby L/Cs on Pre-NTP."
+            "Switch across 5 reference 100 MW cases (GB300 Self-Build, Leased-Colo, Rubin Token Factory, PropCo "
+            "Landlord, Air Retrofit) and Top-10 key inputs on Inputs, or size queue collateral on Pre-NTP."
         ),
         font=FONT_CAPTION,
     )
     ws.merge_cells("B12:D12")
-    _set_internal_link(ws, "B12", "Open Inputs (Deals & Levers) →", START_HERE_LINKS["B12"], "Jump to Inputs!A1")
+    _set_internal_link(ws, "B12", "Open Inputs →", START_HERE_LINKS["B12"], "Jump to Inputs!A1")
     ws.merge_cells("F12:I12")
     _set_internal_link(
-        ws, "F12", "Open Pre-NTP & Queue (Tab 9) →", START_HERE_LINKS["F12"], "Jump to Pre-NTP & Queue Security!A1"
+        ws, "F12", "Open Pre-NTP & Queue →", START_HERE_LINKS["F12"], "Jump to Pre-NTP & Queue Security!A1"
     )
 
-    # Step 3: Executive & Commercial Path — 4-Page IC Verdict & Unit Economics (5 min)
+    # Step 3: Financial Summary & Unit Economics
     _merge_band(
         ws,
         14,
         2,
         9,
-        "3. Executive Verdict & Pricing Floor (5 min) — Review 4-page IC summary & 9-SKU TCO",
+        "3. Financial Summary & Unit Costs — Review the 4-page summary & 9-chip comparison",
         font=FONT_SECTION,
         align=ALIGN_LEFT,
     )
@@ -325,25 +325,25 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Scan the 60-second reconciliation verdict, mode-aware IRRs, $/Chip-hr & $/1M-token pricing floors, "
-            "GAAP vs. burdened margins, balanced Sources & Uses, and Page-4 Input Decisions Record."
+            "Review check status, project and sponsor IRRs, $/Chip-hr & $/1M-token cost floors, GAAP vs. burdened "
+            "margins, balanced Sources & Uses, and the Page-4 Model Assumptions & Top-10 Drivers summary."
         ),
         font=FONT_CAPTION,
     )
     ws.merge_cells("B16:D16")
-    _set_internal_link(ws, "B16", "Open Summary (4-Page IC) →", START_HERE_LINKS["B16"], "Jump to Summary!B3")
+    _set_internal_link(ws, "B16", "Open Summary (4 Pages) →", START_HERE_LINKS["B16"], "Jump to Summary!B3")
     ws.merge_cells("F16:I16")
     _set_internal_link(
-        ws, "F16", "Open Unit Economics (9 SKUs) →", START_HERE_LINKS["F16"], "Jump to Unit Economics!A1"
+        ws, "F16", "Open Unit Economics (9 Chips) →", START_HERE_LINKS["F16"], "Jump to Unit Economics!A1"
     )
 
-    # Step 4: Credit, Audit & Platform Path — 40-Quarter Schedules & Multi-Campus Roll-Up (30 min)
+    # Step 4: Portfolio & Detailed Schedules
     _merge_band(
         ws,
         18,
         2,
         9,
-        "4. Platform & Credit Audit (30 min) — Consolidate JVs or audit 40-quarter schedules",
+        "4. Portfolio & Detailed Schedules — Consolidate sites or inspect 40-quarter schedules",
         font=FONT_SECTION,
         align=ALIGN_LEFT,
     )
@@ -353,17 +353,15 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Consolidate Wholly-Owned, VIE, and Equity-Method JV clusters on Corporate Roll-Up, or use Appendix to "
-            "audit all 9 schedules across Q1'27–Q4'36 (40 quarters) and FY2027E–FY2036E."
+            "Combine Wholly-Owned, VIE, and Equity-Method JV campuses on Corporate Roll-Up, or use Appendix to "
+            "review all 9 schedules across Q1'27–Q4'36 (40 quarters) and FY2027E–FY2036E."
         ),
         font=FONT_CAPTION,
     )
     ws.merge_cells("B20:D20")
     _set_internal_link(ws, "B20", "Open Appendix (9 Schedules) →", START_HERE_LINKS["B20"], "Jump to Appendix!B3")
     ws.merge_cells("F20:I20")
-    _set_internal_link(
-        ws, "F20", "Open Corporate Roll-Up (Tab 7) →", START_HERE_LINKS["F20"], "Jump to Corporate Roll-Up!A1"
-    )
+    _set_internal_link(ws, "F20", "Open Corporate Roll-Up →", START_HERE_LINKS["F20"], "Jump to Corporate Roll-Up!A1")
 
     # Row 22 footer completing exact A1:I22 bounding box
     _merge_band(
@@ -373,7 +371,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         9,
         (
             "Conventions: Blue (#0000FF) = Editable input  •  Black (#000000) = Same-sheet formula  •  "
-            "Green (#006B3C) = Cross-sheet link  •  Zero circularity"
+            "Green (#006B3C) = Cross-sheet link"
         ),
         font=FONT_FOOTNOTE,
         align=ALIGN_LEFT,
@@ -436,7 +434,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         3,
         2,
         9,
-        "Appendix — Detailed Underwriting Schedules & Audit Map",
+        "Appendix — Detailed Financial Schedules & Check Map",
         font=FONT_TITLE,
         align=ALIGN_LEFT,
     )

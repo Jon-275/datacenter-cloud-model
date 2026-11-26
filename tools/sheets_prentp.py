@@ -129,7 +129,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (7, "3: Token Fac"),
         (8, "4: PropCo"),
         (9, "5: Brownfield"),
-        (10, "Underwriting Scope & Filing Benchmark"),
+        (10, "Scope & Regulatory Benchmark"),
     ]
     ws.merge_cells(start_row=r, start_column=10, end_row=r, end_column=14)
     for col_i, h_txt in sec1_headers:
