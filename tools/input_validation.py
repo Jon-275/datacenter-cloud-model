@@ -169,9 +169,19 @@ def _cell_guard_term(ref: str, rule: ValidationRule) -> str | None:
         if rule.kind == "whole":
             parts.append(f"{ref}=INT({ref})")
         op = rule.operator or "between"
-        if op == "between" and f2 is not None:
+        if op == "between":
+            if f2 is None:
+                raise ValueError(f"ValidationRule 'between' requires formula2 for {ref}")
             parts.append(f"{ref}>={f1}")
             parts.append(f"{ref}<={f2}")
+        elif op == "notBetween":
+            if f2 is None:
+                raise ValueError(f"ValidationRule 'notBetween' requires formula2 for {ref}")
+            parts.append(f"OR({ref}<{f1},{ref}>{f2})")
+        elif op == "equal":
+            parts.append(f"{ref}={f1}")
+        elif op == "notEqual":
+            parts.append(f"{ref}<>{f1}")
         elif op == "greaterThan":
             parts.append(f"{ref}>{f1}")
         elif op == "greaterThanOrEqual":
@@ -180,6 +190,8 @@ def _cell_guard_term(ref: str, rule: ValidationRule) -> str | None:
             parts.append(f"{ref}<{f1}")
         elif op == "lessThanOrEqual":
             parts.append(f"{ref}<={f1}")
+        else:
+            raise ValueError(f"Unsupported numeric validation operator {op!r} for {ref}")
         cond = f"AND({','.join(parts)})"
     else:
         return None
