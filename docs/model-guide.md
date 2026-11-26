@@ -1,6 +1,6 @@
 # Workbook guide
 
-Follow the 15 tabs from left to right. Enter deal assumptions on **Inputs** and read Investment Committee outputs on **Summary**. Working decision tabs between **Summary** and **Appendix** compare silicon unit economics, cooling physics, and two-way sensitivities, while **Appendix** routes to the eight 40-quarter financial schedules and audit checks.
+Follow the 17 tabs from left to right. Enter deal assumptions on **Inputs** and read Investment Committee outputs on **Summary**. Working decision tabs between **Summary** and **Appendix** compare silicon unit economics, cooling physics, two-way sensitivities, and multi-campus **Corporate Roll-Up** consolidation, while **Appendix** routes to **Pre-NTP & Queue Security** plus the eight 40-quarter financial schedules and audit checks.
 
 - **Blue font (`#0000FF` on light blue fill):** editable user inputs and catalog parameters.
 - **Black font (`#000000`):** same-sheet formulas.
@@ -12,7 +12,7 @@ Follow the 15 tabs from left to right. Enter deal assumptions on **Inputs** and 
 
 **Start Here** is selected when the workbook opens (`tabSelected="1"`). It states model scope, reminds evaluators that preloaded numbers represent synthetic 100 MW benchmarks, and provides one-click navigation links to **Inputs**, **Summary**, and **Appendix**.
 
-All 15 worksheets use passwordless sheet protection (`locked="1" hidden="0"` on formula cells; `locked="0"` on blue entry cells). Every formula remains visible in the Excel formula bar, keyboard and screen-reader navigation stay unrestricted, and auditors can select **Review -> Unprotect Sheet** without a password in private copies.
+All 17 worksheets use passwordless sheet protection (`locked="1" hidden="0"` on formula cells; `locked="0"` on blue entry cells). Every formula remains visible in the Excel formula bar, keyboard and screen-reader navigation stay unrestricted, and auditors can select **Review -> Unprotect Sheet** without a password in private copies.
 
 ## Inputs
 
@@ -65,17 +65,26 @@ Confirm the active deal (`Inputs!C4`), stress overlay (`Inputs!C5`), and check b
 4. **Turnkey Build Cost (`$M/MW`) x Base NNN Lease Rate (`$/kW-mo`)** -> PropCo Stabilized Site NOI Yield on Cost (`%`).
 5. **Facility Cooling Tier (`1-4`) x Blended Power Price (`$/MWh`)** -> Active Chip All-In `$/Chip-hr` TCO.
 
+<a id="corporate-roll-up"></a>
+
+## Corporate Roll-Up
+
+**Corporate Roll-Up** scales the single-campus underwriting engine into a consolidated multi-campus operating company and HoldCo platform across `FY2027E` to `FY2036E`:
+
+1. **Modular 5-cluster portfolio builder (`Section 1`):** configures up to five regional clusters in Excel (or arbitrary `1..N` campuses in `tools/corporate_engine.py`), selecting Archetype `0` (exact 1:1 link to the active single-campus schedules) or Reference Archetypes `1..5`, Critical IT MW, staggered NTP start year (`FY27-FY34`), sponsor ownership percentage, Pre-NTP pipeline multiplier, and consolidation mode (`1` = `100%` Wholly-Owned, `2` = Consolidated VIE with Noncontrolling Interest, `3` = Unconsolidated Equity-Method JV + HoldCo management fees). Setting Slots `2-5` MW to `0` and HoldCo overhead to `$0` collapses identically to the single-campus model.
+2. **HoldCo overhead, L/C treasury, convertible notes and NOLs (`Section 2`):** layers unallocated corporate executive G&A, multi-cluster orchestration R&D, stock-based compensation (`SBC`), a **HoldCo Revolving L/C Facility** substituting Standby L/Cs for trapped campus utility cash escrows, low-coupon HoldCo Convertible Senior Notes, and an **IRC Sec. 172 Federal NOL** pool (`80%` taxable-income offset cap + `ASC 740` Valuation Allowance toggle).
+3. **5-stage megawatt funnel & consolidated financials (`Sections 3-5`):** tracks `Prospective -> Pre-NTP Queue -> Contracted Pre-Build -> Post-NTP Under Construction -> Active Managed / Consolidated IT MW` above Consolidated Corporate Revenue, Corporate Adjusted EBITDA, JV Equity Income, Net Income to Parent, Corporate FCFE, Platform Equity NPV (`@ Ke`), and a stacked-below combo chart.
+
 ## Appendix
 
-**Appendix** displays the live `Appendix!B5` audit readout (`ALL CHECKS PASS`) and separates executive and deal-desk views from the eight 40-quarter (`Q1'27` to `Q4'36`) and 10-year (`FY2027E` to `FY2036E`) schedules in `Tabs 8-15`. Use its question-indexed links or consult the [calculation schedules guide](workbook-schedules.md) and [calculation rules](model-methods.md) to trace physical bottlenecks, S-curve CapEx, RPO/prepayment roll-forwards, ASC 842 leases, debt sculpting, three-statement cash flows, IRR waterfalls, and `Checks`.
+**Appendix** displays the live `Appendix!B5` audit readout (`ALL CHECKS PASS`) and separates executive, deal-desk, and corporate views from **Pre-NTP & Queue Security** and the eight 40-quarter (`Q1'27` to `Q4'36`) and 10-year (`FY2027E` to `FY2036E`) schedules in `Tabs 9-17`. Use its question-indexed links or consult the [calculation schedules guide](workbook-schedules.md) and [calculation rules](model-methods.md) to trace pre-NTP entitlements, physical bottlenecks, S-curve CapEx, RPO/prepayment roll-forwards, ASC 842 leases, debt sculpting, three-statement cash flows, IRR waterfalls, and `Checks`.
 
 ## Items to estimate separately
 
 The workbook leaves the following deal-specific items for separate legal, tax, or engineering schedules:
 
 - **Multi-currency FX and cross-border taxes:** non-US value-added taxes (`VAT`/`GST`), import customs duties on server racks, cross-border withholding taxes, and currency hedging costs.
-- **Utility transmission and queue security:** refundable ISO/RTO interconnection queue deposits, network upgrade tariff reimbursements, and substation land easements prior to notice to proceed.
 - **Counterparty credit loss and termination:** customer default probabilities, parent-guarantee caps, and distressed GPU remarketing haircuts inside committed RPO tenors.
 - **Derivative accounting (`ASC 815`):** interest-rate swap, cap, or collar mark-to-market fair-value adjustments and power virtual PPA hedge accounting.
-- **Multi-tier JV promote structures:** General Partner catch-up and multi-hurdle IRR promote splits beyond the modeled PropCo perpetual preferred tranche (`1.80x` MOIC floor).
-- **Asset retirement obligations (`ASC 410`):** end-of-lease hall restoration, dielectric fluid disposal, and substation decommissioning reserves.
+- **Multi-tier JV promote cascades:** multi-hurdle GP/LP catch-up and crystallization waterfalls beyond the modeled PropCo perpetual preferred tranche (`1.80x` MOIC floor), VIE NCI share, and unconsolidated JV management fees.
+- **End-of-lease tenant hall restoration:** white-space demolition and dielectric fluid disposal obligations beyond initial brownfield environmental remediation AROs (`ASC 410-20`).

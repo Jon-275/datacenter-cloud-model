@@ -1,4 +1,4 @@
-"""Versioned model contracts (ModelContracts/v1) and symbolic WorkbookRegistry."""
+"""Versioned model contracts (ModelContracts/v2) and symbolic WorkbookRegistry."""
 
 from __future__ import annotations
 
@@ -10,11 +10,11 @@ from typing import Any
 from openpyxl.utils.cell import column_index_from_string, get_column_letter, range_boundaries
 
 
-CONTRACT_SCHEMA = "ModelContracts/v1"
-CATALOG_VERSION = "2026.11.v1"
+CONTRACT_SCHEMA = "ModelContracts/v2"
+CATALOG_VERSION = "2026.11.v2"
 
-# Canonical 15-tab decision-first sequence:
-# 1..7 = Reader & Working Decision Tabs | 8..15 = Post-Appendix Quarterly/Annual Schedules & Checks
+# Canonical 17-tab decision-first sequence:
+# 1..8 = Reader, Executive, Corporate Platform & Appendix Divider | 9..17 = Prerequisite & Quarterly Schedules + Checks
 TAB_ORDER: list[str] = [
     "Start Here",
     "Inputs",
@@ -22,7 +22,9 @@ TAB_ORDER: list[str] = [
     "Unit Economics",
     "Chip & Cooling Specs",
     "Sensitivities",
+    "Corporate Roll-Up",
     "Appendix",
+    "Pre-NTP & Queue Security",
     "Capacity & Power",
     "CapEx & D&A",
     "Revenue & RPO",
@@ -40,7 +42,9 @@ TAB_COLORS: dict[str, str] = {
     "Unit Economics": "3E686A",
     "Chip & Cooling Specs": "3E686A",
     "Sensitivities": "3E686A",
+    "Corporate Roll-Up": "1F4E78",
     "Appendix": "718090",
+    "Pre-NTP & Queue Security": "2E5B73",
     "Capacity & Power": "48617A",
     "CapEx & D&A": "48617A",
     "Revenue & RPO": "48617A",
@@ -50,6 +54,30 @@ TAB_COLORS: dict[str, str] = {
     "Valuation & Returns": "48617A",
     "Checks": "48617A",
 }
+
+# Canonical 20 Pre-NTP & Queue Security input keys hosted on Appendix Tab 9 ('Pre-NTP & Queue Security')
+PRENTP_INPUT_KEYS: tuple[str, ...] = (
+    "prentp_regime_id",
+    "zoning_water_lead_qtrs",
+    "queue_study_lead_qtrs",
+    "mpt_lead_qtrs",
+    "air_permit_pathway",
+    "backup_gen_share_mw",
+    "backup_gen_test_hrs_yr",
+    "queue_study_crd_m_mw",
+    "substation_upgrade_sec_m_mw",
+    "utility_lease_sec_m_mw",
+    "lc_surety_sub_share",
+    "lc_annual_fee_bps",
+    "collateral_release_qtrs",
+    "mpt_slot_deposit_pct",
+    "prentp_devex_m_mw",
+    "prentp_pursuit_exp_share",
+    "esa_dev_rights_m_mw",
+    "esa_amort_yrs",
+    "brownfield_aro_m_mw",
+    "aro_discount_rate",
+)
 
 
 class ContractValidationError(ValueError):
@@ -91,6 +119,12 @@ class PhysicsConstants:
     propco_default_thermal_lf: float = 0.80
     non_moe_domain_floor: float = 0.85
     non_moe_domain_slope: float = 0.15
+    grams_per_short_ton: float = 907184.74
+    nox_tier4_scr_g_kwh: float = 0.67
+    nox_tier2_diesel_g_kwh: float = 6.40
+    nox_grid_fuelcell_g_kwh: float = 0.05
+    title_v_minor_nox_cap_tpy: float = 100.0
+    psd_major_nox_cap_tpy: float = 250.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,12 +132,14 @@ class AccountingConstants:
     propco_sga_base_qtr_m: float = 1.50
     min_common_equity_cushion: float = 0.05
     vendor_deposit_lead_qtrs: int = 2
+    mpt_slot_deposit_lead_qtrs: int = 1
     rpo_booking_lead_qtrs: int = 1
     sweep_stabilization_lag_qtrs: int = 2
     maint_capex_depr_qtrs: int = 20
     it_macrs_depr_qtrs: int = 20
     shell_tax_depr_qtrs: int = 156  # 39-yr MACRS nonresidential real property
     mep_tax_depr_qtrs: int = 60  # 15-yr MACRS land/MEP improvement
+    irc172_nol_offset_cap: float = 0.80  # Post-TCJA 80% federal NOL taxable income limit
     dscr_min_debt_svc_m: float = 0.05
     debt_ratio_min_denom_m: float = 0.10
     fac_salvage_net_ppe_mult: float = 0.80
@@ -152,6 +188,17 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
             "wacc": 0.10,
             "cost_of_equity": 0.15,
             "exit_ebitda_mult": 4.25,
+            "prentp_regime_id": 2,
+            "zoning_water_lead_qtrs": 0,
+            "queue_study_lead_qtrs": 0,
+            "mpt_lead_qtrs": 0,
+            "queue_study_crd_m_mw": 0.0,
+            "substation_upgrade_sec_m_mw": 0.0,
+            "utility_lease_sec_m_mw": 0.150,
+            "lc_surety_sub_share": 0.80,
+            "mpt_slot_deposit_pct": 0.0,
+            "prentp_devex_m_mw": 0.0,
+            "esa_dev_rights_m_mw": 0.0,
         },
     ),
     DealPreset(
@@ -182,6 +229,12 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
             "wacc": 0.115,
             "cost_of_equity": 0.165,
             "exit_ebitda_mult": 5.0,
+            "prentp_regime_id": 5,
+            "queue_study_lead_qtrs": 4,
+            "mpt_lead_qtrs": 6,
+            "substation_upgrade_sec_m_mw": 0.180,
+            "utility_lease_sec_m_mw": 0.120,
+            "esa_dev_rights_m_mw": 0.090,
         },
     ),
     DealPreset(
@@ -213,6 +266,11 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
             "common_dist_sweep_pct": 0.85,
             "wacc": 0.0775,
             "cost_of_equity": 0.12,
+            "prentp_regime_id": 3,
+            "queue_study_lead_qtrs": 6,
+            "substation_upgrade_sec_m_mw": 0.320,
+            "lc_surety_sub_share": 0.70,
+            "esa_dev_rights_m_mw": 0.180,
         },
     ),
     DealPreset(
@@ -226,6 +284,19 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
             "refresh_chip_id": 5,
             "cooling_tier_id": 1,
             "gpu_useful_life_yrs": 4,
+            "prentp_regime_id": 4,
+            "zoning_water_lead_qtrs": 1,
+            "queue_study_lead_qtrs": 2,
+            "mpt_lead_qtrs": 2,
+            "air_permit_pathway": 3,
+            "backup_gen_share_mw": 0.25,
+            "queue_study_crd_m_mw": 0.010,
+            "substation_upgrade_sec_m_mw": 0.040,
+            "utility_lease_sec_m_mw": 0.060,
+            "mpt_slot_deposit_pct": 0.05,
+            "prentp_devex_m_mw": 0.050,
+            "esa_dev_rights_m_mw": 0.350,
+            "brownfield_aro_m_mw": 0.035,
         },
     ),
 )
@@ -264,6 +335,21 @@ MODE_INACTIVE_KEYS: dict[int, frozenset[str]] = {
             "pref_pik_div_rate",
             "pref_moic_floor",
             "exit_cap_rate",
+            "zoning_water_lead_qtrs",
+            "queue_study_lead_qtrs",
+            "mpt_lead_qtrs",
+            "air_permit_pathway",
+            "backup_gen_share_mw",
+            "backup_gen_test_hrs_yr",
+            "queue_study_crd_m_mw",
+            "substation_upgrade_sec_m_mw",
+            "mpt_slot_deposit_pct",
+            "prentp_devex_m_mw",
+            "prentp_pursuit_exp_share",
+            "esa_dev_rights_m_mw",
+            "esa_amort_yrs",
+            "brownfield_aro_m_mw",
+            "aro_discount_rate",
         }
     ),
     3: frozenset(
@@ -341,6 +427,8 @@ def compute_active_digest(
         inactive.add("refresh_chip_id")
     if int(inputs.get("enable_pref_equity", 0)) == 0:
         inactive.update({"pref_share_of_fac", "pref_pik_div_rate", "pref_moic_floor"})
+    if float(inputs.get("brownfield_aro_m_mw", 0.0)) == 0.0:
+        inactive.add("aro_discount_rate")
 
     active_inputs: dict[str, Any] = {}
     for k in sorted(inputs.keys()):

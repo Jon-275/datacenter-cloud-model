@@ -1,4 +1,4 @@
-"""Build and verify the 15-sheet Data Center, Neocloud & Compute Financial Model (.xlsx)."""
+"""Build and verify the 17-sheet Data Center, Neocloud & Compute Financial Model (.xlsx)."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from openpyxl import Workbook
 
 from contracts import TAB_ORDER as _CANONICAL_TABS, WorkbookRegistry
 from excel_eval import evaluate_and_inject_cached_values
+from sheets_corporate import build_corporate_rollup_sheet
 from sheets_core import (
     build_assumptions_sheet,
     build_capacity_sheet,
@@ -27,6 +28,7 @@ from sheets_finance import (
     build_three_statements_sheet,
     build_valuation_sheet,
 )
+from sheets_prentp import build_prentp_sheet
 from start_here import build_appendix_sheet, build_start_here_sheet
 from workbook_charts import add_all_charts
 from workbook_layout import apply_post_save_layout
@@ -35,7 +37,7 @@ TAB_ORDER: list[str] = list(_CANONICAL_TABS)
 
 
 def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
-    """Compile all 15 tabs, charts, OOXML guardrails, and cached formula values atomically."""
+    """Compile all 17 tabs, charts, OOXML guardrails, and cached formula values atomically."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = output_path.with_name(f".{output_path.name}.tmp")
@@ -47,21 +49,23 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
         reg = WorkbookRegistry()
         ref: dict[str, Any] = {"reg": reg}
 
-        # 1. Orientation & Core Inputs / Physical / CapEx / Unit Economics Schedules
+        # 1. Orientation, Core Inputs, Specs, Capacity, Pre-NTP Prerequisites, CapEx & Unit Economics
         build_start_here_sheet(wb, ref)
         build_assumptions_sheet(wb, ref)
         build_chip_cooling_specs_sheet(wb, ref)
         build_capacity_sheet(wb, ref)
+        build_prentp_sheet(wb, ref)
         build_capex_sheet(wb, ref)
         build_unit_economics_sheet(wb, ref)
 
-        # 2. Commercial, OpEx/Leases, Debt/Preferred, 3-Statements & Valuation
+        # 2. Commercial, OpEx/Leases, Debt/Preferred, 3-Statements, Valuation & Corporate Roll-Up
         build_opex_leases_sheet(wb, ref)
         build_revenue_rpo_sheet(wb, ref)
         build_debt_preferred_sheet(wb, ref)
         finalize_capex_links(wb, ref)
         build_three_statements_sheet(wb, ref)
         build_valuation_sheet(wb, ref)
+        build_corporate_rollup_sheet(wb, ref)
 
         # 3. Audit Checks, Appendix Divider, Printable 4-Page IC Summary & Sensitivities
         build_cover_checks_sheet(wb, ref)
@@ -72,7 +76,7 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
         # 4. Native stacked-below openpyxl charts
         add_all_charts(wb, ref)
 
-        # 5. Canonical 15-tab order with Start Here active on open
+        # 5. Canonical 17-tab order with Start Here active on open
         wb._sheets = [wb[name] for name in TAB_ORDER]
         for idx, s in enumerate(wb._sheets):
             s.views.sheetView[0].tabSelected = idx == 0

@@ -1,6 +1,6 @@
 # Calculation rules and accounting methods
 
-This reference specifies the equations, timing conventions, and accounting identities shared by the 15-tab Excel workbook (`tools/sheets_*.py`) and the independent Python verification engine (`tools/model_data.py`) under `ModelContracts/v1`.
+This reference specifies the equations, timing conventions, and accounting identities shared by the 17-tab Excel workbook (`tools/sheets_*.py`), the single-campus Python verification engine (`tools/model_data.py`), and the multi-campus corporate portfolio engine (`tools/corporate_engine.py`) under `ModelContracts/v2`.
 
 [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Calculation schedules](workbook-schedules.md) · [Market benchmark survey](requirements-and-benchmarks.md)
 
@@ -108,3 +108,33 @@ In Operating Mode `2` (`Leased-Colo Neocloud`), **OpEx & Leases** models third-p
 - **Campus-burdened active energy (`Joules / Token`) and serving TCO (`$/1M Tokens`):**
   - `Joules_per_Token = (100 * 10^6 * Infer_Load_Factor) / (Billable_Chips * Eff_TPS) = ((Rack_IT_kW * 1,000 / Chips_per_Rack) * Infer_Load_Factor * Effective_PUE) / (Compute_IT_Share * (1 - RMA_Spare_Buffer) * Eff_TPS)` (`Unit Economics!C28`), preserving `Power_Cost_per_1M_Tokens = Joules_per_Token * (10^6 / 3.6e9) * (Blended_Power_MWh + Water_MWh)` (`Unit Economics!C29`).
   - Fixed capital and site costs (`Hardware D&A + Facility/Colo + Site Ops + Debt Interest`) divide by billable serving token output (`Eff_TPS * Serving_Utilization * 3,600 / 10^6`) to yield **All-In Serving Cost per 1M Blended Tokens**.
+
+<a id="pre-ntp-permitting-epa-nox-physics-and-queue-collateral"></a>
+
+## Pre-NTP permitting, EPA NOx physics and queue collateral
+
+**Pre-NTP & Queue Security** (`Tab 9`) models physical entitlement gates and pre-construction balance-sheet collateral without circularity:
+
+- **EPA standby engine `NOx` emissions (`42 U.S.C. 7602(j)` / `40 CFR Part 60 Subpart IIII`):**
+  `NOx_Tons_per_Yr = Total_Campus_IT_MW * 1,000 * Backup_Gen_Share * Annual_Test_Hours * Emission_Factor_g_kWh / 907,184.74`, where `Emission_Factor_g_kWh` equals `0.67` (`Tier-4 Final + Urea SCR`), `6.40` (`Tier-2 Uncontrolled Diesel`), or `0.05` (`5-Line Redundant HV Grid / Fuel-Cell`). Pathway `1` enforces the `< 100 tpy` Title V Synthetic Minor ceiling (`~2Q` Permit-by-Rule lead time), whereas Pathway `2` invokes `< 250 tpy` Title V / PSD dispersion review (`~6Q` lead time), feeding `Critical_Path_PreNTP_Quarters = MAX(Zoning_Lead + Queue_Study_Lead, Air_Lead, MPT_Lead)` and `CHK-12`.
+- **Interconnection queue readiness & retail large-load ESA security (`FERC Order 2023` / `PJM M14H` / `ERCOT PGRR115` / `AEP DCT` / `Dominion GS-5`):**
+  - While campus MW sit in pre-energization construction (`Unenergized_MW[q] = MAX(0, Planned_IT_MW - Active_IT_MW[q])`), gross security equals `Unenergized_MW[q] * (CRD_per_MW + Substation_Upgrade_Sec_per_MW + Retail_ESA_Sec_per_MW)`. Once energized, `Active_IT_MW[q]` carries `Retail_ESA_Sec_per_MW` until `Final_Phase_RFS + Collateral_Release_Quarters`.
+  - `LC_Posted[q] = Gross_Security[q] * LC_Substitution_Share` (incurring quarterly `LC_Posted[q] * LC_Fee_bps / 40,000` in cash OpEx), while `Restricted_Cash_End[q] = Gross_Security[q] * (1 - LC_Substitution_Share)` sits in `Restricted Cash` on the Balance Sheet with `CFI_Restricted_Cash[q] = -(Restricted_Cash_End[q] - Restricted_Cash_Beg[q])`.
+- **HV transformer slot deposits, `ASC 970-360` DevEx, `ASC 805-50` ESA rights & `ASC 410-20` brownfield AROs:**
+  - `MPT_Slot_Deposit_Paid` is paid one quarter prior to each phase's S-curve start (`MAX(1, Build_Start - 1)`), held in `MPT Slot Deposits` on the Balance Sheet, and applied ratably across the phase's `Build_Quarters` so `Cash_Facility_CapEx = GAAP_Facility_CapEx + MPT_Paid - MPT_Applied`.
+  - Early speculative pursuit share (`Pursuit_Exp_Share * PreNTP_DevEx`) expenses in `Q1` OpEx (`ASC 970-360-25-3`); probable capitalized DevEx plus `Acquired_ESA_Rights` (`ASC 805-50`) capitalizes at `Q1` into `Net ESA Connection Rights Intangible` and amortizes straight-line over `ESA_Amort_Years * 4` quarters from phase `RFS`.
+  - Brownfield environmental remediation `ARO` (`ASC 410-20`) recognizes a non-cash `Q1` asset addition to `Facility PP&E` (depreciated over `Shell_Life_Years * 4` from `RFS`) and an equal `ARO Liability` that accretes quarterly at `Prior_ARO_Liability * (ARO_Discount_Rate / 4)` through `EBIT` and non-cash `CFO` add-back.
+
+<a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
+
+## Multi-campus corporate consolidation and Federal NOL shield
+
+**Corporate Roll-Up** (`Tab 7`) and `tools/corporate_engine.py` aggregate `1..N` heterogeneous regional campuses into a parent corporate platform:
+
+- **Time-shifted campus scaling & three GAAP consolidation regimes:** Each enabled campus slot `i` scales its selected reference archetype (`0` = active single-campus exact link; `1..5` = Deal `1..5` reference profiles) by `Target_IT_MW_i / 100` shifted to `NTP_Start_Year_i`:
+  - `Mode 1 (100% Wholly-Owned)`: consolidates `100%` of revenue, EBITDA, D&A, SPV debt/interest, CapEx, and utility escrows.
+  - `Mode 2 (Consolidated VIE w/ NCI)`: consolidates `100%` of revenue, EBITDA, debt, and assets under `ASC 810`, deducting `(1 - Sponsor_Stake_i)` of positive after-tax VIE operating earnings as Noncontrolling Interest (`NCI`) to arrive at **Net Income Attributable to Parent**.
+  - `Mode 3 (Unconsolidated Equity-Method JV)`: deconsolidates campus revenue, CapEx, and non-recourse SPV debt (`ASC 323`), recognizing recurring HoldCo `JV_Mgmt_Fee_% * Gross_JV_Revenue` in Consolidated Revenue/EBITDA plus `Sponsor_Stake_i * JV_Operating_Profit` in **Equity in Earnings of Unconsolidated JVs**.
+- **HoldCo Revolving L/C escrow release & `IRC Sec. 172` NOL carryforward (`CHK-13`):**
+  - Parent HoldCo substitutes up to `MIN(LC_Facility_Limit, Gross_Consolidated_Cash_Escrows * Target_Sub_%)` of Standby L/Cs for campus utility `Restricted Cash`, unlocking trapped cash into Consolidated Corporate `FCFE` while charging issued and undrawn L/C revolver fees alongside HoldCo Convertible Note coupons.
+  - Consolidated Federal `NOL` carryforwards absorb `100%` of corporate pre-tax losses (`EBT < 0`) and offset up to `MIN(Available_NOL, 0.80 * EBT)` when `EBT > 0` and `Valuation_Allowance_Flag = 0` (`IRC Sec. 172` post-TCJA `80%` cap).

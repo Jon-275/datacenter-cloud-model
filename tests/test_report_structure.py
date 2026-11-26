@@ -22,6 +22,7 @@ from build_workbook import build_model_workbook  # noqa: E402
 from contracts import DEAL_PRESETS, TAB_ORDER, WorkbookRegistry, qsheet  # noqa: E402
 from excel_eval import compile_workbook, evaluate_workbook_dict, load_workbook_cells, tokenize  # noqa: E402
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS, SCENARIOS, run_model  # noqa: E402
+from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
 from sheets_core import (  # noqa: E402
     build_assumptions_sheet,
     build_capex_sheet,
@@ -43,6 +44,7 @@ from sheets_finance import (  # noqa: E402
     build_three_statements_sheet,
     build_valuation_sheet,
 )
+from sheets_prentp import build_prentp_sheet  # noqa: E402
 from start_here import (  # noqa: E402
     APPENDIX_SCHEDULE_GROUPS,
     START_HERE_LINKS,
@@ -76,6 +78,7 @@ def _build_real_15_tab_ref() -> tuple[Workbook, dict[str, object]]:
     build_assumptions_sheet(wb, ref)
     build_chip_cooling_specs_sheet(wb, ref)
     build_capacity_sheet(wb, ref)
+    build_prentp_sheet(wb, ref)
     build_capex_sheet(wb, ref)
     build_unit_economics_sheet(wb, ref)
     build_opex_leases_sheet(wb, ref)
@@ -84,6 +87,7 @@ def _build_real_15_tab_ref() -> tuple[Workbook, dict[str, object]]:
     finalize_capex_links(wb, ref)
     build_three_statements_sheet(wb, ref)
     build_valuation_sheet(wb, ref)
+    build_corporate_rollup_sheet(wb, ref)
     build_cover_checks_sheet(wb, ref)
     build_appendix_sheet(wb, ref)
     build_dashboard_sheet(wb, ref)
@@ -1064,6 +1068,8 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
     # ------------------------------------------------------------------
     # 5. Build Workstream-2 Sheets & Charts in Canonical 15-Tab Order
     # ------------------------------------------------------------------
+    wb.create_sheet("Pre-NTP & Queue Security").cell(1, 1, "Pre-NTP Harness")
+    wb.create_sheet("Corporate Roll-Up").cell(1, 1, "Corporate Harness")
     build_start_here_sheet(wb, ref)
     build_cover_checks_sheet(wb, ref)
     build_dashboard_sheet(wb, ref)
@@ -1133,10 +1139,10 @@ class ReportStructureTests(unittest.TestCase):
             self.assertIn(hl.location, (expected_loc, quoted_exp))
             self.assertIsNone(hl.target)
 
-    def test_appendix_groups_all_eight_post_appendix_schedules_and_live_checks_status(self) -> None:
+    def test_appendix_groups_all_post_appendix_schedules_and_live_checks_status(self) -> None:
         ws = self.wb["Appendix"]
-        post_appendix_tabs = TAB_ORDER[7:]
-        self.assertEqual(len(post_appendix_tabs), 8)
+        post_appendix_tabs = TAB_ORDER[TAB_ORDER.index("Appendix") + 1 :]
+        self.assertEqual(len(post_appendix_tabs), 9)
 
         grouped_tabs = [tab_name for _, _, items in APPENDIX_SCHEDULE_GROUPS for tab_name, _, _ in items]
         self.assertEqual(grouped_tabs, post_appendix_tabs)
@@ -1561,9 +1567,12 @@ class ReportStructureTests(unittest.TestCase):
         ws_ue_c = self.wb_charts["Unit Economics"]
         ws_sens_c = self.wb_charts["Sensitivities"]
 
+        ws_corp_c = self.wb_charts["Corporate Roll-Up"]
+
         self.assertEqual(len(ws_sum_c._charts), 3)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_ue_c._charts), 2)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_sens_c._charts), 1)  # type: ignore[attr-defined]
+        self.assertEqual(len(ws_corp_c._charts), 1)  # type: ignore[attr-defined]
 
         # Verify Summary chart zones (B25:I36, B59:I72, B95:I108) contain zero cell data
         for r1, r2 in ((25, 36), (59, 72), (95, 108)):
@@ -1573,7 +1582,7 @@ class ReportStructureTests(unittest.TestCase):
                         ws_sum.cell(rr, cc).value, f"Cell Summary!{get_column_letter(cc)}{rr} collides with chart"
                     )
 
-        # Verify Unit Economics & Sensitivities charts sit strictly below data rows
+        # Verify Unit Economics, Sensitivities & Corporate Roll-Up charts sit strictly below data rows
         for ch in ws_ue_c._charts:  # type: ignore[attr-defined]
             self.assertGreaterEqual(ch.anchor._from.row + 1, 31)
             self.assertLessEqual(ch.anchor.to.col, 9)
@@ -1581,6 +1590,10 @@ class ReportStructureTests(unittest.TestCase):
         for ch in ws_sens_c._charts:  # type: ignore[attr-defined]
             self.assertGreater(ch.anchor._from.row + 1, sens_meta["m5_end_r"])
             self.assertLessEqual(ch.anchor.to.col, 7)
+        corp_meta: dict[str, int] = self.ref["corp"]  # type: ignore[assignment]
+        for ch in ws_corp_c._charts:  # type: ignore[attr-defined]
+            self.assertGreater(ch.anchor._from.row + 1, corp_meta["sec5_end_row"])
+            self.assertLessEqual(ch.anchor.to.col, 10)
 
         # Inspect serialized OOXML in saved .xlsx using hardened XMLParser (SEC-P2-01)
         chart_refs_seen: list[str] = []
@@ -1589,8 +1602,8 @@ class ReportStructureTests(unittest.TestCase):
             drawing_parts = sorted(
                 n for n in zf.namelist() if n.startswith("xl/drawings/drawing") and n.endswith(".xml")
             )
-            self.assertEqual(len(chart_parts), 6)
-            self.assertEqual(len(drawing_parts), 3)
+            self.assertEqual(len(chart_parts), 7)
+            self.assertEqual(len(drawing_parts), 4)
 
             for cpart in chart_parts:
                 croot = _safe_xml_fromstring(zf.read(cpart))
@@ -1614,7 +1627,7 @@ class ReportStructureTests(unittest.TestCase):
                     descr = cnv.get("descr")
                     self.assertTrue(descr and len(descr) > 20, f"Missing chart alt-text descr in {dpart}")
                     descr_count += 1
-            self.assertEqual(descr_count, 6)
+            self.assertEqual(descr_count, 7)
 
 
 if __name__ == "__main__":

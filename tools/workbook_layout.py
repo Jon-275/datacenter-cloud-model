@@ -30,16 +30,18 @@ SAFE_XML_PARSER = ET.XMLParser(
     huge_tree=False,
 )
 
-READER_WORKING_TABS: frozenset[str] = frozenset(TAB_ORDER[:7])
+APPENDIX_IDX: int = TAB_ORDER.index("Appendix")
+READER_WORKING_TABS: frozenset[str] = frozenset(TAB_ORDER[: APPENDIX_IDX + 1])
 WORKING_NAV_TABS: tuple[str, ...] = (
     "Inputs",
     "Summary",
     "Unit Economics",
     "Chip & Cooling Specs",
     "Sensitivities",
+    "Corporate Roll-Up",
 )
-SCHEDULE_OUTLINE_TABS: frozenset[str] = frozenset(TAB_ORDER[7:14])
-POST_APPENDIX_TABS: frozenset[str] = frozenset(TAB_ORDER[7:])
+SCHEDULE_OUTLINE_TABS: frozenset[str] = frozenset(t for t in TAB_ORDER[APPENDIX_IDX + 1 :] if t != "Checks")
+POST_APPENDIX_TABS: frozenset[str] = frozenset(TAB_ORDER[APPENDIX_IDX + 1 :])
 
 DEFAULT_SUMMARY_PRINT_AREA = "'Summary'!$B$2:$I$148"
 DEFAULT_SUMMARY_BREAKS: tuple[int, ...] = (36, 72, 108)
@@ -398,7 +400,7 @@ def _apply_working_navigation(
             target_candidates = (
                 [("Inputs", "C4"), ("Summary", "B3"), ("Appendix", "B3")]
                 if sheet_name == "Start Here"
-                else [(sh, "A1") for sh in TAB_ORDER[7:]] + [("Summary", "B3"), ("Inputs", "C4")]
+                else [(sh, "A1") for sh in TAB_ORDER[APPENDIX_IDX + 1 :]] + [("Summary", "B3"), ("Inputs", "C4")]
             )
             matched_targets: set[str] = set()
             for c_el in sheet_data.iter(MAIN_NS + "c"):
@@ -456,9 +458,13 @@ def _apply_working_navigation(
         nav_col_idx = 11  # Column K (outside Print_Area B2:I148)
         start_row = 3
     else:
-        default_min_col = {"Inputs": 12, "Unit Economics": 18, "Chip & Cooling Specs": 34, "Sensitivities": 12}[
-            sheet_name
-        ]
+        default_min_col = {
+            "Inputs": 12,
+            "Unit Economics": 18,
+            "Chip & Cooling Specs": 34,
+            "Sensitivities": 12,
+            "Corporate Roll-Up": 16,
+        }[sheet_name]
         max_used_col = 1
         for c_el in sheet_data.iter(MAIN_NS + "c"):
             if _cell_has_content(c_el):
@@ -607,6 +613,7 @@ def _apply_freeze_pane(
             "Unit Economics": "C6",
             "Chip & Cooling Specs": "D6",
             "Sensitivities": "C5",
+            "Corporate Roll-Up": "E6",
             "Checks": "A6",
         }
         target_coord = defaults.get(sheet_name, "E6" if sheet_name in SCHEDULE_OUTLINE_TABS else None)

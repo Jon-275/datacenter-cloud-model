@@ -512,5 +512,64 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             )
         )
 
+    # 4. Corporate Roll-Up Stacked-Below Chart (strictly below Section 5, within Cols A..N)
+    ws_corp = _sheet_or_none(wb, "Corporate Roll-Up")
+    corp_map = ref.get("corp", {})
+    if ws_corp is not None and isinstance(corp_map, dict) and "corp_tot_rev" in corp_map:
+        ws_corp._charts.clear()  # type: ignore[attr-defined]
+        sec5_end = int(corp_map.get("sec5_end_row", ws_corp.max_row))
+        c_top = sec5_end + 2
+        c_bot = c_top + 16
+        rev_c_r = int(corp_map["corp_tot_rev"])
+        ebitda_c_r = int(corp_map["corp_adj_ebitda"])
+        mw_c_r = int(corp_map["s5_managed_mw"])
+        fy_hdr_r = int(corp_map["s1_prosp_mw"]) - 1
+
+        c_ch = BarChart()
+        c_ch.type = "col"
+        c_ch.grouping = "clustered"
+        c_ch.gapWidth = 95
+        _set_chart_title(
+            c_ch, "Corporate Portfolio Roll-Up — Consolidated Revenue, Adj. EBITDA ($M) & Active Managed MW"
+        )
+        for r_ser, lbl_ser, col_hex in (
+            (rev_c_r, "Consolidated Corporate Revenue ($M)", BLUE),
+            (ebitda_c_r, "Consolidated Corporate Adj. EBITDA ($M)", INK),
+        ):
+            c_ch.add_data(
+                Reference(ws_corp, min_col=5, max_col=14, min_row=r_ser, max_row=r_ser),
+                from_rows=True,
+                titles_from_data=False,
+            )
+            c_ch.series[-1].title = SeriesLabel(v=lbl_ser)
+            _color_bar_series(c_ch.series[-1], col_hex)
+        c_ch.set_categories(Reference(ws_corp, min_col=5, max_col=14, min_row=fy_hdr_r, max_row=fy_hdr_r))
+        _style_axes_and_legend(c_ch, y_num_fmt="$#,##0")
+
+        l_corp = LineChart()
+        l_corp.add_data(
+            Reference(ws_corp, min_col=5, max_col=14, min_row=mw_c_r, max_row=mw_c_r),
+            from_rows=True,
+            titles_from_data=False,
+        )
+        l_corp.series[0].title = SeriesLabel(v="Active Managed Critical IT MW")
+        _color_line_series(l_corp.series[0], TEAL, marker_symbol="circle")
+        _style_secondary_y_axis(l_corp, y_num_fmt='#,##0" MW"')
+        c_ch += l_corp
+
+        placed.append(
+            _attach_chart(
+                ws_corp,
+                c_ch,
+                f"A{c_top}",
+                f"J{c_bot}",
+                shape_name="Corporate Portfolio Roll-Up Chart",
+                alt_text=(
+                    "Combo column and line chart tracking consolidated multi-campus corporate revenue ($M), "
+                    "consolidated corporate adjusted EBITDA ($M), and active managed critical IT MW across FY2027E to FY2036E."
+                ),
+            )
+        )
+
     ref["charts"] = placed
     return placed

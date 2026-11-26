@@ -83,13 +83,13 @@ def render_index_html(fx: Any) -> str:
 
       <section class="questions">
         <div class="wrap">
-          <p class="eyebrow">Three Economic Layers in One Engine</p>
-          <h2>Compare operating models without rebuilding formulas.</h2>
+          <p class="eyebrow">Campus-to-Corporate Stack in One Engine</p>
+          <h2>Compare operating models and roll up regional campuses without rebuilding formulas.</h2>
           <div class="question-grid">
             <article>
               <span class="rule"></span>
-              <h3>Self-Build vs. Colo vs. PropCo</h3>
-              <p>Switch between vertically integrated campus builds, ASC 842 turnkey colocation leases, managed token APIs, and triple-net REIT landlord leases on <code>Inputs!C4</code>.</p>
+              <h3>Pre-NTP, Self-Build, Colo &amp; PropCo</h3>
+              <p>Underwrite pre-NTP utility queue escrows, Standby L/Cs, EPA Title V air permits, HV transformer slot deposits, ASC 842 colocation leases, and NNN PropCo builds on <code>Inputs!C4</code>.</p>
             </article>
             <article>
               <span class="rule"></span>
@@ -98,8 +98,8 @@ def render_index_html(fx: Any) -> str:
             </article>
             <article>
               <span class="rule"></span>
-              <h3>Project Debt, DDTL &amp; Covenants</h3>
-              <p>Size senior PropCo facility loans with construction IDC, RPO-gated GPU DDTL debt, and perpetual preferred equity while tracking quarterly <code>DSCR</code> and <code>Debt Yield</code>.</p>
+              <h3>SPV Debt &amp; Corporate Roll-Up</h3>
+              <p>Size ring-fenced PropCo + RPO-gated GPU DDTL debt per campus, then aggregate Wholly-Owned, Consolidated VIE, and Equity-Method JV clusters with HoldCo L/Cs, converts, and Federal NOLs.</p>
             </article>
           </div>
         </div>
@@ -365,7 +365,7 @@ def render_explorer_html(fx: Any) -> str:
       <section class="page-hero wrap">
         <p class="eyebrow">Reconciled W1 Read-Only Benchmark Explorer</p>
         <h1>Compare 5 reference deals, 9 chips, and 4 cooling tiers.</h1>
-        <p class="lead">Every figure on this page is exported deterministically from the {fx.tab_count}-tab Excel model ({CONTRACT_SCHEMA}, catalog {CATALOG_VERSION}) with zero client-side JavaScript. To test custom power tariffs, lease rates, or debt structures, download the workbook and edit <code>Inputs</code> locally.</p>
+        <p class="lead">Every figure on this page is exported deterministically from the {fx.tab_count}-tab Excel model ({CONTRACT_SCHEMA}, catalog {CATALOG_VERSION}) with zero client-side JavaScript. Download the workbook to customize <code>Inputs</code>, prerequisite queue collateral on <code>Pre-NTP &amp; Queue Security</code>, or multi-campus platform consolidation on <code>Corporate Roll-Up</code>.</p>
         <div class="actions">
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
           <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page IC PDF</a>

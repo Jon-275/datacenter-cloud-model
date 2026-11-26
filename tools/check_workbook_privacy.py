@@ -21,7 +21,7 @@ TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from contracts import DEAL_PRESETS  # noqa: E402
+from contracts import DEAL_PRESETS, PRENTP_INPUT_KEYS  # noqa: E402
 from model_data import DEFAULT_INPUTS, SCENARIOS  # noqa: E402
 
 
@@ -333,7 +333,7 @@ def _audit_synthetic_inputs_sheet(sroot: ET._Element, shared_strings: list[str])
         col_l = get_column_letter(5 + d_idx)
         _require_literal_str(f"{col_l}6", dp.short_label, f"Deal {dp.deal_id} header")
 
-    deal_keys = [k for k in DEFAULT_INPUTS if k not in ("active_deal_id", "scenario_id")]
+    deal_keys = [k for k in DEFAULT_INPUTS if k not in ("active_deal_id", "scenario_id") and k not in PRENTP_INPUT_KEYS]
     inp_rows: list[int] = []
     scen_rows: list[int] = []
     for coord, (has_f, f_txt, _) in cells.items():
@@ -392,6 +392,44 @@ def _audit_synthetic_inputs_sheet(sroot: ET._Element, shared_strings: list[str])
         if col_s in ("E", "F", "G", "H", "I") and not has_f and val not in (None, ""):
             if row_i not in allowed_ei_rows:
                 raise PrivacyAuditError(f"Unexpected custom literal value on Inputs!{coord}: {val!r}")
+
+
+def _audit_synthetic_prentp_sheet(sroot: ET._Element, shared_strings: list[str]) -> None:
+    """Verify Pre-NTP & Queue Security!E:I deal columns match canonical DEFAULT_INPUTS + DEAL_PRESETS."""
+    cells: dict[str, tuple[bool, str, Any]] = {}
+    for c_el in sroot.iter(MAIN_NS + "c"):
+        coord = c_el.get("r")
+        if coord:
+            cells[coord.upper()] = _decode_xml_cell(c_el, shared_strings, "Pre-NTP & Queue Security")
+
+    pr_rows: list[int] = []
+    for coord, (has_f, f_txt, _) in cells.items():
+        if not has_f:
+            continue
+        col_s, row_i = coordinate_from_string(coord)
+        if col_s == "D" and f"INDEX(E{row_i}:I{row_i},1," in f_txt:
+            pr_rows.append(row_i)
+    pr_rows.sort()
+
+    if len(pr_rows) != len(PRENTP_INPUT_KEYS):
+        raise PrivacyAuditError(
+            f"Pre-NTP & Queue Security deal parameter row count mismatch: expected {len(PRENTP_INPUT_KEYS)}, found {len(pr_rows)}"
+        )
+    for key, r_num in zip(PRENTP_INPUT_KEYS, pr_rows, strict=True):
+        for d_idx, dp in enumerate(DEAL_PRESETS):
+            col_l = get_column_letter(5 + d_idx)
+            raw_exp = dp.overrides[key] if key in dp.overrides else DEFAULT_INPUTS[key]
+            has_f, _, val = cells.get(f"{col_l}{r_num}", (False, "", None))
+            if (
+                has_f
+                or not isinstance(val, (int, float))
+                or isinstance(val, bool)
+                or abs(float(val) - float(raw_exp)) > 1e-12
+            ):
+                raise PrivacyAuditError(
+                    f"Non-synthetic Pre-NTP & Queue Security!{col_l}{r_num} ({key} Deal {dp.deal_id}): "
+                    f"expected {float(raw_exp)!r}, found {val!r}"
+                )
 
 
 def audit_workbook_privacy(
@@ -511,11 +549,14 @@ def audit_workbook_privacy(
         hyperlink_count = 0
         scanned_cells = 0
         inputs_root: ET._Element | None = None
+        prentp_root: ET._Element | None = None
 
         for part, sh_name in sorted(sheet_part_to_name.items()):
             sroot = _parse_safe_xml(zin.read(part), part)
             if sh_name == "Inputs":
                 inputs_root = sroot
+            elif sh_name == "Pre-NTP & Queue Security":
+                prentp_root = sroot
 
             for el in sroot.iter():
                 if any(attr in el.attrib for attr in _REVISION_ATTRS):
@@ -582,6 +623,11 @@ def audit_workbook_privacy(
 
         if enforce_synthetic_inputs and inputs_root is not None:
             _audit_synthetic_inputs_sheet(inputs_root, shared_strings)
+        if enforce_synthetic_inputs and prentp_root is not None:
+            # Synthetic test fixture workbooks may omit full 20-row Pre-NTP block unless Col D INDEX rows exist
+            has_pr_idx = any("INDEX(E" in (c.findtext(MAIN_NS + "f") or "") for c in prentp_root.iter(MAIN_NS + "c"))
+            if has_pr_idx:
+                _audit_synthetic_prentp_sheet(prentp_root, shared_strings)
 
         # 9. Charts, drawings, and any remaining XML parts
         for part in names:

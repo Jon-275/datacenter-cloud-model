@@ -23,12 +23,14 @@ from model_data import DEFAULT_INPUTS  # noqa: E402
 
 
 class ContractsAndRegistryTests(unittest.TestCase):
-    def test_tab_order_and_colors_match_15_tab_architecture(self) -> None:
-        self.assertEqual(len(TAB_ORDER), 15)
+    def test_tab_order_and_colors_match_17_tab_architecture(self) -> None:
+        self.assertEqual(len(TAB_ORDER), 17)
         self.assertEqual(TAB_ORDER[0], "Start Here")
         self.assertEqual(TAB_ORDER[1], "Inputs")
         self.assertEqual(TAB_ORDER[2], "Summary")
-        self.assertEqual(TAB_ORDER[6], "Appendix")
+        self.assertEqual(TAB_ORDER[6], "Corporate Roll-Up")
+        self.assertEqual(TAB_ORDER[7], "Appendix")
+        self.assertEqual(TAB_ORDER[8], "Pre-NTP & Queue Security")
         self.assertEqual(TAB_ORDER[-1], "Checks")
         self.assertEqual(set(TAB_ORDER), set(TAB_COLORS.keys()))
         self.assertEqual(qsheet("Chip & Cooling Specs"), "'Chip & Cooling Specs'")

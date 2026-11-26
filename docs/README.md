@@ -12,11 +12,14 @@ Use desktop Microsoft Excel on macOS or 64-bit Windows, or LibreOffice Calc, wit
 | Unit Economics | [Set pricing floors and compare chips](model-guide.md#unit-economics) |
 | Chip & Cooling Specs | [Review hardware and cooling specs](model-guide.md#chip-and-cooling-specs) |
 | Sensitivities | [Stress-test rates, SLAs and build costs](model-guide.md#sensitivities) |
-| Appendix | [Inspect the 40-quarter schedules](workbook-schedules.md) |
+| Corporate Roll-Up | [Scale multi-campus portfolios and HoldCo capital](model-guide.md#corporate-roll-up) |
+| Appendix | [Inspect Pre-NTP & Queue Security and the 40-quarter schedules](workbook-schedules.md) |
 
 ## Deep methodology and market benchmarks
 
 - [Calculation rules and accounting methods](model-methods.md)
+- [Pre-NTP permitting, EPA NOx physics and queue collateral](model-methods.md#pre-ntp-permitting-epa-nox-physics-and-queue-collateral)
+- [Multi-campus corporate consolidation and Federal NOL shield](model-methods.md#multi-campus-corporate-consolidation-and-federal-nol-shield)
 - [GAAP versus burdened compute gross margin](model-methods.md#gaap-versus-burdened-compute-gross-margin)
 - [PropCo debt, GPU DDTL and preferred waterfall](model-methods.md#propco-facility-debt-and-four-constraint-underwriting)
 - [Token throughput and interactivity Pareto math](model-methods.md#token-throughput-and-interactivity-pareto-math)

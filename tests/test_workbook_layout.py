@@ -115,6 +115,7 @@ def build_synthetic_15tab_workbook(
         "Checks",
         "Inputs",
         "Chip & Cooling Specs",
+        "Pre-NTP & Queue Security",
         "Capacity & Power",
         "CapEx & D&A",
         "Unit Economics",
@@ -123,6 +124,7 @@ def build_synthetic_15tab_workbook(
         "Debt & Preferred",
         "Three Statements",
         "Valuation & Returns",
+        "Corporate Roll-Up",
         "Summary",
         "Sensitivities",
         "Appendix",
@@ -420,18 +422,30 @@ def build_synthetic_15tab_workbook(
             ul = get_column_letter(idx_u)
             write_cell(ws_sens, idx_r, idx_u, f"=($A{idx_r}-'Unit Economics'!$M$9/{ul}$5)/$A{idx_r}", FMT_PCT)
 
+    # --- 5B. Corporate Roll-Up ---
+    ws_crp = wb["Corporate Roll-Up"]
+    style_banner(ws_crp, "Corporate Roll-Up — Multi-Campus Portfolio", "Modular 1..N campus roll-up", 14)
+    reg.register_section("Corporate Roll-Up", "1. Portfolio Slots", 4)
+    ws_crp.cell(4, 1, "1. Portfolio Slots")
+    write_cell(ws_crp, 6, 1, "1: Primary Active Campus", bold=True)
+    write_cell(ws_crp, 6, 2, 1, FMT_INT, is_input=True)
+    write_cell(ws_crp, 6, 5, 100.0, FMT_DEC_1, is_input=True)
+    reg.add_editable_range("Corporate Roll-Up", "B6", ValidationRule("whole", "between", "0", "1", "Enter 0 or 1."))
+    reg.add_editable_range("Corporate Roll-Up", "E6", ValidationRule("decimal", "between", "0", "10000", "Enter MW."))
+
     # --- 6. Appendix ---
+    app_idx = TAB_ORDER.index("Appendix")
     ws_app = wb["Appendix"]
     ws_app.cell(2, 2, "Appendix — Supporting Quarterly & Annual Schedules")
     ws_app.merge_cells("B2:I2")
     app_links: dict[str, str] = {}
-    for idx_s, sh_name in enumerate(TAB_ORDER[7:], start=5):
+    for idx_s, sh_name in enumerate(TAB_ORDER[app_idx + 1 :], start=5):
         ws_app.cell(idx_s, 2, f"Open {sh_name}")
         ws_app.cell(idx_s, 5, f"40-quarter schedule for {sh_name}")
         app_links[f"B{idx_s}"] = f"{qsheet(sh_name)}!A1"
     ref["appendix"] = {"links": app_links}
 
-    # --- 7. Post-Appendix Schedules (Tabs 8..14) ---
+    # --- 7. Post-Appendix Schedules (Tabs 9..16) ---
     def _populate_ts(ws_name: str, series_specs: list[tuple[str, str, Any, str, str]]) -> None:
         ws = wb[ws_name]
         setup_timeseries_headers(ws, f"{ws_name} — 40-Quarter Schedule", "Annual roll-ups in E:N, Quarterly in O:BB")
@@ -450,6 +464,14 @@ def build_synthetic_15tab_workbook(
             fy_rng = f"E{offset}:N{offset}"
             f_tot = f"=SUM({fy_rng})" if agg == "sum" else (f"=N{offset}" if agg == "end" else f"=AVERAGE({fy_rng})")
             write_cell(ws, offset, 4, f_tot, num_fmt=fmt, bold=True)
+
+    _populate_ts(
+        "Pre-NTP & Queue Security",
+        [
+            ("Ending Cash Utility & Queue Escrow", "$M", sim["restr_cash_end"], FMT_CURR_M, "end"),
+            ("Ending HV Transformer Slot Deposits", "$M", sim["mpt_dep_end"], FMT_CURR_M, "end"),
+        ],
+    )
 
     _populate_ts(
         "Capacity & Power",
@@ -749,7 +771,8 @@ class WorkbookLayoutTests(unittest.TestCase):
                     else:
                         self.assertIsNone(view.get("tabSelected"), f"{sh_name} must not keep tabSelected")
 
-                    expected_grid = "0" if idx < 7 else "1"
+                    app_idx = TAB_ORDER.index("Appendix")
+                    expected_grid = "0" if idx <= app_idx else "1"
                     self.assertEqual(view.get("showGridLines"), expected_grid, sh_name)
 
                     tc = sroot.find(f"{MAIN_NS}sheetPr/{MAIN_NS}tabColor")
@@ -801,7 +824,15 @@ class WorkbookLayoutTests(unittest.TestCase):
                 valid_set = set(ordered_names)
 
                 # Working tabs must carry 'On this sheet' + internal hyperlinks; Summary in Col K
-                for wt in ("Inputs", "Summary", "Unit Economics", "Chip & Cooling Specs", "Sensitivities"):
+                app_idx = TAB_ORDER.index("Appendix")
+                for wt in (
+                    "Inputs",
+                    "Summary",
+                    "Unit Economics",
+                    "Chip & Cooling Specs",
+                    "Sensitivities",
+                    "Corporate Roll-Up",
+                ):
                     sroot = sheets_by_name[wt]
                     nav_cells = [
                         c.get("r", "")
@@ -812,8 +843,8 @@ class WorkbookLayoutTests(unittest.TestCase):
                     if wt == "Summary":
                         self.assertTrue(all(coord.startswith("K") for coord in nav_cells), nav_cells)
 
-                # Post-Appendix schedules (Tabs 8..15) must have Row 3 back-links to Summary and Appendix
-                for sched in TAB_ORDER[7:]:
+                # Post-Appendix schedules (Tabs 9..17) must have Row 3 back-links to Summary and Appendix
+                for sched in TAB_ORDER[app_idx + 1 :]:
                     sroot = sheets_by_name[sched]
                     r3_locs = {
                         hl.get("location")
@@ -845,8 +876,16 @@ class WorkbookLayoutTests(unittest.TestCase):
             with self.subTest(workbook=path.name), ZipFile(path, "r") as zin:
                 _, sheets_by_name, _ = sheet_xml_map(zin)
 
+                app_idx = TAB_ORDER.index("Appendix")
                 # Working & schedule tabs must have state='frozen' pane
-                for frozen_sh in ("Inputs", "Unit Economics", "Chip & Cooling Specs", "Sensitivities", *TAB_ORDER[7:]):
+                for frozen_sh in (
+                    "Inputs",
+                    "Unit Economics",
+                    "Chip & Cooling Specs",
+                    "Sensitivities",
+                    "Corporate Roll-Up",
+                    *TAB_ORDER[app_idx + 1 :],
+                ):
                     pane = sheets_by_name[frozen_sh].find(f"{MAIN_NS}sheetViews/{MAIN_NS}sheetView/{MAIN_NS}pane")
                     self.assertIsNotNone(pane, f"Missing freeze pane on {frozen_sh}")
                     self.assertEqual(pane.get("state"), "frozen")
@@ -865,8 +904,8 @@ class WorkbookLayoutTests(unittest.TestCase):
                 ]
                 self.assertTrue(grouped_rows)
 
-                # Tabs 8..14 must have quarterly column outlines on Cols O..BB (15..54) expanded by default
-                for sched in TAB_ORDER[7:14]:
+                # Tabs 9..16 must have quarterly column outlines on Cols O..BB (15..54) expanded by default
+                for sched in TAB_ORDER[app_idx + 1 : -1]:
                     sroot = sheets_by_name[sched]
                     out_pr = sroot.find(f"{MAIN_NS}sheetPr/{MAIN_NS}outlinePr")
                     self.assertIsNotNone(out_pr, f"Missing outlinePr on {sched}")

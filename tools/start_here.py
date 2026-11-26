@@ -53,12 +53,17 @@ START_HERE_LINKS: dict[str, str] = {
     "B20": "Appendix!B3",
 }
 
-# Canonical 8 post-Appendix schedules (Tabs 8..15) grouped by underwriting question
+# Canonical 9 post-Appendix schedules (Tabs 9..17) grouped by underwriting question
 APPENDIX_SCHEDULE_GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, str], ...]], ...] = (
     (
-        "1. Physical Bottlenecks, Megawatt Ramp & Depreciation Timing",
-        "How fast do utility megawatts, liquid-cooled racks, and S-curve builds convert into billable capacity?",
+        "1. Pre-NTP Entitlements, Queue Collateral, Megawatt Ramp & Depreciation",
+        "Are air permits, ISO/RTO queue deposits, and HV transformer slots cleared ahead of NTP, and how fast do MW ramp?",
         (
+            (
+                "Pre-NTP & Queue Security",
+                "Permitting, NOx, Queue & MPT Security",
+                "EPA Title V / Tier-4 SCR NOx physics, FERC 2023 & retail ESA escrows vs L/Cs, MPT slot deposits, ESA rights & AROs.",
+            ),
             (
                 "Capacity & Power",
                 "40-Qtr Physical & Token Ramp",
@@ -67,7 +72,7 @@ APPENDIX_SCHEDULE_GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, str], ...]
             (
                 "CapEx & D&A",
                 "Construction S-Curves & Book/Tax D&A",
-                "Land/shell/MEP S-curves, capitalized IDC, vendor deposits, CapEx AP, 4/5/6-yr GPU D&A & MACRS tax D&A.",
+                "Land/shell/MEP S-curves, capitalized IDC, vendor & MPT deposits, CapEx AP, 4/5/6-yr GPU D&A & MACRS tax D&A.",
             ),
         ),
     ),
@@ -244,9 +249,8 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Scope: Underwrite phased 100 MW data center campus builds, ASC 842 colocation leases, "
-            "cluster TCO ($/Chip-hr), managed token APIs ($/1M tokens), and senior PropCo + DDTL debt "
-            "covenants across a 40-quarter (10-year) non-circular operating model."
+            "Scope: Underwrite phased 100 MW data center campuses, Pre-NTP utility queue & permitting prerequisites, "
+            "ASC 842 leases, $/Chip-hr & $/1M-token TCO, senior PropCo + DDTL debt, and 1..N corporate portfolio roll-ups."
         ),
         font=FONT_BODY,
     )
@@ -338,8 +342,8 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Use Appendix to jump directly into the 8 quarterly/annual financial and engineering schedules "
-            "(Q1'27–Q4'36 (40 quarters) and FY2027E–FY2036E) and inspect all 11 automated reconciliation gates."
+            "Scale across multi-campus portfolios on Corporate Roll-Up or use Appendix to jump into the 9 supporting "
+            "schedules (Q1'27–Q4'36 (40 quarters) and FY2027E–FY2036E, starting with Pre-NTP & Queue Security)."
         ),
         font=FONT_CAPTION,
     )
@@ -408,7 +412,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         2,
         9,
-        "SUPPORTING QUARTERLY & ANNUAL SCHEDULES (TABS 8–15)",
+        "SUPPORTING QUARTERLY & ANNUAL SCHEDULES (TABS 9–17)",
         font=FONT_KICKER,
         align=ALIGN_LEFT,
     )
@@ -551,10 +555,11 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (3, "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary"),
         (4, "← Open Start Here", "'Start Here'!B3", "Return to Start Here guide"),
         (5, "← Edit Deal Inputs", "Inputs!A1", "Edit assumptions & deal presets"),
-        (6, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
-        (7, "Open Chip & Cooling Specs →", "'Chip & Cooling Specs'!A1", "Inspect silicon & cooling specs"),
-        (8, "Open Sensitivities →", "Sensitivities!A1", "Inspect 2D stress matrices"),
-        (9, "Open Master Checks →", "Checks!A1", "Inspect 11 audit & covenant gates"),
+        (6, "Open Corporate Roll-Up →", "'Corporate Roll-Up'!A1", "Inspect multi-campus HoldCo roll-up"),
+        (7, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
+        (8, "Open Chip & Cooling Specs →", "'Chip & Cooling Specs'!A1", "Inspect silicon & cooling specs"),
+        (9, "Open Sensitivities →", "Sensitivities!A1", "Inspect 2D stress matrices"),
+        (10, "Open Master Checks →", "Checks!A1", "Inspect master audit & covenant gates"),
     ]
     for nav_r, lbl, loc, tip in nav_items:
         _set_internal_link(ws, f"K{nav_r}", lbl, loc, tip)

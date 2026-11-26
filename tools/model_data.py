@@ -552,6 +552,27 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "exit_ebitda_mult": 4.5,  # 4.5x Terminal Hardware-Cycle EBITDA (Modes 1-3)
     "terminal_method": 1,  # 1=Multiple/CapRate by Mode, 2=Asset Salvage/Run-off
     "hw_salvage_pct": 0.10,  # 10% hardware residual salvage value
+    # Pre-NTP Permitting, Utility Interconnection Queue Security & Slot Prerequisites (Appendix Tab 9)
+    "prentp_regime_id": 1,  # 1=FERC 2023 Cluster, 2=PJM M14H/GS-5, 3=ERCOT Batch Zero/SB6, 4=Industrial Brownfield, 5=Hydro Basin
+    "zoning_water_lead_qtrs": 2,  # Pre-NTP site control, stormwater & closed-loop entitlement quarters
+    "queue_study_lead_qtrs": 5,  # ISO/RTO cluster/batch + facilities study quarters prior to NTP
+    "mpt_lead_qtrs": 8,  # HV Main Power Transformer (115-500 kV) lead time quarters (104 wks)
+    "air_permit_pathway": 1,  # 1=Tier-4 SCR Minor (<100 tpy), 2=Tier-2 PSD/Title V (<250 tpy), 3=5-Line HV Grid/Fuel-Cell Exempt
+    "backup_gen_share_mw": 1.00,  # Standby diesel / BTM engine sizing as multiple of Critical IT MW
+    "backup_gen_test_hrs_yr": 50.0,  # Annual testing, maintenance & outage runtime hours (NSPS Subpart IIII)
+    "queue_study_crd_m_mw": 0.045,  # ISO/RTO study + initial Commercial Readiness Deposit ($M/MW)
+    "substation_upgrade_sec_m_mw": 0.260,  # Assigned "but-for" substation & network upgrade security ($M/MW)
+    "utility_lease_sec_m_mw": 0.175,  # Retail large-load ESA minimum-demand / colo lease collateral ($M/MW)
+    "lc_surety_sub_share": 0.65,  # Share of utility/lease security posted via Standby L/C or Surety Bond vs Cash Escrow
+    "lc_annual_fee_bps": 175.0,  # Annual commitment / fronting fee on Standby L/Cs & Surety Bonds (bps)
+    "collateral_release_qtrs": 16,  # Quarters post-Phase-3 RFS before retail ESA / lease collateral releases
+    "mpt_slot_deposit_pct": 0.15,  # HV transformer & switchgear slot reservation deposit (% of phase MEP CapEx)
+    "prentp_devex_m_mw": 0.080,  # Pre-NTP site pursuit, engineering & permitting DevEx ($M/MW, ASC 970-360)
+    "prentp_pursuit_exp_share": 0.25,  # Share of Pre-NTP DevEx expensed at Q1 (early pursuit) vs capitalized
+    "esa_dev_rights_m_mw": 0.120,  # Acquired ESA / electricity connection development rights intangible ($M/MW, ASC 805-50)
+    "esa_amort_yrs": 20,  # Straight-line amortization life (years) for ESA & capitalized Pre-NTP rights from RFS
+    "brownfield_aro_m_mw": 0.00,  # Brownfield environmental / asbestos remediation ARO ($M/MW, ASC 410-20)
+    "aro_discount_rate": 0.068,  # Credit-adjusted risk-free rate for ASC 410-20 ARO accretion
 }
 
 
@@ -893,6 +914,8 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
 
     fac_land_shell_add = z()
     fac_mep_add = z()
+    mpt_dep_paid = z()
+    mpt_dep_applied = z()
     it_g1_gaap_add = z()
     it_g2_gaap_add = z()
     hw_deposit_paid = z()
@@ -904,6 +927,44 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     colo_rent_exp = z()
     colo_cash_rent = z()
     uncomm_leases = z()
+
+    # Pre-NTP Permitting, Air Quality Physics & Critical-Path Lead Time (Appendix Tab 9)
+    air_pathway = int(inp["air_permit_pathway"])
+    if air_pathway not in (1, 2, 3):
+        raise ContractValidationError(f"air_permit_pathway must be 1..3, got {air_pathway!r}")
+    prentp_regime = int(inp["prentp_regime_id"])
+    if prentp_regime not in (1, 2, 3, 4, 5):
+        raise ContractValidationError(f"prentp_regime_id must be 1..5, got {prentp_regime!r}")
+
+    nox_g_kwh = (
+        0.0
+        if not has_propco
+        else (
+            PHYSICS.nox_tier4_scr_g_kwh
+            if air_pathway == 1
+            else (PHYSICS.nox_tier2_diesel_g_kwh if air_pathway == 2 else PHYSICS.nox_grid_fuelcell_g_kwh)
+        )
+    )
+    nox_tons_yr = (
+        total_campus_mw
+        * 1000.0
+        * float(inp["backup_gen_share_mw"])
+        * float(inp["backup_gen_test_hrs_yr"])
+        * nox_g_kwh
+        / PHYSICS.grams_per_short_ton
+    )
+    nox_cap_tpy = PHYSICS.psd_major_nox_cap_tpy if air_pathway == 2 else PHYSICS.title_v_minor_nox_cap_tpy
+    air_permit_ok = 1 if nox_tons_yr < nox_cap_tpy else 0
+    air_lead_qtrs = 0 if not has_propco else (2 if air_pathway == 1 else (6 if air_pathway == 2 else 1))
+    prentp_crit_lead_qtrs = (
+        0
+        if not has_propco
+        else max(
+            int(inp["zoning_water_lead_qtrs"]) + int(inp["queue_study_lead_qtrs"]),
+            air_lead_qtrs,
+            int(inp["mpt_lead_qtrs"]),
+        )
+    )
 
     # Escalated ASC 842 Operating Lease Parameters (EC-08)
     q_disc = inp["asc842_discount_rate"] / 4.0
@@ -932,6 +993,12 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
                 if 1 <= q1 <= N_QUARTERS:
                     fac_land_shell_add[q1 - 1] += mw * (land_mw + shell_mw) / n_bq
                     fac_mep_add[q1 - 1] += mw * mep_mw / n_bq
+            if 1 <= rq <= N_QUARTERS:
+                mpt_dep_p = mw * mep_mw * float(inp["mpt_slot_deposit_pct"])
+                mpt_slot_q = max(1, start_bq - ACCOUNTING.mpt_slot_deposit_lead_qtrs)
+                mpt_dep_paid[mpt_slot_q - 1] += mpt_dep_p
+                for q1 in range(start_bq, rq + 1):
+                    mpt_dep_applied[q1 - 1] += mpt_dep_p / n_bq
 
         # Active IT MW from rq onward
         for q1 in range(max(1, rq), N_QUARTERS + 1):
@@ -1198,13 +1265,71 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         fee_amort_m[q] = min(unamort_fees_beg[q] + debt_fees_paid[q], sched_fee_am)
         unamort_fees_end[q] = unamort_fees_beg[q] + debt_fees_paid[q] - fee_amort_m[q]
 
+    # Pre-NTP DevEx (ASC 970-360), ESA Connection Rights Intangible (ASC 805-50), ARO (ASC 410-20) & Queue Security
+    init_energized_mw = sum(mw for mw, rq in zip(phase_mws, rfs_qs) if 1 <= rq <= N_QUARTERS)
+    prentp_exp_m = z()
+    esa_intang_add = z()
+    esa_intang_amort = z()
+    esa_intang_beg, esa_intang_end = z(), z()
+    aro_init_add = z()
+    aro_asset_da = z()
+    aro_liab_beg, aro_accretion, aro_liab_end = z(), z(), z()
+    gross_utility_sec_m, lc_posted_m = z(), z()
+    restr_cash_beg, restr_cash_end = z(), z()
+    lc_fee_m = z()
+
+    cap_esa_per_mw = (
+        (
+            float(inp["prentp_devex_m_mw"]) * (1.0 - float(inp["prentp_pursuit_exp_share"]))
+            + float(inp["esa_dev_rights_m_mw"])
+        )
+        * scen.capex_mult
+        if has_propco
+        else 0.0
+    )
+    aro_per_mw = (float(inp["brownfield_aro_m_mw"]) * scen.capex_mult) if has_propco else 0.0
+    if has_propco and init_energized_mw > 0.0:
+        prentp_exp_m[0] = (
+            init_energized_mw
+            * float(inp["prentp_devex_m_mw"])
+            * scen.capex_mult
+            * float(inp["prentp_pursuit_exp_share"])
+        )
+        esa_intang_add[0] = init_energized_mw * cap_esa_per_mw
+        aro_init_add[0] = init_energized_mw * aro_per_mw
+
+    esa_amort_q = max(1, int(inp["esa_amort_yrs"]) * 4)
+    q_aro_rate = float(inp["aro_discount_rate"]) / 4.0
+    rel_cutoff_q = last_rfs_q + max(1, int(inp["collateral_release_qtrs"]))
+    pre_sec_per_mw = (
+        (float(inp["queue_study_crd_m_mw"]) + float(inp["substation_upgrade_sec_m_mw"])) * has_propco
+        + float(inp["utility_lease_sec_m_mw"])
+    ) * scen.capex_mult
+    post_sec_per_mw = float(inp["utility_lease_sec_m_mw"]) * scen.capex_mult
+    lc_share = float(inp["lc_surety_sub_share"])
+    lc_q_fee_rate = (float(inp["lc_annual_fee_bps"]) / 10000.0) / 4.0
+
+    for q in range(N_QUARTERS):
+        q1 = q + 1
+        in_build_mw_q = max(0.0, init_energized_mw - active_it_mw[q])
+        pre_sec_q = in_build_mw_q * pre_sec_per_mw
+        post_sec_q = (active_it_mw[q] * post_sec_per_mw) if q1 < rel_cutoff_q else 0.0
+        gross_utility_sec_m[q] = pre_sec_q + post_sec_q
+        lc_posted_m[q] = gross_utility_sec_m[q] * lc_share
+        restr_cash_end[q] = gross_utility_sec_m[q] * (1.0 - lc_share)
+        restr_cash_beg[q] = restr_cash_end[q - 1] if q > 0 else 0.0
+        lc_fee_m[q] = lc_posted_m[q] * lc_q_fee_rate
+
+        aro_liab_beg[q] = aro_liab_end[q - 1] if q > 0 else 0.0
+        aro_accretion[q] = aro_liab_beg[q] * q_aro_rate
+        aro_liab_end[q] = aro_liab_beg[q] + aro_init_add[q] + aro_accretion[q]
+
     # Causal Initial-Build IDC Markup & Book/Tax Depreciation (EC-06 & EC-07)
     fac_shell_da = z()
     fac_mep_da = z()
     it_book_da = z()
     tax_depr_m = z()
 
-    init_energized_mw = sum(mw for mw, rq in zip(phase_mws, rfs_qs) if rq <= N_QUARTERS)
     init_raw_fac = (init_energized_mw * total_fac_mw) if has_propco else 0.0
     tot_idc = float(np.sum(cap_idc_m))
     idc_markup = (init_raw_fac + tot_idc) / init_raw_fac if init_raw_fac > 0.0 else 1.0
@@ -1216,15 +1341,22 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         if has_propco and 1 <= rq <= N_QUARTERS:
             shell_pis = mw * shell_mw * idc_markup
             mep_pis = mw * mep_mw * idc_markup
+            aro_pis = mw * aro_per_mw
+            esa_pis = mw * cap_esa_per_mw
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + shell_life_q)):
-                fac_shell_da[k] += shell_pis / shell_life_q
+                fac_shell_da[k] += (shell_pis + aro_pis) / shell_life_q
+                aro_asset_da[k] += aro_pis / shell_life_q
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + mep_life_q)):
                 fac_mep_da[k] += mep_pis / mep_life_q
-            # Exact IRS MACRS: 156-qtr (39-yr) shell + 60-qtr (15-yr) MEP
+            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + esa_amort_q)):
+                esa_intang_amort[k] += esa_pis / esa_amort_q
+            # Exact IRS MACRS: 156-qtr (39-yr) shell + 60-qtr (15-yr) MEP + straight-line ESA intangible
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + ACCOUNTING.shell_tax_depr_qtrs)):
                 tax_depr_m[k] += shell_pis / ACCOUNTING.shell_tax_depr_qtrs
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + ACCOUNTING.mep_tax_depr_qtrs)):
                 tax_depr_m[k] += mep_pis / ACCOUNTING.mep_tax_depr_qtrs
+            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + esa_amort_q)):
+                tax_depr_m[k] += esa_pis / esa_amort_q
 
         if refresh_on and has_propco and 1 <= ref_q <= N_QUARTERS:
             rep_pis = mw * repower_mep_mw
@@ -1252,21 +1384,29 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     fac_book_da = fac_shell_da + fac_mep_da_tot
     tax_depr_m = tax_depr_m + maint_da
 
-    # PP&E & Vendor Deposit Roll-Forwards
+    # PP&E, MPT Slot Deposit & Vendor Deposit Roll-Forwards
     fac_ppe_net_beg, fac_ppe_net_end = z(), z()
     it_ppe_net_beg, it_ppe_net_end = z(), z()
+    mpt_dep_beg, mpt_dep_end = z(), z()
     vend_dep_beg, vend_dep_end = z(), z()
     capex_ap_beg, capex_ap_end = z(), z()
 
     tot_fac_cash_capex = fac_land_shell_add + fac_mep_add + cap_idc_m + maint_capex_m
+    cash_fac_capex = tot_fac_cash_capex + mpt_dep_paid - mpt_dep_applied
     tot_it_gaap_add = it_g1_gaap_add + it_g2_gaap_add
 
     for q in range(N_QUARTERS):
         fac_ppe_net_beg[q] = fac_ppe_net_end[q - 1] if q > 0 else 0.0
-        fac_ppe_net_end[q] = fac_ppe_net_beg[q] + tot_fac_cash_capex[q] - fac_book_da[q]
+        fac_ppe_net_end[q] = fac_ppe_net_beg[q] + tot_fac_cash_capex[q] + aro_init_add[q] - fac_book_da[q]
 
         it_ppe_net_beg[q] = it_ppe_net_end[q - 1] if q > 0 else 0.0
         it_ppe_net_end[q] = it_ppe_net_beg[q] + tot_it_gaap_add[q] - it_book_da[q]
+
+        esa_intang_beg[q] = esa_intang_end[q - 1] if q > 0 else 0.0
+        esa_intang_end[q] = esa_intang_beg[q] + esa_intang_add[q] - esa_intang_amort[q]
+
+        mpt_dep_beg[q] = mpt_dep_end[q - 1] if q > 0 else 0.0
+        mpt_dep_end[q] = mpt_dep_beg[q] + mpt_dep_paid[q] - mpt_dep_applied[q]
 
         vend_dep_beg[q] = vend_dep_end[q - 1] if q > 0 else 0.0
         vend_dep_end[q] = vend_dep_beg[q] + hw_deposit_paid[q] - hw_deposit_applied[q]
@@ -1308,12 +1448,14 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     rd_m = (inp["rd_base_qtr_m"] + ex_pwr_rev_m * inp["rd_pct_rev"]) if has_opco else z()
     sga_m = inp["sga_base_qtr_m"] + ex_pwr_rev_m * inp["sga_pct_rev"]
 
-    cash_opex_below_gp = sre_staff_m + rd_m + sga_m
+    cash_opex_below_gp = sre_staff_m + rd_m + sga_m + lc_fee_m + prentp_exp_m
     tot_cash_costs = direct_cash_cogs + cash_opex_below_gp
 
     site_noi = total_rev_m - direct_cash_cogs
     adj_ebitda = total_rev_m - tot_cash_costs
-    ebit = gaap_gross_profit - tech_and_infra_m - rd_m - sga_m
+    ebit = (
+        gaap_gross_profit - tech_and_infra_m - rd_m - sga_m - lc_fee_m - prentp_exp_m - esa_intang_amort - aro_accretion
+    )
 
     tot_cash_interest = propco_cash_int_m + ddtl_cash_int_m
     ebt = ebit - tot_cash_interest - fee_amort_m
@@ -1376,6 +1518,8 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         net_income
         + fac_book_da
         + it_book_da
+        + esa_intang_amort
+        + aro_accretion
         + fee_amort_m
         + cfo_lease_adj
         + def_tax_exp
@@ -1383,7 +1527,8 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         + cfo_ap
         + cfo_def_rev
     )
-    cfi = -(tot_fac_cash_capex + cash_it_capex)
+    cfi_restr_cash = -(restr_cash_end - restr_cash_beg)
+    cfi = -(cash_fac_capex + cash_it_capex + esa_intang_add) + cfi_restr_cash
     debt_pref_cff = (
         propco_debt_draw - propco_debt_repay + ddtl_draw - ddtl_repay - debt_fees_paid + pref_draw - pref_cash_div
     )
@@ -1416,8 +1561,21 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     net_change_cash = cfo + cfi + cff
 
     # Balance Sheet Totals
-    tot_assets = cash_end + ar_end + vend_dep_end + fac_ppe_net_end + it_ppe_net_end + rou_end + unamort_fees_end
-    tot_liab = ap_end + capex_ap_end + def_rev_end + lease_liab_end + propco_debt_end + ddtl_end + dtl_end
+    tot_assets = (
+        cash_end
+        + restr_cash_end
+        + ar_end
+        + mpt_dep_end
+        + vend_dep_end
+        + fac_ppe_net_end
+        + it_ppe_net_end
+        + esa_intang_end
+        + rou_end
+        + unamort_fees_end
+    )
+    tot_liab = (
+        ap_end + capex_ap_end + def_rev_end + lease_liab_end + propco_debt_end + ddtl_end + aro_liab_end + dtl_end
+    )
     tot_equity = pref_end + common_pic_end + ret_earn_end
     tot_liab_eq = tot_liab + tot_equity
     bs_diff = tot_assets - tot_liab_eq
@@ -1439,15 +1597,26 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         rpo_end, ddtl_end, out=np.zeros_like(rpo_end), where=ddtl_end > ACCOUNTING.debt_ratio_min_denom_m
     )
 
-    ffo = net_income + fac_book_da
+    ffo = net_income + fac_book_da + esa_intang_amort + aro_accretion
     affo = ffo - maint_capex_m
 
     # Valuation & Returns (Unlevered Project & Levered Common Equity)
     unlev_tax = np.maximum(0.0, ebit) * inp["corp_tax_rate"]
-    unlev_op_cf = ebit - unlev_tax + fac_book_da + it_book_da + cfo_lease_adj + cfo_ar + cfo_ap + cfo_def_rev
+    unlev_op_cf = (
+        ebit
+        - unlev_tax
+        + fac_book_da
+        + it_book_da
+        + esa_intang_amort
+        + aro_accretion
+        + cfo_lease_adj
+        + cfo_ar
+        + cfo_ap
+        + cfo_def_rev
+    )
     unlev_fcf = unlev_op_cf + cfi
 
-    # Terminal Value at Q40
+    # Terminal Value at Q40 (including release of any Q40 utility restricted cash net of environmental ARO settlement)
     y10_noi = float(np.sum(site_noi[36:40]))
     y10_ebitda = float(np.sum(adj_ebitda[36:40]))
     salvage_val = float(
@@ -1460,8 +1629,9 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     else:
         term_ev = y10_ebitda * inp["exit_ebitda_mult"]
 
+    exit_restr_net_aro = float(restr_cash_end[39]) - float(aro_liab_end[39])
     unlev_cf_vec = unlev_fcf.copy()
-    unlev_cf_vec[39] += term_ev
+    unlev_cf_vec[39] += term_ev + exit_restr_net_aro
 
     # Levered Common Equity CF: -Contributions + Cash Distributions + Net Exit Equity (net of unearned DefRev in Method 1)
     tot_pref_invested = float(np.sum(pref_draw))
@@ -1469,7 +1639,10 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         max(float(pref_end[39]), tot_pref_invested * inp["pref_moic_floor"]) if tot_pref_invested > 0.0 else 0.0
     )
     exit_def_rev_ded = float(def_rev_end[39]) if int(inp["terminal_method"]) == 1 else 0.0
-    net_exit_eq = max(0.0, term_ev + float(cash_end[39]) - float(tot_debt_end[39]) - exit_def_rev_ded - pref_payoff)
+    net_exit_eq = max(
+        0.0,
+        term_ev + float(cash_end[39]) + exit_restr_net_aro - float(tot_debt_end[39]) - exit_def_rev_ded - pref_payoff,
+    )
 
     lev_cf_vec = -common_eq_issued + common_cash_dist
     lev_cf_vec[39] += net_exit_eq
@@ -1711,4 +1884,28 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         "lev_moic": lev_moic,
         "lev_payback_yrs": lev_payback_yrs,
         "yield_on_cost": yield_on_cost,
+        # Pre-NTP Permitting, Queue Security, MPT Slot Deposit, ESA Intangible & ARO outputs
+        "nox_tons_yr": nox_tons_yr,
+        "nox_cap_tpy": nox_cap_tpy,
+        "air_permit_ok": air_permit_ok,
+        "air_lead_qtrs": air_lead_qtrs,
+        "prentp_crit_lead_qtrs": prentp_crit_lead_qtrs,
+        "gross_utility_sec_m": gross_utility_sec_m,
+        "lc_posted_m": lc_posted_m,
+        "restr_cash_beg": restr_cash_beg,
+        "restr_cash_end": restr_cash_end,
+        "cfi_restr_cash": cfi_restr_cash,
+        "lc_fee_m": lc_fee_m,
+        "mpt_dep_paid": mpt_dep_paid,
+        "mpt_dep_applied": mpt_dep_applied,
+        "mpt_dep_end": mpt_dep_end,
+        "cash_fac_capex": cash_fac_capex,
+        "prentp_exp_m": prentp_exp_m,
+        "esa_intang_add": esa_intang_add,
+        "esa_intang_amort": esa_intang_amort,
+        "esa_intang_end": esa_intang_end,
+        "aro_init_add": aro_init_add,
+        "aro_asset_da": aro_asset_da,
+        "aro_accretion": aro_accretion,
+        "aro_liab_end": aro_liab_end,
     }

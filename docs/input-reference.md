@@ -216,3 +216,23 @@ Use whole-number codes in selector rows:
 | 124 | Debt Credit Spread Delta | bps | 0.0 | -500..1000 | All | Indexed via Global Stress Overlay $C$5 |
 | 125 | Post-Contract Secondary Rate Delta | % | 0.0% | -50%..50% | All | Indexed via Global Stress Overlay $C$5 |
 <!-- END SYNC:INPUTS_DICTIONARY -->
+
+## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
+
+**Pre-NTP & Queue Security** (`Tab 9`, Section 1, `Cols E:I -> Active Col D`) hosts the 20 pre-construction permitting, air-quality, queue-security, transformer-slot, `ASC 805-50`, and `ASC 410-20` inputs indexed dynamically by `Inputs!C4`:
+
+| Sheet range | Assumption group | Units & bounds | Underwriting scope |
+| --- | --- | --- | --- |
+| `E8:I11 -> D8:D11` | Interconnection Regime (`1-5`), Zoning/Water, Queue Study & HV MPT Lead Times | `Code 1..5`, `0..24 Qtrs` | Drives critical-path pre-NTP lead time (`3Q` industrial brownfield vs. `8Q` greenfield) |
+| `E12:I14 -> D12:D14` | Air Permit Pathway (`1-3`), Standby Engine Share & Annual Runtime | `Code 1..3`, `0%..150%`, `0..500 hrs/yr` | Evaluates annual `NOx` (`tpy`) against `100 tpy` Title V Minor (`0.67 g/kWh` SCR) and `250 tpy` PSD caps |
+| `E20:I25 -> D20:D25` | Queue CRD, Substation Upgrade & Retail ESA Security, Standby L/C Share, L/C Fee & Release Tenor | `>= $0.00M/MW`, `0%..100%`, `bps`, `1..40 Qtrs` | Splits utility/lease collateral between off-B/S Standby L/Cs (OpEx fee) and Balance Sheet `Restricted Cash` |
+| `E26:I32 -> D26:D32` | HV MPT Slot Deposit %, Pre-NTP DevEx & Pursuit Share, `ASC 805-50` ESA Rights & Life, `ASC 410` Brownfield ARO & Discount Rate | `0%..100%`, `$M/MW`, `5..40 yrs`, `1%..25%` | Models `T-1Q` transformer slot deposits, Q1 pursuit OpEx, ESA intangible amortization, and ARO accretion |
+
+## Corporate Roll-Up portfolio and HoldCo assumptions (Tab 7)
+
+**Corporate Roll-Up** (`Tab 7`, Sections 1-2) configures multi-campus platform consolidation and parent HoldCo capital structure:
+
+| Sheet range | Assumption group | Units & bounds | Underwriting scope |
+| --- | --- | --- | --- |
+| `B6:I10` | 5-Cluster Regional Portfolio Matrix (Enabled, Archetype `0-5`, IT MW, NTP Year `1-8`, Consolidation Mode `1-3`, Sponsor Stake %, Pipeline Mult) | `0/1`, `0..5`, `0..10,000 MW`, `Yr 1..8`, `Mode 1..3`, `0%..100%` | Scales Wholly-Owned (`1`), Consolidated VIE w/ NCI (`2`), and Equity-Method JV + HoldCo Fee (`3`) clusters |
+| `D14:D21 & J14:J21` | HoldCo G&A/R&D/SBC, JV Fee %, Revolving L/C Commitment & Target Sub %, Convert Notes, Federal NOL Pool (`IRC Sec. 172` `80%` cap + VA toggle), Ke & Exit Mult | `$M/yr`, `%`, `bps`, `$M`, `0/1`, `x` | Substitutes HoldCo L/Cs for campus cash escrows, services HoldCo converts, and shields consolidated taxes |
