@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry
+from contracts import CONTRACT_SCHEMA, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from sheets_summary import (
@@ -94,7 +94,11 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
     if "Checks" in reg.sections:
         reg.sections["Checks"] = [sec for sec in reg.sections["Checks"] if sec[1] < pg_sec_row]
 
-    present_sheets = tuple(sh for sh in ("Inputs", "Chip & Cooling Specs", "Sensitivities") if sh in wb.sheetnames)
+    present_sheets = tuple(
+        sh
+        for sh in ("Inputs", "Pre-NTP & Queue Security", "Corporate Roll-Up", "Chip & Cooling Specs", "Sensitivities")
+        if sh in wb.sheetnames
+    )
     chunks = build_checks_guard_chunks(
         reg,
         sheet_names=present_sheets,
@@ -167,7 +171,7 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(
         bounds_chk_row,
         5,
-        "0 = 100% of Inputs, Chip & Cooling Specs & Sensitivities editable cells within valid bounds",
+        "0 = 100% of Inputs, Pre-NTP, Corporate Roll-Up, Specs & Sensitivities editable cells within valid bounds",
     )
     checks_meta["pg_start_row"] = pg_start_row
     checks_meta["pg_end_row"] = pg_end_row
@@ -324,6 +328,14 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     pue_q12_expr = f"{sh_cp}!{q12_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
     pue_q40_expr = f"{sh_cp}!{q40_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
 
+    p = ref.get("prentp")
+    cr = ref.get("corp")
+    has_pr = isinstance(p, dict) and "Pre-NTP & Queue Security" in wb.sheetnames
+    has_cr = isinstance(cr, dict) and "Corporate Roll-Up" in wb.sheetnames
+    sh_pr = qsheet("Pre-NTP & Queue Security")
+    sh_cr = qsheet("Corporate Roll-Up")
+    aro_ppe_term = f"+{sh_pr}!D{p['aro_init']}" if has_pr else ""
+
     checks = [
         (
             "CHK-01",
@@ -374,10 +386,10 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "CHK-06",
             "Net Property & Equipment Roll-Forward",
-            f"=ABS(({sh_cx}!D{x['tot_fac_capex']}+{sh_cx}!D{x['tot_it_add']}-{sh_cx}!D{x['tot_book_da']})-{sh_cx}!{q40_l}{x['tot_ppe_end']})",
+            f"=ABS(({sh_cx}!D{x['tot_fac_capex']}{aro_ppe_term}+{sh_cx}!D{x['tot_it_add']}-{sh_cx}!D{x['tot_book_da']})-{sh_cx}!{q40_l}{x['tot_ppe_end']})",
             lambda rr: f'=IF(C{rr}<0.01,"PASS","FAIL")',
             FMT_DEC_2,
-            "Total Facility & IT Additions - Cumulative Book D&A = Ending Net PP&E",
+            "Total Facility + ARO & IT Additions - Cumulative Book D&A = Ending Net PP&E",
         ),
         (
             "CHK-07",
@@ -513,13 +525,13 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     cn_m.border = BORDER_TOTAL
     r += 1
 
-    # Row 19: Canonical ModelContracts/v1 Active Context Signature
+    # Row 19: Canonical Active Context Signature
     sig_row = r
     cs, ce = int(s["chip_start_r"]), int(s["chip_end_r"])
     ts, te = int(s["cool_start_r"]), int(s["cool_end_r"])
     has_op = _sref(wb, a, "has_opco", "Inputs")
     ctx_sig_formula = (
-        f'="ModelContracts/v1|Deal="&{deal_sel}'
+        f'="{CONTRACT_SCHEMA}|Deal="&{deal_sel}'
         f'&"|Mode="&{op_mode}'
         f'&"|Scen="&{scen_id}'
         f'&"|G1="&IFERROR(INDEX({sh_sp}!$B${cs}:$B${ce},IF({g1_id}>=1,{g1_id},99)),"INVALID")'
@@ -529,7 +541,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     ws.row_dimensions[sig_row].height = 20
     write_cell(ws, sig_row, 1, "CTX-SIG", bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-    write_cell(ws, sig_row, 2, "Active ModelContracts/v1 Context Signature", bold=True, border=BORDER_GRID)
+    write_cell(ws, sig_row, 2, f"Active {CONTRACT_SCHEMA} Context Signature", bold=True, border=BORDER_GRID)
     _merge_write(
         ws,
         sig_row,
@@ -544,14 +556,14 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     r += 2
 
-    # Section 2: 15-Tab Architecture Legend
+    # Section 2: 17-Tab Architecture Legend + Pre-NTP & Corporate Roll-Up Audit Sub-Gates
     _merge_write(
         ws,
         r,
         1,
         r,
         5,
-        "2. Color Coding Conventions & Canonical 15-Tab Workbook Map",
+        f"2. Color Coding Conventions & Canonical {len(TAB_ORDER)}-Tab Workbook Map",
         font=FONT_RPT_SEC,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_SUB,
@@ -566,21 +578,23 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Unit Economics": "100 MW 9-SKU benchmark matrix ($/Chip-hr TCO, M Tok/s, $/1M Tok) & stacked charts.",
         "Chip & Cooling Specs": "9 accelerator platforms, 4 cooling tiers, and Gen-1/Gen-2 physical/MEP resolver.",
         "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
-        "Appendix": "Question-indexed guide and jump map to the 8 quarterly/annual supporting schedules.",
+        "Corporate Roll-Up": "Modular 1..N regional campus portfolio (Owned/VIE/JV), HoldCo L/Cs, converts & NOL shield.",
+        "Appendix": "Question-indexed guide and jump map to the 9 quarterly/annual supporting schedules.",
+        "Pre-NTP & Queue Security": "Permitting lead times, EPA Title V NOx physics, queue escrows, L/Cs, MPT & AROs.",
         "Capacity & Power": "40-quarter Utility MW, PUE, Critical IT MW, racks, CDUs, SqFt, chips, MWh & tokens.",
-        "CapEx & D&A": "Facility S-curves, capitalized IDC, vendor deposits, CapEx AP, book D&A & tax MACRS.",
+        "CapEx & D&A": "Facility S-curves, capitalized IDC, vendor & MPT deposits, CapEx AP, book D&A & tax MACRS.",
         "Revenue & RPO": "PropCo NNN rent, committed/spot GPU-hr, token API revenue, RPO & prepay roll-forwards.",
-        "OpEx & Leases": "Metered power, water/glycol, site ops, RMA spares, SRE/R&D/SG&A & ASC 842 ROU leases.",
+        "OpEx & Leases": "Metered power, water/glycol, site ops, RMA spares, SRE/R&D/SG&A, L/Cs & ASC 842 ROU leases.",
         "Debt & Preferred": "PropCo construction/term loan, RPO-backed GPU DDTL SPV, preferred equity & covenants.",
         "Three Statements": "Integrated 40-qtr / 10-FY GAAP & Burdened P&L, Cash Flow Statement, BS & FFO/AFFO.",
         "Valuation & Returns": "Unlevered project & levered common equity DCF waterfalls, IRR, NPV, MOIC & YoC.",
-        "Checks": "Master 11-gate reconciliation, physical/covenant status & ModelContracts/v1 signature.",
+        "Checks": f"Master audit & Pre-NTP/Corporate gates, physical/covenant status & {CONTRACT_SCHEMA} signature.",
     }
     legend_rows = [
         ("Blue (#0000FF)", "Editable user assumptions, catalog specs & sensitivity axis headers"),
         ("Black (#000000)", "Same-sheet dynamic formulas (strictly non-circular DAG)"),
         ("Green (#006B3C)", "Cross-sheet formula links pulling from upstream schedules"),
-        *((t_name, tab_descriptions[t_name]) for t_name in TAB_ORDER),
+        *((t_name, tab_descriptions[t_name]) for t_name in TAB_ORDER if t_name in tab_descriptions),
     ]
     for idx_l, (k_txt, v_txt) in enumerate(legend_rows, start=1):
         ws.row_dimensions[r].height = 19
@@ -588,6 +602,66 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 2, k_txt, bold=True, border=BORDER_GRID)
         _merge_write(ws, r, 3, r, 5, v_txt, font=FONT_NOTE_ARIAL, align=ALIGN_LEFT, border=BORDER_GRID)
         r += 1
+
+    # CHK-12 & CHK-13: Pre-NTP Prerequisite & Corporate Multi-Campus Conservation Gates (wired into MASTER C18)
+    extra_chk_rows: list[int] = []
+    if has_pr:
+        ws.row_dimensions[r].height = 20
+        chk12_f = (
+            f"=IF({p['air_ok_flag']}=1,0,1)"
+            f"+ABS(({sh_pr}!D{p['mpt_paid']}-{sh_pr}!D{p['mpt_app']})-{sh_pr}!{q40_l}{p['mpt_end']})"
+            f"+ABS(({sh_pr}!D{p['esa_add']}-{sh_pr}!D{p['esa_amort']})-{sh_pr}!{q40_l}{p['esa_end']})"
+        )
+        write_cell(ws, r, 1, "CHK-12", align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(ws, r, 2, "Pre-NTP Air Quality NOx Cap & Slot/ESA Roll-Forward", bold=True, border=BORDER_GRID)
+        write_cell(ws, r, 3, chk12_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        write_cell(
+            ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID
+        )
+        cn12 = ws.cell(r, 5, "0 = Facility NOx within statutory permit ceiling & MPT/ESA roll-forwards conserve")
+        cn12.font = FONT_NOTE_ARIAL
+        cn12.border = BORDER_GRID
+        extra_chk_rows.append(r)
+        if reg is not None:
+            reg.register_cell("checks", "chk_12_val", "Checks", "C", r, editable=False)
+            reg.register_cell("checks", "chk_12_status", "Checks", "D", r, editable=False)
+        r += 1
+
+    if has_cr:
+        ws.row_dimensions[r].height = 20
+        pt_r = cr["port_tot_row"]
+        chk13_f = (
+            f"=ABS({sh_cr}!N{cr['tot_funnel_mw']}-{sh_cr}!K{pt_r})"
+            f"+MAX(0,MAX({sh_cr}!E{cr['lc_sub_escrow']}:N{cr['lc_sub_escrow']})-{sh_cr}!{cr['lc_limit']})"
+            f"+MAX(0,-MIN({sh_cr}!E{cr['nol_end']}:N{cr['nol_end']}))"
+        )
+        write_cell(ws, r, 1, "CHK-13", align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(ws, r, 2, "Corporate Multi-Campus Funnel, L/C Cap & NOL Conservation", bold=True, border=BORDER_GRID)
+        write_cell(ws, r, 3, chk13_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        write_cell(
+            ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID
+        )
+        cn13 = ws.cell(r, 5, "0 = 5-Stage MW funnel reconciles, HoldCo L/C within limit & NOL pool >= $0")
+        cn13.font = FONT_NOTE_ARIAL
+        cn13.border = BORDER_GRID
+        extra_chk_rows.append(r)
+        if reg is not None:
+            reg.register_cell("checks", "chk_13_val", "Checks", "C", r, editable=False)
+            reg.register_cell("checks", "chk_13_status", "Checks", "D", r, editable=False)
+        r += 1
+
+    if extra_chk_rows:
+        e_start, e_end = extra_chk_rows[0], extra_chk_rows[-1]
+        write_cell(
+            ws,
+            master_row,
+            3,
+            f'=COUNTIF(D{chk_start_row}:D{chk_end_row},"FAIL")+COUNTIF(D{e_start}:D{e_end},"FAIL")',
+            num_fmt=FMT_INT,
+            bold=True,
+            fill=FILL_SUBTOTAL,
+            border=BORDER_TOTAL,
+        )
 
     if reg is not None:
         reg.register_section("Checks", "Master Audit Gates", 4)

@@ -614,7 +614,7 @@ def _build_deal_from_python(
     u_g1 = float(rm["it_g1_gaap_add"].sum())
     u_g2 = float(rm["it_g2_gaap_add"].sum())
     u_fees = float((rm["propco_debt_draw"] + rm["ddtl_draw"]).sum() * inp["debt_upfront_fee_pct"])
-    u_cash = float(inp["min_cash_buffer_m"])
+    u_cash = float(inp["min_cash_buffer_m"]) + float(rm["esa_intang_add"].sum())
 
     ext_sources = s_propco + s_ddtl + s_prepay + s_pref + s_eq
     raw_uses = u_fac + u_g1 + u_g2 + u_fees + u_cash
@@ -2002,7 +2002,7 @@ def _load_from_15tab_xlsx(
         u_g1 = float(ev[("CapEx & D&A", f"D{r_g1_add}")])
         u_g2 = float(ev[("CapEx & D&A", f"D{r_g2_add}")])
         u_fees = float(ev[("Debt & Preferred", f"D{r_fees_paid}")])
-        u_cash = float(ev[("Inputs", f"C{key_to_row['min_cash_buffer_m']}")])
+        u_cash = float(ev[("Summary", "H82")])
 
         ext_s = s_prop + s_ddtl + s_prep + s_pref + sponsor_eq
         raw_u = u_fac + u_g1 + u_g2 + u_fees + u_cash
@@ -2191,7 +2191,7 @@ def _load_from_15tab_xlsx(
     )
 
     return ModelFixtures(
-        source_mode="xlsx_15tab",
+        source_mode="xlsx_17tab",
         workbook_sha256=wb_sha256,
         formula_count=len(formulas),
         tab_count=len(TAB_ORDER),

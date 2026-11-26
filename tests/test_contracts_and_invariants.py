@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, WorkbookRegistry  # noqa: E402
 from excel_eval import CompiledWorkbook, compile_workbook  # noqa: E402
 import model_data  # noqa: E402
+from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
 from sheets_core import (  # noqa: E402
     build_assumptions_sheet,
     build_capacity_sheet,
@@ -37,6 +38,7 @@ from sheets_finance import (  # noqa: E402
     build_three_statements_sheet,
     build_valuation_sheet,
 )
+from sheets_prentp import build_prentp_sheet  # noqa: E402
 from start_here import build_appendix_sheet, build_start_here_sheet  # noqa: E402
 from xl_styles import COLOR_LINK_GREEN, FONT_FAMILY, fy_col, q_col  # noqa: E402
 
@@ -59,6 +61,7 @@ def compile_core_finance_engine() -> tuple[
     build_assumptions_sheet(wb, ref)
     build_chip_cooling_specs_sheet(wb, ref)
     build_capacity_sheet(wb, ref)
+    build_prentp_sheet(wb, ref)
     build_capex_sheet(wb, ref)
     build_unit_economics_sheet(wb, ref)
 
@@ -107,6 +110,7 @@ def compile_full_15_tab_engine() -> tuple[
     build_assumptions_sheet(wb, ref)
     build_chip_cooling_specs_sheet(wb, ref)
     build_capacity_sheet(wb, ref)
+    build_prentp_sheet(wb, ref)
     build_capex_sheet(wb, ref)
     build_unit_economics_sheet(wb, ref)
     build_opex_leases_sheet(wb, ref)
@@ -115,6 +119,7 @@ def compile_full_15_tab_engine() -> tuple[
     finalize_capex_links(wb, ref)
     build_three_statements_sheet(wb, ref)
     build_valuation_sheet(wb, ref)
+    build_corporate_rollup_sheet(wb, ref)
     build_cover_checks_sheet(wb, ref)
     build_appendix_sheet(wb, ref)
     build_dashboard_sheet(wb, ref)
@@ -173,6 +178,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         ctx: str = "",
     ) -> None:
         c = self.ref["cap"]
+        p = self.ref["prentp"]
         x = self.ref["capex"]
         rv = self.ref["rev"]
         o = self.ref["opex"]
@@ -190,8 +196,24 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             bs_fy = abs(float(vals[("Three Statements", f"{fy_col(y)}{f['bs_check']}")]))
             self.assertLess(bs_fy, tol, f"BS FY{y} check failed ({ctx})")
 
-        # 2. Vector-by-vector 40-quarter parity (< 1e-8) across all schedules
+        # 2. Vector-by-vector 40-quarter parity (< 1e-8) across all schedules (incl. Pre-NTP & Queue Security)
         vec_checks = [
+            ("Pre-NTP & Queue Security", p["gross_sec"], py["gross_utility_sec_m"], "gross_utility_sec_m"),
+            ("Pre-NTP & Queue Security", p["lc_posted"], py["lc_posted_m"], "lc_posted_m"),
+            ("Pre-NTP & Queue Security", p["restr_cash_end"], py["restr_cash_end"], "restr_cash_end"),
+            ("Pre-NTP & Queue Security", p["cfi_restr_cash"], py["cfi_restr_cash"], "cfi_restr_cash"),
+            ("Pre-NTP & Queue Security", p["lc_fee"], py["lc_fee_m"], "lc_fee_m"),
+            ("Pre-NTP & Queue Security", p["mpt_paid"], py["mpt_dep_paid"], "mpt_dep_paid"),
+            ("Pre-NTP & Queue Security", p["mpt_app"], py["mpt_dep_applied"], "mpt_dep_applied"),
+            ("Pre-NTP & Queue Security", p["mpt_end"], py["mpt_dep_end"], "mpt_dep_end"),
+            ("Pre-NTP & Queue Security", p["prentp_exp"], py["prentp_exp_m"], "prentp_exp_m"),
+            ("Pre-NTP & Queue Security", p["esa_add"], py["esa_intang_add"], "esa_intang_add"),
+            ("Pre-NTP & Queue Security", p["esa_amort"], py["esa_intang_amort"], "esa_intang_amort"),
+            ("Pre-NTP & Queue Security", p["esa_end"], py["esa_intang_end"], "esa_intang_end"),
+            ("Pre-NTP & Queue Security", p["aro_init"], py["aro_init_add"], "aro_init_add"),
+            ("Pre-NTP & Queue Security", p["aro_da"], py["aro_asset_da"], "aro_asset_da"),
+            ("Pre-NTP & Queue Security", p["aro_acc"], py["aro_accretion"], "aro_accretion"),
+            ("Pre-NTP & Queue Security", p["aro_liab_end"], py["aro_liab_end"], "aro_liab_end"),
             ("Capacity & Power", c["active_it_mw"], py["active_it_mw"], "active_it_mw"),
             ("Capacity & Power", c["utility_mw"], py["utility_mw"], "utility_mw"),
             ("Capacity & Power", c["compute_racks"], py["compute_racks"], "compute_racks"),
@@ -201,6 +223,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             ("Capacity & Power", c["metered_mwh"], py["metered_mwh"], "metered_mwh"),
             ("Capacity & Power", c["tokens_bn"], py["tokens_bn_qtr"], "tokens_bn_qtr"),
             ("CapEx & D&A", x["tot_fac_capex"], py["tot_fac_cash_capex"], "tot_fac_cash_capex"),
+            ("CapEx & D&A", x["cash_fac_capex"], py["cash_fac_capex"], "cash_fac_capex"),
             ("CapEx & D&A", x["cash_it_capex"], py["cash_it_capex"], "cash_it_capex"),
             ("CapEx & D&A", x["fac_book_da"], py["fac_book_da"], "fac_book_da"),
             ("CapEx & D&A", x["it_book_da"], py["it_book_da"], "it_book_da"),
@@ -236,6 +259,11 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
 
         # 3. Scalar & KPI parity (< 1e-8)
         scalar_checks = [
+            (strip_ref_coord(p["nox_tpy"]), py["nox_tons_yr"], "nox_tons_yr"),
+            (strip_ref_coord(p["nox_cap"]), py["nox_cap_tpy"], "nox_cap_tpy"),
+            (strip_ref_coord(p["air_lead"]), py["air_lead_qtrs"], "air_lead_qtrs"),
+            (strip_ref_coord(p["crit_lead"]), py["prentp_crit_lead_qtrs"], "prentp_crit_lead_qtrs"),
+            (strip_ref_coord(p["air_ok_flag"]), py["air_permit_ok"], "air_permit_ok"),
             (strip_ref_coord(s["eff_pue"]), py["eff_pue"], "eff_pue"),
             (strip_ref_coord(s["eff_propco_ltc"]), py["eff_propco_ltc"], "eff_propco_ltc"),
             (strip_ref_coord(u["active_tco_hr"]), py["active_tco_hr"], "active_tco_hr"),
@@ -260,10 +288,11 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
     def test_styles_canonical_tabs_and_registry_contracts(self) -> None:
         self.assertEqual(FONT_FAMILY, "Arial")
         self.assertEqual(COLOR_LINK_GREEN, "006B3C")
-        expected_10 = [
+        expected_11 = [
             "Inputs",
             "Chip & Cooling Specs",
             "Capacity & Power",
+            "Pre-NTP & Queue Security",
             "CapEx & D&A",
             "Unit Economics",
             "OpEx & Leases",
@@ -272,7 +301,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             "Three Statements",
             "Valuation & Returns",
         ]
-        self.assertEqual(self.wb.sheetnames, expected_10)
+        self.assertEqual(self.wb.sheetnames, expected_11)
         self.assertEqual(len(self.compiled.topo_order), len(self.formulas))
         for f_str in self.formulas.values():
             self.assertLessEqual(len(f_str), 2048)
@@ -782,6 +811,8 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             ("Specs M6=9", {("Chip & Cooling Specs", "M6"): 9}),
             ("Specs N6=1.5", {("Chip & Cooling Specs", "N6"): 1.5}),
             ("Sens C17=1.5", {("Sensitivities", "C17"): 1.5}),
+            ("PreNTP E8=99", {("Pre-NTP & Queue Security", "E8"): 99}),
+            ("CorpRollup B6=5", {("Corporate Roll-Up", "B6"): 5}),
         ]
         for label, overrides in bad_pastes:
             mut = dict(self.literals15)

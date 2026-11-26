@@ -21,6 +21,7 @@ for p in (ROOT / "tools", ROOT / "tests"):
 from contracts import TAB_ORDER, ValidationRule, WorkbookRegistry  # noqa: E402
 from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
 import input_validation  # noqa: E402
+from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
 from sheets_core import (  # noqa: E402
     build_assumptions_sheet,
     build_capacity_sheet,
@@ -37,6 +38,7 @@ from sheets_finance import (  # noqa: E402
     build_three_statements_sheet,
     build_valuation_sheet,
 )
+from sheets_prentp import build_prentp_sheet  # noqa: E402
 from start_here import build_appendix_sheet, build_start_here_sheet  # noqa: E402
 from test_workbook_layout import (  # noqa: E402
     build_synthetic_15tab_workbook,
@@ -57,6 +59,7 @@ def _build_release_registry() -> WorkbookRegistry:
         build_assumptions_sheet(wb, ref)
         build_chip_cooling_specs_sheet(wb, ref)
         build_capacity_sheet(wb, ref)
+        build_prentp_sheet(wb, ref)
         build_capex_sheet(wb, ref)
         build_unit_economics_sheet(wb, ref)
         build_opex_leases_sheet(wb, ref)
@@ -65,6 +68,7 @@ def _build_release_registry() -> WorkbookRegistry:
         finalize_capex_links(wb, ref)
         build_three_statements_sheet(wb, ref)
         build_valuation_sheet(wb, ref)
+        build_corporate_rollup_sheet(wb, ref)
         build_cover_checks_sheet(wb, ref)
         build_appendix_sheet(wb, ref)
         build_dashboard_sheet(wb, ref)

@@ -876,6 +876,12 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     _merge_write(ws, 77, 8, 77, 8, "$M", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
     _merge_write(ws, 77, 9, 77, 9, "% Stack", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
 
+    p_map = ref.get("prentp")
+    has_pr_sum = isinstance(p_map, dict) and "Pre-NTP & Queue Security" in wb.sheetnames
+    sh_pr = qsheet("Pre-NTP & Queue Security")
+    min_cash_esa_lbl = "Min Cash & Pre-NTP ESA Rights" if has_pr_sum else "Minimum Operating Cash Reserve"
+    min_cash_esa_f = f"={min_cash}+{sh_pr}!D{p_map['esa_add']}" if has_pr_sum else f"={min_cash}"
+
     su_items = [
         (
             "PropCo Senior Facility Debt Draws",
@@ -904,8 +910,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "Sponsor Common Equity Contributed",
             f"={sh_ts}!D{f['eq_issued']}",
-            "Minimum Operating Cash Reserve",
-            f"={min_cash}",
+            min_cash_esa_lbl,
+            min_cash_esa_f,
         ),
     ]
     su_start_r = 78

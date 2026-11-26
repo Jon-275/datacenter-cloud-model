@@ -36,6 +36,7 @@ from xl_styles import (
 )
 
 SH_SPECS = "Chip & Cooling Specs"
+SH_PRENTP = "Pre-NTP & Queue Security"
 SH_CAP = "Capacity & Power"
 SH_CAPEX = "CapEx & D&A"
 SH_UNIT = "Unit Economics"
@@ -625,7 +626,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     r += 1
 
     # Placeholders finalized in finalize_capex_links
-    for pkey in ("cap_idc", "maint_capex", "tot_fac_capex"):
+    for pkey in ("cap_idc", "maint_capex", "tot_fac_capex", "cash_fac_capex"):
         x_map[pkey] = r
         if reg is not None:
             reg.register_ts_row("capex", pkey, SH_CAPEX, r)
@@ -811,6 +812,9 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
     qi = f"${reg.q_header_row(SH_CAPEX)}" if reg is not None else "$5"
     q_rev = qsheet(SH_REV)
     q_debt = qsheet(SH_DEBT)
+    p = ref.get("prentp")
+    has_pr = isinstance(p, dict) and SH_PRENTP in wb.sheetnames
+    q_pr = qsheet(SH_PRENTP)
 
     write_ts_row(
         ws,
@@ -842,16 +846,34 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
     write_ts_row(
         ws,
         x["tot_fac_capex"],
-        "Total Cash Facility CapEx (incl. IDC & Maint)",
+        "Total GAAP Facility CapEx (incl. IDC & Maint)",
         "$M",
-        "Flows to Cash Flow from Investing",
+        "Drives Gross Facility PP&E additions",
         lambda q, cl, pl: f"={cl}{x['raw_fac_spend']}+{cl}{x['cap_idc']}+{cl}{x['maint_capex']}",
+        FMT_CURR_M,
+        "sum",
+        is_subtotal=True,
+        reg=reg,
+        ns="capex",
+        key="tot_fac_capex",
+    )
+    write_ts_row(
+        ws,
+        x["cash_fac_capex"],
+        "Cash Facility CapEx Outflow (incl. MPT Slot Timing)",
+        "$M",
+        "GAAP Facility CapEx + MPT Slot Paid - MPT Slot Applied -> CFI",
+        lambda q, cl, pl: (
+            f"={cl}{x['tot_fac_capex']}+{q_pr}!{cl}{p['mpt_paid']}-{q_pr}!{cl}{p['mpt_app']}"
+            if has_pr
+            else f"={cl}{x['tot_fac_capex']}"
+        ),
         FMT_CURR_M,
         "sum",
         is_total=True,
         reg=reg,
         ns="capex",
-        key="tot_fac_capex",
+        key="cash_fac_capex",
     )
 
     # Causal Initial-Build IDC markup ratio (EC-07). Note: Column D is 10-Yr Total (=SUM(O:BB) across all 40 quarters), NOT Q1.
@@ -870,7 +892,7 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
     write_ts_row(
         ws,
         x["fac_shell_da"],
-        "Core & Shell Book Depreciation",
+        "Core & Shell Book Depreciation (incl. ARO Asset)",
         "$M",
         "Straight-line over Shell Life starting at each phase RFS",
         lambda q, cl, pl: (
@@ -878,7 +900,7 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
             f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{sh_q}),{p1m},0)"
             f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{sh_q}),{p2m},0)"
             f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{sh_q}),{p3m},0))"
-            f"*{shell_mw_expr}*{idc_mult}/{sh_q})"
+            f"*{shell_mw_expr}*{idc_mult}/{sh_q})" + (f"+{q_pr}!{cl}{p['aro_da']}" if has_pr else "")
         ),
         FMT_CURR_M,
         "sum",
@@ -995,14 +1017,15 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
             f"+IF(AND({cl}{qi}>={p2q}+{ct_q},{cl}{qi}<{p2q}+{ct_q}+60),{p2m},0)"
             f"+IF(AND({cl}{qi}>={p3q}+{ct_q},{cl}{qi}<{p3q}+{ct_q}+60),{p3m},0))*{s['repower_m_mw']}/60,0)"
         )
-        return f"={it_tax}+{sh_tax}+{mep_tax}+{rep_tax}+{w20_maint}"
+        esa_tax = f"+{q_pr}!{cl}{p['esa_amort']}" if has_pr else ""
+        return f"={it_tax}+{sh_tax}+{mep_tax}+{rep_tax}+{w20_maint}{esa_tax}"
 
     write_ts_row(
         ws,
         x["tax_da"],
         "Accelerated Tax Depreciation (IRS MACRS & Bonus)",
         "$M",
-        "39y Shell + 15y MEP/Repower + 5y Maint + Bonus/5y IT",
+        "39y Shell + 15y MEP/Repower + 5y Maint + Bonus/5y IT + ESA",
         tax_da_f,
         FMT_CURR_M,
         "sum",
@@ -1011,16 +1034,17 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
         key="tax_da",
     )
 
+    aro_add_f = lambda cl: f"+{q_pr}!{cl}{p['aro_init']}" if has_pr else ""  # noqa: E731
     write_ts_row(
         ws,
         x["fac_ppe_end"],
-        "Ending Net Facility PP&E (incl. CIP & IDC)",
+        "Ending Net Facility PP&E (incl. CIP, IDC & ARO)",
         "$M",
-        "Beg + Cash Facility CapEx - Facility Book D&A",
+        "Beg + GAAP Facility CapEx + ARO Asset - Facility Book D&A",
         lambda q, cl, pl: (
-            f"={cl}{x['tot_fac_capex']}-{cl}{x['fac_book_da']}"
+            f"={cl}{x['tot_fac_capex']}{aro_add_f(cl)}-{cl}{x['fac_book_da']}"
             if q == 1
-            else f"={pl}{x['fac_ppe_end']}+{cl}{x['tot_fac_capex']}-{cl}{x['fac_book_da']}"
+            else f"={pl}{x['fac_ppe_end']}+{cl}{x['tot_fac_capex']}{aro_add_f(cl)}-{cl}{x['fac_book_da']}"
         ),
         FMT_CURR_M,
         "end",

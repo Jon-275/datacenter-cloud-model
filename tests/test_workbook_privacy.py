@@ -24,6 +24,7 @@ for p in (ROOT / "tools", ROOT / "tests"):
         sys.path.insert(0, str(p))
 
 import check_workbook_privacy  # noqa: E402
+from contracts import TAB_ORDER  # noqa: E402
 from check_workbook_privacy import (  # noqa: E402
     EXT_PROPS_NS,
     MAIN_NS,
@@ -133,7 +134,7 @@ class WorkbookPrivacyTests(unittest.TestCase):
 
     def test_clean_synthetic_and_integrated_workbooks_pass_privacy_audit(self) -> None:
         summary = audit_workbook_privacy(self.clean_xlsx, enforce_synthetic_inputs=False)
-        self.assertEqual(summary["sheets"], 15)
+        self.assertEqual(summary["sheets"], len(TAB_ORDER))
         self.assertGreater(summary["hyperlinks"], 15)
         self.assertEqual(check_workbook_privacy.main(["--allow-custom-inputs", str(self.clean_xlsx)]), 0)
 
@@ -141,7 +142,7 @@ class WorkbookPrivacyTests(unittest.TestCase):
         self.assertIsNotNone(rel)
         assert rel is not None
         rel_summary = audit_workbook_privacy(rel, enforce_synthetic_inputs=True)
-        self.assertEqual(rel_summary["sheets"], 15)
+        self.assertEqual(rel_summary["sheets"], len(TAB_ORDER))
         self.assertEqual(check_workbook_privacy.main([str(rel)]), 0)
 
     def test_adversarial_nonsynthetic_inputs_strings_numbers_and_selectors_rejected(self) -> None:

@@ -25,12 +25,13 @@ Follow the tabs from left to right:
 | Tab | What to do |
 | --- | --- |
 | Start Here | Save a private copy and open Inputs or Summary. |
-| Inputs | Select a reference deal (`C4`), choose a stress overlay (`C5`), and edit blue assumptions. |
-| Summary | Read the four-page Investment Committee report and export it as a PDF. |
-| Unit Economics | Compare 9 accelerator SKUs on 100 MW utility power and set deal-desk price floors. |
-| Chip & Cooling Specs | Review silicon specs, 4 facility cooling tiers, PUE, and structural slab limits. |
-| Sensitivities | Test five two-way matrices across chip SKUs, SLAs, useful life, build cost, and power. |
-| Appendix | Open the eight 40-quarter financial schedules and audit checks (`Tabs 8-15`). |
+| Inputs | Select a deal (`C4`), choose a stress (`C5`), and edit blue cells. |
+| Summary | Read and print the four-page IC report. |
+| Unit Economics | Compare 9 SKUs on 100 MW power and set price floors. |
+| Chip & Cooling Specs | Review silicon specs, 4 cooling tiers, PUE, and slab limits. |
+| Sensitivities | Test five 2D matrices across SKUs, SLAs, life, CapEx, and power. |
+| Corporate Roll-Up | Scale regional campuses (Owned, VIE, JV) with HoldCo L/Cs and NOLs. |
+| Appendix | Open Pre-NTP & Queue Security and eight schedules (`Tabs 9-17`). |
 
 [Workbook guide](docs/model-guide.md) · [Input reference](docs/input-reference.md) · [Calculation rules](docs/model-methods.md) · [All documentation](docs/README.md)
 

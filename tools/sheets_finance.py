@@ -31,6 +31,7 @@ from xl_styles import (
 )
 
 
+SH_PRENTP = "Pre-NTP & Queue Security"
 SH_CAP = "Capacity & Power"
 SH_CAPEX = "CapEx & D&A"
 SH_REV = "Revenue & RPO"
@@ -196,9 +197,9 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    add_section_row(ws, r, "2. Operating Expenses Below Gross Profit (SRE, R&D, SG&A)", reg=reg)
+    add_section_row(ws, r, "2. Operating Expenses Below Gross Profit (SRE, R&D, SG&A & Pre-NTP/L/C)", reg=reg)
     r += 1
-    for pkey in ("sre_staff", "rd_exp", "sga_exp", "tot_cash_opex", "tot_cash_costs"):
+    for pkey in ("sre_staff", "rd_exp", "sga_exp", "prentp_lc_exp", "tot_cash_opex", "tot_cash_costs"):
         o_map[pkey] = r
         if reg is not None:
             reg.register_ts_row("opex", pkey, SH_OPEX, r)
@@ -808,6 +809,9 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ns="opex",
         key="rd_exp",
     )
+    p = ref.get("prentp")
+    has_pr = isinstance(p, dict) and SH_PRENTP in wb.sheetnames
+    q_pr = qsheet(SH_PRENTP)
     write_ts_row(
         ws_op,
         o["sga_exp"],
@@ -823,11 +827,24 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     write_ts_row(
         ws_op,
+        o["prentp_lc_exp"],
+        "Pre-NTP Site Pursuit & Standby L/C Commitment Fees",
+        "$M",
+        "Expensed Q1 pursuit + Utility/Lease Standby L/C fees",
+        lambda q, cl, pl: f"={q_pr}!{cl}{p['prentp_exp']}+{q_pr}!{cl}{p['lc_fee']}" if has_pr else "=0",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="opex",
+        key="prentp_lc_exp",
+    )
+    write_ts_row(
+        ws_op,
         o["tot_cash_opex"],
         "Total Cash Operating Expenses (Below Gross Profit)",
         "$M",
-        "SRE + R&D + SG&A",
-        lambda q, cl, pl: f"=SUM({cl}{o['sre_staff']}:{cl}{o['sga_exp']})",
+        "SRE + R&D + SG&A + Pre-NTP/L/C",
+        lambda q, cl, pl: f"=SUM({cl}{o['sre_staff']}:{cl}{o['prentp_lc_exp']})",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
@@ -1432,6 +1449,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="rd_exp",
     )
     r += 1
+    p = ref.get("prentp")
+    has_pr = isinstance(p, dict) and SH_PRENTP in wb.sheetnames
+    q_pr = qsheet(SH_PRENTP)
     f["sga_exp"] = write_ts_row(
         ws,
         r,
@@ -1444,6 +1464,20 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg=reg,
         ns="fin",
         key="sga_exp",
+    )
+    r += 1
+    f["prentp_lc_exp"] = write_ts_row(
+        ws,
+        r,
+        "Pre-NTP Site Pursuit & Standby L/C Fees",
+        "$M",
+        "From OpEx & Leases (Pre-NTP & Queue Security)",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['prentp_lc_exp']}" if "prentp_lc_exp" in o else "=0",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="fin",
+        key="prentp_lc_exp",
     )
     r += 1
     f["site_noi"] = write_ts_row(
@@ -1465,8 +1499,8 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Adjusted EBITDA",
         "$M",
-        "Site NOI - SRE - R&D - SG&A",
-        lambda q, cl, pl: f"={cl}{f['site_noi']}-SUM({cl}{f['sre_exp']}:{cl}{f['sga_exp']})",
+        "Site NOI - SRE - R&D - SG&A - Pre-NTP/L/C",
+        lambda q, cl, pl: f"={cl}{f['site_noi']}-SUM({cl}{f['sre_exp']}:{cl}{f['prentp_lc_exp']})",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
@@ -1492,13 +1526,29 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="ebitda_pct",
     )
     r += 1
+    f["esa_aro_noncash"] = write_ts_row(
+        ws,
+        r,
+        "ESA Connection Rights Amortization & ARO Accretion",
+        "$M",
+        "Non-cash Pre-NTP intangible amort + ASC 410 accretion",
+        lambda q, cl, pl: f"={q_pr}!{cl}{p['esa_amort']}+{q_pr}!{cl}{p['aro_acc']}" if has_pr else "=0",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="fin",
+        key="esa_aro_noncash",
+    )
+    r += 1
     f["ebit"] = write_ts_row(
         ws,
         r,
         "Operating Income (GAAP EBIT)",
         "$M",
-        "Burdened Gross Profit - SRE - R&D - SG&A",
-        lambda q, cl, pl: f"={cl}{f['burd_gp']}-SUM({cl}{f['sre_exp']}:{cl}{f['sga_exp']})",
+        "Burdened Gross Profit - Cash OpEx - ESA Amort/ARO",
+        lambda q, cl, pl: (
+            f"={cl}{f['burd_gp']}-SUM({cl}{f['sre_exp']}:{cl}{f['prentp_lc_exp']})-{cl}{f['esa_aro_noncash']}"
+        ),
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
@@ -1756,15 +1806,16 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="cfo_wc",
     )
     r += 1
-    # Includes ASC 842 cfo_lease_adj so CFO reflects actual escalated cash rent while BS reconciles identically (EC-08)
+    # Includes ASC 842 cfo_lease_adj + ESA/ARO non-cash items so CFO reflects cash rent & BS reconciles identically
     f["cfo"] = write_ts_row(
         ws,
         r,
         "Cash Flow from Operating Activities (CFO)",
         "$M",
-        "Net Income + Book D&A + Fee Amort + Def Tax + Lease Adj + WC",
+        "Net Income + Book D&A + ESA/ARO + Fee Amort + Def Tax + Lease Adj + WC",
         lambda q, cl, pl: (
-            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{cl}{f['it_da']}+{cl}{f['fee_amort']}+{cl}{f['def_tax']}+{q_opex}!{cl}{o['cfo_lease_adj']}+{cl}{f['cfo_wc']}"
+            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{cl}{f['it_da']}+{cl}{f['esa_aro_noncash']}"
+            f"+{cl}{f['fee_amort']}+{cl}{f['def_tax']}+{q_opex}!{cl}{o['cfo_lease_adj']}+{cl}{f['cfo_wc']}"
         ),
         FMT_CURR_M,
         "sum",
@@ -1774,13 +1825,18 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="cfo",
     )
     r += 1
+    cfac_key = "cash_fac_capex" if "cash_fac_capex" in x else "tot_fac_capex"
     f["cfi"] = write_ts_row(
         ws,
         r,
         "Cash Flow from Investing Activities (CFI)",
         "$M",
-        "-(Cash Facility CapEx + Cash IT CapEx)",
-        lambda q, cl, pl: f"=-({q_capex}!{cl}{x['tot_fac_capex']}+{q_capex}!{cl}{x['cash_it_capex']})",
+        "-(Cash Facility CapEx + Cash IT CapEx + ESA Rights) + Escrow Release",
+        lambda q, cl, pl: (
+            f"=-({q_capex}!{cl}{x[cfac_key]}+{q_capex}!{cl}{x['cash_it_capex']}+{q_pr}!{cl}{p['esa_add']})+{q_pr}!{cl}{p['cfi_restr_cash']}"
+            if has_pr
+            else f"=-({q_capex}!{cl}{x[cfac_key]}+{q_capex}!{cl}{x['cash_it_capex']})"
+        ),
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
@@ -1945,6 +2001,20 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="bs_cash",
     )
     r += 1
+    f["bs_restr_cash"] = write_ts_row(
+        ws,
+        r,
+        "Restricted Cash — Utility & Queue Escrows",
+        "$M",
+        "From Pre-NTP & Queue Security",
+        lambda q, cl, pl: f"={q_pr}!{cl}{p['restr_cash_end']}" if has_pr else "=0",
+        FMT_CURR_M,
+        "end",
+        reg=reg,
+        ns="fin",
+        key="bs_restr_cash",
+    )
+    r += 1
     f["bs_ar"] = write_ts_row(
         ws,
         r,
@@ -1973,10 +2043,24 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="bs_vdep",
     )
     r += 1
+    f["bs_mpt_dep"] = write_ts_row(
+        ws,
+        r,
+        "HV Transformer & Switchgear Slot Deposits",
+        "$M",
+        "From Pre-NTP & Queue Security",
+        lambda q, cl, pl: f"={q_pr}!{cl}{p['mpt_end']}" if has_pr else "=0",
+        FMT_CURR_M,
+        "end",
+        reg=reg,
+        ns="fin",
+        key="bs_mpt_dep",
+    )
+    r += 1
     f["bs_fac_ppe"] = write_ts_row(
         ws,
         r,
-        "Net Facility PP&E (incl. CIP & Capitalized IDC)",
+        "Net Facility PP&E (incl. CIP, IDC & ARO)",
         "$M",
         "From CapEx & D&A",
         lambda q, cl, pl: f"={q_capex}!{cl}{x['fac_ppe_end']}",
@@ -1999,6 +2083,20 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg=reg,
         ns="fin",
         key="bs_it_ppe",
+    )
+    r += 1
+    f["bs_esa_intang"] = write_ts_row(
+        ws,
+        r,
+        "Net ESA & Connection Development Rights Intangible",
+        "$M",
+        "From Pre-NTP & Queue Security (ASC 805-50)",
+        lambda q, cl, pl: f"={q_pr}!{cl}{p['esa_end']}" if has_pr else "=0",
+        FMT_CURR_M,
+        "end",
+        reg=reg,
+        ns="fin",
+        key="bs_esa_intang",
     )
     r += 1
     f["bs_rou"] = write_ts_row(
@@ -2127,6 +2225,20 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg=reg,
         ns="fin",
         key="bs_ddtl_d",
+    )
+    r += 1
+    f["bs_aro_liab"] = write_ts_row(
+        ws,
+        r,
+        "Environmental Remediation ARO Liability (ASC 410)",
+        "$M",
+        "From Pre-NTP & Queue Security",
+        lambda q, cl, pl: f"={q_pr}!{cl}{p['aro_liab_end']}" if has_pr else "=0",
+        FMT_CURR_M,
+        "end",
+        reg=reg,
+        ns="fin",
+        key="bs_aro_liab",
     )
     r += 1
     f["bs_dtl"] = write_ts_row(
@@ -2261,8 +2373,12 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Funds From Operations (FFO)",
         "$M",
-        "GAAP Net Income + Real Estate / Facility D&A",
-        lambda q, cl, pl: f"={cl}{f['net_inc']}+{cl}{f['fac_da']}",
+        "GAAP Net Income + Real Estate / Facility D&A + ESA Amort",
+        lambda q, cl, pl: (
+            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{q_pr}!{cl}{p['esa_amort']}"
+            if has_pr
+            else f"={cl}{f['net_inc']}+{cl}{f['fac_da']}"
+        ),
         FMT_CURR_M,
         "sum",
         reg=reg,
@@ -2396,15 +2512,19 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_section_row(ws, r, "1. Unlevered Project & Levered Sponsor Equity Cash Flow Waterfalls", reg=reg)
     r += 1
 
+    esa_aro_add = f"+{q_fin}!{'{cl}'}{f['esa_aro_noncash']}" if "esa_aro_noncash" in f else ""
+    _ = esa_aro_add
     v["unlev_op_cf"] = write_ts_row(
         ws,
         r,
         "Unlevered Operating Cash Flow (NOPAT + D&A + Lease Adj + WC)",
         "$M",
-        "EBIT*(1-Tax) + Book D&A + Lease Adj + Working Cap / Prepay Delta",
+        "EBIT*(1-Tax) + Book D&A + ESA/ARO + Lease Adj + Working Cap",
         lambda q, cl, pl: (
             f"={q_fin}!{cl}{f['ebit']}-MAX(0,{q_fin}!{cl}{f['ebit']})*{a['corp_tax_rate']}"
-            f"+{q_capex}!{cl}{x['tot_book_da']}+{q_opex}!{cl}{o['cfo_lease_adj']}+{q_fin}!{cl}{f['cfo_wc']}"
+            f"+{q_capex}!{cl}{x['tot_book_da']}"
+            + (f"+{q_fin}!{cl}{f['esa_aro_noncash']}" if "esa_aro_noncash" in f else "")
+            + f"+{q_opex}!{cl}{o['cfo_lease_adj']}+{q_fin}!{cl}{f['cfo_wc']}"
         ),
         FMT_CURR_M,
         "sum",
@@ -2439,6 +2559,11 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"IF({a['terminal_method']}=2,{salvage_expr},"
         f"IF({a['is_pure_propco']}=1,{y10_noi}/MAX(0.001,{a['exit_cap_rate']}),{y10_ebitda}*{a['exit_ebitda_mult']}))"
     )
+    exit_restr_aro = (
+        f"+{q_fin}!{q40}{f['bs_restr_cash']}-{q_fin}!{q40}{f['bs_aro_liab']}"
+        if ("bs_restr_cash" in f and "bs_aro_liab" in f)
+        else ""
+    )
 
     v["term_ev_row"] = write_ts_row(
         ws,
@@ -2459,8 +2584,11 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Total Unlevered Project Cash Flow",
         "$M",
-        "Unlevered FCF + Terminal Enterprise Value",
-        lambda q, cl, pl: f"={cl}{v['unlev_op_cf']}+{cl}{v['unlev_capex']}+{cl}{v['term_ev_row']}",
+        "Unlevered FCF + Terminal EV + Exit Escrow/ARO Settlement",
+        lambda q, cl, pl: (
+            f"={cl}{v['unlev_op_cf']}+{cl}{v['unlev_capex']}+{cl}{v['term_ev_row']}"
+            + (exit_restr_aro if q == 40 else "")
+        ),
         FMT_CURR_M,
         "sum",
         is_total=True,
@@ -2507,7 +2635,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     def_rev_exit = f"IF({a['terminal_method']}=1,{q_rev}!{q40}{rv['def_end']},0)"
     net_eq_exit = (
-        f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}"
+        f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_restr_aro}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff})"
     )
 

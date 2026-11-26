@@ -300,27 +300,28 @@ class DocsAndClaimsTests(unittest.TestCase):
 
     def test_pillar2_documented_tabs_match_workbook_order(self) -> None:
         """Verify documented tab tables, guide sections, and schedule sections match `TAB_ORDER`."""
-        self.assertEqual(len(TAB_ORDER), 15)
+        self.assertEqual(len(TAB_ORDER), 17)
+        app_idx = TAB_ORDER.index("Appendix")
         if self.is_15tab_workbook:
             self.assertEqual(self.wb_values.sheetnames, TAB_ORDER)
 
         readme_rows = _parse_md_table_under_heading(ROOT / "README.md", "## Follow the workbook")
-        self.assertEqual([r[0] for r in readme_rows], TAB_ORDER[:7])
+        self.assertEqual([r[0] for r in readme_rows], TAB_ORDER[: app_idx + 1])
 
         hub_rows = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Follow the workbook")
-        self.assertEqual([r[0] for r in hub_rows], TAB_ORDER[:7])
+        self.assertEqual([r[0] for r in hub_rows], TAB_ORDER[: app_idx + 1])
 
         guide_text = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
         guide_h2 = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", guide_text, flags=re.MULTILINE)]
         self.assertIn("Items to estimate separately", guide_h2)
         cutoff = guide_h2.index("Items to estimate separately")
-        self.assertEqual(guide_h2[:cutoff], TAB_ORDER[:7])
+        self.assertEqual(guide_h2[:cutoff], TAB_ORDER[: app_idx + 1])
 
         sched_text = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
         sched_h2 = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", sched_text, flags=re.MULTILINE)]
         self.assertEqual(sched_h2[0], "Find the right schedule by question")
         sched_tab_prefixes = [h.split(":", 1)[0].strip() for h in sched_h2[1:]]
-        self.assertEqual(sched_tab_prefixes, TAB_ORDER[7:])
+        self.assertEqual(sched_tab_prefixes, TAB_ORDER[app_idx + 1 :])
 
         # README word budget (320-420 words) and zero Python/CLI instructions above ## Development
         readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -352,15 +353,15 @@ class DocsAndClaimsTests(unittest.TestCase):
             for legacy in LEGACY_V1_SHEETS:
                 self.assertNotIn(legacy, txt, f"{doc_p.relative_to(ROOT)} references legacy V1 tab {legacy!r}")
 
-        # Verify all 27 [1]..[27] inline citations and ## Sources entries remain intact in requirements-and-benchmarks.md
+        # Verify all 37 [1]..[37] inline citations and ## Sources entries remain intact in requirements-and-benchmarks.md
         req_text = (ROOT / "docs" / "requirements-and-benchmarks.md").read_text(encoding="utf-8")
         self.assertIn("## Sources", req_text)
         req_body, req_sources = req_text.split("## Sources", 1)
-        expected_cites = list(range(1, 28))
+        expected_cites = list(range(1, 38))
         inline_cites = sorted({int(m) for m in re.findall(r"\[(\d+)\]", req_body)})
         source_cites = sorted({int(m) for m in re.findall(r"^\[(\d+)\]\s+https?://", req_sources, flags=re.MULTILINE)})
-        self.assertEqual(inline_cites, expected_cites, "Broken or missing inline [1]..[27] citations")
-        self.assertEqual(source_cites, expected_cites, "Broken or missing [1]..[27] source definitions")
+        self.assertEqual(inline_cites, expected_cites, "Broken or missing inline [1]..[37] citations")
+        self.assertEqual(source_cites, expected_cites, "Broken or missing [1]..[37] source definitions")
         self.assertNotIn("Unless you want any adjustments", req_text)
 
     def test_pillar3_input_reference_matches_inputs_sheet_cells(self) -> None:
@@ -411,9 +412,12 @@ class DocsAndClaimsTests(unittest.TestCase):
         dup_keys = {k: rows for k, rows in seen_keys.items() if len(rows) > 1}
         self.assertEqual(dup_keys, {}, f"Duplicate param_key mappings on Inputs sheet: {dup_keys}")
 
+        from contracts import PRENTP_INPUT_KEYS
+
         sheet_key_set = set(seen_keys.keys())
         for dk in DEFAULT_INPUTS:
-            self.assertIn(dk, sheet_key_set, f"DEFAULT_INPUTS key {dk!r} missing from extracted Inputs rows")
+            if dk not in PRENTP_INPUT_KEYS:
+                self.assertIn(dk, sheet_key_set, f"DEFAULT_INPUTS key {dk!r} missing from extracted Inputs rows")
         for calc_k in ("eff_g1_commit_rate_hr", "eff_g2_commit_rate_hr"):
             self.assertIn(calc_k, sheet_key_set, f"Calculated row key {calc_k!r} missing from extracted Inputs rows")
 
@@ -541,7 +545,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         p = fx.probes
 
         # Structural invariants
-        self.assertEqual(fx.tab_count, 15)
+        self.assertEqual(fx.tab_count, 17)
         self.assertEqual(len(fx.deals), 5)
         self.assertEqual(len(fx.chips), len(CHIP_CATALOG))
         self.assertEqual(len(fx.cooling_tiers), len(COOLING_TIERS))
@@ -550,7 +554,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             # README & Structural counts
             ClaimContract("README.md", "intro", "100 MW"),
             ClaimContract("README.md", "intro", "40 quarters (10 years)"),
-            ClaimContract("docs/model-guide.md", "intro", "15 tabs"),
+            ClaimContract("docs/model-guide.md", "intro", "17 tabs"),
             ClaimContract("docs/model-guide.md", "sensitivities", "five live formula-driven 2D matrices"),
             # Deal 1..5 in docs/getting-started.md answer key
             ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
