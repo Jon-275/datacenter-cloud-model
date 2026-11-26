@@ -587,7 +587,7 @@ def _build_deal_from_python(
 
     tot_debt_vec = rm["propco_debt_end"] + rm["ddtl_end"]
     peak_debt = float(tot_debt_vec.max())
-    sponsor_eq = float(rm["common_eq_issued"].sum())
+    sponsor_eq = abs(float(rm["common_eq_issued"].sum()))
     peak_rpo = float(rm["rpo_end"].max())
     tot_ds_sum = float(rm["tot_debt_service"][8:24].sum())
     avg_dscr = float(rm["cfads"][8:24].sum()) / tot_ds_sum if tot_ds_sum > ACCOUNTING.dscr_min_debt_svc_m else 99.9
