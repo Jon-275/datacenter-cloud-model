@@ -1,0 +1,28 @@
+name: Help using the model
+description: Ask a question about the synthetic 100 MW benchmarks or workbook workflow.
+title: "Help: "
+body:
+  - type: markdown
+    attributes:
+      value: "Use synthetic 100 MW reference figures only. Never attach proprietary deal workbooks, customer quotes, colocation leases, lender term sheets, or unredacted screenshots. Review the guided orientation on Start Here and the user guides in docs/ first."
+  - type: input
+    id: environment
+    attributes:
+      label: Excel and operating system versions
+      placeholder: "Excel for Mac / Windows version ...; macOS / Windows ..."
+    validations:
+      required: true
+  - type: input
+    id: preset
+    attributes:
+      label: Synthetic 100 MW reference deal and stress overlay
+      placeholder: "Deal 1 (100 MW GB300 Self-Build), Stress 1 (Base Case)"
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: What are you trying to do?
+      description: Include the worksheet tab name, cell coordinate, and exact message using synthetic 100 MW figures only.
+    validations:
+      required: true

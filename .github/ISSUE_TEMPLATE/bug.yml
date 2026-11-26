@@ -1,0 +1,33 @@
+name: Report a problem
+description: Report a reproducible calculation or workbook issue using synthetic 100 MW figures.
+title: "Bug: "
+body:
+  - type: markdown
+    attributes:
+      value: "Do not attach proprietary deal workbooks, customer contracts, colocation quotes, lender term sheets, or confidential financial packages. Reproduce every issue strictly with the synthetic 100 MW reference benchmark."
+  - type: input
+    id: version
+    attributes:
+      label: Model version, commit, or download date, Excel version, and operating system
+      placeholder: "v0.1.0 / main; Excel 365 ...; macOS / Windows ..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce with synthetic 100 MW figures
+      description: List the active reference deal (1-5), stress overlay (1-4), and any synthetic cell edits on Inputs.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected result
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual result and exact message or cell value
+    validations:
+      required: true

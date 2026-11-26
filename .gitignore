@@ -7,9 +7,17 @@ __pycache__/
 .pytest_cache/
 .mypy_cache/
 
-# OS & temporary workbook files
+# OS, scratch & private deal files
 .DS_Store
 ~$*.xlsx
 ~$*.xlsm
 *.tmp.xlsx
+*.tmp.pdf
+*.tmp.png
+*.tmp.html
+*.tmp.md
+.*.tmp
+.*.old
+private/
+scratch/
 .worktrees/

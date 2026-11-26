@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import math
+import os
 from pathlib import Path
 import re
 from typing import Any
@@ -354,7 +355,10 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
             if rv == 0.0:
                 raise ZeroDivisionError("#DIV/0!")
             return lv / rv
-        return lv**rv
+        res_pow = lv**rv
+        if isinstance(res_pow, complex) or not math.isfinite(float(res_pow)):
+            raise ValueError("#NUM!")
+        return float(res_pow)
     if op == "CMP":
         cop = node[1]
         lv = _eval_ast(node[2], values)
@@ -544,6 +548,8 @@ class CompiledWorkbook:
         for key, f_str, ast_node in self.compiled_nodes:
             try:
                 res = _eval_ast(ast_node, values)
+                if isinstance(res, complex) or (isinstance(res, float) and not math.isfinite(res)):
+                    raise ValueError("#NUM!")
                 values[key] = 0.0 if res is None else res
             except Exception as exc:
                 raise FormulaEvalError(f"Evaluation failed at {key[0]}!{key[1]} ({f_str}): {exc}") from exc
@@ -609,34 +615,43 @@ def evaluate_workbook_dict(
 
 
 def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], dict[tuple[str, str], str], set[str]]:
-    wb = load_workbook(xlsx_path, data_only=False)
-    valid_sheets = set(wb.sheetnames)
-    literals: dict[tuple[str, str], Any] = {}
-    formulas: dict[tuple[str, str], str] = {}
-    for sname in wb.sheetnames:
-        ws = wb[sname]
-        for row in ws.iter_rows():
-            for cell in row:
-                if cell.value is None:
-                    continue
-                key = (sname, cell.coordinate)
-                if isinstance(cell.value, str) and cell.value.startswith("="):
-                    formulas[key] = cell.value
-                else:
-                    literals[key] = cell.value
-    return literals, formulas, valid_sheets
+    with Path(xlsx_path).open("rb") as fh:
+        wb = load_workbook(fh, data_only=False)
+        try:
+            valid_sheets = set(wb.sheetnames)
+            literals: dict[tuple[str, str], Any] = {}
+            formulas: dict[tuple[str, str], str] = {}
+            for sname in wb.sheetnames:
+                ws = wb[sname]
+                for row in ws.iter_rows():
+                    for cell in row:
+                        if cell.value is None:
+                            continue
+                        key = (sname, cell.coordinate)
+                        if isinstance(cell.value, str) and cell.value.startswith("="):
+                            formulas[key] = cell.value
+                        else:
+                            literals[key] = cell.value
+            return literals, formulas, valid_sheets
+        finally:
+            wb.close()
 
 
 def write_deterministic_zip(target_path: Path, entries: dict[str, bytes]) -> None:
     """Write zip entries in deterministic sorted order with fixed epoch timestamps."""
-    tmp_path = target_path.with_suffix(".tmp.xlsx")
-    with ZipFile(tmp_path, "w", compression=ZIP_DEFLATED, compresslevel=6) as zout:
-        for name in sorted(entries.keys()):
-            zi = ZipInfo(filename=name, date_time=FIXED_ZIP_DT)
-            zi.compress_type = ZIP_DEFLATED
-            zi.external_attr = 0o644 << 16
-            zout.writestr(zi, entries[name])
-    tmp_path.replace(target_path)
+    target_path = Path(target_path)
+    tmp_path = target_path.with_name(f".{target_path.name}.zip.tmp")
+    try:
+        with ZipFile(tmp_path, "w", compression=ZIP_DEFLATED, compresslevel=6) as zout:
+            for name in sorted(entries.keys()):
+                zi = ZipInfo(filename=name, date_time=FIXED_ZIP_DT)
+                zi.compress_type = ZIP_DEFLATED
+                zi.external_attr = 0o644 << 16
+                zout.writestr(zi, entries[name])
+        os.replace(tmp_path, target_path)
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def evaluate_and_inject_cached_values(xlsx_path: Path) -> dict[tuple[str, str], Any]:
