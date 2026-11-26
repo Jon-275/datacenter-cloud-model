@@ -1,23 +1,25 @@
-# Data Center, Neocloud & AI Compute Financial Model — Market Survey & Requirements Specification
+# Market benchmark survey and requirements
 
-## 1. Executive Purpose
+[Documentation hub](README.md) · [Workbook guide](model-guide.md) · [Glossary](glossary.md) · [Calculation rules](model-methods.md)
 
-Modern digital infrastructure financial models no longer treat a data center as commercial real estate priced per square foot. Across SEC filings, investment banking coverage, institutional TCO models, and Strategic Finance / Infrastructure Finance job descriptions, underwriting has shifted to a **power-and-compute stack denominated in Megawatts (MW), $/GPU-hour, and $/Million Tokens**[6][7][8].
+## 1. Executive purpose
 
-Because accelerator selection simultaneously dictates **token generation capacity** on the revenue side and **rack power density, liquid-cooling architecture, floor loading, and electrical CapEx** on the facility side, the model cannot treat "GPUs" or "Megawatts" as generic commodities[6][19][21]. To meet institutional underwriting and operator FP&A standards, our workbook models a **modular, three-layer value chain coupled to a physical Chip & Cooling Architecture Engine**—allowing the user to evaluate a standalone **Data Center Landlord (PropCo)**, a **Neocloud / GPU Fleet Operator (OpCo)**, an **Inference / Token Platform**, or a **Vertically Integrated Hyperscaler / AI Factory**[7][8].
+Modern infrastructure models underwrite a power-and-compute stack priced in **megawatts (`MW`)**, **`$/GPU-hour`**, and **`$/1M tokens`** rather than square feet[6][7][8].
 
-### 1.1 Primary Analysis Lens: Internal Strategic Finance with External Lender Collaboration
+Chip choice sets **token output** on the revenue side and **rack `kW`, liquid cooling, floor load, and electrical CapEx** on the facility side[6][19][21]. Rather than treating GPUs or megawatts as generic units, the workbook couples a physical chip-and-cooling catalog to three commercial layers: **Data Center Landlord ([PropCo](glossary.md#propco))**, **GPU Cloud Operator ([OpCo](glossary.md#opco))**, and **Managed Inference ([Token Factory](glossary.md#token-factory))**[7][8].
 
-- **Primary Spine — Internal Strategic Finance, Capacity Planning & Deal Desk:** Built from the operating company's perspective to own the cost base across campus builds and GPU clusters, maintain the all-in `$/GPU-hr` and `$/1M token` source-of-truth TCO by chip architecture, evaluate buy-vs-colocate-vs-rent decisions, reconcile PO-to-cash-to-RFS timing, and run integrated 3-statement liquidity and margin forecasts[12][13][14].
-- **Secondary Overlay — Treasury & External Lender Underwriting:** Preserves institutional credit and project-finance transparency so the exact same model supports external debt and JV discussions—including Sources & Uses, 4-way PropCo loan sizing (`LTC`, `LTV`, `DSCR`, `Debt Yield`), RPO-gated GPU DDTL borrowing bases and rapid amortization, optional perpetual preferred equity (`PIK/cash` + `MOIC` floor), quarterly `CFADS` / `DSCR` / `RPO-to-Debt` covenant tracking, and Project vs. Sponsor `IRR`, `NPV`, and `MOIC`[1][4][10].
+### 1.1 Primary analysis lenses
+
+- **Internal Strategic Finance and Deal Desk:** Tracks all-in `$/GPU-hr` and `$/1M token` [TCO](glossary.md#tco) by chip, compares self-build vs. colocation vs. rental options, reconciles deposit-to-[RFS](glossary.md#rfs) cash timing, and forecasts 3-statement liquidity[12][13][14].
+- **Project Finance and External Lenders:** Sizes 4-constraint PropCo senior debt (`LTC`, `LTV`, `DSCR`, `Debt Yield`), [RPO](glossary.md#rpo)-gated GPU [DDTLs](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) equity, while tracking quarterly covenants and project vs. sponsor returns[1][4][10].
 
 ---
 
-## 2. What Public Filings, Earnings & Wall Street Models Cover
+## 2. Public filings, grid tariffs and Wall Street benchmarks
 
-### 2.1 The Three Economic Layers & Market Benchmarks (2025–2026)
+### 2.1 Three economic layers (2025-2026)
 
-Public disclosures and institutional research divide the stack into three distinct business models with sharply different capital intensity, contract duration, accounting lives, and financing structures[6][7]:
+Public filings and institutional research split the stack into three layers with distinct capital intensity, contract length, useful lives, and leverage[6][7]:
 
 | Metric / Dimension | Layer 1: Data Center Facility ("PropCo" — Turnkey / Shell) | Layer 2: Neocloud / Compute Owner ("GPU Fleet Co") | Layer 3: Token Factory / Managed Inference | Vertically Integrated (Layers 1 + 2 + 3) |
 |---|---|---|---|---|
@@ -33,59 +35,54 @@ Public disclosures and institutional research divide the stack into three distin
 
 ---
 
-### 2.2 Key Disclosures & Mechanics from Public SEC Filings
+### 2.2 Key disclosures from SEC filings
 
-1. **CoreWeave (Form S-1, FY2025 Form 10-K, FY2026 Forms 10-Q)**
-   - **RPO & Revenue Visibility:** 98% of FY2025 revenue ($5.13B) came from multi-year committed take-or-pay contracts (~5-year weighted average duration)[1][9]. Remaining Performance Obligations (RPO) reached $60.7B at YE2025, disclosed as a maturity waterfall (43% months 1–24, 38% months 25–48, 19% months 49–84)[1][2].
-   - **Customer Prepayments (Deferred Revenue):** $8.2B of current and non-current deferred revenue at YE2025 reduces net external financing needs during cluster buildout and amortizes ratably into revenue once capacity goes live[2].
-   - **P&L Classification Divergence:** CoreWeave records colocation rent, power/utilities, facility staff, and power-installation depreciation in *Cost of Revenue*, while placing **server, GPU, switch, and networking depreciation** inside *Technology & Infrastructure* operating expense[1]. Consequently, reported GAAP Gross Margin (~68%–74%) excludes hardware depreciation and is non-comparable to operators that burden COGS with server D&A[1][16].
-   - **Active vs. Contracted Power & Uncommenced Leases:** Tracks *Active Power* (850 MW across 43 sites at YE2025) vs. *Contracted Power* (3.1 GW at YE2025), alongside $38.5B+ of undiscounted *leases not yet commenced* (5–17 year terms) and $11.15B of CapEx incurred but unpaid at period-end[1][2]. Across Microsoft, Meta, Oracle, Amazon, and Alphabet, undiscounted leases not yet commenced reached $1.09 trillion by mid-2026[6].
-   - **Delayed Draw Term Loans (DDTLs) & SPV Debt:** Hardware CapEx is financed via bankruptcy-remote SPVs (`CoreWeave Compute Acquisition Co.`) issuing DDTLs collateralized by GPUs and investment-grade customer contracts, with pricing compressing from SOFR + 962 bps on early facilities to SOFR + 225 bps on IG-rated DDTL 4.0, and principal amortization sculpted inside contract duration[1][6].
+1. **CoreWeave (`Form S-1`, `FY2025 10-K`, `FY2026 10-Q`)**
+   - **RPO backlog:** `98%` of FY2025 revenue (`$5.13B`) came from multi-year take-or-pay contracts (`~5`-year average duration)[1][9]. Year-end 2025 `RPO` reached `$60.7B` (`43%` months 1-24, `38%` months 25-48, `19%` months 49-84)[1][2].
+   - **Customer prepayments:** `$8.2B` of deferred revenue at YE2025 funded cluster CapEx upfront and amortizes into revenue after `RFS`[2].
+   - **Gross margin reporting split:** CoreWeave puts colocation rent, power, and site staff in *Cost of Revenue*, but puts **server, GPU, and switch depreciation** inside *Technology & Infrastructure* OpEx[1]. Reported GAAP Gross Margin (`~68%-74%`) therefore excludes hardware D&A[1][16].
+   - **Power pipeline and uncommenced leases:** Discloses `850 MW` active power vs. `3.1 GW` contracted power at YE2025, `$38.5B+` of undiscounted uncommenced leases, and `$11.15B` of unpaid CapEx payables[1][2]. Across Microsoft, Meta, Oracle, Amazon, and Alphabet, uncommenced leases hit `$1.09 trillion` by mid-2026[6].
+   - **GPU SPV DDTLs:** Bankruptcy-remote SPVs issue GPU-backed `DDTLs` that amortize inside contract life, with spreads tightening from `SOFR + 962 bps` to `SOFR + 225 bps` on investment-grade contracts[1][6].
 
-2. **Nebius Group (Form 6-K / Q3 2026 Shareholder Letter)**
-   - **ACV per MW & Payback:** Reports *Annual Contract Value (ACV) per MW* (`>$25M/MW` on Q3 2026 deals vs. `$20M–$25M/MW` in Q2), *CapEx coverage from upfront customer prepayments* (`50%–60%` in Q2 rising above `100%` on 1yr+ Q3 deals), and *expected payback period* (`1 year 7 months` covering CapEx + OpEx)[3].
-   - **Conservative Depreciation Benchmark:** Depreciates GPUs over **4 years** straight-line (creating a ~50% higher annual D&A charge per dollar of GPU CapEx than CoreWeave's 6-year schedule)[9][16].
+2. **Nebius Group (`Form 6-K` / Q3 2026 Letter)**
+   - **ACV and prepayment coverage:** Reports `>$25M/MW` annual contract value on Q3 2026 deals, `50%-100%+` upfront prepayment coverage of CapEx, and a `19`-month expected payback[3].
+   - **4-year GPU life:** Depreciates GPUs straight-line over **4 years**, creating a `50%` higher annual D&A charge per dollar of hardware than a 6-year schedule[9][16].
 
-3. **Applied Digital, AI Colocation Landlords & Data Center REITs (APLD, EQIX, DLR)**
-   - **Campus Lease & Margin Disclosures (APLD Ex. 99.2):** Reports *Critical IT MW* (operating vs. under construction vs. utility pipeline), *aggregate base lease value excluding pass-through power* (e.g., ~$11B over 15 years for 400 MW at Polaris Forge 1 = ~$1.83M/MW/yr), *Site NOI Margin* (`85%–88%`), and *Development Cost per MW* (`$11M–$13M/MW`)[4].
-   - **Structured Project + Preferred Waterfall (APLD / Macquarie):** Demonstrates modern PropCo capitalization: **70%–80% Loan-to-Cost (LTC)** project debt (80% for IG hyperscalers, 70% for sub-IG tenants), **~$2.25M/MW perpetual preferred equity** (12.75% PIK/cash dividend with rate step-ups after Year 5 and a 1.8x MOIC liquidation floor), and minimal net common equity from the developer post-refinancing/RFS[4].
-   - **REIT Operating & Valuation Metrics (EQIX / DLR):** Focus on **FFO and AFFO** (distinguishing recurring maintenance CapEx from growth development CapEx), **Cash Yield on Cost** on stabilized vs. pre-stabilized developments, **MRR per cabinet / $/kW-month**, high-margin **interconnection / cross-connect revenue**, and **off-balance-sheet JV structures** (e.g., Equinix xScale, Meta/Blue Owl Hyperion)[5][6].
-
----
-
-### 2.3 Institutional & Wall Street Excel Model Archetypes
-
-Public and institutional models fall into two complementary designs that our workbook unifies:
-
-1. **GPU Cloud & Cluster TCO Models (e.g., SemiAnalysis AI Cloud & TCO / Tokenomics Models)**
-   - Builds bottoms-up **$/GPU-hr total cost of ownership** from server BOM, back-end/front-end networking (InfiniBand/Ethernet switches, transceivers, cabling), storage, rack TDP, PUE, power rate ($/kWh), colocation rent or self-build depreciation, RMA/spares/maintenance, and WACC[8][9].
-   - Models **secondary-life residual value curves** (Year 1–4 contracted rate vs. Year 5–6+ re-leasing decay or salvage) and links into a **Tokenomics module** (`tokens/sec/chip` vs. `tok/s/user` interactivity, input/output ratios, prompt-cache hit rates) and a **Cluster 3-Statement + IRR/ROIC/DSCR summary**[7][8][19].
-
-2. **Real Estate & Infrastructure Development Models (Houlihan Lokey / Project Finance Templates)**
-   - Compares **Powered Land vs. Powered Shell vs. Turnkey Colocation** on the same campus footprint, modeling monthly construction S-curves, MEP vs. core-and-shell splits (electrical ~48%–54%, mechanical/liquid cooling ~22%–33%, shell ~9%–14%, GC fees ~10%), interconnection/transformer lead-time slips, behind-the-meter bridge generation, and capitalized construction interest (IDC)[6][10].
-   - Sizes debt dynamically across **four lender constraints** simultaneously (**LTC, LTV, sculpted minimum DSCR, and Debt Yield**), modeling construction-to-term conversion, cash sweeps, and exit cap-rate valuation[10][11].
+3. **Applied Digital and Data Center REITs (`APLD`, `EQIX`, `DLR`)**
+   - **Turnkey lease economics:** `APLD` reports `~$11B` of 15-year base lease value across `400 MW` at Polaris Forge 1 (`~$1.83M/MW/yr`), `85%-88%` Site NOI margin, and `$11M-$13M/MW` build cost[4].
+   - **Project debt + preferred equity:** Combines `70%-80% LTC` project debt with `~$2.25M/MW` perpetual preferred equity (`12.75%` PIK/cash dividend and `1.80x` `MOIC` floor)[4].
+   - **REIT cash-flow and JV metrics:** `EQIX` and `DLR` report `FFO`/`AFFO`, stabilized Yield on Cost, cross-connect fees, and unconsolidated hyperscale JVs (`xScale`, Meta/Blue Owl)[5][6].
 
 ---
 
-### 2.4 Pre-NTP Permitting, Utility Interconnection Collateral & Multi-Campus Corporate Filings (2025-2026)
+### 2.3 Institutional Excel model archetypes
 
-Primary SEC EDGAR filings (`10-K`, `10-Q`) and federal/state utility dockets demonstrate that pre-construction permitting, utility collateral escrows, long-lead substation equipment slots, and multi-campus corporate consolidation materially shape cash requirements and equity returns:
+Institutional underwriting templates fall into two families that this workbook combines:
 
-1. **ISO/RTO Queue Readiness & Retail Large-Load ESA Collateral (`$300K-$550K/MW` Lockup):**
-   - **FERC Order No. 2023 / 2023-A & PJM Manual 14H:** Generator and co-located BTM cluster queues require tiered study deposits (`$150K-$400K`), initial Commercial Readiness Deposits (`$4,000/MW` in PJM `RD1`; `2x` study deposit under FERC), escalating network-upgrade security (`10%` at `DP1` / Facilities Study, `20%` at `DP2` / `LGIA`, and `100%` at `PJM DP3`), `100%` exclusive site control, and `5%-20%` withdrawal forfeiture penalties[34][35].
-   - **Retail Data Center Large-Load Tariffs (`ERCOT PGRR115 / TX SB 6`, `AEP Ohio DCT`, `PPL LP-6`):** ERCOT requires a `>=$100,000` large-load study fee (`>=75 MW`), a `180-day` post-study security/NTP clock, and `100%` transmission build security[37]. In PJM, **AEP Ohio `Schedule DCT`** (`12-yr` contract, `85%` min demand ratchet) requires collateral equal to `50%` of minimum charges unless investment-grade, while **PPL Electric `Schedule LP-6`** (`10-yr` term) requires security equal to `100%` of "but-for" interconnection upgrades[36].
-   - **Public Balance Sheet Escrows vs. Revolving L/C Substitution:** Non-investment-grade operators carry large utility/lease deposits and restricted cash: **CoreWeave** reported `$963M` non-current security deposits, `$967M` restricted cash, and `$546M` lease Standby L/Cs at Q3 2026, while **TeraWulf** disclosed `$320.2M` of substation LOAs and `$435.9M` of utility ESA collateral (`~$504K/MW`) at its Muskie brownfield site alongside `$2.2M` of coal-plant environmental `ARO` (`ASC 410-20`)[28][30]. Similarly, **Applied Digital** carried `$507.6M` restricted cash, `$241.0M` utility/lease L/Cs, and `$64.6M` HV transformer/switchgear deposits, while **Core Scientific** replaced `$300M+` of cash utility escrows using a `$500M` HoldCo L/C facility and capitalized `$422.7M` (`$961K/MW`) of `ASC 805-50` power connection rights at Muskogee[29][31].
-2. **Multi-Campus Corporate Consolidation, JVs, HoldCo Overhead & Federal NOLs:**
-   - **Ring-Fenced SPVs, Consolidated VIEs & Unconsolidated REIT JVs:** **IREN** (`4.5 GW` secured power across BC Hydro and ERCOT) finances Microsoft Horizon clusters inside non-recourse SPVs (`SOFR+225 bps` / `5.96%` notes + `$1.01B` customer prepayment) while carrying `$469.7M` of `ASC 805-50` connection rights intangibles, `~$6.75B` of HoldCo convertible notes, and `$449.1M/yr` of unallocated corporate SG&A[32]. **Applied Digital** consolidates its `85%/15%` Macquarie campus VIE (`12.75%` PIK preferred, `1.80x` MOIC floor, `$495.5M` Noncontrolling Interest)[29], whereas **Equinix** (`xScale` `20%-34%` stakes) and **Digital Realty** (`$16.74B` gross unconsolidated JV assets, `$769.4M` pre-NTP land held for development under `ASC 970-360`, `$267.8M/yr` capitalized interest & development payroll) deconsolidate `65%-80%` of hyperscale campus equity under the Equity Method while earning HoldCo development and asset-management fees[5][33].
-   - **Federal NOL Carryforwards (`IRC Sec. 172`):** Rapid Year-1 bonus/MACRS tax depreciation generates multi-billion corporate Federal NOL pools (**CoreWeave** `$4.5B` federal NOLs with a `$745M` Valuation Allowance; **IREN** `$1.73B` gross NOLs), subject to the post-TCJA `80%` taxable-income offset cap[1][28][32].
+1. **Cluster TCO & Tokenomics Models (`SemiAnalysis` style):** Build `$/GPU-hr` cost from server/network [BOM](glossary.md#bom), rack `TDP`, `PUE`, power rates, colo rent or facility D&A, `RMA` spares, and `WACC`[8][9]. They link post-contract rate decay into token speed vs. interactivity curves and cluster IRR summaries[7][8][19].
+2. **Infrastructure Project Finance Models (`Houlihan Lokey` style):** Compare powered land, shell, and turnkey builds using construction S-curves, electrical/cooling CapEx splits, transformer delays, and capitalized `IDC`[6][10]. Debt sizes dynamically across **LTC, LTV, sculpted DSCR, and Debt Yield** with cash sweeps and exit cap rates[10][11].
 
 ---
 
-## 3. Chip Architecture Token Performance & Physical Deployment Benchmarks (Space, Cooling, Power)
+### 2.4 Pre-NTP permitting, utility collateral and corporate filings (2025-2026)
 
-Selecting a chip architecture simultaneously determines **(a) facility physical design and CapEx/MW**, **(b) how many accelerators fit inside a fixed megawatt envelope**, and **(c) token throughput, latency ceiling, and revenue per MW**[19][21][22].
+Recent `10-K`/`10-Q` filings and grid tariffs show how pre-construction collateral and corporate structure drive equity cash needs:
 
-### 3.1 Accelerator & Rack Architecture Reference Matrix (2024–2027)
+1. **Grid queue readiness and retail ESA collateral (`$300K-$550K/MW`):**
+   - **FERC Order 2023-A and PJM Manual 14H:** Cluster queues require `$150K-$400K` study fees, Commercial Readiness Deposits (`$4,000/MW` at PJM `RD1`; `2x` study fee under FERC), rising upgrade security (`10%` at `DP1`, `20%` at `DP2`, `100%` at `PJM DP3`), `100%` site control, and `5%-20%` withdrawal penalties[34][35].
+   - **Retail large-load tariffs:** ERCOT requires a `>=$100,000` study fee (`>=75 MW`), a `180-day` security clock, and `100%` transmission build collateral[37]. AEP Ohio `Schedule DCT` (`12-yr` term, `85%` demand ratchet) requires `50%` minimum-charge collateral for non-IG loads, while PPL `Schedule LP-6` requires `100%` upgrade security[36].
+   - **Public operator escrows vs. L/Cs:** At Q3 2026, **CoreWeave** held `$963M` of security deposits, `$967M` restricted cash, and `$546M` lease L/Cs, while **TeraWulf** reported `$320.2M` of substation LOAs, `$435.9M` (`~$504K/MW`) of ESA collateral, and `$2.2M` of coal-plant cleanup `AROs` (`ASC 410-20`)[28][30]. **Applied Digital** carried `$507.6M` restricted cash, `$241.0M` L/Cs, and `$64.6M` transformer deposits, while **Core Scientific** replaced `$300M+` of cash escrows via a `$500M` HoldCo L/C line and booked `$422.7M` (`$961K/MW`) of `ASC 805-50` connection rights[29][31].
+2. **Multi-campus SPVs, VIEs, JVs and Federal NOLs:**
+   - **SPVs, consolidated VIEs and equity JVs:** **IREN** (`4.5 GW` secured power) funds GPU clusters in non-recourse SPVs (`SOFR+225 bps` + `$1.01B` prepay) alongside `$469.7M` of `ASC 805-50` connection intangibles, `~$6.75B` of HoldCo converts, and `$449.1M/yr` of corporate SG&A[32]. **Applied Digital** consolidates its `85%/15%` Macquarie campus VIE (`$495.5M` NCI)[29], while **Equinix** (`xScale`) and **Digital Realty** (`$16.74B` JV assets, `$769.4M` `ASC 970-360` pre-NTP land, `$267.8M/yr` capitalized interest/payroll) deconsolidate `65%-80%` JVs under the Equity Method and earn HoldCo fees[5][33].
+   - **Federal NOL shields (`IRC Sec. 172`):** Bonus/MACRS tax depreciation builds large corporate NOL pools (**CoreWeave** `$4.5B` federal NOLs with a `$745M` Valuation Allowance; **IREN** `$1.73B` gross NOLs), capped at `80%` of annual taxable income[1][28][32].
+
+---
+
+## 3. Chip token performance and facility deployment benchmarks
+
+Chip selection sets facility CapEx/MW, chips per megawatt, and token revenue per megawatt simultaneously[19][21][22].
+
+### 3.1 Accelerator and rack reference matrix (2024-2027)
 
 | Architecture / System | Chips per Unit / Scale-Up Domain | HBM Capacity & Bandwidth (per Chip / Rack) | Dense Compute per Chip (FP8 / FP4) | Power Envelope (Chip TDP / Rack IT kW) | Cooling Requirement & Heat Split | Physical Space, Rack Form Factor & Weight | Est. Deployed Cost & Chips per Critical IT MW |
 |---|---|---|---|---|---|---|---|
@@ -101,38 +98,23 @@ Selecting a chip architecture simultaneously determines **(a) facility physical 
 
 ---
 
-### 3.2 Token Performance Mechanics: Translating Silicon into Tokens/MW and $/1M Tokens
+### 3.2 Five silicon-to-token performance rules
 
-Benchmark suites such as **SemiAnalysis InferenceX (formerly InferenceMAX)** demonstrate that raw peak TFLOPS cannot be multiplied directly by hours to forecast token revenue[19][20]. Our model must incorporate five technical-to-financial performance relationships:
+Open inference benchmarks (**SemiAnalysis InferenceX**) show why peak PFLOPS cannot be multiplied directly by hours to forecast token revenue[19][20]:
 
-1. **The Throughput (`tok/s/chip`) vs. Interactivity (`tok/s/user`) Pareto Frontier:**
-   - Serving users at high interactivity (`80–150+ tok/s/user` for real-time coding and agent loops) restricts batch concurrency, lowering aggregate `tok/s/chip` and increasing `$/1M tokens`; batch/offline workloads (`15–25 tok/s/user`) maximize `tok/s/chip` and minimize unit cost[19].
-   - **Benchmark Anchors:**
-     - *Dense 70B (Llama 3.3 70B @ 50 tok/s/user):* Blackwell B200 achieves ~10,000 tok/s/GPU (>4× Hopper H200) using NVFP4[19].
-     - *Medium Reasoning MoE (gpt-oss 120B, 1K in / 8K out, MX4 @ 90 tok/s/user):* **AMD MI355X processes ~2,550,000 tok/s per provisioned Utility MW** vs. **~750,000 tok/s per Utility MW on MI300X** (~3.4× output per facility MW)[19].
-     - *Large MoE FP8 (Qwen3.5 397B, 8K in / 1K out):* At 20 tok/s/user, **TPUv7 Ironwood hits 9,364 tok/s/chip** vs. **8,903 (B200)** and **8,925 (B300)**; at 100 tok/s/user, lower ASIC BOM drives external TCO to **$0.181/1M tokens (TPUv7)** vs. **$0.222 (B200)** and **$0.276 (B300)**[20].
-     - *Frontier 670B–2.8T MoE Reasoning (DeepSeek-R1 / V4-Pro, Kimi K3):* Rack-scale **GB200 NVL72 delivers up to 4.4× per-GPU throughput over 8-GPU B200** at 125 tok/s/user via wide Expert Parallelism (EP) + disaggregated prefill/decode, while **GB300 NVL72 delivers up to 2.83× over GB200** on 1.6T MoE models due to 50% larger HBM (20.7 TB/rack) and 2× attention speed[21].
-
-2. **Prefill vs. Decode Asymmetry & Prompt Caching:**
-   - *Prefill (input tokens)* is compute-bound (scales with FP8/FP4 PFLOPS and falls sharply in cost when **Prompt Cache Hit Rates** reach 60%–90% in multi-turn agentic workloads)[7][19].
-   - *Decode (output tokens)* is HBM-bandwidth- and interconnect-bound (`Single-stream upper bound ≈ HBM_BW ÷ Active_Weights_Bytes`, e.g., ~114 tok/s on 70B FP8 at 8 TB/s vs. ~48 tok/s on H100's 3.35 TB/s), explaining why output tokens are priced **4×–25× higher** per million tokens than cached/uncached input tokens[7][23].
-
-3. **Scale-Up Memory Domain Fit ("The 2 TB Cliff"):**
-   - An 8-GPU HGX B300 or MI355X server holds ~2.3 TB of HBM[21][26]. Once `Model_Weights + Active_KV_Cache > Single_Node_HBM` (e.g., 1T–2.8T MoE models at FP8 or 128K–1M context windows), 8-GPU servers spill across slower scale-out networks, whereas 72-GPU NVLink/UALink racks (13.4–31 TB HBM) keep expert routing and KV cache inside a single sub-microsecond domain[21][27].
-
-4. **Precision & Software Stack Multipliers:**
-   - Moving from FP8 to native **FP4 / MXFP4** roughly doubles weight capacity and boosts throughput on Blackwell/Rubin/MI355X/Helios (with workload-dependent accuracy trade-offs; TPUv7 lacks native FP4)[20][21].
-   - Enabling **Prefill/Decode Disaggregation (PD-disagg)** and **Multi-Token Prediction (MTP / speculative decoding)** shifts effective `tok/s/chip` by **1.5×–3×** on identical hardware[19][20].
-
-5. **Nameplate Provisioned Power vs. Metered Workload Draw (`Thermal Load Factor`):**
-   - Colocation leases ($/kW-mo), switchgear, UPS, and CDUs must be provisioned to **100% of rack nameplate kW** (plus breaker/busway peak headroom, e.g., 155–192 kW on GB300 NVL72)[19][21].
-   - However, memory-bandwidth-bound inference decode draws less average power than dense pretraining (`~65%–80%` thermal load factor vs. `~85%–95%` in training), reducing **metered MWh electricity spend** while leaving **fixed per-kW facility CapEx and lease rent unchanged**[19].
+1. **Throughput (`tok/s/chip`) vs. interactivity (`tok/s/user`):** Fast streaming (`80-150+ tok/s/user`) shrinks batch size, lowering chip throughput and raising `$/1M tokens`, whereas offline batch (`15-25 tok/s/user`) maximizes chip output[19]:
+   - *Dense 70B (`50 tok/s/user`):* Blackwell B200 reaches `~10,000 tok/s/GPU` (`>4x` Hopper H200) using NVFP4[19].
+   - *Medium MoE (`120B @ 90 tok/s/user`):* `MI355X` delivers `~2.55M tok/s` per Utility MW (`~3.4x` `MI300X`)[19].
+   - *Large MoE FP8 (`397B`):* `TPUv7` reaches `9,364 tok/s/chip` at `20 tok/s/user` and `$0.181/1M tokens` at `100 tok/s/user` vs. `$0.222` (`B200`) and `$0.276` (`B300`)[20].
+   - *Frontier `670B-2.8T` MoE:* Rack-scale `GB200 NVL72` delivers up to `4.4x` per-GPU speed over 8-GPU `B200` at `125 tok/s/user`, and `GB300 NVL72` adds up to `2.83x` over `GB200` on `1.6T` models[21].
+2. **Prefill vs. decode pricing:** Input prefill is compute-bound and gets cheaper at `60%-90%` prompt-cache hit rates[7][19]. Output decode is HBM-bandwidth-bound (`HBM_BW / Active_Weights`), which is why output tokens carry `4x-25x` higher API prices[7][23].
+3. **The 2 TB node memory cliff:** An 8-GPU server holds `~2.3 TB` of HBM[21][26]. Frontier `1T+` MoE weights plus KV cache spill across slower network links on 8-GPU nodes, whereas 72-GPU racks (`13.4-31 TB` HBM) keep routing inside one fast domain[21][27].
+4. **FP4 and serving-stack gains:** Native `FP4`/`MXFP4` roughly doubles weight capacity on Blackwell, Rubin, MI355X, and Helios (`TPUv7` is FP8-native)[20][21]. Prefill/decode disaggregation and multi-token prediction boost `tok/s/chip` by `1.5x-3x` on the same silicon[19][20].
+5. **Nameplate `kW` vs. metered `MWh`:** Leases and switchgear scale with `100%` of rack nameplate `kW`[19][21]. Inference draws lower average power (`~65%-80%` thermal load factor vs. `~85%-95%` in training), cutting metered electricity bills without lowering fixed facility cost[19].
 
 ---
 
-### 3.3 Facility Deployment Requirements: Space, Cooling & Power Coupling Rules
-
-To accurately underwrite greenfield builds, brownfield retrofits, and colocation leases, the model must enforce physical compatibility across **Space, Cooling, and Power**:
+### 3.3 Facility cooling, space and slab tiers
 
 | Facility Tier / Cooling Mode | Supported Rack Density | PUE & Water / Flow Profile | Facility MEP Build / Retrofit Impact | Space & Structural Slab Constraints | Compatible Chip SKUs |
 |---|---|---|---|---|---|
@@ -143,65 +125,32 @@ To accurately underwrite greenfield builds, brownfield retrofits, and colocation
 
 ---
 
-## 4. Synthesis of Job Description Requirements (Neoclouds, AI Labs & Infrastructure PE)
+## 4. Operator Strategic Finance and FP&A competency requirements
 
-Reviewing active and recent Strategic Finance, Capacity Finance, and Data Center FP&A job postings at **CoreWeave, Lambda, and Andromeda** alongside compute finance roles at **OpenAI, Together AI, and Perplexity** reveals six core modeling capabilities expected in interviews and on the job[12][13][14]:
+Strategic Finance, Capacity Finance, and Data Center FP&A roles at **CoreWeave, Lambda, Andromeda, OpenAI, Together AI, and Perplexity** test six core modeling skills[12][13][14]:
 
-| Competency Area | Specific JD Modeling Requirements |
+| Competency Area | Required Underwriting Capability |
 |---|---|
-| **1. Chip Architecture Economics & $/GPU-Hr / $/Token TCO** | Maintain all-in **$/GPU-hour** and **$/1M token** unit costs across GPU/ASIC generations (Hopper, Blackwell, Rubin, AMD MI-series, TPU/Trainium), linking chip architecture optimization, quantization, and utilization to pricing and margin[12][15][19]. |
-| **2. Physics-to-Finance Capacity, Space & Cooling Ramp** | Translate **Utility MW → Cooling Mode (PUE) → Critical IT MW → Rack kW & Slab/Space Limits → CDU/Network Overhead → Deployed vs. Billable Chips → Token Output**, capturing spare/RMA buffers (`~2%–5%`)[9][13][17]. |
-| **3. Construction Timing & Cash vs. Accrual CapEx** | Separate **PO commitments, vendor prepayments/deposits, GAAP CapEx additions, contractor milestone cash outflows, and RFS (depreciation start)**; explicitly model **6–12 month energization or retrofit delays**, change orders, and contingency drawdowns[10][12][13]. |
-| **4. Commercial & Accounting Mechanics** | Model **take-or-pay RPO waterfalls**, upfront customer prepayments (deferred revenue liability vs. cash funding), on-demand/spot utilization curves, **ASC 842 lease accounting** (operating vs. finance leases, uncommenced lease commitments), and PPA / utility pass-through tariffs[1][13][15]. |
-| **5. Capital Markets, SPV Debt & Tax** | Underwrite **DDTL / GPU-backed debt facilities**, construction-to-term project finance, DSCR/LTV covenants, JV / preferred equity waterfalls, state data-center **sales-tax exemptions** on IT/MEP equipment, and **MACRS / bonus tax depreciation vs. GAAP straight-line (4/5/6-yr)** NOL shields[4][12][18]. |
-| **6. IC Outputs, Variance & Scenario Controls** | Produce Investment Committee views (**Unlevered & Levered IRR, NPV, MOIC, Yield on Cost, Cash Payback, Breakeven $/GPU-hr, Utilization & $/1M Tokens**), Base/Upside/Downside scenario toggles, 2D sensitivity tables, and automated balance-sheet / physical-constraint checks[10][11][14]. |
+| **1. Chip & Token Unit TCO** | Maintain all-in `$/GPU-hr` and `$/1M token` cost across Hopper, Blackwell, Rubin, Instinct, TPU, and Trainium generations[12][15][19]. |
+| **2. Physics-to-Finance Ramp** | Map `Utility MW -> PUE -> Critical IT MW -> Rack kW & Slab -> CDUs -> RMA Spares -> Billable Chips -> Tokens`[9][13][17]. |
+| **3. Cash vs. Accrual CapEx** | Separate vendor deposits, construction S-curves, CapEx payables, energization slips, and placed-in-service depreciation[10][12][13]. |
+| **4. Backlog & Lease Accounting** | Model take-or-pay `RPO` waterfalls, upfront customer prepayments, `ASC 842` leases, and utility pass-through tariffs[1][13][15]. |
+| **5. SPV Credit, JVs & Tax** | Size PropCo loans, `RPO`-gated GPU `DDTLs`, preferred equity, sales-tax exemptions, and bonus/`MACRS` `NOL` shields[4][12][18]. |
+| **6. IC Packages & Audit Gates** | Deliver 4-page IC summaries (`IRR`, `NPV`, `MOIC`, `YoC`, breakevens), 2D sensitivities, and automated check gates[10][11][14]. |
 
 ---
 
-## 5. Delivered 17-Tab Workbook Architecture & Functional Scope
+## 5. How benchmarks map into the 17-tab workbook
 
-The workbook (`workbook/datacenter-neocloud-model.xlsx`) integrates the **Pre-NTP Prerequisite & Chip/Cooling Physical Engine**, the **Three-Layer Campus Financial Engine**, and the **Modular Multi-Campus Corporate Roll-Up Engine** across **17 non-circular `.xlsx` tabs** (`contracts.TAB_ORDER`):
+Rather than repeating tab-by-tab instructions here, use the dedicated guides below to work with each modeled layer:
 
-### Module A — Decision-First Reader, Inputs, Corporate Platform & Executive Views (`Tabs 1-8`)
-1. **`Start Here`**: Selected on open (`tabSelected="1"`), documenting workbook scope, synthetic 100 MW campus conventions, macro-free `.xlsx` compatibility, and one-click navigation links to **Inputs**, **Summary**, and **Appendix**.
-2. **`Inputs`**: Orthogonal 5-Deal (`C4`, `Cols E:I`) by 4-Stress (`C5`, `Cols E:H`) blue-font parameter ledger covering operating mode, chip/cooling/SLA selectors, phased RFS schedules, PropCo land/shell/MEP costs, RPO/prepayment and ASC 842 lease terms, token API pricing, power tariffs, debt covenants, and tax/valuation parameters.
-3. **`Summary`**: Four-page portrait (`Letter` / `A4`) Investment Committee report (`Cols B:I`, non-printing navigation rail `Col K`) presenting Page 1 executive verdict (`Summary!B5`), returns and cash trajectory, Page 2 unit TCO and GAAP vs. Burdened Compute Gross Margin bridge, Page 3 balanced 10-year Sources & Uses and lender covenants, and Page 4 **Input & Financing Decisions Record** (`Summary!B148`: `ALL CHECKS PASS` audit sign-off).
-4. **`Unit Economics`**: Side-by-side cohort benchmark matrix across all 9 accelerator SKUs normalized to **100 MW provisioned utility power**, **1 GPU-hour**, and **1 million blended tokens** (`Section 1`), paired with the active deal-desk bridge (`Section 2`, including campus-burdened `Joules / Token` in `Unit Economics!C28` and metered energy cost per 1M tokens in `C29`), the 4-regime Pareto SLA matrix (`Section 3`), and two stacked-below native charts.
-5. **`Chip & Cooling Specs`**: Structured engineering-to-finance reference library and active resolver for all **9 accelerator platforms** (`600 mm` EIA `1.00x` vs. `750 mm` OCP Open Rack Wide `1.25x` pitch) and **4 facility cooling tiers** (`Tier A Air` `1.38` base PUE, `Tier B Air + L2A Sidecar` `1.33`, `Tier C Chiller DLC` `1.20`, and `Tier D Warm-Water Chillerless ASHRAE W45` `1.14` qualifying for `>=43C` liquid silicon, with a `+0.06` trim-chiller penalty to `1.20` on `<43C` liquid SKUs and `1.34`/`1.38` air-loop PUE guard on `0%`-liquid SKUs).
-6. **`Sensitivities`**: Five dynamic formula-driven 2D underwriting matrices (plus a stacked-below margin curve chart):
-   - `Chip Architecture (9 SKUs) x Interactivity SLA (4 Profiles)` -> `All-In Serving TCO ($ / 1M Blended Tokens)`
-   - `Rental Pricing ($/Chip-hr) x Fleet Utilization (%)` -> `Burdened Unit Operating Margin (%)`
-   - `GPU Useful Life (4y / 5y / 6y) x Debt Spread (bps)` -> `Burdened Pre-Tax Margin (%)`
-   - `PropCo Build Cost ($M/MW) x Base NNN Lease Rate ($/kW-mo)` -> `Stabilized NOI Yield on Cost (%)`
-   - `Cooling Tier (PUE & MEP/CDU D&A) x Power Price ($/MWh)` -> `Active Chip All-In TCO ($/hr)`
-7. **`Corporate Roll-Up`**: Modular multi-campus corporate platform (`1..5` configurable regional clusters in Excel, `1..N` in `tools/corporate_engine.py`) tracking the 5-stage GW capacity funnel (`Prospective -> Queue -> Pre-Build -> CIP -> Active IT MW`), three GAAP consolidation regimes (`Wholly-Owned`, `Consolidated VIE w/ NCI`, `Unconsolidated Equity-Method JV + HoldCo Fees`), unallocated HoldCo R&D/G&A/SBC, HoldCo Revolving L/C escrow substitution, HoldCo Convertible Senior Notes, and the `IRC Sec. 172` `80%`-capped Federal NOL shield.
-8. **`Appendix`**: Live `Checks` status readout (`Appendix!B5`) and question-indexed guide routing auditors to **Pre-NTP & Queue Security** and the eight quarterly financial schedules (`Tabs 9-17`).
-
-### Module B — Pre-NTP Prerequisites, 40-Quarter Schedules & Master Reconciliation (`Tabs 9-17`)
-9. **`Pre-NTP & Queue Security`**: 5-Deal pre-construction entitlement and collateral assumptions (`Section 1`, including EPA NSPS Subpart IIII / Title V `NOx` tpy calculator and critical-path pre-NTP lead time) above the 54-column quarterly roll-forward (`Section 2`) for ISO/RTO queue `CRD` + substation security + retail `ESA` collateral (`Standby L/C` vs. `Restricted Cash`), `1`-quarter pre-S-curve `HV MPT` slot deposits, `ASC 970-360` pursuit DevEx, `ASC 805-50` connection rights intangibles, and `ASC 410-20` brownfield `ARO` accretion.
-10. **`Capacity & Power`**: 54-column (`10-Yr`, `FY2027E-FY2036E`, `Q1'27-Q4'36`) physical roll-forward tracking energized Critical IT MW, Gen-1/Gen-2 MW cohorts, `Effective PUE`, Provisioned Utility MW, compute racks, `1.80 MW` in-row CDUs / `L2A` sidecars, white-space and gross SqFt, billable chips, metered MWh, and quarterly token volume.
-11. **`CapEx & D&A`**: Phased facility construction S-curves, `MPT` slot deposit cash timing, and beginning-balance capitalized construction IDC (`Section 1`), OEM hardware deposits (`2` quarters pre-RFS) and `1`-quarter CapEx AP settlement (`Section 2`), placed-in-service straight-line book D&A (`30-yr` shell + ARO asset, `15-yr` MEP, `5-yr` maintenance, `4/5/6-yr` GPU cohorts) vs. `60%` Year-1 bonus + IRS MACRS tax depreciation (`Section 3`), and Balance Sheet Net PP&E roll-forwards (`Section 4`).
-12. **`Revenue & RPO`**: Mode 4 NNN base rent, pass-through recovery, and cross-connects (`Section 1`), Modes 1-3 committed/spot GPU-hr and prefix-cached Token API revenue (`Section 2`), and unsatisfied RPO (`Current 24m` vs. total) and Deferred Revenue prepayment waterfalls (`Section 3`).
-13. **`OpEx & Leases`**: Direct site cash COGS (`Section 1`), below-gross-profit SRE, R&D, SG&A, Q1 pursuit DevEx, and Standby L/C fees (`Section 2`), and escalated **ASC 842** uncommenced lease disclosures, ROU Asset, and Lease Liability amortization (`Section 3`).
-14. **`Debt & Preferred`**: Four-constraint non-circular PropCo senior construction-to-term debt with un-energized MW fraction IDC (`MAX(0, 1 - Active_IT_MW / Total_Campus_MW)`) (`Section 1`), RPO-gated GPU DDTL SPV debt amortizing over `MIN(ddtl_amort_qtrs, contract_term_qtrs)` (`Section 2`), perpetual preferred equity (`PIK` in build, cash post-RFS, `1.80x` MOIC floor) and debt fee amortization (`Section 3`), and quarterly `CFADS`, `DSCR`, `Debt Yield`, `LTC`, and `RPO / DDTL` ratios (`Section 4`).
-15. **`Three Statements`**: Consolidated Income Statement reporting both unburdened **GAAP Gross Margin** and **True Burdened Compute Gross Margin** plus ESA intangible amortization and ARO accretion (`Section 1`), Working Capital and non-circular Cash Flow Statement (`Section 2`), Balance Sheet (`Assets = Liabilities + Equity`, including `Restricted Cash`, `MPT Slot Deposits`, `ESA Intangibles`, and `ARO Liability`, `Section 3`), and **REIT FFO / AFFO** (`Section 4`).
-16. **`Valuation & Returns`**: Unlevered Project and Levered Sponsor Common Equity cash flow waterfalls (`Section 1`, settling terminal `Restricted Cash` release and `ARO` obligations at Q40) and `IRR`, `NPV`, `MOIC`, `Stabilized Site NOI Yield on Cost`, `Development Spread`, and `Payback` (`Section 2`).
-17. **`Checks`**: Evaluates **11 core automated gates** (`CHK-01..CHK-11`: Balance Sheet, Cash conservation, Cash floor, RPO, Deferred Revenue, Net PP&E + ARO, PUE conservation, Cooling compatibility, Slab adequacy, Stabilized DSCR, and Full-Registry domain paste guard) plus `CHK-12` (Pre-NTP `NOx` cap & slot/ESA roll-forward), `CHK-13` (Corporate funnel, L/C cap & NOL conservation), `ADV-01` (Year-3 Debt Yield headroom), `MASTER` (`Checks!D18`), and the `CTX-SIG` `ModelContracts/v2` provenance digest.
-
----
-
-## 6. Preloaded Synthetic Reference Deals & Baseline Conventions
-
-`workbook/datacenter-neocloud-model.xlsx` ships with five synthetic 100 MW reference deals (`Inputs!C4 = 1..5`), four global stress overlays (`Inputs!C5 = 1..4`), all **9 chip architectures**, and all **4 cooling tiers** preloaded for immediate evaluation:
-
-1. **Five Preloaded 100 MW Reference Deals (`Inputs!C4`, `Cols E:I`):**
-   - **`1: GB300 Self-Build` (Active Default):** Vertically integrated `100 MW` Critical IT campus (`25 MW` Q3 -> `+35 MW` Q5 -> `+40 MW` Q8) running **NVIDIA GB300 NVL72** on **Tier 4 Warm-Water Chillerless DLC (`ASHRAE W45`, `PUE 1.14`)**, `5-year` GPU useful life, and Year-6 fleet refresh into **Vera Rubin VR200 NVL72**.
-   - **`2: GB300 Leased-Colo`:** Mode 2 turnkey colocation lease under ASC 842 (`$165/kW-mo`) on Tier 3 Chiller DLC (`PUE 1.20`) with an owned **GB300 NVL72** fleet (`6-year` GPU useful life).
-   - **`3: Rubin Token Factory`:** Mode 3 self-built Tier 4 W45 (`PUE 1.14`) campus running **Vera Rubin VR200 NVL72** (refreshing into **AMD Helios MI455X**) monetized via managed inference API tokens (`$/1M`).
-   - **`4: Turnkey PropCo`:** Mode 4 pure-play triple-net REIT/landlord (`$152/kW-mo`, `100%` utility pass-through) on Tier 3 Chiller DLC (`PUE 1.20`) with tenant-supplied IT hardware.
-   - **`5: Air Retrofit / Custom`:** Mode 1 brownfield deployment of `138 kW` **GB300 NVL72** racks into a Tier 1 Standard Air Hall (`4-year` GPU useful life), automatically triggering `AUTO-RETROFIT` (`PUE 1.30`) and `SLAB-UPGRADED` CapEx guardrails.
-2. **Horizon & Granularity:** **40 Quarters (`Q1'27` to `Q4'36`, 10 Fiscal Years `FY2027E` to `FY2036E`)** with `10-Yr` and annual ratio-of-sums roll-ups capturing phased construction, initial 5-year RPO contract and GPU DDTL payoff, and Year-6 fleet refresh / busway repowering economics.
-3. **100 MW Cross-Architecture Benchmark:** Live comparison on `Unit Economics` normalizing all 9 architectures (`H200`, `B200`, `GB200 NVL72`, `GB300 NVL72`, `Vera Rubin NVL72`, `MI355X`, `AMD Helios`, `TPUv7 Ironwood`, `Trainium3`) to **100 MW provisioned utility power** across `Compute Racks`, `White-Space SqFt`, `Billable Chips`, `IT + Fac CapEx`, `All-In $/Chip-hr TCO`, `M Tok/s / 100MW`, campus-burdened `Joules / Token`, and `$/1M Tokens`.
+| Benchmark domain | Workbook tabs | Guide |
+| --- | --- | --- |
+| Five synthetic 100 MW deals & 4 stress cases | `Start Here`, `Inputs`, `Summary` | [Quick start](getting-started.md) · [Input reference](input-reference.md) |
+| 9-chip 100 MW TCO, Pareto SLAs & cooling physics | `Unit Economics`, `Chip & Cooling Specs`, `Sensitivities` | [Workbook guide](model-guide.md) · [Calculation rules](model-methods.md) |
+| Multi-campus SPVs, VIEs, JVs, L/Cs & Federal NOLs | `Corporate Roll-Up` (`Tab 7`) | [Corporate guide](model-guide.md#corporate-roll-up) |
+| Queue deposits, Title V `NOx`, MPT slots & AROs | `Pre-NTP & Queue Security` (`Tab 9`) | [Schedule guide](workbook-schedules.md#pre-ntp-and-queue-security) |
+| 40-quarter financial schedules & `CHK-01..13` | `Tabs 10-17`, `Checks` | [Calculation schedules](workbook-schedules.md) · [Glossary](glossary.md) |
 
 ## Sources
 
