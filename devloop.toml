@@ -9,8 +9,8 @@ exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx", "docs
 large_label = "large-pr-approved"
 
 [tiers]
-1 = ["tools/*", "tests/*", "workbook/*", "devloop/council/*", "docs/decisions/*"]
-3 = ["docs/**", "*.md", "changes/*"]
+1 = ["tools/*", "tests/*", "workbook/*", "site/*", "docs/examples/*", "docs/images/*", "devloop/council/*", "docs/decisions/*"]
+3 = ["README.md", "CHANGELOG.md", "docs/*.md", "docs/development/*.md", "changes/*"]
 
 [council]
 roles_dir = "devloop/council"
@@ -42,8 +42,8 @@ include = ["address-review", "council-build", "council-design", "council-review"
 project = "devloop/skills"
 
 [changelog]
-code = ["tools/*", "tests/*", ".github/*", "pyproject.toml", "devloop/council/*", "docs/decisions/*"]
+code = ["tools/*", "tests/*", "site/*", ".github/*", "pyproject.toml", "devloop/council/*", "docs/decisions/*"]
 
 [docs]
-files = ["README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "changes/*.md", "docs/**"]
-tests = ["tests/verify_workbook.py", "tests/test_council_health.py"]
+files = ["README.md", "docs/*.md", "docs/development/*.md", "tests/README.md", "CHANGELOG.md", "changes/*"]
+tests = ["tests/verify_workbook.py", "tests/test_council_health.py", "tests/test_docs_and_claims.py", "tests/test_example_pdf.py", "tests/test_site_and_explorer.py"]

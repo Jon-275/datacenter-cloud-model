@@ -1,0 +1,364 @@
+"""Verify static showcase site (`site/index.html`) and W1 Explorer (`site/explorer.html`, reconciled with `docs/getting-started.md`) compliance & parity."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+import shutil
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from openpyxl import Workbook  # noqa: E402
+
+from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, sha256_file, verify_site_html  # noqa: E402
+from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
+from export_web_fixtures import _atomic_write_text, export_all, load_canonical_fixtures  # noqa: E402
+
+
+@dataclass
+class _ParsedTable:
+    """Parsed summary of an HTML table for accessibility and numerical parity checks."""
+
+    caption: str = ""
+    col_headers: int = 0
+    row_headers: int = 0
+    rows: list[list[str]] = field(default_factory=list)
+
+
+class _AccessibilityParser(HTMLParser):
+    """Inspect landmarks, headings, images, links, and accessible data tables in site HTML."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.html_lang: str = ""
+        self.first_anchor: tuple[str, str] | None = None
+        self.main_ids: list[str] = []
+        self.has_header = False
+        self.has_footer = False
+        self.nav_labels: list[str] = []
+        self.headings: list[int] = []
+        self.images: list[dict[str, str]] = []
+        self.tables: list[_ParsedTable] = []
+        self.table_scroll_regions: int = 0
+        self._in_table: _ParsedTable | None = None
+        self._in_caption = False
+        self._caption_buf: list[str] = []
+        self._current_row: list[str] | None = None
+        self._cell_buf: list[str] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        t = tag.lower()
+        amap = {k.lower(): ("" if v is None else v) for k, v in attrs}
+
+        if t == "html":
+            self.html_lang = amap.get("lang", "")
+        elif t == "header":
+            self.has_header = True
+        elif t == "footer":
+            self.has_footer = True
+        elif t == "main" and "id" in amap:
+            self.main_ids.append(amap["id"])
+        elif t == "nav":
+            self.nav_labels.append(amap.get("aria-label", ""))
+        elif t == "a" and self.first_anchor is None:
+            self.first_anchor = (amap.get("class", ""), amap.get("href", ""))
+        elif t in ("h1", "h2", "h3", "h4", "h5", "h6"):
+            self.headings.append(int(t[1]))
+        elif t == "img":
+            self.images.append(amap)
+        elif t == "div" and "table-scroll" in amap.get("class", "").split():
+            if (
+                amap.get("tabindex") == "0"
+                and amap.get("role") == "region"
+                and (amap.get("aria-labelledby") or amap.get("aria-label"))
+            ):
+                self.table_scroll_regions += 1
+        elif t == "table":
+            self._in_table = _ParsedTable()
+        elif t == "caption" and self._in_table is not None:
+            self._in_caption = True
+            self._caption_buf = []
+        elif t == "tr" and self._in_table is not None:
+            self._current_row = []
+        elif t in ("th", "td") and self._in_table is not None:
+            if t == "th":
+                sc = amap.get("scope", "")
+                if sc == "col":
+                    self._in_table.col_headers += 1
+                elif sc == "row":
+                    self._in_table.row_headers += 1
+            self._cell_buf = []
+
+    def handle_data(self, data: str) -> None:
+        if self._in_caption:
+            self._caption_buf.append(data)
+        if self._cell_buf is not None:
+            self._cell_buf.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        t = tag.lower()
+        if t == "caption" and self._in_table is not None:
+            self._in_caption = False
+            self._in_table.caption = "".join(self._caption_buf).strip()
+        elif t in ("th", "td") and self._cell_buf is not None and self._current_row is not None:
+            self._current_row.append(" ".join("".join(self._cell_buf).split()))
+            self._cell_buf = None
+        elif t == "tr" and self._in_table is not None and self._current_row is not None:
+            if self._current_row:
+                self._in_table.rows.append(self._current_row)
+            self._current_row = None
+        elif t == "table" and self._in_table is not None:
+            self.tables.append(self._in_table)
+            self._in_table = None
+
+
+class SiteAndExplorerTests(unittest.TestCase):
+    """Verify zero-JS/tracker posture, WCAG 2.2 AA structure, SHA-256 download parity, and 1:1 Explorer figures."""
+
+    def test_zero_js_zero_external_fonts_forms_and_trackers(self) -> None:
+        """Ensure HTML/CSS/SVG contain zero scripts, forms, external web fonts, or analytics."""
+        for name in ("index.html", "explorer.html"):
+            txt = (ROOT / "site" / name).read_text(encoding="utf-8")
+            low = txt.lower()
+            for forbidden in (
+                "<script",
+                "javascript:",
+                "<form",
+                "<input",
+                "<textarea",
+                "<select",
+                "<iframe",
+                "<object",
+                "<embed",
+                "googletagmanager",
+                "google-analytics",
+                "plausible",
+                "posthog",
+                "fonts.googleapis.com",
+                "fonts.gstatic.com",
+            ):
+                self.assertNotIn(forbidden, low, f"site/{name} contains forbidden token {forbidden!r}")
+            self.assertIsNone(
+                re.search(r"\bon[a-z]+\s*=", low),
+                f"site/{name} contains inline event handler attribute",
+            )
+
+        css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertNotIn("@font-face", css.lower())
+        self.assertNotIn("@import", css.lower())
+        self.assertIsNone(re.search(r"url\(\s*['\"]?https?:", css, flags=re.IGNORECASE))
+
+        svg = (ROOT / "site" / "favicon.svg").read_text(encoding="utf-8")
+        self.assertNotIn("<script", svg.lower())
+
+    def test_wcag_22_aa_landmarks_headings_focus_and_tables(self) -> None:
+        """Verify WCAG 2.2 AA landmarks, skip links, heading hierarchy, CSS contrast/target tokens, and table scope."""
+        for name in ("index.html", "explorer.html"):
+            ap = _AccessibilityParser()
+            ap.feed((ROOT / "site" / name).read_text(encoding="utf-8"))
+
+            self.assertEqual(ap.html_lang, "en")
+            self.assertEqual(ap.first_anchor, ("skip", "#main"))
+            self.assertEqual(ap.main_ids, ["main"])
+            self.assertTrue(ap.has_header and ap.has_footer)
+            self.assertTrue(all(lbl.strip() for lbl in ap.nav_labels), f"Unlabeled <nav> in {name}")
+
+            # Exactly one h1 and no skipped heading levels
+            self.assertEqual(ap.headings.count(1), 1, f"{name} must have exactly one <h1>")
+            for prev_h, curr_h in zip(ap.headings, ap.headings[1:], strict=False):
+                self.assertLessEqual(curr_h - prev_h, 1, f"Skipped heading level h{prev_h}->h{curr_h} in {name}")
+
+            for img in ap.images:
+                self.assertTrue(img.get("alt", "").strip(), f"Image missing alt text in {name}: {img}")
+                self.assertTrue(img.get("width") and img.get("height"), f"Image missing dimensions in {name}: {img}")
+
+            if ap.tables:
+                self.assertEqual(
+                    ap.table_scroll_regions,
+                    len(ap.tables),
+                    f"Every table in {name} must be wrapped in a keyboard-accessible .table-scroll region",
+                )
+                for tbl in ap.tables:
+                    self.assertTrue(tbl.caption.strip(), f"Table missing <caption> in {name}")
+                    self.assertGreater(tbl.col_headers, 0)
+                    self.assertGreater(tbl.row_headers, 0)
+
+        css = (ROOT / "site" / "styles.css").read_text(encoding="utf-8")
+        self.assertNotIn("#91a7ab", css.lower())
+        for token in (
+            "--ink: #122d36",
+            "--teal: #08766b",
+            "3px solid #bd5a14",
+            "1px solid #60787d",
+            "min-height: 50px",
+            "tabular-nums",
+            "position: sticky",
+            "prefers-reduced-motion",
+            "@media (max-width: 650px)",
+        ):
+            self.assertIn(token, css, f"Missing required WCAG/design token {token!r} in site/styles.css")
+
+    def test_build_site_marker_safety_and_sha256_parity(self) -> None:
+        """Verify `.datacenter-model-site` safety check, strict SHA-256 parity, and link/script failure detection."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+
+            # 1. Refuses to delete non-empty directory lacking `.datacenter-model-site`
+            unsafe_dir = tmp_path / "unsafe"
+            unsafe_dir.mkdir()
+            (unsafe_dir / "user_notes.txt").write_text("keep", encoding="utf-8")
+            with self.assertRaises(ValueError):
+                build(unsafe_dir, root=ROOT, allow_missing_pdf=True)
+            self.assertTrue((unsafe_dir / "user_notes.txt").is_file())
+
+            # 2. Build real repository site
+            full_assets_present = (
+                (ROOT / "docs" / "examples" / "datacenter-ic-example.pdf").is_file()
+                and (ROOT / "LICENSE").is_file()
+                and (ROOT / "docs" / "images" / "summary.png").is_file()
+            )
+            real_out = tmp_path / "real_site"
+            hashes = build(real_out, root=ROOT, allow_missing_pdf=not full_assets_present)
+            self.assertTrue((real_out / SITE_MARKER).is_file())
+            self.assertTrue((real_out / ".nojekyll").is_file())
+            self.assertEqual(
+                hashes["datacenter-neocloud-model.xlsx"],
+                sha256_file(ROOT / "workbook" / "datacenter-neocloud-model.xlsx"),
+            )
+
+            # 3. Staged synthetic tree testing strict `allow_missing_pdf=False` + SHA-256 + negative HTML checks
+            staged = tmp_path / "staged_repo"
+            shutil.copytree(ROOT / "site", staged / "site")
+            (staged / "workbook").mkdir(parents=True)
+            shutil.copy2(
+                ROOT / "workbook" / "datacenter-neocloud-model.xlsx",
+                staged / "workbook" / "datacenter-neocloud-model.xlsx",
+            )
+            (staged / "docs" / "examples").mkdir(parents=True)
+            (staged / "docs" / "images").mkdir(parents=True)
+            (staged / "LICENSE").write_text("Apache License 2.0\n", encoding="utf-8")
+            pdf_file = staged / "docs" / "examples" / "datacenter-ic-example.pdf"
+            pdf_file.write_bytes(b"%PDF-1.7 synthetic fixture\n")
+            for png_name in EXPECTED_REPORT_PNGS:
+                (staged / "docs" / "images" / png_name).write_bytes(b"\x89PNG\r\n\x1a\nsynthetic")
+
+            strict_out = tmp_path / "strict_site"
+            strict_hashes = build(strict_out, root=staged, allow_missing_pdf=False)
+            self.assertEqual(
+                set(strict_hashes.keys()),
+                {"datacenter-neocloud-model.xlsx", "datacenter-ic-example.pdf", "LICENSE.txt"},
+            )
+            self.assertEqual(strict_hashes["datacenter-ic-example.pdf"], sha256_file(pdf_file))
+            self.assertEqual(strict_hashes["LICENSE.txt"], sha256_file(staged / "LICENSE"))
+
+            # Deleting PDF causes strict `allow_missing_pdf=False` to fail immediately
+            pdf_file.unlink()
+            with self.assertRaises(FileNotFoundError):
+                build(tmp_path / "strict_fail", root=staged, allow_missing_pdf=False)
+
+            # Injecting <script> or broken #fragment into built site fails `verify_site_html`
+            orig_html = (strict_out / "index.html").read_text(encoding="utf-8")
+            (strict_out / "index.html").write_text(
+                orig_html.replace("#report", "#nonexistent-anchor"), encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                verify_site_html(strict_out)
+
+            (strict_out / "index.html").write_text(
+                orig_html.replace("</body>", "<script>alert(1)</script></body>"), encoding="utf-8"
+            )
+            with self.assertRaises(ValueError):
+                verify_site_html(strict_out)
+
+    def test_explorer_reconciles_five_deals_nine_chips_and_four_cooling_tiers(self) -> None:
+        """Verify zero drift on `export_web_fixtures.py --check --sync-docs` and 1:1 Explorer table reconciliation."""
+        fx = export_all(sync_docs=True, check_only=True)
+        fx_ref = load_canonical_fixtures()
+        self.assertEqual(fx.workbook_sha256, fx_ref.workbook_sha256)
+
+        ap = _AccessibilityParser()
+        ap.feed((ROOT / "site" / "explorer.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(ap.tables), 4, "Expected Deals, Sources/Uses, 9-SKU Chips, and 4 Cooling Tiers tables")
+
+        deals_rows = ap.tables[0].rows
+        chips_rows = ap.tables[2].rows
+        cool_rows = ap.tables[3].rows
+
+        # Table 1 header contains all 5 Reference Deals in exact order
+        self.assertEqual(deals_rows[0][2:], [d.short_label for d in fx.deals])
+
+        row_map = {r[0]: r[2:] for r in deals_rows[1:] if len(r) == 7}
+        self.assertEqual(row_map["Unlevered Project IRR"], [f"{d.unlev_irr_pct:.1%}" for d in fx.deals])
+        self.assertEqual(row_map["Levered Sponsor Equity IRR"], [f"{d.lev_irr_pct:.1%}" for d in fx.deals])
+        self.assertEqual(row_map["Year-3 Burdened Compute GM"], [f"{d.y3_burdened_gm_pct:.1%}" for d in fx.deals])
+        self.assertEqual(row_map["Average Stabilized DSCR"], [f"{d.avg_dscr:.2f}x" for d in fx.deals])
+        self.assertEqual(row_map["Peak Senior + DDTL Debt"], [f"${d.peak_debt_m:,.1f}M" for d in fx.deals])
+
+        # Table 3 contains all 9 Accelerator SKUs with exact $/hr TCO, Joules/Tok (Unit Economics!C28), and $/1M token TCO
+        xlsx_path = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
+        literals, formulas, valid_sheets = load_workbook_cells(xlsx_path)
+        compiled = compile_workbook(formulas, valid_sheets)
+        fx_py = load_canonical_fixtures(Path("/nonexistent/model.xlsx"), allow_python_fallback=True)
+
+        self.assertEqual(len(chips_rows) - 1, 9)
+        for idx, ch in enumerate(fx.chips, start=1):
+            r_cells = chips_rows[idx]
+            ev_sku = compiled.evaluate(
+                {**literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Inputs", "E9"): ch.sku_id}
+            )
+            ue_c28 = float(ev_sku[("Unit Economics", "C28")])
+            self.assertEqual(r_cells[0], f"{ch.sku_id}. {ch.name}")
+            self.assertEqual(r_cells[9], f"${ch.tco_chip_hr:.2f}")
+            self.assertEqual(r_cells[12], f"{ch.joules_per_tok:.3f}")
+            self.assertAlmostEqual(float(r_cells[12]), ue_c28, delta=1e-3)
+            self.assertAlmostEqual(ch.joules_per_tok, ue_c28, delta=1e-9)
+            self.assertAlmostEqual(fx_py.chips[idx - 1].joules_per_tok, ue_c28, delta=1e-9)
+            self.assertEqual(r_cells[13], f"${ch.tco_per_mtok:.2f}")
+
+        # Table 4 contains all 4 Cooling Tiers with exact Base PUE and Native kW Limit
+        self.assertEqual(len(cool_rows) - 1, 4)
+        for idx, ct in enumerate(fx.cooling_tiers, start=1):
+            r_cells = cool_rows[idx]
+            self.assertEqual(r_cells[0], f"Tier {ct.tier_id}: {ct.code}")
+            self.assertEqual(r_cells[2], f"{ct.base_pue:.2f}")
+            self.assertEqual(r_cells[3], f"{ct.max_rack_kw_native:.0f} kW")
+
+    def test_export_web_fixtures_fail_closed_and_atomic_write(self) -> None:
+        """Verify fail-closed workbook loading unless `--allow-python-fallback` is set, plus atomic writes."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            missing_xlsx = tmp_path / "missing.xlsx"
+            with self.assertRaises(FileNotFoundError):
+                load_canonical_fixtures(missing_xlsx)
+            fx_fb = load_canonical_fixtures(missing_xlsx, allow_python_fallback=True)
+            self.assertEqual(fx_fb.source_mode, "python_engine")
+
+            wrong_xlsx = tmp_path / "blank_1sheet.xlsx"
+            wb = Workbook()
+            ws_act = wb.active
+            assert ws_act is not None
+            ws_act["A1"] = "Not 15 tabs"
+            wb.save(wrong_xlsx)
+            wb.close()
+            with self.assertRaises(ValueError):
+                load_canonical_fixtures(wrong_xlsx)
+            fx_wrong_fb = load_canonical_fixtures(wrong_xlsx, allow_python_fallback=True)
+            self.assertEqual(fx_wrong_fb.source_mode, "python_engine")
+
+            target_file = tmp_path / "atomic.html"
+            _atomic_write_text(target_file, "<p>v1</p>\n")
+            _atomic_write_text(target_file, "<p>v2</p>\n")
+            self.assertEqual(target_file.read_text(encoding="utf-8"), "<p>v2</p>\n")
+            self.assertEqual([p.name for p in tmp_path.glob("*.tmp")], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
