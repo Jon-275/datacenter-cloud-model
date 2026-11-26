@@ -1,0 +1,1 @@
+Fix GitHub workbook download links (`?raw=1`), remove the internal Wave-2 architecture record from user documentation, and rewrite guides in natural human-written prose with automated link and terminology checks.

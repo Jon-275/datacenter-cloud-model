@@ -35,13 +35,13 @@ Every tagged release records four sign-offs on the release pull request:
 
 ## 5. Five-participant first-use usability benchmark
 
-Test five first-time evaluators across Strategic Finance, Compute Deal Desk, and Infrastructure Credit (including keyboard-only coverage). Score unaided completion within **7 minutes** on a fresh synthetic workbook (target: **4 of 5** complete all six tasks without hints):
+Test five first-time evaluators across Strategic Finance, Commercial Pricing, and Infrastructure Credit (including keyboard-only coverage). Score unaided completion within **7 minutes** on a fresh synthetic workbook (target: **4 of 5** complete all six tasks without hints):
 
 | Task | Prompt | Expected baseline behavior |
 | --- | --- | --- |
-| **1. Base campus verdict** | Find Deal 1's Critical IT MW, Year-3 GAAP vs. Burdened Gross Margin, Unlevered/Levered IRR, and check status. | `Start Here -> Summary` shows `100 MW` GB300 Self-Build, `ALL CHECKS PASS` (`Summary!B148` and `Checks!D18` across `CHK-01..CHK-13`), margin split, and IRRs. |
+| **1. Base campus summary** | Find Deal 1's Critical IT MW, Year-3 GAAP vs. Burdened Gross Margin, Unlevered/Levered IRR, and check status. | `Start Here -> Summary` shows `100 MW` GB300 Self-Build, `ALL CHECKS PASS` (`Summary!B148` and `Checks!D18` across `CHK-01..CHK-13`), margin split, and IRRs. |
 | **2. Self-build vs. lease** | Switch `Inputs!C4` from `1` to `2` and state how Peak Debt, Unit TCO, and Burdened Margin move. | Deal `2` removes PropCo debt, turns on `ASC 842` colocation leases, and updates `Summary` immediately. |
 | **3. Cooling & useful life** | Switch to Deal `5` (Air Retrofit) or test a 4-year vs. 6-year GPU life; explain which flags change. | Deal `5` triggers `AUTO-RETROFIT` and `SLAB-UPGRADED`; changing GPU life shifts Burdened GM while leaving GAAP GM unchanged. |
 | **4. Pre-NTP collateral** | Open `Pre-NTP & Queue Security` (`Tab 9`), verify `NOx` compliance, and test `0%` vs. `100%` Standby L/Cs in `E23`. | `D15` stays below the `100 tpy` cap (`CHK-12 = PASS`), and shifting `E23` swaps `Restricted Cash` for off-balance-sheet L/Cs. |
 | **5. Corporate roll-up** | Open `Corporate Roll-Up` (`Tab 7`) and compare Total Managed MW vs. GAAP Consolidated MW across JV modes. | `D29` shows `1,200 MW` managed vs. `800 MW` consolidated (`D30`) with Campus 4 in `Mode 3` Equity-Method JV (`CHK-13 = PASS`). |
-| **6. IC report export** | Preview the 4-page IC report for printing and locate the active assumption record. | `File -> Print -> Active Sheets` on `Summary` shows 4 portrait pages ending with Page 4 (*Input & Financing Decisions Record*). |
+| **6. Summary PDF export** | Preview the 4-page summary report for printing and locate the Top 10 highlighted assumptions. | `File -> Print -> Active Sheets` on `Summary` shows 4 portrait pages ending with Page 4 (*Model Assumptions & Top 10 Drivers*). |

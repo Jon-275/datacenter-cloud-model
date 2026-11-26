@@ -1,64 +1,64 @@
-# Calculation rules and accounting methods
+# Calculation methods
 
-Plain-English intuition, exact equations, and **Deal 1** (`100 MW GB300 Self-Build`) worked checks across the 17-tab workbook. Every tab calculates in one forward pass from `Q1'27` to `Q4'36` (`40` quarters) with zero circular references.
+This guide explains how the 17-tab workbook calculates power, cooling, construction timing, accounting margins, project debt, token costs, and multi-site consolidation. Every tab calculates in a single forward pass from `Q1'27` to `Q4'36` (`40` quarters) without circular references or macros, and **Deal 1** (`100 MW GB300 Self-Build`) examples are included throughout so you can check the formulas by hand.
 
 [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation schedules](workbook-schedules.md) · [Market benchmark survey](requirements-and-benchmarks.md)
 
 ## First-principles facts versus load-bearing assumptions
 
-Good underwriting separates fixed physical and statutory rules from the uncertain commercial forecasts you must stress-test:
+Sound financial analysis separates fixed physical and statutory rules from the commercial forecasts that deserve sensitivity testing:
 
-| Fixed physical or statutory facts (do not guess) | Load-bearing forecast assumptions (always stress-test) |
+| Fixed physical or statutory facts | Forecast assumptions to stress-test |
 | --- | --- |
 | `1 MW = 1,000 kW`; `2,190 hrs/quarter`; `1 MWh = 3.6 x 10^9 Joules`. | **Energization schedule (`Inputs!E23:I27`, `C5 = 4`):** grid and transformer delays push revenue out while `IDC` accrues. |
-| `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E50`, `E55`):** set `RPO` coverage, `DDTL` loan size, and upfront sponsor cash. |
-| EPA Title V major-source review triggers at `100 tpy` of `NOx` (`250 tpy` for `PSD`). | **Post-contract GPU value (`Inputs!E15`, `E57`):** Year-6 refresh CapEx vs. secondary rental rate decay (`50%` default). |
+| `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E50`, `E55`):** set `RPO` coverage, `DDTL` loan size, and upfront common cash. |
+| EPA Title V major-source review starts at `100 tpy` of `NOx` (`250 tpy` for `PSD`). | **Post-contract GPU value (`Inputs!E15`, `E57`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
 | IRS `MACRS` depreciates shells over `39 yrs`, `MEP` over `15 yrs`, and IT over `5 yrs` (separate from `4/5/6-yr` GAAP book life). | **GAAP GPU useful life (`Inputs!E12`):** shifts Burdened Gross Margin by `~1,400 bps` without changing cash taxes. |
-| Federal `NOL` carryforwards shelter at most `80%` of positive annual taxable income (`IRC Sec. 172`). | **Token mix & SLA speed (`Inputs!E13`, `E66:I71`):** decode share, cache hit rate, and latency ceilings govern `$/1M` API margins. |
+| Federal `NOL` carryforwards shelter at most `80%` of positive annual taxable income (`IRC Sec. 172`). | **Token mix & SLA speed (`Inputs!E13`, `E66:I71`):** decode share, cache hit rate, and latency targets drive `$/1M` API margins. |
 
-## One-way calculation order (no circular references)
+## Calculation order across the 17 tabs
 
-**Intuition:** Spreadsheet models turn circular when loan interest depends on ending debt that simultaneously borrows to pay that quarter's interest. Sizing interest strictly off **beginning-of-quarter** debt and checking cash cures before sweeps keeps all 17 tabs one-way:
+Spreadsheet models become circular when loan interest depends on ending debt that simultaneously borrows to pay that quarter's interest. Charging interest on **beginning-of-quarter** debt balances and sizing cash equity cures before distributions keeps every formula one-way:
 
-1. **Inputs and catalogs:** **Inputs** copies the active deal (`C4`) and stress (`C5`) into Column `C`; **Chip & Cooling Specs** resolves rack `kW`, `Effective PUE`, and upgrade flags.
+1. **Inputs and catalogs:** **Inputs** copies the active case (`C4`) and stress (`C5`) into Column `C`; **Chip & Cooling Specs** resolves rack `kW`, `Effective PUE`, and physical upgrade flags.
 2. **Pre-NTP gates, physical ramp and S-curves:** **Pre-NTP & Queue Security** schedules utility escrows and transformer deposits; **Capacity & Power** and **CapEx & D&A** compute energized megawatts, billable chips, construction [S-curves](glossary.md#s-curve), and [OEM](glossary.md#oem) deposits.
-3. **Beginning-of-quarter loan interest and draws:** **Debt & Preferred** computes construction [IDC](glossary.md#idc) and cash interest on **beginning-of-quarter** balances (`Beginning_Debt * Quarterly_Rate`), sizing [PropCo](glossary.md#propco), GPU [DDTL](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) draws cleanly.
-4. **Depreciation, revenue and operating costs:** **CapEx & D&A** links capitalized `IDC` into building basis and runs book and [IRS MACRS](glossary.md#macrs) tax D&A; **Revenue & RPO** and **OpEx & Leases** compute revenue, [RPO](glossary.md#rpo) backlog, metered power, and [ASC 842](glossary.md#asc-842) leases.
-5. **Minimum cash cure and excess cash sweep:** **Three Statements** tests pre-equity cash (`Beginning_Cash + CFO + CFI + Debt_Preferred_CFF`). Shortfalls below `Min_Cash_Buffer` trigger sponsor equity cures; post-stabilization surpluses above `Cash_Sweep_Threshold` sweep to distributions (`Assets = Liabilities + Equity` in one pass).
-6. **Valuation, corporate roll-up and audit gates:** **Valuation & Returns**, **Corporate Roll-Up**, **Summary**, and **Checks** compute [IRRs](glossary.md#irr), [NPVs](glossary.md#npv), [MOICs](glossary.md#moic), corporate consolidation, and `CHK-01..CHK-13` (plus `ADV-01` and `CTX-SIG`).
+3. **Beginning-of-quarter loan interest and draws:** **Debt & Preferred** computes construction [IDC](glossary.md#idc) and cash interest on **beginning-of-quarter** balances (`Beginning_Debt * Quarterly_Rate`), sizing [PropCo](glossary.md#propco), GPU [DDTL](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) draws directly.
+4. **Depreciation, revenue and operating costs:** **CapEx & D&A** adds capitalized `IDC` to building basis and runs book and [IRS MACRS](glossary.md#macrs) tax D&A; **Revenue & RPO** and **OpEx & Leases** compute revenue, [RPO](glossary.md#rpo) backlog, metered power, and [ASC 842](glossary.md#asc-842) leases.
+5. **Minimum cash cure and excess cash sweep:** **Three Statements** checks pre-equity cash (`Beginning_Cash + CFO + CFI + Debt_Preferred_CFF`). Shortfalls below `Min_Cash_Buffer` trigger common equity cures, while post-stabilization surpluses above `Cash_Sweep_Threshold` sweep to distributions (`Assets = Liabilities + Equity`).
+6. **Valuation, corporate roll-up and checks:** **Valuation & Returns**, **Corporate Roll-Up**, **Summary**, and **Checks** compute [IRRs](glossary.md#irr), [NPVs](glossary.md#npv), [MOICs](glossary.md#moic), multi-site consolidation, and `CHK-01..CHK-13` (plus `ADV-01` and `CTX-SIG`).
 
 <a id="thermodynamic-pue-ashrae-w45-inlet-gate-and-structural-checks"></a>
 <a id="physical-power-cooling-compatibility-and-structural-coupling"></a>
 
 ## Cooling PUE, ASHRAE W45 inlet gate and structural checks
 
-**Intuition:** Every watt of cooling overhead steals grid power away from revenue-earning GPUs. Higher rack density packs more chips into smaller halls, but triggers cooling or slab upgrades if the building was designed for lighter air-cooled servers.
+Every watt spent on chillers or fans reduces the utility power left for revenue-generating racks. Higher rack density fits more accelerators into fewer halls, but triggers cooling or slab upgrades if the building was built for lighter air-cooled servers.
 
 - **Provisioned utility power:**
   `Utility_MW[q] = Active_Critical_IT_MW[q] * Effective_PUE[q]`
   During a Year-6 refresh, `Effective_PUE[q]` weights Gen-1 and Gen-2 [PUE](glossary.md#pue) by active IT megawatt share.
-- **ASHRAE W45 warm-water gate and air-loop guard:** Tier 4 (`ASHRAE W45`) delivers `1.14` PUE when liquid-cooled chips accept `>= 43.0 C` water. Liquid chips capped below `43.0 C` (`40 C` `GB200 NVL72`, `38 C` `TPU v7`) add a `+0.06` [trim-chiller](glossary.md#trim-chiller) penalty (`1.20` PUE). Air-cooled (`0%` liquid) chips use the air-loop guard (`1.34` PUE in Tiers 3-4; `1.38` in Tiers 1-2 before retrofit credits).
+- **ASHRAE W45 warm-water gate and air-loop guard:** Tier 4 (`ASHRAE W45`) achieves `1.14` PUE when liquid-cooled chips accept `>= 43.0 C` water. Liquid chips rated below `43.0 C` (`40 C` `GB200 NVL72`, `38 C` `TPU v7`) add a `+0.06` [trim-chiller](glossary.md#trim-chiller) adjustment (`1.20` PUE). Air-cooled (`0%` liquid) chips use the air-loop guard (`1.34` PUE in Tiers 3-4; `1.38` in Tiers 1-2 before retrofit credits).
 - **Cooling auto-retrofit (`CHK-08`) & floor check (`CHK-09`):** Exceeding a hall's native `kW/rack` limit in Modes `1-3` sets `AUTO-RETROFIT` (`+$0.75M/MW` in Tier 1 Air with `-0.08` PUE credit; `+$0.35M/MW` in Tiers 2-4). Exceeding wet rack weight (`kg`) or floor pressure (`kN/m2`) sets `SLAB-UPGRADED` (`+$0.18M/MW` shell CapEx).
 - **Rack pitch, CDUs and metered energy:**
   `Compute_Racks_per_MW = (1,000 * Compute_IT_Share) / Rack_IT_kW`
   `Metered_MWh[q] = Active_IT_MW[q] * Blended_Utilization[q] * Thermal_Load_Factor * Effective_PUE * 2,190`
   Standard `600 mm` [EIA racks](glossary.md#eia-rack) use `1.00x` width vs. `1.25x` on `750 mm` [OCP ORW](glossary.md#ocp-orw) racks (`AMD Helios`). Networking adds `14%` racks; Tier B [L2A sidecars](glossary.md#l2a) add `35%` rack slots; Tiers 3-4 size `1.80 MW` in-row [CDUs](glossary.md#cdu).
-- **Deal 1 worked check (`Unit Economics` Row 9):** On a `100 MW` utility budget at `1.14` PUE (`GB300 NVL72`, `45 C` inlet), `100 / 1.14 = 87.72 MW` reaches IT racks, supporting `559` compute racks and 39,066 billable GPUs after the `3%` [RMA](glossary.md#rma) spare buffer.
+- **Deal 1 example (`Unit Economics` Row 9):** On a `100 MW` utility budget at `1.14` PUE (`GB300 NVL72`, `45 C` inlet), `100 / 1.14 = 87.72 MW` reaches IT racks, supporting `559` compute racks and 39,066 billable GPUs after the `3%` [RMA](glossary.md#rma) spare buffer.
 
 <a id="po-to-cash-to-rfs-timing-and-depreciation-cohorts"></a>
 
 ## Construction cash timing and book versus MACRS depreciation
 
-**Intuition:** Cash leaves the bank months before GAAP depreciation starts (vendor deposits and build S-curves), while unpaid delivery invoices (`CapEx AP`) lag behind energization. Meanwhile, fast tax write-offs (`MACRS`) shield early cash taxes without hurting GAAP operating profit.
+Cash leaves the bank quarters before GAAP depreciation begins because land, shell S-curves, and hardware deposits are paid during construction, while final equipment invoices (`CapEx AP`) settle after energization. Once a phase enters service, accelerated tax depreciation (`MACRS`) shields early cash taxes without lowering GAAP operating income.
 
-- **Facility S-curves & Year-6 repowering:** Land, shell, and [MEP](glossary.md#mep) spend accrue evenly across `Build_Quarters` ending at `RFS[p] = Base_RFS[p] + Delay_Quarters`, including net sales tax `Sales_Tax_Rate * (1 - DC_Tax_Exemption_%)`. If Year-6 Gen-2 rack `kW` exceeds Gen-1 `kW`, PropCo adds `$0.45M / MW` per `100 kW` jump to upgrade busways and `CDUs`.
+- **Facility S-curves & Year-6 repowering:** Land, shell, and [MEP](glossary.md#mep) spend accrue evenly across `Build_Quarters` ending at `RFS[p] = Base_RFS[p] + Delay_Quarters`, including net sales tax `Sales_Tax_Rate * (1 - DC_Tax_Exemption_%)`. If Year-6 Gen-2 rack `kW` exceeds Gen-1 `kW`, PropCo adds `$0.45M / MW` per `100 kW` increase to upgrade busways and `CDUs`.
 - **OEM hardware deposits and CapEx payables:** Modes `1-3` pay `20%` `OEM` deposits at `MAX(1, RFS - 2)` and settle `20%` unpaid CapEx payables one quarter after `RFS`:
   `Cash_IT_CapEx[q] = Deposit_Paid[q] + (GAAP_IT_Additions[q] - Deposit_Applied[q]) - (CapEx_AP_End[q] - CapEx_AP_Beg[q])`
-- **GAAP book vs. IRS MACRS tax depreciation:** Land does not depreciate. Book schedules run straight-line post-RFS (`120Q` shell + initial `IDC`, `60Q` MEP, `20Q` maintenance, `16/20/24Q` GPUs). Tax schedules run `156Q` (`39-yr`) shell, `60Q` (`15-yr`) MEP, and `60%` Year-1 [bonus depreciation](glossary.md#bonus-depreciation) plus `20Q` (`5-yr`) IT remainder, recording timing gaps in [Deferred Tax Liability (`DTL`)](glossary.md#dtl) floored at `$0.0M`.
+- **GAAP book vs. IRS MACRS tax depreciation:** Land does not depreciate. Book schedules run straight-line from `RFS` (`120Q` shell + initial `IDC`, `60Q` MEP, `20Q` maintenance, `16/20/24Q` GPUs). Tax schedules run `156Q` (`39-yr`) shell, `60Q` (`15-yr`) MEP, and `60%` Year-1 [bonus depreciation](glossary.md#bonus-depreciation) plus `20Q` (`5-yr`) IT remainder, recording timing differences in [Deferred Tax Liability (`DTL`)](glossary.md#dtl) floored at `$0.0M`.
 
 ## GAAP versus burdened compute gross margin
 
-**Intuition:** Several public neoclouds report GPU depreciation inside operating expenses rather than Cost of Revenue, making `~70%-89%` GAAP gross margins look software-like even though GPUs wear out in 4 to 6 years. Reporting **Burdened Compute Gross Margin** alongside GAAP Gross Margin exposes true unit hardware profitability:
+Several public GPU cloud operators classify GPU and server depreciation inside operating expenses rather than Cost of Revenue, producing `70%-89%` GAAP gross margins even though accelerators depreciate over 4 to 6 years. The model reports **Burdened Compute Gross Margin** right beside GAAP Gross Margin so hardware wear is always accounted for in unit margins:
 
 ```text
 Direct_Cash_COGS              = Metered_Power + Water + Colo_Rent + Site_Staff + RMA_Maint + Prop_Tax_Ins
@@ -70,72 +70,71 @@ GAAP_EBIT                     = Burdened_Compute_Gross_Profit - OpEx - ESA_Intan
 ```
 
 - **REIT cash flow (`Mode 4`) & ratio roll-ups:** `FFO = GAAP_Net_Income + Facility_Book_D&A + ARO_Accretion` and `AFFO = FFO - Recurring_Maintenance_CapEx` (with Mode 4 variable OpEx scaled off ex-power rent so `100%` utility pass-through stays tariff-neutral). Every annual and `10-Yr` percentage or [DSCR](glossary.md#dscr) divides full-period sums (`Sum_Numerator / Sum_Denominator`).
-- **Deal 1 worked check (`Summary` Page 2):** In Year 3, Deal 1 earns `89.2%` unburdened GAAP Gross Margin, while deducting `$1.94/chip-hr` of 5-year GPU depreciation brings **Burdened Compute Gross Margin** to `55.8%`.
+- **Deal 1 example (`Summary` Page 2):** In Year 3, Deal 1 reports `89.2%` unburdened GAAP Gross Margin, while subtracting `$1.94/chip-hr` of 5-year GPU depreciation brings **Burdened Compute Gross Margin** to `55.8%`.
 
 <a id="rpo-backlog-and-customer-prepayments"></a>
 
 ## RPO backlog and customer prepayments
 
-**Intuition:** Upfront customer prepayments act as interest-free construction financing: cash arrives before `RFS`, sits in `Deferred Revenue`, and amortizes into revenue as GPU hours are delivered.
+Upfront customer prepayments work like interest-free construction funding: cash arrives before `RFS`, sits in `Deferred Revenue` on the Balance Sheet, and amortizes into revenue as contracted GPU hours are delivered.
 
 - **Bookings and RPO (`CHK-04`):** Signed at `MAX(1, RFS - 1)`:
   `TCV_Booking = Billable_Tranche_Chips * Committed_Share * 2,190 * Effective_Committed_Rate * Contract_Quarters`
   `Ending_RPO[q] = Beginning_RPO[q] + New_Bookings[q] - Recognized_Committed_Revenue[q]` (split into **Current RPO `24m`** and long-term).
-- **Prepayments (`CHK-05`) and receivables (`DSO`):** Upfront cash equals `GAAP_IT_Additions * Committed_Share * Customer_Prepay_%` and amortizes evenly across `Contract_Quarters` from `RFS` (deducting any `Q40` balance at exit). Accounts Receivable scales strictly off unpaid cash-billed revenue (`MAX(0, Total_Revenue - Prepay_Amortization) * AR_Days / 91.25`).
+- **Prepayments (`CHK-05`) and receivables (`DSO`):** Upfront cash equals `GAAP_IT_Additions * Committed_Share * Customer_Prepay_%` and amortizes evenly across `Contract_Quarters` from `RFS` (deducting any unamortized `Q40` balance at exit). Accounts Receivable scales strictly off unpaid cash-billed revenue (`MAX(0, Total_Revenue - Prepay_Amortization) * AR_Days / 91.25`).
 
 <a id="asc-842-colocation-lease-accounting"></a>
 
 ## Escalated ASC 842 colocation lease accounting
 
-**Intuition:** Signing a 10-year data-hall lease creates a debt-like commitment even though no building loan appears. Before hall handover (`RFS`), commitments sit in off-balance-sheet disclosures; at `RFS`, their discounted present value moves onto the Balance Sheet.
+A multi-year data-hall lease commits the operator to fixed cash payments even when no building loan is drawn. Before hall handover (`RFS`), signed leases appear in off-balance-sheet disclosures; at `RFS`, their discounted present value moves onto the Balance Sheet.
 
 - **Pre-RFS to active amortization (`Mode 2`):** Signed pre-RFS halls disclose undiscounted [uncommenced leases](glossary.md#uncommenced-lease). At `RFS`, escalated rent discounted at `q_disc = ASC842_Discount_Rate / 4` books equally to `Operating Lease ROU Asset` and `Operating Lease Liability`. Active quarters accrue `(Beg_Lease_Liab + New_ROU_Add) * q_disc` interest and reconcile cash rent in `CFO` via `ROU_Amortization - Lease_Principal_Repayment`.
 
-<a id="propco-facility-debt-and-four-constraint-underwriting"></a>
 <a id="gpu-ddtl-and-preferred-moic-floor"></a>
 
 ## PropCo facility debt, GPU DDTL and preferred MOIC floor
 
-**Intuition:** Buildings last 30 years while GPUs obsolesce in 4 to 6 years. Lenders therefore separate 20-year property loans from short-tenor GPU loans that must pay down completely before customer take-or-pay contracts expire.
+Data halls last 30 years while GPUs turn over every 4 to 6 years. Project lenders therefore separate 20-year property loans from short-term GPU facilities that amortize inside the customer's take-or-pay contract window.
 
-- **PropCo senior loan (`Modes 1, 3, 4`):** Sized inside four simultaneous caps (`Max LTC`, `5%` common equity cushion, `Min Debt Yield >= 9.50%`, and `Sculpted Min DSCR >= 1.25x`). Interest capitalizes only on the un-energized MW share `MAX(0, 1 - Active_IT_MW[q] / Total_Campus_MW)`, dropping to `0%` capitalized `IDC` once all halls hit `RFS`, followed by `80`-quarter amortization.
-- **RPO-gated GPU DDTL (`Modes 1-3`):** Advances strictly against net unprepaid hardware cost so prepayments are never double-financed:
+- **PropCo senior loan (`Modes 1, 3, 4`):** Sized inside four simultaneous limits (`Max LTC`, `5%` common equity cushion, `Min Debt Yield >= 9.50%`, and `Sculpted Min DSCR >= 1.25x`). Interest capitalizes only on the un-energized MW share `MAX(0, 1 - Active_IT_MW[q] / Total_Campus_MW)`, dropping to `0%` capitalized `IDC` once all halls reach `RFS`, followed by `80`-quarter amortization.
+- **RPO-backed GPU DDTL (`Modes 1-3`):** Advances strictly against net unprepaid hardware cost so prepayments are never financed twice:
   `DDTL_Draw = GAAP_IT_Additions * (1 - Committed_Share * Customer_Prepay_%) * DDTL_Advance_Rate`
   Amortizes over `MIN(DDTL_Amort_Quarters, Contract_Term_Quarters)` (`16` quarters default inside a `20`-quarter contract).
-- **Covenants (`CHK-10`, `ADV-01`) & Preferred floor:** `CFADS = Adjusted_EBITDA - Cash_Taxes - Maintenance_CapEx`; `DSCR = CFADS / Total_Debt_Service`; `Debt_Yield = (4 * Quarterly_EBITDA) / Ending_Debt`. Perpetual preferred compounds `PIK` in build, pays cash post-RFS, and claims `MAX(Accreted_Balance[Q40], Draws * Pref_MOIC_Floor)` ahead of common equity at `Q40`.
+- **Covenants (`CHK-10`, `ADV-01`) & Preferred floor:** `CFADS = Adjusted_EBITDA - Cash_Taxes - Maintenance_CapEx`; `DSCR = CFADS / Total_Debt_Service`; `Debt_Yield = (4 * Quarterly_EBITDA) / Ending_Debt`. Perpetual preferred compounds `PIK` during build, pays cash post-RFS, and claims `MAX(Accreted_Balance[Q40], Draws * Pref_MOIC_Floor)` ahead of common equity at `Q40`.
 
 <a id="token-throughput-and-interactivity-pareto-math"></a>
 
 ## Token throughput, Pareto speed curves and Joules per token
 
-**Intuition:** Streaming tokens faster to each user (`tok/s/user`) forces smaller batch sizes on the GPU, lowering total chip output (`tok/s/chip`) and raising `$/1M` token cost. Rack-scale shared memory (`NVL72` / `UALink`) avoids that bottleneck on `1T+` Mixture-of-Experts models.
+Streaming tokens faster to each user (`tok/s/user`) forces smaller batch sizes on the GPU, which lowers total chip throughput (`tok/s/chip`) and raises `$/1M` token cost. Rack-scale shared memory (`NVL72` and `UALink`) reduces that penalty on `1T+` Mixture-of-Experts models by keeping active weights inside one high-bandwidth domain.
 
 - **Throughput, blended API price and energy per token:**
   `Eff_TPS = Base_TPS[Workload] * FP4_Mult * PD_Disagg_Mult * Domain_Factor`
   `Blended_Token_Price = ((1 - Output_Share) * Uncached_Input * ((1 - Cache_Hit) + Cache_Hit * Cache_Ratio) + Output_Share * Output_Price) * Stress_Mult`
   `Joules_per_Token = ((Rack_IT_kW * 1,000 / Chips_per_Rack) * Infer_Load_Factor * Effective_PUE) / (Compute_IT_Share * (1 - RMA_Spare_Buffer) * Eff_TPS)`
-- **Deal 1 worked check (`Unit Economics!C28:C30`):** On `GB300 NVL72` (`Reasoning` SLA), campus-burdened energy equals `0.269 Joules / Token` (`$0.005 / 1M tokens` of electricity and water). Adding hardware D&A, facility, staff, and interest brings all-in serving TCO to `$0.21 / 1M blended tokens` against `$0.49 / 1M` realized API revenue.
+- **Deal 1 example (`Unit Economics!C28:C30`):** On `GB300 NVL72` (`Reasoning` SLA), campus-burdened energy equals `0.269 Joules / Token` (`$0.005 / 1M tokens` of electricity and water). Adding hardware D&A, facility, staff, and interest brings all-in serving TCO to `$0.21 / 1M blended tokens` against `$0.49 / 1M` realized API revenue.
 
 <a id="pre-ntp-permitting-epa-nox-physics-and-queue-collateral"></a>
 
 ## Pre-NTP permitting, EPA NOx physics and queue collateral
 
-**Intuition:** Before pouring concrete, an operator must lock transformer factory slots, keep diesel generator exhaust below major-source air-permit triggers, and post hundreds of thousands of dollars per megawatt in grid and utility security.
+Before pouring concrete, an operator has to reserve high-voltage transformer slots, keep backup diesel exhaust below major-source air-permit limits, and post substantial grid and utility collateral per megawatt.
 
 - **Standby generator `NOx` (`CHK-12`):**
   `NOx_Tons_per_Yr = Total_Campus_IT_MW * 1,000 * Backup_Gen_Share * Annual_Test_Hours * Emission_Factor_g_kWh / 907,184.74`
-  `Tier-4 SCR` (`0.67 g/kWh`) keeps a `100-300 MW` site under the `100 tpy` [Title V](glossary.md#title-v) Minor cap (`~2Q` review), whereas uncontrolled `Tier-2` diesel (`6.40 g/kWh`) pushes larger campuses into `6Q` Title V / [PSD](glossary.md#psd) dispersion review.
+  `Tier-4 SCR` (`0.67 g/kWh`) keeps a `100-300 MW` site under the `100 tpy` [Title V](glossary.md#title-v) Minor cap (`~2Q` review), whereas uncontrolled `Tier-2` diesel (`6.40 g/kWh`) pushes larger sites into `6Q` Title V / [PSD](glossary.md#psd) review.
 - **Queue/ESA collateral, MPT deposits, `ASC 805-50` & `ASC 410-20`:** Un-energized MW carry `CRD + Substation + Retail_ESA` security; energized MW carry `Retail_ESA` until `Phase3_RFS + Release_Quarters`, split between off-balance-sheet [Standby L/Cs](glossary.md#standby-lc) (OpEx fee) and Balance Sheet [Restricted Cash](glossary.md#restricted-cash) (`CFI`). `MPT` slot deposits pay at `MAX(1, Build_Start - 1)` and credit into `MEP` CapEx; `ASC 970-360` pursuit expenses hit `Q1` OpEx; `ASC 805-50` connection rights amortize from `RFS`; and brownfield [AROs](glossary.md#aro) accrete quarterly at `ARO_Rate / 4`.
-- **Deal 1 worked check (`Tab 9` Rows 15 & 36-38):** `100 MW` with `Tier-4 SCR` (`50 hrs/yr`) emits `3.7 tpy` of `NOx` (`< 100 tpy`, `CHK-12 = PASS`), and `$48.0M` of `Q1'27` utility security splits into `$31.2M` Standby L/Cs (`65%`) plus `$16.8M` Restricted Cash (`35%`).
+- **Deal 1 example (`Tab 9` Rows 15 & 36-38):** `100 MW` with `Tier-4 SCR` (`50 hrs/yr`) emits `3.7 tpy` of `NOx` (`< 100 tpy`, `CHK-12 = PASS`), and `$48.0M` of `Q1'27` utility security splits into `$31.2M` Standby L/Cs (`65%`) plus `$16.8M` Restricted Cash (`35%`).
 
 <a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
 
 ## Multi-campus corporate consolidation and Federal NOL shield
 
-**Intuition:** Scaling from one campus to a multi-gigawatt platform introduces parent overhead, HoldCo L/C lines that free trapped project cash, and institutional joint ventures whose accounting depends on governance control.
+Scaling from one campus to a multi-site portfolio adds parent overhead, HoldCo L/C facilities that replace site cash escrows, and joint ventures whose accounting depends on governance control.
 
 - **100 MW normalization and three GAAP modes (`Tab 7`):** Reference Archetypes `0..5` normalize by `100 / MAX(1, Configured_Deal_MW)` and scale by `Target_IT_MW_i / 100` from `NTP_Start_Year_i`:
   - `Mode 1 (Wholly-Owned)`: consolidates `100%` of revenue, EBITDA, SPV debt, CapEx, and escrows.
   - `Mode 2 (Consolidated VIE w/ NCI, ASC 810)`: consolidates `100%` on top-line and debt lines, then deducts the partner's `(1 - Sponsor_Stake_i)` share from Net Income to Parent, annual Parent `FCFE`, and net terminal exit equity (`MAX(0, Exit_EV - Y10_SPV_Debt)`).
-  - `Mode 3 (Unconsolidated Equity-Method JV, ASC 323)`: keeps JV revenue, CapEx, and non-recourse SPV debt off-balance-sheet, books `JV_Mgmt_Fee_% * Gross_JV_Revenue` in Consolidated Revenue/EBITDA, and adds after-tax `Sponsor_Stake_i * JV_Net_Earnings` below `Income Tax Provision` (never double-taxed at HoldCo).
-- **HoldCo L/C release and `IRC Sec. 172` NOL cap (`CHK-13`):** Parent Standby L/Cs replace up to `MIN(LC_Limit, Gross_Cash_Escrows * Target_Sub_%)` of campus `Restricted Cash`, unlocking cash into Corporate `FCFE`. Consolidated Federal [NOLs](glossary.md#nol) absorb `100%` of pre-tax losses (`EBT < 0`) and shelter up to `MIN(Available_NOL, 0.80 * EBT)` when `EBT > 0` and `Valuation_Allowance = 0`.
+  - `Mode 3 (Unconsolidated Equity-Method JV, ASC 323)`: keeps JV revenue, CapEx, and non-recourse SPV debt off-balance-sheet, books `JV_Mgmt_Fee_% * Gross_JV_Revenue` in Consolidated Revenue/EBITDA, and adds after-tax `Sponsor_Stake_i * JV_Net_Earnings` below `Income Tax Provision` without double-taxing at HoldCo.
+- **HoldCo L/C release and `IRC Sec. 172` NOL cap (`CHK-13`):** Parent Standby L/Cs replace up to `MIN(LC_Limit, Gross_Cash_Escrows * Target_Sub_%)` of campus `Restricted Cash`, releasing cash into Corporate `FCFE`. Consolidated Federal [NOLs](glossary.md#nol) absorb `100%` of pre-tax losses (`EBT < 0`) and shelter up to `MIN(Available_NOL, 0.80 * EBT)` when `EBT > 0` and `Valuation_Allowance = 0`.

@@ -1,25 +1,25 @@
 # Try the synthetic 100 MW example
 
-Run five short experiments on the preloaded synthetic benchmarks to see how power, chip choice, permits, and financing change returns. You do not need Python or a copy of the source code.
+Run five quick tests on the preloaded synthetic cases to see how power, chip choice, permits, and financing change project returns. You do not need Python or a copy of the source code.
 
-[Download the `.xlsx` workbook](https://github.com/Jon-275/datacenter-cloud-model/releases/latest/download/datacenter-neocloud-model.xlsx) · [Preview the four-page IC report](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
+**[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx?raw=1)** · [View the four-page summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
 
-## 1. Save a safe working copy (`Start Here`)
+## 1. Save a local working copy (`Start Here`)
 
-Open `datacenter-neocloud-model.xlsx` in desktop Excel (macOS or Windows) or LibreOffice Calc, and confirm calculation is set to **Automatic** (`Formulas -> Calculation Options -> Automatic`). Zero macros are used, so no VBA permissions are needed.
+Open `datacenter-neocloud-model.xlsx` in desktop Excel (macOS or Windows) or LibreOffice Calc, and confirm calculation is set to **Automatic** (`Formulas -> Calculation Options -> Automatic`). The file uses standard Excel formulas with zero macros, so no security overrides are needed.
 
-Save a private copy before editing cells. Click **Open Inputs** on **Start Here**, or select the **Inputs** tab at the bottom.
+Save a separate local copy before changing cells. Click **Open Inputs** on **Start Here**, or select the **Inputs** tab at the bottom.
 
-## 2. Read the 60-second verdict (`Inputs` -> `Summary`)
+## 2. Check the baseline summary (`Inputs` -> `Summary`)
 
-Two blue cells at the top of **Inputs** drive every single-campus tab:
+Two blue cells at the top of **Inputs** control all single-campus tabs:
 
-- **Active Reference Deal (`C4`, `1` to `5`):** selects one of five 100 MW deal columns (`Cols E:I`) into **Column C (`Active Value`)**.
-- **Global Stress Overlay (`C5`, `1` to `4`):** layers `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` onto the active deal.
+- **Active Reference Deal (`C4`, `1` to `5`):** copies one of five 100 MW reference columns (`Cols E:I`) into **Column C (`Active Value`)**.
+- **Global Stress Overlay (`C5`, `1` to `4`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to the active case.
 
-Leave `C4 = 1` (**100 MW GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 to 4 for the margin bridge, balanced Sources and Uses, and active assumption record.
+Leave `C4 = 1` (**100 MW GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with the 10 primary drivers highlighted in teal.
 
-## 3. Compare business models, delays and accounting lives
+## 3. Compare operating models, delays and useful lives
 
 Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
@@ -38,9 +38,9 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
 ### What these comparisons reveal
 
-- **Own vs. lease (`Deal 1` vs. `Deal 2`):** Leasing a turnkey hall avoids upfront land, shell, and [MEP](glossary.md#mep) outlays, lifting Levered IRR from `54.1%` to `69.7%` while cutting Year-3 GAAP [GM](glossary.md#gm) (`89.2%` to `82.5%`) because colocation rent sits in cash [COGS](glossary.md#cogs).
-- **Book life vs. cash reality (`4 yr` vs. `6 yr` GPU life):** Extending GPU book life boosts Year-3 [Burdened Compute Gross Margin](glossary.md#burdened-gm) by `+1,390 bps` (`47.5%` to `61.4%`) without moving GAAP GM (`89.2%`) or pre-tax cash flow, because [IRS MACRS](glossary.md#macrs) governs cash taxes independently.
-- **Schedule slip cost (`Stress 4`):** A two-quarter [RFS](glossary.md#rfs) delay pushes revenue out while CapEx and spreads rise, requiring `+$213.8M` more sponsor equity (`$1,040.4M` to `$1,254.2M`) and cutting Levered IRR by `950 bps`.
+- **Own vs. lease (`Deal 1` vs. `Deal 2`):** Leasing a turnkey hall avoids upfront land, shell, and [MEP](glossary.md#mep) spend, raising Levered IRR from `54.1%` to `69.7%` while reducing Year-3 GAAP [GM](glossary.md#gm) (`89.2%` to `82.5%`) because colocation rent sits in cash [COGS](glossary.md#cogs).
+- **Book life vs. cash taxes (`4 yr` vs. `6 yr` GPU life):** Extending GPU book life lifts Year-3 [Burdened Compute Gross Margin](glossary.md#burdened-gm) by `1,390 bps` (`47.5%` to `61.4%`) without changing GAAP GM (`89.2%`) or pre-tax cash flow, because [IRS MACRS](glossary.md#macrs) sets tax depreciation separately.
+- **Cost of schedule delays (`Stress 4`):** Slipping [RFS](glossary.md#rfs) by two quarters pushes revenue out while CapEx and debt spreads rise, requiring `$213.8M` more common equity (`$1,040.4M` to `$1,254.2M`) and trimming Levered IRR by `950 bps`.
 
 <a id="pre-ntp-and-queue-security-test-permits-and-utility-collateral"></a>
 
@@ -48,10 +48,11 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
 Reset `Inputs!C4 = 1`, `Inputs!C5 = 1`, and open **Pre-NTP & Queue Security** (`Tab 9`, right after **Appendix**):
 
-1. **Check air permits and critical path (`Rows 8-19`):** Tier-4 [SCR](glossary.md#scr) backup engines (`D12 = 1`) keep annual [NOx](glossary.md#nox) at `3.7` tons/yr (`D15`), safely under the `100` tons/yr [Title V](glossary.md#title-v) cap (`D16`). High-voltage transformer delivery (`D11 = 8` quarters) sets the critical-path pre-build timeline (`D18`).
-2. **Swap cash escrows for Standby L/Cs (`Row 23`):** In `Q1'27`, Deal 1 owes `$48.0M` of gross queue, substation, and retail [ESA](glossary.md#esa) security (`O36`). At the `65%` default [Standby L/C](glossary.md#standby-lc) share (`E23 = 65%`), `$31.2M` sits off-balance-sheet in L/Cs (`O37`) and `$16.8M` sits in [Restricted Cash](glossary.md#restricted-cash) (`O38`), requiring `$1,040.4M` of Sponsor Common Equity (`54.1%` Levered IRR).
-3. Set `E23` to `0%` (all cash) to watch Sponsor Equity rise to `$1,058.3M` (`53.1%` Levered IRR); set `E23` to `100%` (all L/Cs) to watch equity fall to `$1,030.7M` (`54.6%` Levered IRR). Restore `E23 = 65%`.
-- **Decision takeaway:** Replacing cash utility deposits with a `175 bps` Standby L/C line frees `$27.6M` of upfront common equity (`$1,058.3M` vs. `$1,030.7M`) and adds `+150 bps` to Levered IRR.
+1. **Check air permits and critical path (`Rows 8-19`):** Tier-4 [SCR](glossary.md#scr) backup engines (`D12 = 1`) keep annual [NOx](glossary.md#nox) at `3.7` tons/yr (`D15`), well below the `100` tons/yr [Title V](glossary.md#title-v) cap (`D16`). High-voltage transformer delivery (`D11 = 8` quarters) sets the pre-build lead time (`D18`).
+2. **Swap cash escrows for Standby L/Cs (`Row 23`):** In `Q1'27`, Deal 1 requires `$48.0M` of queue, substation, and retail [ESA](glossary.md#esa) security (`O36`). At the `65%` default [Standby L/C](glossary.md#standby-lc) share (`E23 = 65%`), `$31.2M` is posted via L/Cs (`O37`) and `$16.8M` sits in [Restricted Cash](glossary.md#restricted-cash) (`O38`), requiring `$1,040.4M` of Sponsor Common Equity (`54.1%` Levered IRR).
+3. Set `E23` to `0%` (all cash) and Sponsor Equity rises to `$1,058.3M` (`53.1%` Levered IRR). Set `E23` to `100%` (all L/Cs) and Sponsor Equity drops to `$1,030.7M` (`54.6%` Levered IRR). Restore `E23 = 65%`.
+
+Replacing cash utility deposits with a `175 bps` Standby L/C facility frees `$27.6M` of upfront common equity (`$1,058.3M` vs. `$1,030.7M`) and adds `150 bps` to Levered IRR.
 
 <a id="corporate-roll-up-scale-a-multi-campus-portfolio"></a>
 
@@ -59,23 +60,24 @@ Reset `Inputs!C4 = 1`, `Inputs!C5 = 1`, and open **Pre-NTP & Queue Security** (`
 
 Open **Corporate Roll-Up** (`Tab 7`) to combine five regional clusters under one parent [HoldCo](glossary.md#holdco):
 
-1. **Managed vs. consolidated megawatts (`Rows 6-11`, `25-31`):** Five enabled clusters total `1,200 MW` of active managed power (`D29`) inside a `2,975 MW` total runway (`D31`). Because Campus 4 (`400 MW` PropCo) is an unconsolidated `25%` [Equity-Method JV](glossary.md#asc-323) (`G9 = 3`, `H9 = 25%`), GAAP consolidated capacity (`D30`) is `800 MW`.
-2. **Switch JV consolidation (`G9` and `H9`):** Change Campus 4 from `G9 = 3`, `H9 = 25%` to `G9 = 1`, `H9 = 100%` (Wholly-Owned). Consolidated active capacity (`D30`) rises to `1,200 MW` and 10-year Consolidated Revenue (`D38`) climbs from `$153,464.3M` to `$162,802.0M`. Restore `G9 = 3` and `H9 = 25%`.
-- **Decision takeaway:** Equity-method JVs (`Mode 3`) keep non-recourse campus debt off the parent Balance Sheet while contributing recurring HoldCo management fees (`D18`) and after-tax net earnings (`Row 44`).
+1. **Managed vs. consolidated megawatts (`Rows 6-11`, `25-31`):** Five active clusters total `1,200 MW` of managed IT capacity (`D29`) inside a `2,975 MW` development pipeline (`D31`). Because Campus 4 (`400 MW` PropCo) is an unconsolidated `25%` [Equity-Method JV](glossary.md#asc-323) (`G9 = 3`, `H9 = 25%`), GAAP consolidated capacity (`D30`) is `800 MW`.
+2. **Switch JV consolidation (`G9` and `H9`):** Change Campus 4 from `G9 = 3`, `H9 = 25%` to `G9 = 1`, `H9 = 100%` (Wholly-Owned). Consolidated active capacity (`D30`) rises to `1,200 MW` and 10-year Consolidated Revenue (`D38`) increases from `$153,464.3M` to `$162,802.0M`. Restore `G9 = 3` and `H9 = 25%`.
 
-## 6. Print or export the four-page IC report
+Equity-method JVs (`Mode 3`) keep non-recourse site debt off the parent Balance Sheet while contributing HoldCo management fees (`D18`) and after-tax net earnings (`Row 44`).
 
-Select **Summary** alone, then choose **File -> Print -> Active Sheets** (`Letter` or `A4` portrait). Confirm in Print Preview that all four pages fit cleanly, ending with Page 4 (**Input & Financing Decisions Record**), and save a PDF copy before testing the next deal.
+## 6. Print or export the four-page summary
+
+Select **Summary** alone, then choose **File -> Print -> Active Sheets** (`Letter` or `A4` portrait). Check in Print Preview that all four pages fit cleanly, ending with Page 4 (**Model Assumptions & Top 10 Drivers**), and save a PDF before testing your next scenario.
 
 ## If something does not work
 
 | Symptom | Fix |
 | --- | --- |
-| Outputs stay unchanged after editing **Inputs** | Set Excel calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). |
-| Excel blocks typing in a cell | Edit only blue cells on **Inputs**, **Pre-NTP & Queue Security**, **Corporate Roll-Up**, **Chip & Cooling Specs**, or **Sensitivities** (or click **Review -> Unprotect Sheet** in a private copy). |
-| `Summary` or `Checks` shows `AUTO-RETROFIT` or `SLAB-UPGRADED` | Rack `kW` or weight exceeds the hall's native limit (`CHK-08` / `CHK-09`). Pick a higher Cooling Tier on **Inputs** or keep the automatic upgrade CapEx. |
-| `Checks` shows `REVIEW` or `FAIL` | `CHK-10` / `ADV-01` flag [DSCR](glossary.md#dscr) or [Debt Yield](glossary.md#debt-yield) below targets; `CHK-11` flags an out-of-bounds pasted value; `CHK-12` flags a [NOx](glossary.md#nox) cap breach on Tab 9; `CHK-13` flags a corporate [NOL](glossary.md#nol) or L/C limit error on Tab 7. |
+| Outputs do not change after editing **Inputs** | Set Excel calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). |
+| Excel blocks typing in a cell | Edit only blue cells on **Inputs**, **Pre-NTP & Queue Security**, **Corporate Roll-Up**, **Chip & Cooling Specs**, or **Sensitivities** (or click **Review -> Unprotect Sheet** in a local copy). |
+| `Summary` or `Checks` shows `AUTO-RETROFIT` or `SLAB-UPGRADED` | Rack `kW` or weight exceeds the hall's native limit (`CHK-08` / `CHK-09`). Select a higher Cooling Tier on **Inputs** or keep the automatic upgrade CapEx. |
+| `Checks` shows `REVIEW` or `FAIL` | `CHK-10` / `ADV-01` flag [DSCR](glossary.md#dscr) or [Debt Yield](glossary.md#debt-yield) below minimums; `CHK-11` flags an out-of-range pasted input; `CHK-12` flags a [NOx](glossary.md#nox) cap breach on Tab 9; `CHK-13` flags a corporate [NOL](glossary.md#nol) or L/C limit breach on Tab 7. |
 | Jump link does not switch tabs | Click the target tab directly along the bottom worksheet bar. |
 | Print preview splits columns across pages | Select **Summary** alone (`Print Active Sheets`) in portrait mode at 100% Letter scale (or `Fit All Columns on One Page` on A4). |
 
-[Report an issue](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose) with synthetic inputs only; never upload proprietary workbooks.
+[Report an issue](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose) using synthetic numbers only; never upload private workbooks.
