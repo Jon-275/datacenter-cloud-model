@@ -1,0 +1,1 @@
+- **Versioned ModelContracts/v1 and symbolic WorkbookRegistry.** Adds tools/contracts.py (DEAL_PRESETS, active ScenarioSnapshot digests, and WorkbookRegistry) with unit tests.
