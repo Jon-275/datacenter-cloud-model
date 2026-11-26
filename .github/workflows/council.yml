@@ -1,0 +1,18 @@
+name: Council review
+
+'on':
+  pull_request_target:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  council:
+    uses: Jon-275/dev-loop/.github/workflows/council.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: write
+    with:
+      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc

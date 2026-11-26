@@ -5,12 +5,17 @@ version = "0.11"
 
 [pr]
 max_lines = 800
-exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx"]
+exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx", "docs/examples/*.pdf"]
 large_label = "large-pr-approved"
 
 [tiers]
-1 = ["tools/model_data.py", "tools/excel_eval.py", "tools/sheets_*.py", "tools/build_workbook.py", "tests/*"]
+1 = ["tools/*", "tests/*", "workbook/*", "devloop/council/*", "docs/decisions/*"]
 3 = ["docs/**", "*.md", "changes/*"]
+
+[council]
+roles_dir = "devloop/council"
+max_reviewers = { 1 = 5, 2 = 2 }
+require_status = [1, 2]
 
 [review]
 files = ["*.py", "*.toml", "*.yml", "*.yaml", "*.sh"]
@@ -37,8 +42,8 @@ include = ["address-review", "council-build", "council-design", "council-review"
 project = "devloop/skills"
 
 [changelog]
-code = ["tools/*", "tests/*", ".github/*", "pyproject.toml"]
+code = ["tools/*", "tests/*", ".github/*", "pyproject.toml", "devloop/council/*", "docs/decisions/*"]
 
 [docs]
-files = ["README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "changes/*.md", "docs/*"]
-tests = ["tests/verify_workbook.py"]
+files = ["README.md", "CHANGELOG.md", "AGENTS.md", "CLAUDE.md", "changes/*.md", "docs/**"]
+tests = ["tests/verify_workbook.py", "tests/test_council_health.py"]
