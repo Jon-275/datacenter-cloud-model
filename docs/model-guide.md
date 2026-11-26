@@ -1,90 +1,91 @@
 # Workbook guide
 
-Follow the 17 tabs from left to right. Enter deal assumptions on **Inputs** and read Investment Committee outputs on **Summary**. Working decision tabs between **Summary** and **Appendix** compare silicon unit economics, cooling physics, two-way sensitivities, and multi-campus **Corporate Roll-Up** consolidation, while **Appendix** routes to **Pre-NTP & Queue Security** plus the eight 40-quarter financial schedules and audit checks.
+Follow the 17 tabs from left to right. Enter deal assumptions on **Inputs** and read [Investment Committee](glossary.md#ic) outputs on **Summary**. Working tabs between **Summary** and **Appendix** compare chip unit economics, cooling limits, two-way sensitivities, and multi-campus **Corporate Roll-Up** portfolios. **Appendix** links to **Pre-NTP & Queue Security** plus the eight 40-quarter financial schedules and **Checks**.
 
-- **Blue font (`#0000FF` on light blue fill):** editable user inputs and catalog parameters.
-- **Black font (`#000000`):** same-sheet formulas.
-- **Dark green font (`#006B3C` / `#008000`):** cross-sheet formula links pulling from upstream tabs.
+- **Blue font on light blue fill:** editable inputs and catalog values.
+- **Black font:** same-sheet formulas.
+- **Dark green font:** cross-sheet formula links pulling from upstream tabs.
 
-[Try the synthetic 100 MW example](getting-started.md) · [Input reference in row order](input-reference.md) · [Calculation rules](model-methods.md) · [All documentation](README.md)
+[Try the synthetic 100 MW example](getting-started.md) · [Input reference](input-reference.md) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [All documentation](README.md)
 
 ## Start Here
 
-**Start Here** is selected when the workbook opens (`tabSelected="1"`). It states model scope, reminds evaluators that preloaded numbers represent synthetic 100 MW benchmarks, and provides one-click navigation links to **Inputs**, **Summary**, and **Appendix**.
+**Start Here** opens first when you launch the workbook. It summarizes model scope, notes that preloaded figures are synthetic 100 MW benchmarks, and provides jump links to **Inputs**, **Summary**, and **Appendix**.
 
-All 17 worksheets use passwordless sheet protection (`locked="1" hidden="0"` on formula cells; `locked="0"` on blue entry cells). Every formula remains visible in the Excel formula bar, keyboard and screen-reader navigation stay unrestricted, and auditors can select **Review -> Unprotect Sheet** without a password in private copies.
+All 17 worksheets use passwordless sheet protection so formula cells cannot be overwritten by accident while blue input cells stay editable. Every formula remains visible in the formula bar, and you can choose **Review -> Unprotect Sheet** with no password in a private copy.
 
 ## Inputs
 
-**Inputs** centralizes commercial, physical, operating, tax, and financing assumptions across 40 quarters (`Q1'27` to `Q4'36`, `FY2027E` to `FY2036E`).
+**Inputs** holds single-campus commercial, physical, operating, tax, and financing assumptions across 40 quarters (`Q1'27` to `Q4'36`, `FY2027E` to `FY2036E`).
 
-- **Deal selector (`C4`):** chooses `1` through `5` across side-by-side reference deal columns (`Cols E:I`): `1: GB300 Self-Build`, `2: GB300 Leased-Colo`, `3: Rubin Token Factory`, `4: Turnkey PropCo`, and `5: Air Retrofit / Custom`.
-- **Global stress overlay (`C5`):** layers `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` onto whichever deal is active.
-- **Active Value (`Col C`) and Comparison (`Col D`):** Column `C` resolves the active deal via `INDEX(E:I, 1, $C$4)` and feeds every downstream sheet; Column `D` marks whether each row is `SHARED` or `VARIES` across reference deals.
-- **Validation and navigation:** Every unlocked blue cell carries plain-English Excel Data Validation bounds mirrored on **Checks**, and the **On this sheet** rail jumps directly to each parameter group. See the row-by-row [Inputs reference](input-reference.md).
+- **Deal selector (`C4`):** picks `1` through `5` across five reference deal columns (`Cols E:I`): `1: GB300 Self-Build`, `2: GB300 Leased-Colo`, `3: Rubin Token Factory`, `4: Turnkey PropCo`, and `5: Air Retrofit / Custom`.
+- **Global stress overlay (`C5`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to whichever deal is active.
+- **Active Value (`Col C`) and Comparison (`Col D`):** Column `C` copies the selected deal column and feeds all downstream tabs. Column `D` shows whether each assumption is `SHARED` or `VARIES` across the five deals.
+- **Input guardrails:** Every blue cell has plain-English Excel Data Validation rules mirrored on **Checks**. See the row-by-row [Inputs reference](input-reference.md).
 
 ## Summary
 
-**Summary** formats the active deal as a self-contained four-page portrait Investment Committee report (`Cols B:I`, with non-printing navigation links in `Col K`). Read it in page order:
+**Summary** formats the active deal into a four-page portrait report (`Cols B:I`, with non-printing jump links in `Col K`):
 
 | Page | What to review |
 | --- | --- |
-| 1. Executive verdict, returns and trajectory | Active deal configuration, Page-1 gate banner on `Summary!B5` (`ALL 11 ACCOUNTING, PHYSICAL & COVENANT GATES PASS ...`, or active retrofit / covenant warning readout), Unlevered vs. Levered IRR, NPV, MOIC, and payback, mode-aware unit TCO or NNN rent KPIs, and the 10-year Revenue, Adjusted EBITDA, and Cumulative Sponsor Cash Flow chart. |
-| 2. Unit economics and margin bridge | All-in `$/Chip-hr` TCO stack (hardware D&A, facility/power/ops, allocated interest), `$/1M` token cost vs. API price, Year-3 unburdened GAAP Gross Margin vs. True Burdened Compute Gross Margin, spot breakeven utilization, and the 9-SKU 100 MW benchmark summary. |
-| 3. Capital stack, sources and uses, and covenants | Balanced 10-year cumulative Sources and Uses (`$M`, including senior PropCo debt, GPU DDTL draws, customer prepayments, perpetual preferred equity, sponsor common equity, and reinvested OCF), milestone annual financials, `DSCR`, `Debt Yield`, and `RPO / DDTL` coverage. |
-| 4. Input and financing decisions record | Live two-column ledger echoing active capacity, phased RFS quarters, chip and cooling selections, lease/API pricing, power tariffs, debt sizing terms, tax settings, and the `Summary!B148` audit sign-off (`ALL CHECKS PASS` mirroring `Checks!D18` across `CHK-01..CHK-11` and `ADV-01`) so exported PDFs never circulate without their underlying assumptions. |
+| 1. Executive verdict and returns | Active deal banner, check status (`Summary!B5`), Unlevered and Levered [IRR](glossary.md#irr), [NPV](glossary.md#npv), [MOIC](glossary.md#moic), payback, unit [TCO](glossary.md#tco) or [NNN](glossary.md#nnn) rent, and 10-year cash-flow chart. |
+| 2. Unit economics and margins | All-in `$/Chip-hr` TCO breakdown, `$/1M` token cost vs. API price, Year-3 GAAP vs. [Burdened Compute Gross Margin](glossary.md#burdened-gm), breakeven utilization, and the 9-chip 100 MW table. |
+| 3. Capital stack and covenants | Balanced 10-year Sources and Uses (`$M`), senior [PropCo](glossary.md#propco) and GPU [DDTL](glossary.md#ddtl) debt, prepayments, preferred and common equity, [DSCR](glossary.md#dscr), [Debt Yield](glossary.md#debt-yield), and [RPO](glossary.md#rpo) coverage. |
+| 4. Input decisions record | Two-column ledger of active capacity, [RFS](glossary.md#rfs) dates, chip/cooling choices, pricing, power rates, debt terms, tax settings, and the `Summary!B148` audit sign-off (`ALL CHECKS PASS`). |
 
 ### Print the four-page report
 
-Confirm the active deal (`Inputs!C4`), stress overlay (`Inputs!C5`), and check banner on Page 1. Select **Summary** only, then choose **File -> Print -> Active Sheets**. Page breaks are fixed across four portrait `Letter` (`A4`-compatible) pages; non-printing navigation controls in `Col K` are excluded automatically by the print area. Save a separate PDF before changing inputs to compare deals side by side.
+Check the active deal (`Inputs!C4`), stress case (`Inputs!C5`), and Page 1 status banner first. Select **Summary** alone, then choose **File -> Print -> Active Sheets**. Fixed page breaks keep all four portrait `Letter` (`A4`-compatible) pages aligned while excluding the navigation rail in `Col K`. Save a PDF copy before changing inputs to compare deals side by side.
 
 ## Unit Economics
 
-**Unit Economics** serves internal Strategic Finance, Capacity Planning, and Deal-Desk pricing workflows:
+**Unit Economics** supports pricing, hardware selection, and capacity planning across three sections:
 
-1. **Cross-architecture 100 MW matrix (`Section 1`):** normalizes all 9 accelerator SKUs to **100 MW provisioned utility power**, translating cooling PUE, rack kW, OCP Open Rack Wide (`ORW`) floor width, CDU overhead, and hardware BOM into **Billable Chips**, **IT + Facility CapEx**, **All-In `$/Chip-hr` TCO**, **Committed Rate (`$/hr`)**, **Millions of Tokens/sec per 100 MW**, and **Serving Cost per 1M Blended Tokens**.
-2. **Active deal-desk and thermodynamic bridge (`Section 2`) & Pareto SLA matrix (`Section 3`):** Section 2 decomposes the selected Gen-1 chip's unit cost (`C18:C23`), unit net margin against committed contract rates (`C24:C26`), campus-burdened inference energy intensity **`Joules / Token`** (`Unit Economics!C28`) and metered energy cost per 1M tokens (`C29`), `$/1M` token gross margin (`C30:C32`), and own-vs-spot breakeven utilization (`C33`). Section 3 tabulates throughput and `$/1M` token serving cost across all `9 SKUs x 4 SLAs`, above two stacked-below native charts.
+- **100 MW chip comparison (`Section 1`):** compares all 9 accelerator [SKUs](glossary.md#sku) on a common **100 MW provisioned utility power** basis. It converts [PUE](glossary.md#pue), rack `kW`, [OCP ORW](glossary.md#ocp-orw) rack width, [CDU](glossary.md#cdu) slots, and hardware [BOM](glossary.md#bom) into billable chips, total CapEx, `$/Chip-hr` TCO, `M Tok/s`, and `$/1M` token cost.
+- **Active deal-desk bridge (`Section 2`):** breaks down the active chip's hourly cost (`C18:C23`), net margin against contracted rates (`C24:C26`), campus energy per token in **[Joules / Token](glossary.md#joules-per-token)** (`C28`), power cost per 1M tokens (`C29`), and spot breakeven utilization (`C33`).
+- **Workload speed matrix (`Section 3`):** shows throughput and `$/1M` token serving cost across all `9 SKUs x 4 SLAs`, followed by two native charts below the table.
 
 <a id="chip-and-cooling-specs"></a>
 
 ## Chip & Cooling Specs
 
-**Chip & Cooling Specs** houses the engineering-to-finance reference library and active physics resolver:
+**Chip & Cooling Specs** stores the hardware and facility engineering catalog plus the active compatibility checks:
 
-- **Section 1 (SKUs `1-9`):** chips per rack, nameplate and peak busway kW, HBM capacity and bandwidth, dense FP8/FP4 PFLOPS, liquid heat share, maximum coolant inlet temperature (`C`), flow (`L/min`), wet rack mass (`kg` and `kN/m2`), enclosure width multiplier, hardware/fabric BOM (`$M/rack`), base rental rates, thermal load factors, and four workload SLA throughput baselines.
-- **Section 2 (Cooling Tiers `1-4`):** Tier A Standard Air (`<=50 kW`), Tier B Air + L2A Sidecar (`<=145 kW`, `+35%` slot overhead), Tier C Chiller DLC (`<=260 kW`), and Tier D Warm-Water Chillerless DLC (`ASHRAE W45`, `<=300 kW`).
-- **Section 3 (Active Resolver):** resolves Gen-1 and Gen-2 physical densities, applies the `ASHRAE W45` `43C` coolant inlet gate, triggers `AUTO-RETROFIT` (`CHK-08`) or `SLAB-UPGRADED` (`CHK-09`) CapEx when rack specs exceed hall ratings, and calculates Year-6 busway/CDU repowering deltas. Override blue catalog cells when benchmarking vendor quotes.
+- **Accelerator catalog (`Section 1`, SKUs `1-9`):** chips per rack, rack `kW`, [HBM](glossary.md#hbm) memory and bandwidth, [FP8](glossary.md#bf16-fp8) and [FP4](glossary.md#fp4) compute, liquid heat share, max coolant inlet temperature, wet rack weight, hardware cost, rental rates, and four [SLA](glossary.md#sla) speed curves.
+- **Cooling tiers (`Section 2`, Tiers `1-4`):** Tier A Standard Air (`<=50 kW`), Tier B Air + [L2A Sidecar](glossary.md#l2a) (`<=145 kW`, `+35%` rack slots), Tier C Chiller [DLC](glossary.md#dlc) (`<=260 kW`), and Tier D Warm-Water Chillerless DLC ([ASHRAE W45](glossary.md#ashrae-w45), `<=300 kW`).
+- **Active resolver (`Section 3`):** checks Gen-1 and Gen-2 racks against hall cooling and floor ratings. It applies the `43 C` warm-water gate, triggers `AUTO-RETROFIT` (`CHK-08`) or `SLAB-UPGRADED` (`CHK-09`) CapEx when needed, and sizes Year-6 repowering upgrades. Edit any blue catalog cell to test vendor quotes.
 
 ## Sensitivities
 
-**Sensitivities** builds five live formula-driven 2D matrices (plus a stacked-below margin curve chart) with editable blue axis headers:
+**Sensitivities** provides five live formula-driven 2D matrices (plus a margin curve chart below) with editable blue row and column headers:
 
-1. **Chip Architecture (`9 SKUs`) x Workload Interactivity SLA (`4 Profiles`)** -> All-In Serving Cost (`$/1M Blended Tokens`).
+1. **Chip Architecture (`9 SKUs`) x Workload SLA (`4 Profiles`)** -> All-In Serving Cost (`$/1M Blended Tokens`).
 2. **Committed Rental Rate (`$/Chip-hr`) x Fleet Utilization (`%`)** -> Burdened Unit Operating Margin (`%`).
 3. **GPU GAAP Useful Life (`4 / 5 / 6 yrs`) x Debt Credit Spread (`bps`)** -> Burdened Pre-Tax Margin (`%`).
-4. **Turnkey Build Cost (`$M/MW`) x Base NNN Lease Rate (`$/kW-mo`)** -> PropCo Stabilized Site NOI Yield on Cost (`%`).
+4. **Turnkey Build Cost (`$M/MW`) x Base NNN Lease Rate (`$/kW-mo`)** -> Stabilized [Site NOI](glossary.md#site-noi) [Yield on Cost](glossary.md#yoc) (`%`).
 5. **Facility Cooling Tier (`1-4`) x Blended Power Price (`$/MWh`)** -> Active Chip All-In `$/Chip-hr` TCO.
 
 <a id="corporate-roll-up"></a>
 
 ## Corporate Roll-Up
 
-**Corporate Roll-Up** scales the single-campus underwriting engine into a consolidated multi-campus operating company and HoldCo platform across `FY2027E` to `FY2036E`:
+**Corporate Roll-Up** combines multiple regional campuses into one parent [HoldCo](glossary.md#holdco) platform from `FY2027E` to `FY2036E`:
 
-1. **Modular 5-cluster portfolio builder (`Section 1`):** configures up to five regional clusters in Excel (or arbitrary `1..N` campuses in `tools/corporate_engine.py`), selecting Archetype `0` (exact 1:1 link to the active single-campus schedules) or Reference Archetypes `1..5`, Critical IT MW, staggered NTP start year (`FY27-FY34`), sponsor ownership percentage, Pre-NTP pipeline multiplier, and consolidation mode (`1` = `100%` Wholly-Owned, `2` = Consolidated VIE with Noncontrolling Interest, `3` = Unconsolidated Equity-Method JV + HoldCo management fees). Setting Slots `2-5` MW to `0` and HoldCo overhead to `$0` collapses identically to the single-campus model.
-2. **HoldCo overhead, L/C treasury, convertible notes and NOLs (`Section 2`):** layers unallocated corporate executive G&A, multi-cluster orchestration R&D, stock-based compensation (`SBC`), a **HoldCo Revolving L/C Facility** substituting Standby L/Cs for trapped campus utility cash escrows, low-coupon HoldCo Convertible Senior Notes, and an **IRC Sec. 172 Federal NOL** pool (`80%` taxable-income offset cap + `ASC 740` Valuation Allowance toggle).
-3. **5-stage megawatt funnel & consolidated financials (`Sections 3-5`):** tracks `Prospective -> Pre-NTP Queue -> Contracted Pre-Build -> Post-NTP Under Construction -> Active Managed / Consolidated IT MW` above Consolidated Corporate Revenue, Corporate Adjusted EBITDA, JV Equity Income, Net Income to Parent, Corporate FCFE, Platform Equity NPV (`@ Ke`), and a stacked-below combo chart.
+- **5-campus portfolio builder (`Section 1`):** configures up to five regional clusters by reference deal (`0` = live single-campus link; `1..5` = Deals `1..5`), Critical IT MW, [NTP](glossary.md#ntp) start year (`FY27-FY34`), and sponsor stake. Each slot chooses a consolidation mode: `1` = Wholly-Owned, `2` = Consolidated [VIE](glossary.md#asc-810-vie) with [NCI](glossary.md#nci), or `3` = Unconsolidated [Equity-Method JV](glossary.md#asc-323) plus HoldCo fees. Setting Slots `2-5` MW to `0` and HoldCo overhead to `$0` matches the single-campus model.
+- **HoldCo overhead, L/C line, converts and NOLs (`Section 2`):** models corporate G&A, shared orchestration R&D, [SBC](glossary.md#sbc), a Revolving [Standby L/C](glossary.md#standby-lc) line that replaces trapped campus cash escrows, [Convertible Notes](glossary.md#convertible-notes), and the [IRC Sec. 172](glossary.md#irc-172) `80%`-capped Federal [NOL](glossary.md#nol) tax shield.
+- **Megawatt funnel and corporate returns (`Sections 3-5`):** tracks the 5-stage power runway from early pipeline to active megawatts above Consolidated Revenue, Adjusted EBITDA, Net Income to Parent, Corporate [FCFE](glossary.md#fcfe), Equity NPV (`@ Ke`), and a summary chart.
 
 ## Appendix
 
-**Appendix** displays the live `Appendix!B5` audit readout (`ALL CHECKS PASS`) and separates executive, deal-desk, and corporate views from **Pre-NTP & Queue Security** and the eight 40-quarter (`Q1'27` to `Q4'36`) and 10-year (`FY2027E` to `FY2036E`) schedules in `Tabs 9-17`. Use its question-indexed links or consult the [calculation schedules guide](workbook-schedules.md) and [calculation rules](model-methods.md) to trace pre-NTP entitlements, physical bottlenecks, S-curve CapEx, RPO/prepayment roll-forwards, ASC 842 leases, debt sculpting, three-statement cash flows, IRR waterfalls, and `Checks`.
+**Appendix** shows the live `Appendix!B5` audit status (`ALL CHECKS PASS`) and links to **Pre-NTP & Queue Security** plus the eight quarterly financial schedules (`Tabs 9-17`). Use its question links or open the [calculation schedules guide](workbook-schedules.md) to trace pre-construction collateral, capacity ramps, CapEx, [RPO](glossary.md#rpo) backlog, [ASC 842](glossary.md#asc-842) leases, debt service, financial statements, returns, and **Checks**.
 
 ## Items to estimate separately
 
-The workbook leaves the following deal-specific items for separate legal, tax, or engineering schedules:
+Estimate these deal-specific legal, tax, and treasury items outside the workbook when applicable:
 
-- **Multi-currency FX and cross-border taxes:** non-US value-added taxes (`VAT`/`GST`), import customs duties on server racks, cross-border withholding taxes, and currency hedging costs.
-- **Counterparty credit loss and termination:** customer default probabilities, parent-guarantee caps, and distressed GPU remarketing haircuts inside committed RPO tenors.
-- **Derivative accounting (`ASC 815`):** interest-rate swap, cap, or collar mark-to-market fair-value adjustments and power virtual PPA hedge accounting.
-- **Multi-tier JV promote cascades:** multi-hurdle GP/LP catch-up and crystallization waterfalls beyond the modeled PropCo perpetual preferred tranche (`1.80x` MOIC floor), VIE NCI share, and unconsolidated JV management fees.
-- **End-of-lease tenant hall restoration:** white-space demolition and dielectric fluid disposal obligations beyond initial brownfield environmental remediation AROs (`ASC 410-20`).
+- **Cross-border FX and indirect taxes:** non-U.S. `VAT`/`GST`, server import tariffs, withholding taxes, and currency hedges.
+- **Tenant credit default and remarketing:** mid-contract customer insolvency, parent-guarantee caps, and distressed GPU re-leasing haircuts.
+- **Derivative mark-to-market (`ASC 815`):** fair-value accounting for interest-rate swaps, caps, collars, and virtual power hedges.
+- **Multi-tier GP/LP promote waterfalls:** tiered IRR catch-ups above the modeled preferred `1.80x` MOIC floor, VIE minority shares, and JV management fees.
+- **End-of-lease hall restoration:** white-space strip-out and coolant disposal beyond initial brownfield environmental [AROs](glossary.md#aro).

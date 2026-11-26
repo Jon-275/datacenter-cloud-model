@@ -33,11 +33,11 @@ Follow the tabs from left to right:
 | Corporate Roll-Up | Scale regional campuses (Owned, VIE, JV) with HoldCo L/Cs and NOLs. |
 | Appendix | Open Pre-NTP & Queue Security and eight schedules (`Tabs 9-17`). |
 
-[Workbook guide](docs/model-guide.md) · [Input reference](docs/input-reference.md) · [Calculation rules](docs/model-methods.md) · [All documentation](docs/README.md)
+[Workbook guide](docs/model-guide.md) · [Input reference](docs/input-reference.md) · [Glossary](docs/glossary.md) · [Calculation rules](docs/model-methods.md) · [All documentation](docs/README.md)
 
 ## Help
 
-[Ask a question or report a problem](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose). Include your Excel version, exact steps, and any status message on **Checks**. Use synthetic figures only; never attach a confidential deal workbook or customer report.
+[Ask a question or report a problem](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose). Include your Excel version, steps taken, and status on **Checks**. Use synthetic figures only; never attach a confidential deal workbook or customer report.
 
 ## Development
 

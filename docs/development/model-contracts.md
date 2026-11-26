@@ -1,42 +1,45 @@
-# Model Contracts, Physics Coupling, and Calculation Invariants (`ModelContracts/v2`)
+# Model contracts, physics coupling and calculation invariants (`ModelContracts/v2`)
 
-These contracts govern the shared behavior across the 17-tab Excel workbook compiler (`tools/sheets_*.py`), the independent single-campus Python engine (`tools/model_data.py`), the multi-campus corporate portfolio engine (`tools/corporate_engine.py`), the 4-page IC PDF renderer (`tools/render_ic_report.py`), and the static Deal & Chip Explorer (`site/explorer.html`). Both the Excel formula graph and the Python engines remain separately testable implementations bound to one versioned parameter and unit registry (`tools/contracts.py`).
+Shared schema and invariant rules connecting the 17-tab Excel workbook (`tools/sheets_*.py`), single-campus Python engine (`tools/model_data.py`), multi-campus corporate engine (`tools/corporate_engine.py`), 4-page IC PDF (`tools/render_ic_report.py`), and static Explorer (`site/explorer.html`). Both the Excel formulas and Python engines implement one versioned parameter registry (`tools/contracts.py`).
 
-## 1. Boundary Schemas and Active Input Identity
+[Documentation hub](../README.md) · [Glossary](../glossary.md) · [ADR 0005](../decisions/0005-prentp-prerequisites-and-corporate-rollup.md) · [Build and test guide](../../tests/README.md)
 
-- **`CONTRACT_SCHEMA = "ModelContracts/v2"`** and **`CATALOG_VERSION = "2026.11.v2"`** identify methodology and hardware-benchmark catalog revisions separately.
-- **`PhysicsConstants` and `AccountingConstants`:** Immutable frozen dataclasses holding time-grid constants (`40` quarters, `10` fiscal years, `8,760` hrs/yr, `2,190` hrs/qtr), physical geometry (`600 mm` EIA rack vs `750 mm` OCP Open Rack Wide = `1.25x` pitch, `14%` spine/storage rack overhead, `1.80 MW` in-row CDU rating), thermal retrofit deltas, and IRS MACRS depreciation horizons (`156`-quarter 39-yr shell, `60`-quarter 15-yr MEP/repowering, `20`-quarter 5-yr maintenance and IT hardware).
-- **`ChipSpec`, `CoolingTierSpec`, `WorkloadProfileSpec`, and `DealPreset`:** Typed, `__post_init__`-validated catalogs for all 9 accelerator SKUs, 4 cooling tiers, 4 workload SLA regimes, 5 side-by-side Reference Deals, and 4 orthogonal Global Stress Overlays.
-- **`ScenarioSnapshot` & Active Digest:** Computes a canonical SHA-256 signature over active inputs only (filtering out inactive operating-mode parameters and `refresh_chip_id` when `enable_yr6_refresh == 0`), mirrored on `Checks` so report and web exports verify exact assumption provenance.
+## 1. Schemas and active input digest
 
-## 2. Quarterly Directed Acyclic Calculation Order
+- **Version identifiers:** `CONTRACT_SCHEMA = "ModelContracts/v2"` tracks formula and accounting schema versions; `CATALOG_VERSION = "2026.11.v2"` tracks hardware and cooling catalog values.
+- **`PhysicsConstants` and `AccountingConstants`:** Frozen dataclasses storing time constants (`40` quarters, `10` years, `2,190` hrs/qtr), rack geometry (`600 mm` EIA vs. `750 mm` ORW = `1.25x` pitch, `14%` network rack share, `1.80 MW` CDU size), retrofit costs, and IRS MACRS schedules (`156Q` shell, `60Q` MEP, `20Q` IT/maintenance).
+- **Validated catalogs:** `ChipSpec`, `CoolingTierSpec`, `WorkloadProfileSpec`, and `DealPreset` validate all `9` chip SKUs, `4` cooling tiers, `4` SLA profiles, `5` reference deals, and `4` stress overlays at import time.
+- **`ScenarioSnapshot` (`CTX-SIG`):** Computes a `SHA-256` digest over active inputs only (ignoring inactive mode rows and disabled Year-6 refresh inputs), echoed in `Checks!D21` to verify report provenance.
 
-Every modeled quarter $q \in \{1..40\}$ evaluates in strict topological order with zero iterative loops:
+## 2. One-way calculation graph
+
+Every quarter `q` (`1..40`) and annual roll-up (`y = 1..10`) evaluates in strict forward order with zero circular loops:
 
 ```text
-Active Deal (1..5) + Global Stress Overlay (1..4) + Chip & Cooling Catalogs
-  -> Thermodynamic PUE (ASHRAE W45 >=43C inlet gate, Gen-1/Gen-2 MW-weighted refresh PUE) & Auto-Retrofit/Slab Flags
-  -> Phased Critical IT MW, Utility MW, Racks (w/ ORW 750mm/600mm = 1.25x max pitch & L2A sidecars), CDUs & SqFt
-  -> Billable Chips, Workload Thermal Load Factor (Gen-1 vs Gen-2), Metered MWh & Token Output
-  -> Construction S-Curves, OEM Deposits, CapEx AP & Beginning-of-Quarter PropCo IDC (MAX(0, 1 - Active_IT_MW / Total_Campus_MW))
+Active Deal (1..5) + Stress Overlay (1..4) + Chip & Cooling Catalogs
+  -> Pre-NTP & Queue Security (EPA NOx cap, CRD/ESA Restricted Cash vs. L/Cs, T-1Q MPT slots, ESA rights, AROs)
+  -> Cooling PUE (ASHRAE W45 >=43C gate, Gen-1/Gen-2 refresh PUE) & Auto-Retrofit / Slab Flags
+  -> Phased Critical IT MW, Utility MW, Racks (ORW 1.25x pitch & L2A sidecars), CDUs & SqFt
+  -> Billable Chips, Thermal Load Factor, Metered MWh & Token Output
+  -> Facility S-Curves, OEM/MPT Deposits, CapEx AP & Beginning-Balance PropCo IDC
   -> Placed-in-Service GAAP Book Cohorts vs. Bonus/MACRS Tax D&A
-  -> Multi-Layer Revenue (PropCo NNN + GPU-hr RPO/Spot + Token API) & Prepayment Roll-Forwards
-  -> Direct Site COGS, Escalated ASC 842 ROU/Lease Amortization & Ex-Pass-Through OpEx
-  -> 4-Constraint PropCo Senior Debt, RPO-Gated GPU DDTL (MIN(ddtl_amort_qtrs, contract_term_qtrs)), Perpetual Preferred & Covenants
-  -> Income Statement (GAAP vs. Burdened Compute GM), NOL/DTL Tax Shield, Non-Circular Cash Sweep/Cure & Balance Sheet
-  -> Unlevered & Levered Cash Flows, Exit Waterfall (net of Unearned DefRev & Pref MOIC Floor), IRR/NPV/MOIC/AFFO
+  -> Revenue (PropCo NNN + GPU-hr RPO/Spot + Token API) & Prepayment Waterfalls
+  -> Site Cash COGS, ASC 842 ROU/Lease Amortization, Pursuit DevEx & Standby L/C Fees
+  -> 4-Constraint PropCo Debt, RPO-Gated GPU DDTL, Perpetual Preferred & Covenants
+  -> Three Statements (GAAP vs. Burdened GM, NOL/DTL, Cash Cure/Sweep, Balanced BS, FFO/AFFO)
+  -> Valuation & Returns + Corporate Roll-Up (100 MW Normalized Modes 1-3, HoldCo L/C & IRC Sec. 172 NOLs)
 ```
 
-## 3. Binding Engineering and Accounting Invariants
+## 3. Binding engineering and accounting invariants
 
-1. **Balance Sheet & Cash Conservation (`INV-BS`):** $\forall q \in \{1..40\}, \forall y \in \{1..10\}: |\text{Assets} - (\text{Liabilities} + \text{Equity})| < 10^{-9}\text{ \$M}$, with ending cash $\ge \text{Min\_Cash\_Buffer}$ and $\text{Equity\_Issued}_q \cdot \text{Common\_Dist}_q = 0$.
-2. **Ratio-of-Sums Period Roll-Ups (`INV-RATIO`):** Every annual (`FY1..FY10`) and `10-Yr` margin percentage and `DSCR` cell equals `Period_Numerator_Sum / Period_Denominator_Sum` (never an unweighted average of quarterly ratios across pre-RFS zero quarters).
-3. **1:1 Cross-Engine Parity (`INV-PARITY`):** Across all `9 × 4 × 4 = 144` `(chip, cooling, mode)` combinations and all `5 × 4 = 20` `(deal, stress)` states, Excel formulas and `model_data.run_model()` reconcile within $\le 10^{-6}\text{ \$M}$ on every 3-statement vector and $\le 10^{-9}$ on `IRR`, `MOIC`, and `Yield_on_Cost`.
-4. **Thermodynamic & Structural Integrity (`INV-PHYS`):**
-   - $\text{Utility\_MW}_q \equiv \text{Active\_IT\_MW}_q \cdot \text{Eff\_PUE}_q$; Tier 4 (`ASHRAE W45`) delivers `1.14` PUE when `max_inlet_c >= 43°C` and `liquid_heat_share > 0`, applies a `+0.06` trim-chiller penalty (`1.20` PUE) on `<43°C` liquid SKUs, and applies the `1.34` / `1.38` air-loop PUE guard on `0%`-liquid SKUs (with MW-weighted Gen-1/Gen-2 PUE across fleet refresh).
-   - Separate fixed slot cost (`$/Billable-Chip-Slot-hr / util`) from active metered electricity (`$/Active-Chip-hr` at workload thermal load factor), preserving campus-burdened $\text{Joules\_per\_Token} = \frac{100 \times 10^6 \times \text{Infer\_LF}}{\text{Billable\_Chips} \times \text{Eff\_TPS}}$ and $\text{Power\_USD\_per\_1M\_Tok} \equiv \text{Joules\_per\_Token} \times \frac{10^6}{3.6 \times 10^9} \times (\text{Power} + \text{Water})\text{\$/MWh}$.
-   - PropCo construction IDC capitalizes strictly on the un-energized MW fraction $\max(0, 1 - \text{Active\_IT\_MW}_q / \text{Total\_Campus\_MW})$, and GPU DDTL cohorts amortize over $\min(\text{ddtl\_amort\_qtrs}, \text{contract\_term\_qtrs})$ inside contract life.
-5. **Causal Time-Invariance & Contract Exhaustion (`INV-CAUSAL`):** Toggling `enable_yr6_refresh` produces exact `0.0` delta prior to Year-6 deposit quarters, and both `RPO` and `Deferred Revenue` reach exact `0.0` after contract expiry across all contract tenors (`1..40` quarters) including immediate `Q1` RFS.
-6. **NNN Pass-Through Neutrality (`INV-NNN`):** In Mode 4 (`Pure PropCo Landlord`) with `100%` utility pass-through, `Site_NOI`, `Adj_EBITDA`, and `Yield_on_Cost` are invariant to grid electricity tariff changes.
-7. **Pre-NTP Air Quality & Collateral Conservation (`INV-PRENTP`):** Standby engine `NOx` (`tpy`) obeys EPA NSPS Subpart IIII / Title V statutory caps (`< 100 tpy` Minor SCR vs `< 250 tpy` PSD), `MPT` slot deposits conserve to `$0.00` post-RFS, `Restricted Cash` utility escrows reconcile identically between `Pre-NTP & Queue Security`, `Three Statements` (`CFI` & Balance Sheet), and terminal exit, and `ASC 805-50` ESA intangibles + `ASC 410-20` ARO accretion preserve exact Balance Sheet identity.
-8. **Corporate Single-Campus Collapse & Multi-Campus Scaling (`INV-CORP`):** `Corporate Roll-Up` (`Tab 7`) and `corporate_engine.run_corporate_portfolio` collapse identically (`< 10^{-9}`) to single-campus `run_model` when Slot 1 (`Archetype 0`) runs alone with zero HoldCo overhead, while conserving the 5-stage MW funnel, HoldCo L/C commitment ceiling, VIE NCI / Equity-Method JV accounting, and `IRC Sec. 172` `80%` Federal NOL shield across arbitrary `1..N` regional portfolios.
+1. **Balance Sheet and cash floor (`INV-BS`):** In every quarter `q` and year `y`, `|Assets - (Liabilities + Equity)| < 1e-9 $M`, ending cash stays `>= Min_Cash_Buffer`, and equity cures and cash sweeps never fire in the same quarter.
+2. **Ratio-of-sums roll-ups (`INV-RATIO`):** Annual (`FY1..FY10`) and `10-Yr` margin percentages and `DSCR` cells divide period numerator sums by period denominator sums rather than averaging quarterly ratios.
+3. **Cross-engine parity (`INV-PARITY`):** Tested across all `9 x 4 x 4 = 144` `(chip, cooling, mode)` states and all `5 x 4 = 20` `(deal, stress)` presets. Excel formulas and `model_data.run_model()` match within `<= 1e-6 $M` on financial statements and `<= 1e-9` on `IRR`, `MOIC`, and `Yield_on_Cost`.
+4. **Thermodynamic and structural coupling (`INV-PHYS`):**
+   - `Utility_MW[q] == Active_IT_MW[q] * Eff_PUE[q]`, enforcing the `43 C` `ASHRAE W45` gate (`1.14` PUE vs. `1.20` trim-chiller penalty on `<43 C` liquid chips and `1.34`/`1.38` air-loop guard on air chips).
+   - Fixed slot costs (`$/Billable-Chip-hr / util`) stay separate from metered power (`$/Active-Chip-hr` at thermal load factor), preserving `Joules / Token` (`Unit Economics!C28`) and energy cost per 1M tokens (`C29`).
+   - PropCo `IDC` capitalizes strictly on the un-energized MW fraction `MAX(0, 1 - Active_IT_MW / Total_Campus_MW)`, and GPU `DDTL` cohorts amortize over `MIN(ddtl_amort_qtrs, contract_term_qtrs)`.
+5. **Causality and contract exhaustion (`INV-CAUSAL`):** Toggling `enable_yr6_refresh` causes `0.0` change before Year-6 deposit quarters, and both `RPO` and `Deferred Revenue` reach `0.0` after contract completion across all tenors (`1..40` quarters).
+6. **NNN pass-through neutrality (`INV-NNN`):** In Mode 4 with `100%` power pass-through, `Site_NOI`, `Adj_EBITDA`, and `Yield_on_Cost` do not change when electricity tariffs move.
+7. **Pre-NTP air and collateral conservation (`INV-PRENTP`):** Standby generator `NOx` (`tpy`) obeys statutory caps (`CHK-12`), and `MPT` slot deposits net to `$0.00` post-RFS. `Restricted Cash` reconciles across `Tab 9`, `Three Statements`, and `Q40` exit, while `ASC 805-50` intangibles and `ASC 410-20` `AROs` preserve Balance Sheet equality.
+8. **Corporate collapse and portfolio conservation (`INV-CORP`):** `Corporate Roll-Up` (`Tab 7`) and `corporate_engine.py` match single-campus `Three Statements` (`< 1e-9`) when Slot 1 (`Archetype 0`) runs alone with zero HoldCo overhead. Multi-campus portfolios conserve the 5-stage MW funnel, `100 MW` archetype normalization, `ASC 810` VIE `NCI` deductions, after-tax `ASC 323` JV income, HoldCo L/C caps, and the `80%` `IRC Sec. 172` Federal `NOL` shield (`CHK-13`).
