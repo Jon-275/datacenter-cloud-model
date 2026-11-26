@@ -198,7 +198,17 @@ def _nums(items: list[Any]) -> list[float]:
 
 
 def _cmp_num(a: float, op: str, b: float) -> bool:
-    return {"<=": a <= b, ">=": a >= b, "<>": a != b, "<": a < b, ">": a > b, "=": a == b}[op]
+    if op == "<=":
+        return a <= b
+    if op == ">=":
+        return a >= b
+    if op == "<>":
+        return a != b
+    if op == "<":
+        return a < b
+    if op == ">":
+        return a > b
+    return a == b
 
 
 class ASTCompiler:
@@ -394,6 +404,51 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
                 return raw_v is None or raw_v == ""
             val = _eval_ast(target, values)
             return val is None or val == ""
+        if fn == "CHOOSE":
+            idx = int(round(_to_num(_eval_ast(raw_args[0], values))))
+            if idx < 1 or idx >= len(raw_args):
+                raise ValueError(f"CHOOSE index {idx} out of range")
+            return _eval_ast(raw_args[idx], values)
+        if fn == "INDEX" and raw_args[0][0] == "RANGE":
+            grid = raw_args[0][1]
+            r_idx = int(round(_to_num(_eval_ast(raw_args[1], values))))
+            if len(raw_args) >= 3:
+                c_idx = int(round(_to_num(_eval_ast(raw_args[2], values))))
+                if r_idx < 1 or r_idx > len(grid) or c_idx < 1 or c_idx > len(grid[r_idx - 1]):
+                    raise IndexError("#REF! INDEX 2D coordinate out of range")
+                res = values.get(grid[r_idx - 1][c_idx - 1])
+                return 0.0 if res is None else res
+            if len(grid) == 1:
+                if r_idx < 1 or r_idx > len(grid[0]):
+                    raise IndexError("#REF! INDEX 1D column coordinate out of range")
+                res = values.get(grid[0][r_idx - 1])
+                return 0.0 if res is None else res
+            if r_idx < 1 or r_idx > len(grid):
+                raise IndexError("#REF! INDEX 1D row coordinate out of range")
+            res = values.get(grid[r_idx - 1][0])
+            return 0.0 if res is None else res
+        if fn == "SUM":
+            tot = 0.0
+            for a in raw_args:
+                if a[0] == "RANGE":
+                    for row in a[1]:
+                        for cell in row:
+                            v = values.get(cell)
+                            if type(v) in (int, float):
+                                tot += v
+                elif a[0] == "REF":
+                    v = values.get(a[1])
+                    if type(v) in (int, float):
+                        tot += v
+                else:
+                    ev_a = _eval_ast(a, values)
+                    if isinstance(ev_a, list):
+                        for x in _flat([ev_a]):
+                            if type(x) in (int, float):
+                                tot += x
+                    elif type(ev_a) in (int, float):
+                        tot += ev_a
+            return float(tot)
 
         args = [_eval_ast(a, values) for a in raw_args]
         if fn == "TRUE":
@@ -493,11 +548,17 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
             r_idx = int(round(_to_num(args[1])))
             if len(args) >= 3:
                 c_idx = int(round(_to_num(args[2])))
+                if r_idx < 1 or r_idx > len(arr) or c_idx < 1 or c_idx > len(arr[r_idx - 1]):
+                    raise IndexError("#REF! INDEX 2D coordinate out of range")
                 res = arr[r_idx - 1][c_idx - 1]
                 return 0.0 if res is None else res
             if len(arr) == 1:
+                if r_idx < 1 or r_idx > len(arr[0]):
+                    raise IndexError("#REF! INDEX 1D column coordinate out of range")
                 res = arr[0][r_idx - 1]
                 return 0.0 if res is None else res
+            if r_idx < 1 or r_idx > len(arr):
+                raise IndexError("#REF! INDEX 1D row coordinate out of range")
             res = arr[r_idx - 1][0]
             return 0.0 if res is None else res
         if fn == "COUNTIF":

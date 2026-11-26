@@ -84,6 +84,25 @@ class ExcelEvalTests(unittest.TestCase):
         with self.assertRaises(FormulaEvalError):
             compile_workbook({("S", "C1"): "=PNone+1"}, sheets)
 
+    def test_index_2d_and_lazy_choose_semantics(self) -> None:
+        sheets = {"S"}
+        lits = {
+            ("S", "A1"): 10.0,
+            ("S", "B1"): 20.0,
+            ("S", "A2"): 30.0,
+            ("S", "B2"): 40.0,
+        }
+        fms = {
+            ("S", "C1"): "=INDEX(A1:B2, 2, 2)",
+            ("S", "C2"): "=IFERROR(INDEX(A1:B2, 9, 1), -1)",
+            ("S", "C3"): "=CHOOSE(2, 1/0, 99, 1/0)",
+        }
+        comp = compile_workbook(fms, sheets)
+        res = comp.evaluate(lits)
+        self.assertEqual(res[("S", "C1")], 40.0)
+        self.assertEqual(res[("S", "C2")], -1.0)
+        self.assertEqual(res[("S", "C3")], 99.0)
+
     def test_precompiled_ast_evaluates_12_scenarios_under_one_second(self) -> None:
         xlsx = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
         literals, formulas, valid_sheets = load_workbook_cells(xlsx)
