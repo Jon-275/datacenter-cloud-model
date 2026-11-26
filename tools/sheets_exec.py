@@ -574,7 +574,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     tab_descriptions: dict[str, str] = {
         "Start Here": "Workbook scope, synthetic 100 MW campus notice, macro-free guarantee & quick-start links.",
         "Inputs": "5-column Reference Deal presets, Global Stress selector, and centralized blue assumptions.",
-        "Summary": "4-page Letter/A4 portrait IC report with mode-aware KPIs, bridges, covenants & Decisions Record.",
+        "Summary": "4-page Letter/A4 portrait summary report with returns, unit cost bridges, covenants & Top-10 drivers.",
         "Unit Economics": "100 MW 9-SKU benchmark matrix ($/Chip-hr TCO, M Tok/s, $/1M Tok) & stacked charts.",
         "Chip & Cooling Specs": "9 accelerator platforms, 4 cooling tiers, and Gen-1/Gen-2 physical/MEP resolver.",
         "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
@@ -592,7 +592,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     }
     legend_rows = [
         ("Blue (#0000FF)", "Editable user assumptions, catalog specs & sensitivity axis headers"),
-        ("Black (#000000)", "Same-sheet dynamic formulas (strictly non-circular DAG)"),
+        ("Black (#000000)", "Same-sheet dynamic formulas (single-pass calculation, zero macros)"),
         ("Green (#006B3C)", "Cross-sheet formula links pulling from upstream schedules"),
         *((t_name, tab_descriptions[t_name]) for t_name in TAB_ORDER if t_name in tab_descriptions),
     ]
@@ -718,7 +718,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[1].height = 26
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 8
-    ws.cell(1, 1, "Sensitivities — Dynamic Multi-Variable Underwriting Matrices").font = FONT_DTL_TITLE
+    ws.cell(1, 1, "Sensitivities — Dynamic Multi-Variable Scenario Matrices").font = FONT_DTL_TITLE
     ws.cell(
         2,
         1,

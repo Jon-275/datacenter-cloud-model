@@ -62,6 +62,8 @@ FONT_NOTE_ARIAL = Font(name="Arial", size=9, italic=False, color=MUTED)
 FILL_RPT_HEAD = PatternFill("solid", fgColor=INK)
 FILL_RPT_BAND = PatternFill("solid", fgColor=PALE_BAND)
 FILL_RPT_ALT = PatternFill("solid", fgColor=ALT_ROW)
+FILL_RPT_TOP10 = PatternFill("solid", fgColor="CBEAE4")
+FONT_P4_TOP10 = Font(name="Arial", size=8.5, bold=True, color="0B3D39")
 
 SIDE_THIN = Side(border_style="thin", color=LINE_HEX)
 SIDE_INK = Side(border_style="thin", color=INK)
@@ -357,10 +359,10 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     nav_links = [
         (5, "Edit Deal Inputs →", "Inputs!A1", "Jump to Inputs assumptions & deal presets"),
-        (6, "Page 1 · Executive Verdict", "Summary!B2", "Jump to Page 1 Executive Verdict"),
+        (6, "Page 1 · Financial Summary", "Summary!B2", "Jump to Page 1 Financial Summary"),
         (7, "Page 2 · Unit Economics", "Summary!B37", "Jump to Page 2 Unit Economics & Margin Bridge"),
         (8, "Page 3 · Capital & Covenants", "Summary!B73", "Jump to Page 3 Sources & Uses & Covenants"),
-        (9, "Page 4 · Decisions Record", "Summary!B109", "Jump to Page 4 Input & Financing Decisions Record"),
+        (9, "Page 4 · Key Assumptions", "Summary!B109", "Jump to Page 4 Model Assumptions & Top 10 Drivers"),
         (11, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
         (12, "Open Pre-NTP & Queue →", "'Pre-NTP & Queue Security'!A1", "Inspect queue escrows & L/Cs"),
         (13, "Open Corporate Roll-Up →", "'Corporate Roll-Up'!A1", "Inspect multi-campus JV consolidation"),
@@ -378,7 +380,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     c_pnote.alignment = ALIGN_L_WRAP
 
     # ==================================================================
-    # PAGE 1 (Rows 2–36): Executive Verdict, Mode-Aware KPIs & IC Trajectory
+    # PAGE 1 (Rows 2–36): Financial Summary, Unit Economics & Trajectory
     # ==================================================================
     ws.row_dimensions[1].height = 6
     ws.row_dimensions[2].height = 18
@@ -393,7 +395,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         2,
         9,
-        f'="1 / Investment Committee & Deal-Desk Summary   •   "&{deal_lbl}',
+        f'="1 / Financial & Operating Summary   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
     p1_title_formula = (
@@ -435,12 +437,12 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         border=BDR_RPT_BANNER,
     )
 
-    # Headline Two-Column Mode-Aware KPI Cards (Rows 7–13)
+    # Headline Two-Column KPI Cards (Rows 7–13)
     ws.row_dimensions[7].height = 20
-    _merge_write(ws, 7, 2, 7, 3, "Scale & Mode-Aware Unit KPI", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 7, 2, 7, 3, "Capacity & Unit Economics", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     _merge_write(ws, 7, 4, 7, 4, "Units", font=FONT_RPT_THEAD, align=ALIGN_CENTER, fill=FILL_RPT_HEAD)
     _merge_write(ws, 7, 5, 7, 5, "Active", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
-    _merge_write(ws, 7, 6, 7, 7, "Sponsor Returns & Credit KPI", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 7, 6, 7, 7, "Project Returns & Debt Coverage", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     _merge_write(ws, 7, 8, 7, 8, "Units", font=FONT_RPT_THEAD, align=ALIGN_CENTER, fill=FILL_RPT_HEAD)
     _merge_write(ws, 7, 9, 7, 9, "Active", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
 
@@ -476,7 +478,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             FMT_PCT,
         ),
         (
-            f'=IF({is_prop_only}=1,"Annualized Base Rent per MW",IF({is_tok}=1,"Realized Blended API Price","Committed Deal-Desk Rate"))',
+            f'=IF({is_prop_only}=1,"Annualized Base Rent per MW",IF({is_tok}=1,"Realized Blended API Price","Contracted Cluster Rate"))',
             f'=IF({is_prop_only}=1,"$M/MW-yr",IF({is_tok}=1,"$/1M Tok","$/Chip-hr"))',
             f"=IF({is_prop_only}=1,{prop_rent}*{sc_price}*12/1000,IF({is_tok}=1,{u_rev_mtok},{u_price_hr}))",
             FMT_CURR_2,
@@ -545,9 +547,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[14].height = 6
 
-    # 5-Checkpoint IC Financial Table (Rows 15–23)
+    # 5-Checkpoint Financial Table (Rows 15–23)
     ws.row_dimensions[15].height = 20
-    _merge_write(ws, 15, 2, 15, 3, "5-Checkpoint IC Financial Trajectory", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 15, 2, 15, 3, "10-Year Financial Trajectory", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     for ci, htxt in (
         (4, "Units"),
         (5, "10-Yr / End"),
@@ -612,9 +614,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[24].height = 22
     p1_takeaway_formula = (
-        '="Decision Takeaway: Stabilized FY29E Adjusted EBITDA reaches "'
+        '="Summary: Stabilized FY29E Adjusted EBITDA reaches "'
         '&TEXT(G19,"$#,##0.0")&"M on "&TEXT(-E21,"$#,##0.0")&"M 10-yr CapEx, "'
-        '&"generating "&TEXT(E23,"$#,##0.0")&"M cumulative levered sponsor cash flow."'
+        '&"generating "&TEXT(E23,"$#,##0.0")&"M 10-yr equity cash flow."'
     )
     _merge_write(
         ws,
@@ -663,8 +665,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         9,
         (
             f"=IF({is_prop_only}=1,"
-            '"Pure PropCo Mode 4: Tenant owns & depreciates IT fleet; Landlord underwrites triple-net $/kW-mo facility NOI.",'
-            '"Reconciles active $/Chip-hr & $/1M-token serving floors (left) with Year-3 GAAP vs. Burdened Compute Gross Margin (right).")'
+            '"Pure PropCo Mode 4: Tenant owns & depreciates IT fleet; Landlord collects triple-net $/kW-mo facility NOI.",'
+            '"Compares active $/Chip-hr & $/1M-token cost floors (left) with Year-3 GAAP vs. Burdened Compute Gross Margin (right).")'
         ),
         font=FONT_RPT_RIBBON,
     )
@@ -877,8 +879,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[58].height = 22
     p2_takeaway_formula = (
         f"=IF({is_prop_only}=1,"
-        '"Decision Takeaway: Tenant funds & depreciates IT servers directly; Landlord retains "&TEXT(I44,"0.0%")&" NNN Site NOI margin.",'
-        '"Decision Takeaway: Server & fabric D&A ("&TEXT(-I47,"0.0%")&" of rev) drives the GAAP-to-Burdened GM gap; GB300 cuts token TCO vs. H200.")'
+        '"Summary: Tenant funds & depreciates IT servers directly; Landlord retains "&TEXT(I44,"0.0%")&" NNN Site NOI margin.",'
+        '"Summary: Server & fabric D&A ("&TEXT(-I47,"0.0%")&" of revenue) accounts for the GAAP-to-Burdened GM gap; GB300 lowers token cost vs. H200.")'
     )
     _merge_write(
         ws,
@@ -924,7 +926,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         75,
         9,
-        "Non-circular senior PropCo project debt, RPO-gated GPU DDTL SPV debt, preferred equity & REIT AFFO.",
+        "Senior PropCo project debt, RPO-backed GPU DDTL facility debt, preferred equity & REIT AFFO.",
         font=FONT_RPT_RIBBON,
     )
 
@@ -1233,8 +1235,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[94].height = 22
     p3_takeaway_formula = (
-        '="Decision Takeaway: Senior/DDTL debt & customer prepays fund "&TEXT(E78+E79+E80,"0.0%")'
-        '&" of 10-yr uses (zero circular IDC), leaving "&TEXT(E93,"$#,##0.0")&"M net common exit proceeds."'
+        '="Summary: Senior/DDTL debt & customer prepays fund "&TEXT(E78+E79+E80,"0.0%")'
+        '&" of 10-yr uses, leaving "&TEXT(E93,"$#,##0.0")&"M net common exit proceeds."'
     )
     _merge_write(
         ws,
@@ -1253,7 +1255,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws.row_dimensions[r_ch3].height = 18
 
     # ==================================================================
-    # PAGE 4 (Rows 109–148): Complete Input & Financing Decisions Record
+    # PAGE 4 (Rows 109–148): Model Assumptions & Top 10 Drivers
     # ==================================================================
     p4_first_row = 109
     ws.row_dimensions[109].height = 17
@@ -1266,7 +1268,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         109,
         9,
-        f'="4 / Input & Financing Decisions Record   •   "&{deal_lbl}',
+        f'="4 / Model Assumptions & Key Drivers   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
     _merge_write(
@@ -1275,7 +1277,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         110,
         9,
-        "Active Assumptions & Top-10 High-Impact Value Drivers (Shaded)",
+        "Model Assumptions  •  Top 10 Key Drivers Highlighted in Teal",
         font=FONT_RPT_PAGE_TITLE,
     )
     _merge_write(
@@ -1284,7 +1286,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         111,
         9,
-        "Shaded bold items mark the Top-10 (80/20) return drivers; every output on Pages 1–3 derives from the live Inputs settings below.",
+        "The 10 teal-highlighted [Top 10] items drive most variation in returns and unit costs; all other active settings appear on white rows.",
         font=FONT_RPT_RIBBON,
     )
 
@@ -1297,9 +1299,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     eff_g1_rate = ar("eff_g1_commit_rate_hr", u_price_hr)
     eff_g2_rate = ar("eff_g2_commit_rate_hr", eff_g1_rate)
 
+    # Exactly 10 key drivers highlighted in high-contrast mint-teal against white rows
     p4_top10_labels: frozenset[str] = frozenset(
         {
-            "Active Reference Deal (1-5)",
             "Operating Mode (1-4)",
             "Gen-1 Primary Chip SKU",
             "Facility Cooling Tier (1-4)",
@@ -1310,7 +1312,6 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "PropCo NNN Rent ($/kW-mo)",
             "Grid Power Tariff ($/MWh)",
             "PropCo Max LTC, Spread & Amort",
-            "GPU DDTL Adv, Spread & Amort",
         }
     )
 
@@ -1326,19 +1327,20 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         curr_r = start_r
         for l_lbl, l_f, l_fmt, r_lbl, r_f, r_fmt in pairs:
             ws.row_dimensions[curr_r].height = 15.5
-            base_rf = FILL_RPT_ALT if curr_r % 2 == 0 else None
             l_hi = l_lbl in p4_top10_labels
             r_hi = r_lbl in p4_top10_labels
-            lf = FILL_RPT_BAND if l_hi else base_rf
-            rf = FILL_RPT_BAND if r_hi else base_rf
+            lf = FILL_RPT_TOP10 if l_hi else None
+            rf = FILL_RPT_TOP10 if r_hi else None
+            l_disp = f"[Top 10] {l_lbl}" if l_hi else l_lbl
+            r_disp = f"[Top 10] {r_lbl}" if r_hi else r_lbl
             _merge_write(
                 ws,
                 curr_r,
                 2,
                 curr_r,
                 4,
-                l_lbl,
-                font=FONT_P4_SIGN if l_hi else FONT_P4_LBL,
+                l_disp,
+                font=FONT_P4_TOP10 if l_hi else FONT_P4_LBL,
                 fill=lf,
                 border=BDR_RPT_CELL,
             )
@@ -1349,7 +1351,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 curr_r,
                 5,
                 l_f,
-                font=FONT_P4_VAL,
+                font=FONT_P4_TOP10 if l_hi else FONT_P4_VAL,
                 align=ALIGN_RIGHT,
                 num_fmt=l_fmt,
                 fill=lf,
@@ -1361,8 +1363,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 6,
                 curr_r,
                 8,
-                r_lbl,
-                font=FONT_P4_SIGN if r_hi else FONT_P4_LBL,
+                r_disp,
+                font=FONT_P4_TOP10 if r_hi else FONT_P4_LBL,
                 fill=rf,
                 border=BDR_RPT_CELL,
             )
@@ -1373,7 +1375,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 curr_r,
                 9,
                 r_f,
-                font=FONT_P4_VAL,
+                font=FONT_P4_TOP10 if r_hi else FONT_P4_VAL,
                 align=ALIGN_RIGHT,
                 num_fmt=r_fmt,
                 fill=rf,

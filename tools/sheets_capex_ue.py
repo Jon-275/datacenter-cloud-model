@@ -1293,9 +1293,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Section 2: Active Selected Architecture Deal-Desk Summary & Thermodynamic Identity
     set_row_height(ws, 15, 8.0)
     set_row_height(ws, 16, 8.0)
-    add_section_row(
-        ws, 17, "2. Active Selected Architecture — Deal-Desk Unit Economics & Thermodynamic Identity", 8, reg=reg
-    )
+    add_section_row(ws, 17, "2. Active Selected Architecture — Unit Economics & Power Breakdown", 8, reg=reg)
     g1 = a["primary_chip_id"]
 
     sr = 18
@@ -1363,7 +1361,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     r_price = add_u_row(
         "active_price_hr",
-        "Target Committed Deal-Desk Contract Rate",
+        "Target Committed Contract Rate",
         "$/Chip-hr",
         f"={a['eff_g1_commit_rate_hr']}",
         FMT_CURR_2,

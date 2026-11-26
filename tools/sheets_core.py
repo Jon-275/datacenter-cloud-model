@@ -574,7 +574,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp1_start, r - 1)
 
-    sec("4. Compute Fleet, Deal-Desk Pricing Override, RPO & ASC 842 Colocation")
+    sec("4. Compute Fleet, Contract Pricing Override, RPO & ASC 842 Colocation")
     add_inp(
         "compute_it_share",
         "Compute Racks Share of Critical IT Power",
@@ -884,7 +884,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     add_inp(
         "sga_pct_rev",
-        "Sales, Deal-Desk & G&A Variable (% Ex-Pwr Rev)",
+        "Sales & G&A Variable (% Ex-Pwr Rev)",
         "%",
         FMT_PCT_2,
         "Applied to revenue excl. utility pass-through",

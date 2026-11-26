@@ -515,10 +515,10 @@ def _apply_working_navigation(
             cur_r += 1
         breaks = tuple(ref.get("summary", {}).get("page_breaks", DEFAULT_SUMMARY_BREAKS))
         page_targets = [
-            ("Page 1: Executive Verdict", 3),
+            ("Page 1: Financial Summary", 3),
             ("Page 2: Unit Economics", breaks[0] + 1 if len(breaks) >= 1 else 37),
             ("Page 3: Capital & Covenants", breaks[1] + 1 if len(breaks) >= 2 else 73),
-            ("Page 4: Input Decisions Record", breaks[2] + 1 if len(breaks) >= 3 else 109),
+            ("Page 4: Key Assumptions", breaks[2] + 1 if len(breaks) >= 3 else 109),
         ]
         for label, tgt_row in page_targets:
             _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", label, nav_styles["link"])
