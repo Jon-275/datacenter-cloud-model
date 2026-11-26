@@ -322,6 +322,23 @@ class WorkbookProtectionAndValidationTests(unittest.TestCase):
         ]
         self.assertGreaterEqual(len(year_rules), 2)
 
+        # 6. Numeric validation guard supports equal/notEqual/notBetween and fails closed on invalid operators
+        reg_ops = WorkbookRegistry()
+        reg_ops.add_editable_range("Inputs", "C10", ValidationRule("whole", "equal", "4", None, "Must equal 4."))
+        reg_ops.add_editable_range("Inputs", "C11", ValidationRule("decimal", "notEqual", "0", None, "Non-zero."))
+        reg_ops.add_editable_range(
+            "Inputs", "C12", ValidationRule("decimal", "notBetween", "-1", "1", "Outside [-1,1].")
+        )
+        guard_f = input_validation.build_checks_guard_formula(reg_ops, "Inputs")
+        self.assertIn("'Inputs'!C10=4", guard_f)
+        self.assertIn("'Inputs'!C11<>0", guard_f)
+        self.assertIn("OR('Inputs'!C12<-1,'Inputs'!C12>1)", guard_f)
+
+        reg_bad_op = WorkbookRegistry()
+        reg_bad_op.add_editable_range("Inputs", "C13", ValidationRule("whole", "between", "1", None, "Missing hi."))
+        with self.assertRaisesRegex(ValueError, "requires formula2"):
+            input_validation.build_checks_guard_formula(reg_bad_op, "Inputs")
+
 
 if __name__ == "__main__":
     unittest.main()
