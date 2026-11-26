@@ -1,12 +1,13 @@
-"""Topological DAG validator, Excel formula evaluator, and XML cached-value injector."""
+"""Topological DAG validator, pre-compiled AST Excel formula evaluator, and XML cached-value injector."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 import math
 from pathlib import Path
 import re
 from typing import Any
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from lxml import etree as E
 import numpy_financial as npf
@@ -16,17 +17,18 @@ from openpyxl.utils.cell import column_index_from_string, coordinate_from_string
 
 MAIN_NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 REL_NS = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+FIXED_ZIP_DT = (2026, 1, 1, 0, 0, 0)
 
 TOKEN_RE = re.compile(
     r"""
     (?P<STR>"(?:""|[^"])*")
-  | (?P<RANGE>(?:'[^']+'|[A-Za-z0-9_]+)?!\$?[A-Za-z]{1,3}\$?\d+:\$?[A-Za-z]{1,3}\$?\d+|\$?[A-Za-z]{1,3}\$?\d+:\$?[A-Za-z]{1,3}\$?\d+)
-  | (?P<REF>(?:'[^']+'|[A-Za-z0-9_]+)?!\$?[A-Za-z]{1,3}\$?\d+)
+  | (?P<RANGE>(?:'(?:''|[^'])+'|[A-Za-z0-9_]+)?!\$?[A-Za-z]{1,3}\$?\d+:\$?[A-Za-z]{1,3}\$?\d+|\$?[A-Za-z]{1,3}\$?\d+:\$?[A-Za-z]{1,3}\$?\d+)
+  | (?P<REF>(?:'(?:''|[^'])+'|[A-Za-z0-9_]+)?!\$?[A-Za-z]{1,3}\$?\d+)
   | (?P<FUNC>[A-Za-z_][A-Za-z0-9_.]*(?=\s*\())
+  | (?P<BOOL>\bTRUE\b|\bFALSE\b)
   | (?P<LOCALREF>\$?[A-Za-z]{1,3}\$?\d+)
   | (?P<NUM>\d+(?:\.\d+)?(?:[eE][+-]?\d+)?%?)
-  | (?P<BOOL>\bTRUE\b|\bFALSE\b)
-  | (?P<OP><=|>=|<>|[+\-*/^=<>,()])
+  | (?P<OP><=|>=|<>|[+\-*/^&=<>,()])
   | (?P<WS>\s+)
     """,
     re.VERBOSE | re.IGNORECASE,
@@ -45,12 +47,13 @@ def norm_addr(addr: str) -> str:
 def split_sheet_ref(raw: str, default_sheet: str) -> tuple[str, str]:
     if "!" in raw:
         sh, rest = raw.split("!", 1)
-        sh = sh.strip("'")
+        if sh.startswith("'") and sh.endswith("'"):
+            sh = sh[1:-1].replace("''", "'")
         return sh, rest
     return default_sheet, raw
 
 
-def expand_range(sheet: str, start_addr: str, end_addr: str) -> list[list[tuple[str, str]]]:
+def expand_range(sheet: str, start_addr: str, end_addr: str) -> tuple[tuple[tuple[str, str], ...], ...]:
     c1_str, r1 = coordinate_from_string(start_addr.replace("$", ""))
     c2_str, r2 = coordinate_from_string(end_addr.replace("$", ""))
     c1, c2 = column_index_from_string(c1_str), column_index_from_string(c2_str)
@@ -58,11 +61,7 @@ def expand_range(sheet: str, start_addr: str, end_addr: str) -> list[list[tuple[
         c1, c2 = c2, c1
     if r1 > r2:
         r1, r2 = r2, r1
-    grid: list[list[tuple[str, str]]] = []
-    for r in range(r1, r2 + 1):
-        row_cells = [(sheet, f"{get_column_letter(c)}{r}") for c in range(c1, c2 + 1)]
-        grid.append(row_cells)
-    return grid
+    return tuple(tuple((sheet, f"{get_column_letter(c)}{r}") for c in range(c1, c2 + 1)) for r in range(r1, r2 + 1))
 
 
 def tokenize(formula: str) -> list[tuple[str, str]]:
@@ -95,14 +94,119 @@ def extract_dependencies(formula: str, sheet: str) -> set[tuple[str, str]]:
     return deps
 
 
-class Parser:
-    def __init__(
-        self, tokens: list[tuple[str, str]], sheet: str, values: dict[tuple[str, str], Any], valid_sheets: set[str]
-    ):
+def format_excel_text(value: Any, fmt_code: str) -> str:
+    """Format a scalar using common Excel TEXT() format codes."""
+    if isinstance(value, str) and not fmt_code.startswith("@"):
+        return value
+    if fmt_code == "@" or value is None:
+        return "" if value is None else str(value)
+    num = _to_num(value)
+    sections = fmt_code.split(";")
+    if num < 0 and len(sections) >= 2:
+        sec = sections[1]
+        num = abs(num)
+    elif num == 0 and len(sections) >= 3:
+        sec = sections[2]
+    else:
+        sec = sections[0]
+
+    # Strip quoted literal suffixes/prefixes cleanly while preserving them
+    prefix = ""
+    suffix = ""
+    core = sec
+    if core.startswith("$"):
+        prefix = "$"
+        core = core[1:]
+    m_suf = re.search(r'(?:"([^"]*)"|([xX]))$', core)
+    if m_suf:
+        suffix = m_suf.group(1) if m_suf.group(1) is not None else m_suf.group(2)
+        core = core[: m_suf.start()]
+
+    if "E+" in core.upper() or "E-" in core.upper():
+        dec_m = re.search(r"\.(0+)[eE]", core)
+        nd = len(dec_m.group(1)) if dec_m else 6
+        return f"{prefix}{num:.{nd}E}{suffix}"
+
+    is_pct = core.endswith("%")
+    if is_pct:
+        num *= 100.0
+        core = core[:-1]
+        suffix = "%" + suffix
+
+    use_comma = "," in core
+    dec_m = re.search(r"\.([0#]+)", core)
+    nd = len(dec_m.group(1)) if dec_m else 0
+    fmt_str = f",.{nd}f" if use_comma else f".{nd}f"
+    return f"{prefix}{format(num, fmt_str)}{suffix}"
+
+
+def _to_num(x: Any) -> float:
+    if isinstance(x, bool):
+        return 1.0 if x else 0.0
+    if isinstance(x, (int, float)):
+        return float(x)
+    if x is None or x == "":
+        return 0.0
+    raise ValueError(f"#VALUE! Expected number, got {x!r}")
+
+
+def _to_str(x: Any) -> str:
+    if x is None:
+        return ""
+    if isinstance(x, bool):
+        return "TRUE" if x else "FALSE"
+    if isinstance(x, float) and x.is_integer():
+        return str(int(x))
+    return str(x)
+
+
+def _excel_eq(a: Any, b: Any) -> bool:
+    a_norm = 0.0 if a is None else a
+    b_norm = 0.0 if b is None else b
+    if isinstance(a, str) and isinstance(b, str):
+        return a.lower() == b.lower()
+    if a is None and b == "":
+        return True
+    if b is None and a == "":
+        return True
+    return bool(a_norm == b_norm)
+
+
+def _flat(items: list[Any]) -> list[Any]:
+    out: list[Any] = []
+    for it in items:
+        if isinstance(it, (list, tuple)):
+            for row in it:
+                if isinstance(row, (list, tuple)):
+                    out.extend(row)
+                else:
+                    out.append(row)
+        else:
+            out.append(it)
+    return out
+
+
+def _nums(items: list[Any]) -> list[float]:
+    out: list[float] = []
+    for x in _flat(items):
+        if isinstance(x, bool):
+            continue
+        if isinstance(x, (int, float)):
+            out.append(float(x))
+    return out
+
+
+def _cmp_num(a: float, op: str, b: float) -> bool:
+    return {"<=": a <= b, ">=": a >= b, "<>": a != b, "<": a < b, ">": a > b, "=": a == b}[op]
+
+
+class ASTCompiler:
+    """Compile tokenized Excel formulas into fast tuple-AST nodes."""
+
+    def __init__(self, tokens: list[tuple[str, str]], sheet: str, valid_sheets: set[str]):
         self.tokens = tokens
         self.pos = 0
         self.sheet = sheet
-        self.values = values
         self.valid_sheets = valid_sheets
 
     def peek(self) -> tuple[str, str] | None:
@@ -117,70 +221,61 @@ class Parser:
         self.pos += 1
         return tok
 
-    def parse(self) -> Any:
-        res = self.parse_comparison()
+    def compile(self) -> tuple[Any, ...]:
+        node = self.parse_comparison()
         if self.peek() is not None:
             raise FormulaEvalError(f"Trailing token {self.peek()!r}")
-        return res
+        return node
 
-    def parse_comparison(self) -> Any:
-        left = self.parse_add()
+    def parse_comparison(self) -> tuple[Any, ...]:
+        left = self.parse_concat()
         while (tok := self.peek()) and tok[0] == "OP" and tok[1] in ("=", "<>", "<", "<=", ">", ">="):
             op = self.consume()[1]
-            right = self.parse_add()
-            if op == "=":
-                left = left == right
-            elif op == "<>":
-                left = left != right
-            elif op == "<":
-                left = self._num(left) < self._num(right)
-            elif op == "<=":
-                left = self._num(left) <= self._num(right)
-            elif op == ">":
-                left = self._num(left) > self._num(right)
-            elif op == ">=":
-                left = self._num(left) >= self._num(right)
+            right = self.parse_concat()
+            left = ("CMP", op, left, right)
         return left
 
-    def parse_add(self) -> Any:
+    def parse_concat(self) -> tuple[Any, ...]:
+        left = self.parse_add()
+        while (tok := self.peek()) and tok[0] == "OP" and tok[1] == "&":
+            self.consume()
+            right = self.parse_add()
+            left = ("CONCAT", left, right)
+        return left
+
+    def parse_add(self) -> tuple[Any, ...]:
         left = self.parse_mul()
         while (tok := self.peek()) and tok[0] == "OP" and tok[1] in ("+", "-"):
             op = self.consume()[1]
             right = self.parse_mul()
-            left = (self._num(left) + self._num(right)) if op == "+" else (self._num(left) - self._num(right))
+            left = ("BIN", op, left, right)
         return left
 
-    def parse_mul(self) -> Any:
+    def parse_mul(self) -> tuple[Any, ...]:
         left = self.parse_pow()
         while (tok := self.peek()) and tok[0] == "OP" and tok[1] in ("*", "/"):
             op = self.consume()[1]
             right = self.parse_pow()
-            if op == "*":
-                left = self._num(left) * self._num(right)
-            else:
-                denom = self._num(right)
-                if denom == 0.0:
-                    raise ZeroDivisionError("#DIV/0!")
-                left = self._num(left) / denom
+            left = ("BIN", op, left, right)
         return left
 
-    def parse_pow(self) -> Any:
+    def parse_pow(self) -> tuple[Any, ...]:
         base = self.parse_unary()
         if (tok := self.peek()) and tok[0] == "OP" and tok[1] == "^":
             self.consume()
             exp = self.parse_pow()
-            return self._num(base) ** self._num(exp)
+            return ("BIN", "^", base, exp)
         return base
 
-    def parse_unary(self) -> Any:
+    def parse_unary(self) -> tuple[Any, ...]:
         tok = self.peek()
         if tok and tok[0] == "OP" and tok[1] in ("+", "-"):
             op = self.consume()[1]
-            val = self._num(self.parse_unary())
-            return -val if op == "-" else val
+            inner = self.parse_unary()
+            return ("NEG", inner) if op == "-" else ("POS", inner)
         return self.parse_primary()
 
-    def parse_primary(self) -> Any:
+    def parse_primary(self) -> tuple[Any, ...]:
         tok = self.peek()
         if tok is None:
             raise FormulaEvalError("Unexpected EOF in primary")
@@ -192,237 +287,283 @@ class Parser:
             return inner
         if kind == "NUM":
             self.consume()
-            if val.endswith("%"):
-                return float(val[:-1]) / 100.0
-            return float(val)
+            num = float(val[:-1]) / 100.0 if val.endswith("%") else float(val)
+            return ("LIT", num)
         if kind == "STR":
             self.consume()
-            return val[1:-1].replace('""', '"')
+            return ("LIT", val[1:-1].replace('""', '"'))
         if kind == "BOOL":
             self.consume()
-            return val.upper() == "TRUE"
+            return ("LIT", val.upper() == "TRUE")
         if kind == "RANGE":
             self.consume()
             sh, rng = split_sheet_ref(val, self.sheet)
             if sh not in self.valid_sheets:
                 raise FormulaEvalError(f"#REF! Unknown sheet {sh!r}")
             a, b = rng.split(":")
-            grid = expand_range(sh, a, b)
-            return [[self.values.get(cell, 0.0) for cell in row] for row in grid]
+            return ("RANGE", expand_range(sh, a, b))
         if kind in ("REF", "LOCALREF"):
             self.consume()
             sh, addr = split_sheet_ref(val, self.sheet)
             if sh not in self.valid_sheets:
                 raise FormulaEvalError(f"#REF! Unknown sheet {sh!r}")
-            v = self.values.get((sh, norm_addr(addr)), 0.0)
-            return 0.0 if v is None else v
+            return ("REF", (sh, norm_addr(addr)))
         if kind == "FUNC":
             fn = self.consume()[1].upper()
             if fn.startswith("_XLFN."):
                 fn = fn[6:]
             self.consume("(")
-            return self.eval_func(fn)
+            args: list[tuple[Any, ...]] = []
+            if self.peek() and self.peek()[1] != ")":
+                while True:
+                    args.append(self.parse_comparison())
+                    if self.peek() and self.peek()[1] == ",":
+                        self.consume(",")
+                    else:
+                        break
+            self.consume(")")
+            return ("FUNC", fn, tuple(args))
         raise FormulaEvalError(f"Unhandled token {tok!r}")
 
-    def eval_func(self, fn: str) -> Any:
-        # Lazy evaluation for IF / IFERROR / ISERROR so un-taken branches don't raise ZeroDivisionError!
+
+def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
+    op = node[0]
+    if op == "LIT":
+        return node[1]
+    if op == "REF":
+        return values.get(node[1])
+    if op == "RANGE":
+        return [[values.get(cell) for cell in row] for row in node[1]]
+    if op == "NEG":
+        return -_to_num(_eval_ast(node[1], values))
+    if op == "POS":
+        return _to_num(_eval_ast(node[1], values))
+    if op == "CONCAT":
+        return _to_str(_eval_ast(node[1], values)) + _to_str(_eval_ast(node[2], values))
+    if op == "BIN":
+        bop = node[1]
+        lv = _to_num(_eval_ast(node[2], values))
+        rv = _to_num(_eval_ast(node[3], values))
+        if bop == "+":
+            return lv + rv
+        if bop == "-":
+            return lv - rv
+        if bop == "*":
+            return lv * rv
+        if bop == "/":
+            if rv == 0.0:
+                raise ZeroDivisionError("#DIV/0!")
+            return lv / rv
+        return lv**rv
+    if op == "CMP":
+        cop = node[1]
+        lv = _eval_ast(node[2], values)
+        rv = _eval_ast(node[3], values)
+        if cop == "=":
+            return _excel_eq(lv, rv)
+        if cop == "<>":
+            return not _excel_eq(lv, rv)
+        return _cmp_num(_to_num(lv), cop, _to_num(rv))
+    if op == "FUNC":
+        fn: str = node[1]
+        raw_args: tuple[tuple[Any, ...], ...] = node[2]
         if fn == "IF":
-            cond = self.parse_comparison()
-            self.consume(",")
+            cond = _eval_ast(raw_args[0], values)
             if bool(cond):
-                true_val = self.parse_comparison()
-                if self.peek() and self.peek()[1] == ",":
-                    self.consume(",")
-                    self._skip_arg()
-                self.consume(")")
-                return true_val
-            else:
-                self._skip_arg()
-                false_val: Any = False
-                if self.peek() and self.peek()[1] == ",":
-                    self.consume(",")
-                    false_val = self.parse_comparison()
-                self.consume(")")
-                return false_val
-
+                return _eval_ast(raw_args[1], values)
+            return _eval_ast(raw_args[2], values) if len(raw_args) >= 3 else False
         if fn == "IFERROR":
-            saved = self.pos
             try:
-                val = self.parse_comparison()
-                self.consume(",")
-                self._skip_arg()
-                self.consume(")")
-                return val
-            except (ZeroDivisionError, ValueError, FloatingPointError):
-                self.pos = saved
-                self._skip_arg()
-                self.consume(",")
-                fallback = self.parse_comparison()
-                self.consume(")")
-                return fallback
-
+                return _eval_ast(raw_args[0], values)
+            except (ZeroDivisionError, ValueError, FloatingPointError, IndexError):
+                return _eval_ast(raw_args[1], values)
         if fn == "ISERROR":
-            saved = self.pos
             try:
-                _ = self.parse_comparison()
-                self.consume(")")
+                _ = _eval_ast(raw_args[0], values)
                 return False
-            except (ZeroDivisionError, ValueError, FloatingPointError):
-                self.pos = saved
-                self._skip_arg()
-                self.consume(")")
+            except (ZeroDivisionError, ValueError, FloatingPointError, IndexError):
                 return True
+        if fn == "ISBLANK":
+            target = raw_args[0]
+            if target[0] == "REF":
+                raw_v = values.get(target[1])
+                return raw_v is None or raw_v == ""
+            val = _eval_ast(target, values)
+            return val is None or val == ""
 
-        args: list[Any] = []
-        if self.peek() and self.peek()[1] != ")":
-            while True:
-                args.append(self.parse_comparison())
-                if self.peek() and self.peek()[1] == ",":
-                    self.consume(",")
-                else:
-                    break
-        self.consume(")")
-
+        args = [_eval_ast(a, values) for a in raw_args]
+        if fn == "TRUE":
+            return True
+        if fn == "FALSE":
+            return False
         if fn == "SUM":
-            return sum(self._nums(args))
+            return sum(_nums(args))
         if fn == "AVERAGE":
-            ns = self._nums(args)
+            ns = _nums(args)
             if not ns:
                 raise ZeroDivisionError("#DIV/0! Empty AVERAGE")
             return sum(ns) / len(ns)
         if fn == "MIN":
-            ns = self._nums(args)
+            ns = _nums(args)
             return min(ns) if ns else 0.0
         if fn == "MAX":
-            ns = self._nums(args)
+            ns = _nums(args)
             return max(ns) if ns else 0.0
+        if fn == "COUNT":
+            return float(sum(1 for x in _flat(args) if isinstance(x, (int, float)) and not isinstance(x, bool)))
+        if fn == "COUNTA":
+            return float(sum(1 for x in _flat(args) if x not in (None, "")))
+        if fn == "SUMPRODUCT":
+            arrays = [[_to_num(x) if isinstance(x, (int, float, bool)) else 0.0 for x in _flat([a])] for a in args]
+            if not arrays or len({len(a) for a in arrays}) != 1:
+                raise ValueError("#VALUE! SUMPRODUCT length mismatch")
+            total = 0.0
+            for i in range(len(arrays[0])):
+                prod = 1.0
+                for arr in arrays:
+                    prod *= arr[i]
+                total += prod
+            return total
         if fn == "ABS":
-            return abs(self._num(args[0]))
+            if isinstance(args[0], list):
+                raise ValueError("#VALUE! Scalar ABS applied to range without CSE")
+            return abs(_to_num(args[0]))
         if fn == "INT":
-            return float(math.floor(self._num(args[0])))
+            return float(math.floor(_to_num(args[0])))
         if fn == "ROUND":
-            nd = int(round(self._num(args[1]))) if len(args) > 1 else 0
-            return round(self._num(args[0]), nd)
+            nd = int(round(_to_num(args[1]))) if len(args) > 1 else 0
+            return round(_to_num(args[0]), nd)
         if fn == "ROUNDUP":
-            val = self._num(args[0])
-            nd = int(round(self._num(args[1]))) if len(args) > 1 else 0
+            val = _to_num(args[0])
+            nd = int(round(_to_num(args[1]))) if len(args) > 1 else 0
             factor = 10.0**nd
             return math.ceil(val * factor - 1e-12) / factor if val >= 0 else math.floor(val * factor + 1e-12) / factor
         if fn == "MOD":
-            return self._num(args[0]) % self._num(args[1])
+            return _to_num(args[0]) % _to_num(args[1])
         if fn == "AND":
-            return all(bool(x) for x in self._flat(args))
+            return all(bool(x) for x in _flat(args))
         if fn == "OR":
-            return any(bool(x) for x in self._flat(args))
+            return any(bool(x) for x in _flat(args))
         if fn == "NOT":
             return not bool(args[0])
+        if fn == "ISNUMBER":
+            return isinstance(args[0], (int, float)) and not isinstance(args[0], bool)
+        if fn == "ISTEXT":
+            return isinstance(args[0], str)
+        if fn == "N":
+            x = args[0]
+            if isinstance(x, bool):
+                return 1.0 if x else 0.0
+            return float(x) if isinstance(x, (int, float)) else 0.0
+        if fn == "TEXT":
+            return format_excel_text(args[0], str(args[1]))
+        if fn == "LEN":
+            return float(len(_to_str(args[0])))
+        if fn == "TRIM":
+            return " ".join(_to_str(args[0]).split())
+        if fn == "LEFT":
+            n = int(round(_to_num(args[1]))) if len(args) > 1 else 1
+            return _to_str(args[0])[: max(0, n)]
+        if fn == "RIGHT":
+            n = int(round(_to_num(args[1]))) if len(args) > 1 else 1
+            s = _to_str(args[0])
+            return "" if n <= 0 else s[-n:]
+        if fn == "SUBSTITUTE":
+            s, old, new = _to_str(args[0]), _to_str(args[1]), _to_str(args[2])
+            if len(args) >= 4:
+                occ = int(round(_to_num(args[3])))
+                parts = s.split(old)
+                if occ < 1 or occ >= len(parts):
+                    return s
+                return old.join(parts[:occ]) + new + old.join(parts[occ:])
+            return s.replace(old, new)
         if fn == "CHOOSE":
-            idx = int(round(self._num(args[0])))
+            idx = int(round(_to_num(args[0])))
             if idx < 1 or idx >= len(args):
                 raise ValueError(f"CHOOSE index {idx} out of range")
             return args[idx]
         if fn == "INDEX":
             arr = args[0]
             if not isinstance(arr, list):
-                return arr
-            r_idx = int(round(self._num(args[1])))
+                return 0.0 if arr is None else arr
+            r_idx = int(round(_to_num(args[1])))
             if len(args) >= 3:
-                c_idx = int(round(self._num(args[2])))
-                return arr[r_idx - 1][c_idx - 1]
-            # 1D row or column vector convenience in Excel
+                c_idx = int(round(_to_num(args[2])))
+                res = arr[r_idx - 1][c_idx - 1]
+                return 0.0 if res is None else res
             if len(arr) == 1:
-                return arr[0][r_idx - 1]
-            return arr[r_idx - 1][0]
+                res = arr[0][r_idx - 1]
+                return 0.0 if res is None else res
+            res = arr[r_idx - 1][0]
+            return 0.0 if res is None else res
         if fn == "COUNTIF":
-            flat = self._flat([args[0]])
+            flat = _flat([args[0]])
             crit = args[1]
-            if isinstance(crit, str) and any(crit.startswith(op) for op in ("<=", ">=", "<>", "<", ">", "=")):
-                for op in ("<=", ">=", "<>", "<", ">", "="):
-                    if crit.startswith(op):
-                        rhs = float(crit[len(op) :])
-                        return float(
-                            sum(1 for x in flat if isinstance(x, (int, float)) and self._cmp(float(x), op, rhs))
-                        )
-            return float(sum(1 for x in flat if x == crit))
+            if isinstance(crit, str) and any(crit.startswith(op2) for op2 in ("<=", ">=", "<>", "<", ">", "=")):
+                for op2 in ("<=", ">=", "<>", "<", ">", "="):
+                    if crit.startswith(op2):
+                        rhs_str = crit[len(op2) :]
+                        try:
+                            rhs = float(rhs_str)
+                            return float(
+                                sum(
+                                    1
+                                    for x in flat
+                                    if isinstance(x, (int, float))
+                                    and not isinstance(x, bool)
+                                    and _cmp_num(float(x), op2, rhs)
+                                )
+                            )
+                        except ValueError:
+                            if op2 == "<>":
+                                return float(sum(1 for x in flat if not _excel_eq(x, rhs_str)))
+                            if op2 == "=":
+                                return float(sum(1 for x in flat if _excel_eq(x, rhs_str)))
+            return float(sum(1 for x in flat if _excel_eq(x, crit)))
         if fn == "NPV":
-            rate = self._num(args[0])
-            cfs = self._nums(args[1:])
+            rate = _to_num(args[0])
+            cfs = _nums(args[1:])
             return float(sum(cf / ((1.0 + rate) ** (i + 1)) for i, cf in enumerate(cfs)))
         if fn == "IRR":
-            cfs = self._nums([args[0]])
+            cfs = _nums([args[0]])
             val = float(npf.irr(cfs))
             if not math.isfinite(val):
                 raise ValueError("#NUM! IRR did not converge")
             return val
         raise FormulaEvalError(f"#NAME? Unsupported function {fn}")
-
-    def _skip_arg(self) -> None:
-        depth = 0
-        while (tok := self.peek()) is not None:
-            if tok[0] == "OP" and tok[1] == "(":
-                depth += 1
-            elif tok[0] == "OP" and tok[1] == ")":
-                if depth == 0:
-                    return
-                depth -= 1
-            elif tok[0] == "OP" and tok[1] == "," and depth == 0:
-                return
-            self.pos += 1
-
-    @staticmethod
-    def _cmp(a: float, op: str, b: float) -> bool:
-        return {"<=": a <= b, ">=": a >= b, "<>": a != b, "<": a < b, ">": a > b, "=": a == b}[op]
-
-    @staticmethod
-    def _num(x: Any) -> float:
-        if isinstance(x, bool):
-            return 1.0 if x else 0.0
-        if isinstance(x, (int, float)):
-            return float(x)
-        if x is None or x == "":
-            return 0.0
-        raise ValueError(f"#VALUE! Expected number, got {x!r}")
-
-    def _flat(self, items: list[Any]) -> list[Any]:
-        out: list[Any] = []
-        for it in items:
-            if isinstance(it, list):
-                for row in it:
-                    if isinstance(row, list):
-                        out.extend(row)
-                    else:
-                        out.append(row)
-            else:
-                out.append(it)
-        return out
-
-    def _nums(self, items: list[Any]) -> list[float]:
-        out: list[float] = []
-        for x in self._flat(items):
-            if isinstance(x, bool):
-                continue
-            if isinstance(x, (int, float)):
-                out.append(float(x))
-        return out
+    raise FormulaEvalError(f"Unknown AST op {op!r}")
 
 
-def evaluate_workbook_dict(
-    literals: dict[tuple[str, str], Any],
-    formulas: dict[tuple[str, str], str],
-    valid_sheets: set[str],
-) -> tuple[dict[tuple[str, str], Any], list[tuple[str, str]]]:
-    """Topologically sort and evaluate all formulas. Raises FormulaEvalError on any cycle or error."""
-    deps_map: dict[tuple[str, str], set[tuple[str, str]]] = {}
+@dataclass(frozen=True)
+class CompiledWorkbook:
+    topo_order: tuple[tuple[str, str], ...]
+    compiled_nodes: tuple[tuple[tuple[str, str], str, tuple[Any, ...]], ...]
+
+    def evaluate(self, literals: dict[tuple[str, str], Any]) -> dict[tuple[str, str], Any]:
+        values: dict[tuple[str, str], Any] = dict(literals)
+        for key, f_str, ast_node in self.compiled_nodes:
+            try:
+                res = _eval_ast(ast_node, values)
+                values[key] = 0.0 if res is None else res
+            except Exception as exc:
+                raise FormulaEvalError(f"Evaluation failed at {key[0]}!{key[1]} ({f_str}): {exc}") from exc
+        return values
+
+
+def compile_workbook(formulas: dict[tuple[str, str], str], valid_sheets: set[str]) -> CompiledWorkbook:
+    """Validate sheet references, run Kahn topological sort, and pre-compile all formulas to AST."""
     rev_map: dict[tuple[str, str], list[tuple[str, str]]] = {k: [] for k in formulas}
     in_deg: dict[tuple[str, str], int] = {}
 
     for node, f_str in formulas.items():
+        f_unquoted = re.sub(r'"(?:""|[^"])*"', "", f_str)
+        if "None" in f_unquoted:
+            raise FormulaEvalError(f"Unbound None coordinate in {node[0]}!{node[1]}: {f_str}")
         raw_deps = extract_dependencies(f_str, node[0])
         for sh, _ in raw_deps:
             if sh not in valid_sheets:
                 raise FormulaEvalError(f"#REF! Invalid sheet {sh!r} in {node[0]}!{node[1]}: {f_str}")
         f_deps = {d for d in raw_deps if d in formulas}
-        deps_map[node] = f_deps
         in_deg[node] = len(f_deps)
         for d in f_deps:
             rev_map[d].append(node)
@@ -445,17 +586,26 @@ def evaluate_workbook_dict(
             f"Circular reference detected among {len(formulas) - len(topo_order)} cells, e.g. {cycled}"
         )
 
-    values: dict[tuple[str, str], Any] = dict(literals)
+    compiled_list: list[tuple[tuple[str, str], str, tuple[Any, ...]]] = []
     for node in topo_order:
         f_str = formulas[node]
         try:
-            toks = tokenize(f_str)
-            val = Parser(toks, node[0], values, valid_sheets).parse()
+            ast_node = ASTCompiler(tokenize(f_str), node[0], valid_sheets).compile()
         except Exception as exc:
-            raise FormulaEvalError(f"Evaluation failed at {node[0]}!{node[1]} ({f_str}): {exc}") from exc
-        values[node] = val
+            raise FormulaEvalError(f"Compile failed at {node[0]}!{node[1]} ({f_str}): {exc}") from exc
+        compiled_list.append((node, f_str, ast_node))
 
-    return values, topo_order
+    return CompiledWorkbook(topo_order=tuple(topo_order), compiled_nodes=tuple(compiled_list))
+
+
+def evaluate_workbook_dict(
+    literals: dict[tuple[str, str], Any],
+    formulas: dict[tuple[str, str], str],
+    valid_sheets: set[str],
+) -> tuple[dict[tuple[str, str], Any], list[tuple[str, str]]]:
+    """Topologically sort and evaluate all formulas. Raises FormulaEvalError on any cycle or error."""
+    compiled = compile_workbook(formulas, valid_sheets)
+    return compiled.evaluate(literals), list(compiled.topo_order)
 
 
 def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], dict[tuple[str, str], str], set[str]]:
@@ -477,13 +627,25 @@ def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], di
     return literals, formulas, valid_sheets
 
 
+def write_deterministic_zip(target_path: Path, entries: dict[str, bytes]) -> None:
+    """Write zip entries in deterministic sorted order with fixed epoch timestamps."""
+    tmp_path = target_path.with_suffix(".tmp.xlsx")
+    with ZipFile(tmp_path, "w", compression=ZIP_DEFLATED, compresslevel=6) as zout:
+        for name in sorted(entries.keys()):
+            zi = ZipInfo(filename=name, date_time=FIXED_ZIP_DT)
+            zi.compress_type = ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            zout.writestr(zi, entries[name])
+    tmp_path.replace(target_path)
+
+
 def evaluate_and_inject_cached_values(xlsx_path: Path) -> dict[tuple[str, str], Any]:
     """Evaluate all formulas in xlsx_path, verify 0 errors/cycles, and inject <v> cached results + fullCalcOnLoad."""
     literals, formulas, valid_sheets = load_workbook_cells(xlsx_path)
     values, _ = evaluate_workbook_dict(literals, formulas, valid_sheets)
 
-    tmp_path = xlsx_path.with_suffix(".tmp.xlsx")
-    parser = E.XMLParser(resolve_entities=False, load_dtd=False, no_network=True, huge_tree=True)
+    parser = E.XMLParser(resolve_entities=False, load_dtd=False, no_network=True, huge_tree=False)
+    entries: dict[str, bytes] = {}
 
     with ZipFile(xlsx_path, "r") as zin:
         wb_xml = E.fromstring(zin.read("xl/workbook.xml"), parser)
@@ -496,39 +658,37 @@ def evaluate_and_inject_cached_values(xlsx_path: Path) -> dict[tuple[str, str], 
             part = tgt.lstrip("/") if tgt.startswith("/") else f"xl/{tgt}"
             sheet_part_to_name[part] = s.get("name")
 
-        # Ensure calcPr forces full recalculation on open in desktop Excel
         calc_pr = wb_xml.find(MAIN_NS + "calcPr")
         if calc_pr is None:
             calc_pr = E.SubElement(wb_xml, MAIN_NS + "calcPr")
         calc_pr.attrib.update({"calcMode": "auto", "fullCalcOnLoad": "1", "forceFullCalc": "1"})
 
-        with ZipFile(tmp_path, "w", compression=ZIP_DEFLATED, compresslevel=6) as zout:
-            for item in zin.infolist():
-                part = item.filename
-                raw = zin.read(item)
-                if part == "xl/workbook.xml":
-                    raw = E.tostring(wb_xml, encoding="UTF-8", xml_declaration=True)
-                elif part in sheet_part_to_name:
-                    sname = sheet_part_to_name[part]
-                    sroot = E.fromstring(raw, parser)
-                    for c_el in sroot.iter(MAIN_NS + "c"):
-                        f_el = c_el.find(MAIN_NS + "f")
-                        if f_el is not None:
-                            addr = c_el.get("r")
-                            val = values.get((sname, addr))
-                            for old_v in c_el.findall(MAIN_NS + "v"):
-                                c_el.remove(old_v)
-                            c_el.attrib.pop("t", None)
-                            if isinstance(val, bool):
-                                c_el.set("t", "b")
-                                E.SubElement(c_el, MAIN_NS + "v").text = "1" if val else "0"
-                            elif isinstance(val, (int, float)) and math.isfinite(float(val)):
-                                E.SubElement(c_el, MAIN_NS + "v").text = repr(float(val))
-                            elif isinstance(val, str):
-                                c_el.set("t", "str")
-                                E.SubElement(c_el, MAIN_NS + "v").text = val
-                    raw = E.tostring(sroot, encoding="UTF-8", xml_declaration=True)
-                zout.writestr(part, raw)
+        for item in zin.infolist():
+            part = item.filename
+            raw = zin.read(item)
+            if part == "xl/workbook.xml":
+                raw = E.tostring(wb_xml, encoding="UTF-8", xml_declaration=True)
+            elif part in sheet_part_to_name:
+                sname = sheet_part_to_name[part]
+                sroot = E.fromstring(raw, parser)
+                for c_el in sroot.iter(MAIN_NS + "c"):
+                    f_el = c_el.find(MAIN_NS + "f")
+                    if f_el is not None:
+                        addr = c_el.get("r")
+                        val = values.get((sname, addr))
+                        for old_v in c_el.findall(MAIN_NS + "v"):
+                            c_el.remove(old_v)
+                        c_el.attrib.pop("t", None)
+                        if isinstance(val, bool):
+                            c_el.set("t", "b")
+                            E.SubElement(c_el, MAIN_NS + "v").text = "1" if val else "0"
+                        elif isinstance(val, (int, float)) and math.isfinite(float(val)):
+                            E.SubElement(c_el, MAIN_NS + "v").text = repr(float(val))
+                        elif isinstance(val, str):
+                            c_el.set("t", "str")
+                            E.SubElement(c_el, MAIN_NS + "v").text = val
+                raw = E.tostring(sroot, encoding="UTF-8", xml_declaration=True)
+            entries[part] = raw
 
-    tmp_path.replace(xlsx_path)
+    write_deterministic_zip(xlsx_path, entries)
     return values
