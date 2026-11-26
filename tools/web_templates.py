@@ -49,11 +49,11 @@ def render_index_html(fx: Any) -> str:
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
+        <a href="#safari">Choose Your Path</a>
+        <a href="#canvas">Operating Modes</a>
         <a href="#report">The IC Report</a>
         <a href="explorer.html">Deal &amp; Chip Explorer</a>
-        <a href="#start">Get Started</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model">GitHub</a>
       </nav>
     </header>
     <main id="main">
@@ -79,6 +79,93 @@ def render_index_html(fx: Any) -> str:
           </a>
           <figcaption>Executive verdict: {tco_hr_s}/chip-hr TCO vs. {rate_hr_s}/hr committed rate ({mtok_s}/1M tokens) and {d1.avg_dscr:.2f}x average DSCR.</figcaption>
         </figure>
+      </section>
+
+      <section id="safari" class="wrap section-tight">
+        <p class="eyebrow">Role-Based Guided Safari</p>
+        <h2>Choose your path in 60 seconds.</h2>
+        <p class="lead">Start from the question you need to answer rather than reading all {fx.tab_count} sheets end to end.</p>
+        <div class="safari-grid">
+          <article class="safari-card">
+            <span class="safari-time">5 min · Executive / IC</span>
+            <h3>Read the 4-page underwriting verdict</h3>
+            <p>Check reconciliation status, Levered vs. Project IRR, unit pricing floor, covenant headroom, and the Top-10 shaded input ledger.</p>
+            <a class="text-link" href="downloads/datacenter-ic-example.pdf">Open 4-Page IC PDF &rarr;</a>
+          </article>
+          <article class="safari-card">
+            <span class="safari-time">15 min · Deal Desk &amp; FP&amp;A</span>
+            <h3>Compare 5 deals &amp; 9 chips in browser</h3>
+            <p>Benchmark Self-Build vs. Leased-Colo vs. Token Factory vs. PropCo and inspect $/chip-hr and $/1M-token floors across 9 SKUs.</p>
+            <a class="text-link" href="explorer.html">Open Read-Only Explorer &rarr;</a>
+          </article>
+          <article class="safari-card">
+            <span class="safari-time">30 min · Credit, Grid &amp; Audit</span>
+            <h3>Stress queue security &amp; 40-qtr cash flows</h3>
+            <p>Test Standby L/C substitution on Pre-NTP (Tab 9), energization delays, useful-life toggles, and 13 master audit gates in Excel.</p>
+            <a class="text-link" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Model &rarr;</a>
+          </article>
+          <article class="safari-card">
+            <span class="safari-time">1 min · Platform &amp; Lookup</span>
+            <h3>Roll up JVs or check 174 definitions</h3>
+            <p>Consolidate Wholly-Owned, VIE, and Equity-Method JV campuses on Tab 7 or look up power, silicon, tax, and credit acronyms.</p>
+            <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Browse 174-Term Glossary &rarr;</a>
+          </article>
+        </div>
+      </section>
+
+      <section id="canvas" class="wrap section-tight">
+        <p class="eyebrow">Business Model Canvas</p>
+        <h2 id="canvas-heading">Four operating models in one workbook.</h2>
+        <p>Switching <code>Operating Mode (1-4)</code> on <code>Inputs!C8</code> rewires commercial revenue, asset ownership, lease accounting, and debt sizing without duplicating tabs.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="canvas-heading">
+          <table class="data-table">
+            <caption>Business model comparison across the four supported data center and compute operating modes</caption>
+            <thead>
+              <tr>
+                <th scope="col">Operating Mode</th>
+                <th scope="col" class="col-text">Customer &amp; Contract</th>
+                <th scope="col" class="col-text">Unit Sold</th>
+                <th scope="col" class="col-text">Assets Owned</th>
+                <th scope="col" class="col-text">Main Cost Base</th>
+                <th scope="col" class="col-text">Debt Stack</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="focal-row">
+                <th scope="row">1. Self-Build Neocloud</th>
+                <td class="text">AI labs &amp; enterprise take-or-pay RPO + spot</td>
+                <td class="text"><code>$/Chip-hr</code></td>
+                <td class="text">Land, shell, MEP + GPUs</td>
+                <td class="text">Power, site ops, facility &amp; GPU D&amp;A</td>
+                <td class="text">PropCo senior + GPU DDTL</td>
+              </tr>
+              <tr>
+                <th scope="row">2. Leased-Colo Neocloud</th>
+                <td class="text">AI labs &amp; enterprise take-or-pay RPO + spot</td>
+                <td class="text"><code>$/Chip-hr</code></td>
+                <td class="text">GPUs only (ASC 842 hall lease)</td>
+                <td class="text">Colo rent, power &amp; GPU D&amp;A</td>
+                <td class="text">GPU DDTL SPV debt only</td>
+              </tr>
+              <tr>
+                <th scope="row">3. Token Factory</th>
+                <td class="text">API &amp; batch inference customers</td>
+                <td class="text"><code>$/1M tokens</code></td>
+                <td class="text">Campus or leased hall + GPUs</td>
+                <td class="text">Power, SRE/R&amp;D &amp; GPU D&amp;A</td>
+                <td class="text">PropCo + DDTL (mode-gated)</td>
+              </tr>
+              <tr>
+                <th scope="row">4. Pure PropCo Landlord</th>
+                <td class="text">10-15 yr wholesale NNN hyperscale tenant</td>
+                <td class="text"><code>$/kW-month</code></td>
+                <td class="text">Land, shell &amp; MEP (tenant owns IT)</td>
+                <td class="text">Pass-through power &amp; shell D&amp;A</td>
+                <td class="text">PropCo senior + preferred equity</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="questions">
@@ -119,26 +206,26 @@ def render_index_html(fx: Any) -> str:
               <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Page 2 of the synthetic IC report showing unit TCO breakdown, GAAP versus burdened compute gross margin, and the 9-SKU 100 MW benchmark table">
             </a>
             <figcaption>
-              <h3>Page 2: Unit TCO &amp; Margin Bridge</h3>
-              <p>Reconciles Year-3 GAAP Gross Margin ({d1.y3_gaap_gm_pct:.1%}) to True Burdened Compute Gross Margin ({d1.y3_burdened_gm_pct:.1%}) after server and fabric depreciation.</p>
+              <h3>Page 2: Unit TCO &amp; Focal SKU Bridge</h3>
+              <p>Reconciles Year-3 GAAP Gross Margin ({d1.y3_gaap_gm_pct:.1%}) to True Burdened Compute Gross Margin ({d1.y3_burdened_gm_pct:.1%}) and highlights active GB300 against 8 peer SKUs.</p>
             </figcaption>
           </figure>
           <figure>
             <a href="assets/capital-covenants.png">
-              <img loading="lazy" src="assets/capital-covenants.png" width="1160" height="1500" alt="Page 3 of the synthetic IC report showing balanced 10-year capital sources and uses alongside debt service coverage and debt yield">
+              <img loading="lazy" src="assets/capital-covenants.png" width="1160" height="1500" alt="Page 3 of the synthetic IC report showing balanced 10-year capital sources and uses alongside debt service coverage and lender floor">
             </a>
             <figcaption>
-              <h3>Page 3: Sources, Uses &amp; Covenants</h3>
-              <p>Tracks ${d1.sources_uses.total_m:,.1f}M of 10-year capital sources and uses, ${d1.peak_debt_m:,.1f}M peak debt, and ${d1.peak_rpo_m:,.1f}M peak RPO backlog.</p>
+              <h3>Page 3: Sources, Uses &amp; Floor Headroom</h3>
+              <p>Tracks ${d1.sources_uses.total_m:,.1f}M of 10-year capital sources and uses, ${d1.peak_debt_m:,.1f}M peak debt, and ${d1.peak_rpo_m:,.1f}M peak RPO against the lender DSCR floor.</p>
             </figcaption>
           </figure>
           <figure>
             <a href="assets/input-decisions.png">
-              <img loading="lazy" src="assets/input-decisions.png" width="1160" height="1500" alt="Page 4 of the synthetic IC report listing every active capacity, hardware, cooling, pricing, power, and financing input">
+              <img loading="lazy" src="assets/input-decisions.png" width="1160" height="1500" alt="Page 4 of the synthetic IC report listing active assumptions with the Top-10 high-impact value drivers shaded">
             </a>
             <figcaption>
-              <h3>Page 4: Input Decisions Record</h3>
-              <p>Echoes active capacity, chip, cooling, commercial, power, and debt settings directly from <code>Inputs</code> so every printed PDF carries its own audit trail.</p>
+              <h3>Page 4: Top-10 Shaded Decisions Record</h3>
+              <p>Shades the Top-10 (80/20) value drivers while echoing every active capacity, silicon, cooling, commercial, and debt setting from <code>Inputs</code>.</p>
             </figcaption>
           </figure>
         </div>
@@ -231,11 +318,18 @@ def render_index_html(fx: Any) -> str:
 
 def render_explorer_html(fx: Any) -> str:
     """Render `site/explorer.html` deterministically from `ModelFixtures`."""
-    d1 = fx.deals[0]
+    d1, d2, d4 = fx.deals[0], fx.deals[1], fx.deals[3]
     max_mtoks = max(c.mtoks_per_100mw for c in fx.chips)
+    max_tco_hr = max(c.tco_chip_hr for c in fx.chips)
+    max_tco_mtok = max(c.tco_per_mtok for c in fx.chips)
+    c_h200, c_gb300 = fx.chips[0], fx.chips[3]
+    tok_drop_pct = 100.0 * (1.0 - c_gb300.tco_per_mtok / max(0.01, c_h200.tco_per_mtok))
+    t1_air, t4_w45 = fx.cooling_tiers[0], fx.cooling_tiers[3]
 
     def deal_cols(fn: Any, cls: str = "num") -> str:
-        return "".join(f'<td class="{cls}">{fn(d)}</td>' for d in fx.deals)
+        return "".join(
+            f'<td class="{cls}{" focal-col" if idx_d == 0 else ""}">{fn(d)}</td>' for idx_d, d in enumerate(fx.deals)
+        )
 
     su_rows_html = "\n".join(
         [
@@ -257,8 +351,11 @@ def render_explorer_html(fx: Any) -> str:
     chip_rows_html: list[str] = []
     for c in fx.chips:
         pct_w = max(4, int(round(100.0 * c.mtoks_per_100mw / max_mtoks)))
+        pct_hr = max(6, int(round(100.0 * c.tco_chip_hr / max_tco_hr)))
+        pct_mtok = max(5, int(round(100.0 * c.tco_per_mtok / max_tco_mtok)))
+        row_cls = ' class="focal-row"' if c.sku_id == 4 else ""
         chip_rows_html.append(
-            f"""              <tr>
+            f"""              <tr{row_cls}>
                 <th scope="row">{c.sku_id}. {_esc(c.name)}</th>
                 <td class="text">{_esc(c.vendor)}</td>
                 <td class="num">{c.rack_it_kw:.1f}</td>
@@ -268,18 +365,19 @@ def render_explorer_html(fx: Any) -> str:
                 <td class="num">{c.compute_racks:,.1f}</td>
                 <td class="num">{c.billable_chips:,}</td>
                 <td class="num">${c.total_capex_m:,.1f}M</td>
-                <td class="num strong">${c.tco_chip_hr:.2f}</td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:{pct_hr}%"></span></span><span>${c.tco_chip_hr:.2f}</span></span></td>
                 <td class="num">${c.committed_rate_hr:.2f}</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:{pct_w}%"></span></span><span>{c.mtoks_per_100mw:.2f}</span></span></td>
                 <td class="num">{c.joules_per_tok:.3f}</td>
-                <td class="num strong">${c.tco_per_mtok:.2f}</td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:{pct_mtok}%"></span></span><span>${c.tco_per_mtok:.2f}</span></span></td>
               </tr>"""
         )
 
     cooling_rows_html: list[str] = []
     for ct in fx.cooling_tiers:
+        ct_cls = ' class="focal-row"' if ct.tier_id == 4 else ""
         cooling_rows_html.append(
-            f"""              <tr>
+            f"""              <tr{ct_cls}>
                 <th scope="row">Tier {ct.tier_id}: {_esc(ct.code)}</th>
                 <td class="text">{_esc(ct.name)}</td>
                 <td class="num strong">{ct.base_pue:.2f}</td>
@@ -293,7 +391,10 @@ def render_explorer_html(fx: Any) -> str:
               </tr>"""
         )
 
-    deal_headers = "".join(f'<th scope="col">{_esc(d.short_label)}</th>' for d in fx.deals)
+    deal_headers = "".join(
+        f'<th scope="col"{' class="focal-head"' if idx_d == 0 else ""}>{_esc(d.short_label)}</th>'
+        for idx_d, d in enumerate(fx.deals)
+    )
 
     def fmt_tco(d: Any) -> str:
         return (
@@ -397,7 +498,10 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="deals" class="wrap section-tight">
         <h2 id="deals-heading">1. Five synthetic 100 MW reference deals</h2>
-        <p>Corresponds to selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Scroll horizontally on narrow screens; the metric column stays pinned.</p>
+        <p>Corresponds to selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Default baseline <strong>Deal 1 (GB300 Self-Build)</strong> is shaded for rapid side-by-side comparison.</p>
+        <div class="story-callout">
+          <strong>Decision Takeaway (Own vs. Lease):</strong> Leasing colocation in <strong>Deal 2</strong> cuts 10-year capital uses from <strong>${d1.sources_uses.total_m:,.1f}M</strong> to <strong>${d2.sources_uses.total_m:,.1f}M</strong> and lifts Levered Equity IRR from <strong>{d1.lev_irr_pct:.1%}</strong> to <strong>{d2.lev_irr_pct:.1%}</strong>, while <strong>Deal 4 (Pure PropCo)</strong> isolates <strong>{d4.y3_ebitda_margin_pct:.1%}</strong> triple-net facility EBITDA margin with zero GPU refresh risk.
+        </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
           <table class="data-table">
             <caption>Side-by-side underwriting comparison across all 5 preloaded 100 MW reference deals (40-quarter horizon, FY2027E to FY2036E)</caption>
@@ -469,6 +573,9 @@ def render_explorer_html(fx: Any) -> str:
       <section id="chips" class="wrap section-tight">
         <h2 id="chips-heading">2. Nine accelerator SKUs normalized to 100 MW utility power</h2>
         <p>Reconciled to <code>Unit Economics</code> under default Deal 1 baselines (Reasoning SLA <code>75 tok/s/user</code>, native FP4 enabled where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling baseline).</p>
+        <div class="story-callout">
+          <strong>Decision Takeaway (Silicon Physics to Token Cost):</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) cuts serving cost by <strong>{tok_drop_pct:.0f}%</strong> versus air-cooled <strong>H200</strong> (<strong>${c_gb300.tco_per_mtok:.2f}</strong> vs. <strong>${c_h200.tco_per_mtok:.2f} / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 multiply token output per megawatt.
+        </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="chips-heading">
           <table class="data-table">
             <caption>Cross-architecture physics, deployed CapEx, $/chip-hour TCO, and $/1M token serving cost across 9 accelerator SKUs</caption>
@@ -504,6 +611,9 @@ def render_explorer_html(fx: Any) -> str:
       <section id="cooling" class="wrap section-tight">
         <h2 id="cooling-heading">3. Four facility cooling tiers and physical guardrails</h2>
         <p>Reconciled to <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab ceiling automatically triggers retrofit CapEx and PUE adjustments rather than allowing physically invalid assumptions.</p>
+        <div class="story-callout">
+          <strong>Decision Takeaway (Thermodynamics to IT Capacity):</strong> Moving from <strong>Tier 1 Air ({t1_air.base_pue:.2f} PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water ({t4_w45.base_pue:.2f} PUE, shaded)</strong> redirects over <strong>13 MW</strong> of cooling overhead into revenue-generating IT racks on a fixed 100 MW grid interconnection.
+        </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="cooling-heading">
           <table class="data-table">
             <caption>Facility cooling architecture tiers, native rack density limits, structural slab ratings, and MEP multipliers</caption>

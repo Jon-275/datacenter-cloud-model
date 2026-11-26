@@ -616,6 +616,7 @@ details p {
   background: #edf4f7;
   color: var(--ink);
   font-weight: 700;
+  text-align: left;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   font-size: 0.76rem;
@@ -663,6 +664,74 @@ details p {
   height: 100%;
   background: var(--teal);
   border-radius: 4px;
+}
+
+.bar-fill.bar-cost {
+  background: var(--blue);
+}
+
+.safari-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-top: 24px;
+}
+
+.safari-card {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--teal);
+  border-radius: 8px;
+  padding: 20px 18px;
+  display: flex;
+  flex-direction: column;
+}
+
+.safari-card p {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  flex-grow: 1;
+  margin-bottom: 14px;
+}
+
+.safari-time {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--teal);
+  margin-bottom: 8px;
+}
+
+.story-callout {
+  background: var(--light);
+  border: 1px solid #b8dcd5;
+  border-left: 4px solid var(--teal);
+  border-radius: 6px;
+  padding: 13px 16px;
+  margin: 14px 0 18px;
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
+
+.data-table thead th.focal-head {
+  background: #0d4b52;
+}
+
+.data-table td.focal-col {
+  background: #eef7f5;
+}
+
+.data-table tbody tr.focal-row,
+.data-table tbody tr.focal-row:nth-child(even) {
+  background: #e9f5f2;
+}
+
+.data-table tbody tr.focal-row th[scope="row"] {
+  background: #e9f5f2;
+  border-left: 3px solid var(--teal);
 }
 
 .badge {
@@ -751,7 +820,8 @@ footer div {
 }
 
 @media (max-width: 1024px) {
-  .kpi-strip {
+  .kpi-strip,
+  .safari-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .report-grid {
@@ -803,6 +873,7 @@ footer div {
     transform: none;
   }
   .kpi-strip,
+  .safari-grid,
   .question-grid,
   .section-heading,
   .report-grid,
