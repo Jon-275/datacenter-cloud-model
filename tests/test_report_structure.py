@@ -1,0 +1,1621 @@
+"""Structural, formula, provenance, merge-safety, and chart tests for Workstream 2 views."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import re
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from zipfile import ZipFile
+
+from lxml import etree as ET
+import openpyxl
+from openpyxl import Workbook
+from openpyxl.formula.tokenizer import Tokenizer
+from openpyxl.utils.cell import column_index_from_string, coordinate_from_string, get_column_letter, range_boundaries
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from build_workbook import build_model_workbook  # noqa: E402
+from contracts import DEAL_PRESETS, TAB_ORDER, WorkbookRegistry, qsheet  # noqa: E402
+from excel_eval import compile_workbook, evaluate_workbook_dict, load_workbook_cells, tokenize  # noqa: E402
+from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS, SCENARIOS, run_model  # noqa: E402
+from sheets_core import (  # noqa: E402
+    build_assumptions_sheet,
+    build_capex_sheet,
+    build_capacity_sheet,
+    build_chip_cooling_specs_sheet,
+    build_unit_economics_sheet,
+    finalize_capex_links,
+)
+from sheets_exec import (  # noqa: E402
+    SUMMARY_PAGE_BREAKS,
+    build_cover_checks_sheet,
+    build_dashboard_sheet,
+    build_sensitivities_sheet,
+)
+from sheets_finance import (  # noqa: E402
+    build_debt_preferred_sheet,
+    build_opex_leases_sheet,
+    build_revenue_rpo_sheet,
+    build_three_statements_sheet,
+    build_valuation_sheet,
+)
+from start_here import (  # noqa: E402
+    APPENDIX_SCHEDULE_GROUPS,
+    START_HERE_LINKS,
+    build_appendix_sheet,
+    build_start_here_sheet,
+)
+from workbook_charts import add_all_charts  # noqa: E402
+from xl_styles import fy_col, q_col, setup_timeseries_headers, write_ts_row  # noqa: E402
+
+DRAWING_NS = "{http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing}"
+CHART_NS = "{http://schemas.openxmlformats.org/drawingml/2006/chart}"
+MAIN_DRAW_NS = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+
+
+def _safe_xml_fromstring(raw: bytes | str) -> ET._Element:
+    """Parse untrusted/serialized XML safely with entity/DTD/network expansion disabled."""
+    parser = ET.XMLParser(resolve_entities=False, load_dtd=False, no_network=True, huge_tree=False)
+    payload = raw.encode("utf-8") if isinstance(raw, str) else raw
+    return ET.fromstring(payload, parser=parser)
+
+
+def _build_real_15_tab_ref() -> tuple[Workbook, dict[str, object]]:
+    """Construct the real 15-tab model in-memory to capture symbolic ref and chart objects."""
+    wb = Workbook()
+    if wb.active is not None:
+        wb.remove(wb.active)
+    reg = WorkbookRegistry()
+    ref: dict[str, object] = {"reg": reg}
+
+    build_start_here_sheet(wb, ref)
+    build_assumptions_sheet(wb, ref)
+    build_chip_cooling_specs_sheet(wb, ref)
+    build_capacity_sheet(wb, ref)
+    build_capex_sheet(wb, ref)
+    build_unit_economics_sheet(wb, ref)
+    build_opex_leases_sheet(wb, ref)
+    build_revenue_rpo_sheet(wb, ref)
+    build_debt_preferred_sheet(wb, ref)
+    finalize_capex_links(wb, ref)
+    build_three_statements_sheet(wb, ref)
+    build_valuation_sheet(wb, ref)
+    build_cover_checks_sheet(wb, ref)
+    build_appendix_sheet(wb, ref)
+    build_dashboard_sheet(wb, ref)
+    build_sensitivities_sheet(wb, ref)
+    wb._sheets = [wb[name] for name in TAB_ORDER]  # type: ignore[attr-defined]
+    add_all_charts(wb, ref)
+    return wb, ref
+
+
+def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
+    """Construct a complete 15-tab canonical workbook harness matching wave2_interface_contract.md."""
+    wb = Workbook()
+    if wb.active is not None:
+        wb.remove(wb.active)
+
+    reg = WorkbookRegistry()
+    ref: dict[str, object] = {"reg": reg}
+
+    # ------------------------------------------------------------------
+    # 1. 'Inputs' (5-Deal side-by-side schema per wave2_interface_contract.md)
+    # ------------------------------------------------------------------
+    ws_in = wb.create_sheet("Inputs")
+    ws_in.cell(4, 1, "Active Reference Deal (1-5)")
+    ws_in.cell(4, 3, 1)
+    ws_in.cell(5, 1, "Global Stress Overlay (1-4)")
+    ws_in.cell(5, 3, 1)
+    for idx_d, preset in enumerate(DEAL_PRESETS):
+        ws_in.cell(6, 5 + idx_d, preset.short_label)
+
+    a_map: dict[str, object] = {
+        "active_deal_id": "$C$4",
+        "active_deal_id_row": 4,
+        "scenario_id": "$C$5",
+        "scenario_id_row": 5,
+        "deal_header_row": 6,
+    }
+    ref["assump"] = a_map
+
+    r = 7
+
+    def add_deal_inp(key: str, default_val: int | float) -> str:
+        nonlocal r
+        ws_in.cell(r, 1, key)
+        ws_in.cell(r, 3, f"=INDEX(E{r}:I{r},1,$C$4)")
+        for idx_d, preset in enumerate(DEAL_PRESETS):
+            val = preset.overrides.get(key, default_val)
+            ws_in.cell(r, 5 + idx_d, val)
+        a_map[key] = f"'Inputs'!$C${r}"
+        a_map[f"{key}_row"] = r
+        r += 1
+        return f"'Inputs'!$C${r - 1}"
+
+    def add_calc_inp(key: str, formula: str) -> str:
+        nonlocal r
+        ws_in.cell(r, 1, key)
+        ws_in.cell(r, 3, formula)
+        a_map[key] = f"'Inputs'!$C${r}"
+        a_map[f"{key}_row"] = r
+        r += 1
+        return f"'Inputs'!$C${r - 1}"
+
+    # Reserve bottom stress rows first? No, write deal inputs first, then stress rows, then patch calc formulas
+    deal_keys_order = [
+        "operating_mode",
+        "primary_chip_id",
+        "refresh_chip_id",
+        "cooling_tier_id",
+        "gpu_useful_life_yrs",
+        "workload_profile_id",
+        "use_fp4_precision",
+        "enable_yr6_refresh",
+        "phase1_mw",
+        "phase1_rfs_q",
+        "phase2_mw",
+        "phase2_rfs_q",
+        "phase3_mw",
+        "phase3_rfs_q",
+        "land_interconnect_m_mw",
+        "core_shell_m_mw",
+        "base_mep_m_mw",
+        "build_quarters",
+        "sales_tax_rate",
+        "dc_tax_exemption_pct",
+        "shell_life_yrs",
+        "mep_life_yrs",
+        "maint_capex_pct_rev",
+        "propco_lease_kw_mo",
+        "propco_annual_escalator",
+        "propco_nnn_passthrough",
+        "cross_connect_rack_mo",
+        "compute_it_share",
+        "rma_spare_buffer",
+        "committed_share",
+        "contract_term_qtrs",
+        "customer_prepay_pct",
+        "spot_base_util",
+        "secondary_rate_retain",
+        "hw_vendor_deposit_pct",
+        "unpaid_capex_ap_pct",
+        "colo_rent_kw_mo",
+        "colo_lease_term_qtrs",
+        "asc842_discount_rate",
+        "input_price_m_tok",
+        "cached_input_disc",
+        "output_price_m_tok",
+        "output_token_share",
+        "prompt_cache_hit_rate",
+        "fp4_throughput_mult",
+        "pd_disagg_mult",
+        "inference_fleet_util",
+        "grid_power_mwh",
+        "btm_gas_share",
+        "btm_power_mwh",
+        "power_annual_esc",
+        "water_chem_mwh",
+        "dc_ops_staff_mw_yr",
+        "rma_maint_pct_it",
+        "prop_tax_ins_mw_yr",
+        "sre_infra_pct_rev",
+        "rd_base_qtr_m",
+        "rd_pct_rev",
+        "sga_base_qtr_m",
+        "sga_pct_rev",
+        "ar_days",
+        "ap_days",
+        "base_sofr",
+        "propco_max_ltc",
+        "propco_spread_bps",
+        "propco_amort_qtrs",
+        "propco_min_dscr_cov",
+        "propco_min_debt_yield",
+        "enable_pref_equity",
+        "pref_share_of_fac",
+        "pref_pik_div_rate",
+        "pref_moic_floor",
+        "ddtl_advance_rate",
+        "ddtl_spread_bps",
+        "ddtl_amort_qtrs",
+        "debt_upfront_fee_pct",
+        "fee_amort_qtrs",
+        "corp_tax_rate",
+        "year1_bonus_depr_pct",
+        "min_cash_buffer_m",
+        "cash_sweep_threshold_m",
+        "common_dist_sweep_pct",
+        "wacc",
+        "cost_of_equity",
+        "exit_cap_rate",
+        "exit_ebitda_mult",
+        "terminal_method",
+        "hw_salvage_pct",
+    ]
+    for k in deal_keys_order:
+        add_deal_inp(k, DEFAULT_INPUTS[k])
+    add_deal_inp("commit_rate_override_hr", 0.0)
+
+    # Bottom Global Stress Matrix (Cols E..H, indexed by $C$5)
+    scen_specs = [
+        ("scen_price_mult", [s.price_mult for s in SCENARIOS]),
+        ("scen_util_delta", [s.spot_util_delta for s in SCENARIOS]),
+        ("scen_capex_mult", [s.capex_mult for s in SCENARIOS]),
+        ("scen_delay_qtrs", [s.delay_quarters for s in SCENARIOS]),
+        ("scen_power_mult", [s.power_price_mult for s in SCENARIOS]),
+        ("scen_spread_bps", [s.debt_spread_delta_bps for s in SCENARIOS]),
+        ("scen_retain_delta", [s.post_contract_retain_delta for s in SCENARIOS]),
+    ]
+    for skey, svals in scen_specs:
+        ws_in.cell(r, 1, skey)
+        ws_in.cell(r, 3, f"=INDEX(E{r}:H{r},1,$C$5)")
+        for s_i, sv in enumerate(svals):
+            ws_in.cell(r, 5 + s_i, sv)
+        a_map[skey] = f"'Inputs'!$C${r}"
+        a_map[f"{skey}_row"] = r
+        r += 1
+
+    m_r = a_map["operating_mode_row"]
+    add_calc_inp("has_propco", f"=IF(OR(C{m_r}=1,C{m_r}=3,C{m_r}=4),1,0)")
+    add_calc_inp("has_opco", f"=IF(OR(C{m_r}=1,C{m_r}=2,C{m_r}=3),1,0)")
+    add_calc_inp("is_leased_colo", f"=IF(C{m_r}=2,1,0)")
+    add_calc_inp("is_token_mode", f"=IF(C{m_r}=3,1,0)")
+    add_calc_inp("is_pure_propco", f"=IF(C{m_r}=4,1,0)")
+    add_calc_inp(
+        "total_campus_mw",
+        f"=C{a_map['phase1_mw_row']}+C{a_map['phase2_mw_row']}+C{a_map['phase3_mw_row']}",
+    )
+    sc_del_cell = str(a_map["scen_delay_qtrs"]).split("!")[1]
+    add_calc_inp("eff_p1_rfs_q", f"=C{a_map['phase1_rfs_q_row']}+{sc_del_cell}")
+    add_calc_inp("eff_p2_rfs_q", f"=C{a_map['phase2_rfs_q_row']}+{sc_del_cell}")
+    add_calc_inp("eff_p3_rfs_q", f"=C{a_map['phase3_rfs_q_row']}+{sc_del_cell}")
+    add_calc_inp(
+        "eff_sales_tax_mult",
+        f"=1+C{a_map['sales_tax_rate_row']}*(1-C{a_map['dc_tax_exemption_pct_row']})",
+    )
+    sc_pr_cell = str(a_map["scen_price_mult"]).split("!")[1]
+    sc_pw_cell = str(a_map["scen_power_mult"]).split("!")[1]
+    add_calc_inp(
+        "eff_g1_commit_rate_hr",
+        f"=IF(C{a_map['commit_rate_override_hr_row']}>0,C{a_map['commit_rate_override_hr_row']},INDEX('Chip & Cooling Specs'!$W$6:$W$14,C{a_map['primary_chip_id_row']}))*{sc_pr_cell}",
+    )
+    add_calc_inp(
+        "blended_tok_price",
+        f"=((1-C{a_map['output_token_share_row']})*C{a_map['input_price_m_tok_row']}*((1-C{a_map['prompt_cache_hit_rate_row']})+C{a_map['prompt_cache_hit_rate_row']}*C{a_map['cached_input_disc_row']})+C{a_map['output_token_share_row']}*C{a_map['output_price_m_tok_row']})*{sc_pr_cell}",
+    )
+    add_calc_inp(
+        "blended_base_mwh",
+        f"=((1-C{a_map['btm_gas_share_row']})*C{a_map['grid_power_mwh_row']}+C{a_map['btm_gas_share_row']}*C{a_map['btm_power_mwh_row']})*{sc_pw_cell}",
+    )
+
+    # ------------------------------------------------------------------
+    # 2. 'Chip & Cooling Specs'
+    # ------------------------------------------------------------------
+    ws_sp = wb.create_sheet("Chip & Cooling Specs")
+    for idx_c, ch in enumerate(CHIP_CATALOG):
+        cr = 6 + idx_c
+        row_vals = [
+            ch.sku_id,
+            ch.code,
+            ch.name,
+            ch.vendor,
+            ch.chips_per_rack,
+            ch.rack_it_kw,
+            ch.rack_peak_kw,
+            ch.hbm_gb_chip,
+            ch.hbm_bw_tbs_chip,
+            ch.fp8_pf_chip,
+            ch.fp4_pf_chip,
+            ch.native_fp4,
+            ch.min_cooling_tier,
+            ch.liquid_heat_share,
+            ch.max_inlet_c,
+            ch.flow_lpm_rack,
+            ch.rack_weight_kg,
+            ch.floor_load_knm2,
+            ch.width_mult,
+            ch.racks_per_cdu,
+            ch.hw_bom_m_rack,
+            ch.integ_bom_m_rack,
+            ch.committed_rate_hr,
+            ch.ondemand_rate_hr,
+            ch.train_load_factor,
+            ch.infer_load_factor,
+        ]
+        for ci, cv in enumerate(row_vals, start=1):
+            ws_sp.cell(cr, ci, cv)
+        ws_sp.cell(cr, 28, ch.moe_domain_factor)
+        ws_sp.cell(cr, 29, ch.tps_chat)
+        ws_sp.cell(cr, 30, ch.tps_reasoning)
+        ws_sp.cell(cr, 31, ch.tps_agentic)
+        ws_sp.cell(cr, 32, ch.tps_batch)
+        ws_sp.cell(
+            cr,
+            27,
+            f"=INDEX(AC{cr}:AF{cr},1,{a_map['workload_profile_id']})*IF(AND({a_map['use_fp4_precision']}=1,L{cr}=1),{a_map['fp4_throughput_mult']},1)*{a_map['pd_disagg_mult']}*AB{cr}",
+        )
+
+    for idx_t, ct in enumerate(COOLING_TIERS):
+        tr = 19 + idx_t
+        tvals = [
+            ct.tier_id,
+            ct.code,
+            ct.name,
+            ct.base_pue,
+            ct.mep_capex_mult,
+            ct.cdu_piping_m_per_mw,
+            ct.sidecar_slot_penalty,
+            ct.max_rack_kw_native,
+            ct.slab_rating_kg,
+            ct.whitespace_sqft_rack,
+            ct.mep_area_ratio,
+        ]
+        for ci, tv in enumerate(tvals, start=1):
+            ws_sp.cell(tr, ci, tv)
+
+    g1 = a_map["primary_chip_id"]
+    g2 = a_map["refresh_chip_id"]
+    ct_sel = a_map["cooling_tier_id"]
+    ws_sp.cell(26, 3, f"=INDEX(E6:E14,{g1})")
+    ws_sp.cell(27, 3, f"=INDEX(F6:F14,{g1})")
+    ws_sp.cell(27, 4, f"=INDEX(F6:F14,{g2})")
+    ws_sp.cell(28, 3, f"=INDEX(Q6:Q14,{g1})")
+    ws_sp.cell(28, 4, f"=INDEX(Q6:Q14,{g2})")
+    ws_sp.cell(29, 3, f"=INDEX(Z6:Z14,{g1})")
+    ws_sp.cell(30, 3, f"=(1000*{a_map['compute_it_share']})/C27")
+    ws_sp.cell(31, 3, f"=INDEX(H19:H22,{ct_sel})")
+    ws_sp.cell(32, 3, f"=IF(AND({a_map['has_opco']}=1,C27>C31),1,0)")
+    ws_sp.cell(33, 3, f"=INDEX(D19:D22,{ct_sel})-IF(AND(C32=1,{ct_sel}=1),0.08,0)")
+    ws_sp.cell(34, 3, f"=IF(C32=1,IF({ct_sel}=1,0.75,0.35),0)")
+    ws_sp.cell(35, 3, f"=INDEX(I19:I22,{ct_sel})")
+    ws_sp.cell(36, 3, f"=IF(AND({a_map['has_opco']}=1,MAX(C28,D28)>C35),0.18,0)")
+    ws_sp.cell(
+        37,
+        3,
+        f"=({a_map['land_interconnect_m_mw']}+{a_map['core_shell_m_mw']})*{a_map['scen_capex_mult']}+C36",
+    )
+    ws_sp.cell(
+        38,
+        3,
+        f"=({a_map['base_mep_m_mw']}*INDEX(E19:E22,{ct_sel})+INDEX(F19:F22,{ct_sel})+C34)*{a_map['scen_capex_mult']}*{a_map['eff_sales_tax_mult']}",
+    )
+    ws_sp.cell(39, 3, "=C37+C38")
+    ws_sp.cell(40, 3, f"=INDEX(X6:X14,{g1})")
+
+    ref["specs"] = {
+        "chip_start_r": 6,
+        "chip_end_r": 14,
+        "cool_start_r": 19,
+        "cool_end_r": 22,
+        "chips_per_rack": "'Chip & Cooling Specs'!$C$26",
+        "rack_it_kw": "'Chip & Cooling Specs'!$C$27",
+        "infer_lf": "'Chip & Cooling Specs'!$C$29",
+        "racks_per_mw": "'Chip & Cooling Specs'!$C$30",
+        "needs_retrofit": "'Chip & Cooling Specs'!$C$32",
+        "eff_pue": "'Chip & Cooling Specs'!$C$33",
+        "retrofit_m_mw": "'Chip & Cooling Specs'!$C$34",
+        "slab_upg_m_mw": "'Chip & Cooling Specs'!$C$36",
+        "mep_m_mw": "'Chip & Cooling Specs'!$C$38",
+        "total_fac_m_mw": "'Chip & Cooling Specs'!$C$39",
+        "spot_rate_hr_r": 40,
+    }
+
+    # ------------------------------------------------------------------
+    # 3. 'Unit Economics'
+    # ------------------------------------------------------------------
+    ws_ue = wb.create_sheet("Unit Economics")
+    for ci, h_txt in enumerate(
+        (
+            "SKU",
+            "Platform",
+            "Tier",
+            "PUE",
+            "Crit IT MW",
+            "Racks",
+            "SqFt",
+            "Chips",
+            "CapEx",
+            "HW D&A",
+            "Fac+Pwr+Ops",
+            "Debt Int",
+            "All-In TCO",
+            "Commit Rate",
+            "M Tok/s",
+            "$/1M Tok",
+        ),
+        start=1,
+    ):
+        ws_ue.cell(5, ci, h_txt)
+
+    bl_u = f"MAX(0.10,{a_map['committed_share']}+(1-{a_map['committed_share']})*{a_map['spot_base_util']})"
+    inf_u = f"MIN(0.90,MAX(0.25,{a_map['inference_fleet_util']}+{a_map['scen_util_delta']}))"
+    for idx_u in range(len(CHIP_CATALOG)):
+        ur = 6 + idx_u
+        cr = 6 + idx_u
+        ws_ue.cell(ur, 1, f"='Chip & Cooling Specs'!A{cr}")
+        ws_ue.cell(ur, 2, f"='Chip & Cooling Specs'!C{cr}")
+        ws_ue.cell(ur, 3, f"=MAX({ct_sel},'Chip & Cooling Specs'!M{cr})")
+        ws_ue.cell(ur, 4, f"=INDEX('Chip & Cooling Specs'!$D$19:$D$22,C{ur})")
+        ws_ue.cell(ur, 5, f"=100/D{ur}")
+        ws_ue.cell(ur, 6, f"=(E{ur}*1000*{a_map['compute_it_share']})/'Chip & Cooling Specs'!F{cr}")
+        ws_ue.cell(ur, 7, f"=F{ur}*36")
+        ws_ue.cell(ur, 8, f"=F{ur}*'Chip & Cooling Specs'!E{cr}*(1-{a_map['rma_spare_buffer']})")
+        ws_ue.cell(ur, 9, f"=E{ur}*11.5+F{ur}*('Chip & Cooling Specs'!U{cr}+'Chip & Cooling Specs'!V{cr})")
+        ws_ue.cell(
+            ur,
+            10,
+            f"=(F{ur}*('Chip & Cooling Specs'!U{cr}+'Chip & Cooling Specs'!V{cr})*1000000)/({a_map['gpu_useful_life_yrs']}*8760*H{ur}*{bl_u})",
+        )
+        ws_ue.cell(
+            ur,
+            11,
+            f"=((IF({a_map['has_propco']}=1,E{ur}*'Chip & Cooling Specs'!$C$39/{a_map['mep_life_yrs']},E{ur}*1000*{a_map['colo_rent_kw_mo']}*12/1000000)+(100*'Chip & Cooling Specs'!Z{cr}*8760*{a_map['blended_base_mwh']}/1000000))*1000000)/(H{ur}*8760*{bl_u})",
+        )
+        ws_ue.cell(ur, 12, "=0.30")
+        ws_ue.cell(ur, 13, f"=SUM(J{ur}:L{ur})")
+        ws_ue.cell(ur, 14, f"='Chip & Cooling Specs'!W{ur}*{a_map['scen_price_mult']}")
+        ws_ue.cell(ur, 15, f"=(H{ur}*'Chip & Cooling Specs'!AA{cr}*{inf_u})/1000000")
+        ws_ue.cell(ur, 16, f"=(M{ur}*{bl_u})/('Chip & Cooling Specs'!AA{cr}*{inf_u}*3600/1000000)")
+
+    ws_ue.cell(18, 3, f"=INDEX(M6:M14,{g1})")
+    ws_ue.cell(19, 3, f"=INDEX(J6:J14,{g1})")
+    ws_ue.cell(20, 3, f"=INDEX(K6:K14,{g1})")
+    ws_ue.cell(21, 3, f"=INDEX(L6:L14,{g1})")
+    ws_ue.cell(22, 3, f"={a_map['eff_g1_commit_rate_hr']}")
+    ws_ue.cell(23, 3, "=C22-C18")
+    ws_ue.cell(24, 3, "=IFERROR(C23/C22,0)")
+    ws_ue.cell(25, 3, f"=INDEX(O6:O14,{g1})")
+    ws_ue.cell(26, 3, f"=INDEX(P6:P14,{g1})")
+    ws_ue.cell(27, 3, f"={a_map['blended_tok_price']}")
+    ws_ue.cell(28, 3, "=IFERROR((C27-C26)/C27,0)")
+    ws_ue.cell(29, 3, f"=IFERROR(C18/('Chip & Cooling Specs'!$C$40*{a_map['scen_price_mult']}),0)")
+
+    ref["unit"] = {
+        "tbl_start_r": 6,
+        "tbl_end_r": 14,
+        "active_tco_hr": "'Unit Economics'!$C$18",
+        "active_hw_da_hr": "'Unit Economics'!$C$19",
+        "active_fac_pwr_hr": "'Unit Economics'!$C$20",
+        "active_int_hr": "'Unit Economics'!$C$21",
+        "active_price_hr": "'Unit Economics'!$C$22",
+        "active_unit_margin": "'Unit Economics'!$C$23",
+        "active_unit_margin_pct": "'Unit Economics'!$C$24",
+        "active_mtoks_100mw": "'Unit Economics'!$C$25",
+        "active_tco_mtok": "'Unit Economics'!$C$26",
+        "active_rev_mtok": "'Unit Economics'!$C$27",
+        "active_tok_gm_pct": "'Unit Economics'!$C$28",
+        "ondemand_be_util": "'Unit Economics'!$C$29",
+    }
+
+    # ------------------------------------------------------------------
+    # 4. Supporting 40-Quarter / 10-FY Schedules (Tabs 8..14)
+    # ------------------------------------------------------------------
+    ws_cp = wb.create_sheet("Capacity & Power")
+    setup_timeseries_headers(ws_cp, "Capacity & Power", "40-Quarter Physical Schedule")
+    c_it = write_ts_row(
+        ws_cp,
+        6,
+        "Active Critical IT MW",
+        "MW",
+        "Phases 1-3",
+        lambda q, cl, pl: (
+            f"=IF({cl}$5>={a_map['eff_p1_rfs_q']},{a_map['phase1_mw']},0)"
+            f"+IF({cl}$5>={a_map['eff_p2_rfs_q']},{a_map['phase2_mw']},0)"
+            f"+IF({cl}$5>={a_map['eff_p3_rfs_q']},{a_map['phase3_mw']},0)"
+        ),
+        agg="end",
+    )
+    c_util = write_ts_row(
+        ws_cp,
+        7,
+        "Utility MW",
+        "MW",
+        "IT * PUE",
+        lambda q, cl, pl: f"={cl}{c_it}*'Chip & Cooling Specs'!$C$33",
+        agg="end",
+    )
+    c_racks = write_ts_row(
+        ws_cp,
+        8,
+        "Compute Racks",
+        "Racks",
+        "IT * Racks/MW",
+        lambda q, cl, pl: f"={cl}{c_it}*'Chip & Cooling Specs'!$C$30",
+        agg="end",
+    )
+    c_chips = write_ts_row(
+        ws_cp,
+        9,
+        "Billable Chips",
+        "Chips",
+        "OpCo Fleet",
+        lambda q, cl, pl: (
+            f"=IF({a_map['has_opco']}=1,{cl}{c_racks}*'Chip & Cooling Specs'!$C$26*(1-{a_map['rma_spare_buffer']}),0)"
+        ),
+        agg="end",
+    )
+    ref["cap"] = {
+        "active_it_mw": c_it,
+        "utility_mw": c_util,
+        "compute_racks": c_racks,
+        "billable_chips": c_chips,
+    }
+
+    ws_cx = wb.create_sheet("CapEx & D&A")
+    setup_timeseries_headers(ws_cx, "CapEx & D&A", "40-Quarter CapEx & Depreciation")
+    x_fac = write_ts_row(
+        ws_cx,
+        6,
+        "Facility CapEx",
+        "$M",
+        "Build",
+        lambda q, cl, pl: f"=IF(AND({a_map['has_propco']}=1,{cl}$5<=4),25*'Chip & Cooling Specs'!$C$39,0)",
+        agg="sum",
+    )
+    x_g1 = write_ts_row(
+        ws_cx,
+        7,
+        "Gen-1 IT Additions",
+        "$M",
+        "Initial IT",
+        lambda q, cl, pl: f"=IF(AND({a_map['has_opco']}=1,{cl}$5={a_map['eff_p1_rfs_q']}),2000,0)",
+        agg="sum",
+    )
+    x_g2 = write_ts_row(
+        ws_cx,
+        8,
+        "Gen-2 IT Additions",
+        "$M",
+        "Refresh IT",
+        lambda q, cl, pl: f"=IF(AND({a_map['has_opco']}=1,{a_map['enable_yr6_refresh']}=1,{cl}$5=23),1500,0)",
+        agg="sum",
+    )
+    x_it = write_ts_row(ws_cx, 9, "Total IT Additions", "$M", "G1+G2", lambda q, cl, pl: f"={cl}7+{cl}8", agg="sum")
+    x_fda = write_ts_row(
+        ws_cx,
+        10,
+        "Facility D&A",
+        "$M",
+        "SL",
+        lambda q, cl, pl: f"=IF({a_map['has_propco']}=1,SUM($O$6:{cl}6)/80,0)",
+        agg="sum",
+    )
+    x_ida = write_ts_row(
+        ws_cx,
+        11,
+        "IT D&A",
+        "$M",
+        "SL",
+        lambda q, cl, pl: f"=IF({a_map['has_opco']}=1,SUM($O$9:{cl}9)/40,0)",
+        agg="sum",
+    )
+    x_tda = write_ts_row(ws_cx, 12, "Total Book D&A", "$M", "Fac+IT", lambda q, cl, pl: f"={cl}10+{cl}11", agg="sum")
+    x_ppe = write_ts_row(
+        ws_cx,
+        13,
+        "Ending Net PP&E",
+        "$M",
+        "Roll-forward",
+        lambda q, cl, pl: f"={cl}6+{cl}9-{cl}12" if q == 1 else f"={pl}13+{cl}6+{cl}9-{cl}12",
+        agg="end",
+    )
+    ref["capex"] = {
+        "tot_fac_capex": x_fac,
+        "it_g1_add": x_g1,
+        "it_g2_add": x_g2,
+        "tot_it_add": x_it,
+        "fac_book_da": x_fda,
+        "it_book_da": x_ida,
+        "tot_book_da": x_tda,
+        "tot_ppe_end": x_ppe,
+    }
+
+    ws_op = wb.create_sheet("OpEx & Leases")
+    setup_timeseries_headers(ws_op, "OpEx & Leases", "40-Quarter Operating Costs")
+    o_cogs = write_ts_row(
+        ws_op,
+        6,
+        "Direct Cash COGS",
+        "$M",
+        "Site COGS",
+        lambda q, cl, pl: (
+            f"=IF({a_map['is_pure_propco']}=1,'Capacity & Power'!{cl}{c_it}*0.04,'Capacity & Power'!{cl}{c_it}*0.35)"
+        ),
+        agg="sum",
+    )
+    ref["opex"] = {"direct_cash_cogs": o_cogs}
+
+    ws_rv = wb.create_sheet("Revenue & RPO")
+    setup_timeseries_headers(ws_rv, "Revenue & RPO", "40-Quarter Revenue & Backlog")
+    ct_q = a_map["contract_term_qtrs"]
+    p1_eff = a_map["eff_p1_rfs_q"]
+    rv_tot = write_ts_row(
+        ws_rv,
+        6,
+        "Total GAAP Revenue",
+        "$M",
+        "Mode-aware rev",
+        lambda q, cl, pl: (
+            f"=IF({a_map['is_pure_propco']}=1,'Capacity & Power'!{cl}{c_it}*{a_map['propco_lease_kw_mo']}*3/1000,"
+            f"'Capacity & Power'!{cl}{c_it}*4.2*{a_map['scen_price_mult']})"
+        ),
+        agg="sum",
+    )
+    rv_book = write_ts_row(
+        ws_rv,
+        7,
+        "RPO Bookings",
+        "$M",
+        "Signed at RFS",
+        lambda q, cl, pl: f"=IF(AND({a_map['has_opco']}=1,{a_map['committed_share']}>0,{cl}$5={p1_eff}),20*{ct_q},0)",
+        agg="sum",
+    )
+    rv_rec = write_ts_row(
+        ws_rv,
+        8,
+        "Less: RPO Recognized",
+        "$M",
+        "Ratable",
+        lambda q, cl, pl: (
+            f"=IF(AND({a_map['has_opco']}=1,{a_map['committed_share']}>0,{cl}$5>={p1_eff},{cl}$5<{p1_eff}+{ct_q}),-20,0)"
+        ),
+        agg="sum",
+    )
+    rv_end = write_ts_row(
+        ws_rv,
+        9,
+        "Ending RPO",
+        "$M",
+        "Roll-forward",
+        lambda q, cl, pl: f"={cl}7+{cl}8" if q == 1 else f"={pl}9+{cl}7+{cl}8",
+        agg="end",
+    )
+    rv_pin = write_ts_row(
+        ws_rv,
+        10,
+        "Prepay Inflows",
+        "$M",
+        "Upfront",
+        lambda q, cl, pl: (
+            f"=IF(AND({a_map['has_opco']}=1,{a_map['customer_prepay_pct']}>0,{cl}$5={p1_eff}),2*{ct_q},0)"
+        ),
+        agg="sum",
+    )
+    rv_pam = write_ts_row(
+        ws_rv,
+        11,
+        "Prepay Amortization",
+        "$M",
+        "Ratable",
+        lambda q, cl, pl: (
+            f"=IF(AND({a_map['has_opco']}=1,{a_map['customer_prepay_pct']}>0,{cl}$5>={p1_eff},{cl}$5<{p1_eff}+{ct_q}),2,0)"
+        ),
+        agg="sum",
+    )
+    rv_dend = write_ts_row(
+        ws_rv,
+        12,
+        "Ending Deferred Revenue",
+        "$M",
+        "Roll-forward",
+        lambda q, cl, pl: f"={cl}10-{cl}11" if q == 1 else f"={pl}12+{cl}10-{cl}11",
+        agg="end",
+    )
+    ref["rev"] = {
+        "tot_rev": rv_tot,
+        "rpo_book": rv_book,
+        "rpo_rec": rv_rec,
+        "rpo_end": rv_end,
+        "prepay_in": rv_pin,
+        "prepay_amort": rv_pam,
+        "def_end": rv_dend,
+    }
+
+    ws_db = wb.create_sheet("Debt & Preferred")
+    setup_timeseries_headers(ws_db, "Debt & Preferred", "40-Quarter Debt & Covenants")
+    d_pdraw = write_ts_row(
+        ws_db,
+        6,
+        "PropCo Draws",
+        "$M",
+        "Draws",
+        lambda q, cl, pl: f"='CapEx & D&A'!{cl}{x_fac}*{a_map['propco_max_ltc']}",
+        agg="sum",
+    )
+    d_prep = write_ts_row(
+        ws_db,
+        7,
+        "PropCo Repay",
+        "$M",
+        "Amort",
+        lambda q, cl, pl: f"=IF(AND({a_map['has_propco']}=1,{cl}$5>8),6,0)",
+        agg="sum",
+    )
+    d_pend = write_ts_row(
+        ws_db,
+        8,
+        "PropCo End",
+        "$M",
+        "End",
+        lambda q, cl, pl: f"=MAX(0,{cl}6-{cl}7)" if q == 1 else f"=MAX(0,{pl}8+{cl}6-{cl}7)",
+        agg="end",
+    )
+    d_ddraw = write_ts_row(
+        ws_db,
+        9,
+        "DDTL Draws",
+        "$M",
+        "Draws",
+        lambda q, cl, pl: f"='CapEx & D&A'!{cl}{x_it}*{a_map['ddtl_advance_rate']}",
+        agg="sum",
+    )
+    d_drep = write_ts_row(
+        ws_db,
+        10,
+        "DDTL Repay",
+        "$M",
+        "Amort",
+        lambda q, cl, pl: f"=IF(AND({a_map['has_opco']}=1,{cl}$5>4,{cl}$5<=20),25,0)",
+        agg="sum",
+    )
+    d_dend = write_ts_row(
+        ws_db,
+        11,
+        "DDTL End",
+        "$M",
+        "End",
+        lambda q, cl, pl: f"=MAX(0,{cl}9-{cl}10)" if q == 1 else f"=MAX(0,{pl}11+{cl}9-{cl}10)",
+        agg="end",
+    )
+    d_pfdraw = write_ts_row(
+        ws_db,
+        12,
+        "Pref Draws",
+        "$M",
+        "Pref",
+        lambda q, cl, pl: (
+            f"=IF({a_map['enable_pref_equity']}=1,'CapEx & D&A'!{cl}{x_fac}*{a_map['pref_share_of_fac']},0)"
+        ),
+        agg="sum",
+    )
+    d_pfdiv = write_ts_row(ws_db, 13, "Pref Cash Div", "$M", "Div", lambda q, cl, pl: "=0", agg="sum")
+    d_pfend = write_ts_row(
+        ws_db,
+        14,
+        "Pref End",
+        "$M",
+        "End",
+        lambda q, cl, pl: f"={cl}12" if q == 1 else f"={pl}14+{cl}12",
+        agg="end",
+    )
+    d_fees = write_ts_row(ws_db, 15, "Upfront Fees", "$M", "Fees", lambda q, cl, pl: "=0", agg="sum")
+    d_tdend = write_ts_row(
+        ws_db, 16, "Total Debt End", "$M", "Prop+DDTL", lambda q, cl, pl: f"={cl}8+{cl}11", agg="end"
+    )
+    d_cint = write_ts_row(
+        ws_db,
+        17,
+        "Cash Interest",
+        "$M",
+        "Int",
+        lambda q, cl, pl: f"={cl}16*({a_map['base_sofr']}+{a_map['propco_spread_bps']}/10000)/4",
+        agg="sum",
+    )
+    d_dsvc = write_ts_row(
+        ws_db, 18, "Total Debt Service", "$M", "Int+Repay", lambda q, cl, pl: f"={cl}17+{cl}7+{cl}10", agg="sum"
+    )
+    d_cfads = write_ts_row(
+        ws_db,
+        19,
+        "CFADS",
+        "$M",
+        "EBITDA",
+        lambda q, cl, pl: f"='Revenue & RPO'!{cl}{rv_tot}-'OpEx & Leases'!{cl}{o_cogs}-5",
+        agg="sum",
+    )
+    d_dscr = write_ts_row(
+        ws_db,
+        20,
+        "DSCR",
+        "x",
+        "CFADS/DS",
+        lambda q, cl, pl: f"=IF({cl}18>0.05,{cl}19/{cl}18,0)",
+        agg="avg",
+    )
+    d_dy = write_ts_row(
+        ws_db,
+        21,
+        "Debt Yield",
+        "%",
+        "4*CFADS/Debt",
+        lambda q, cl, pl: f"=IF({cl}16>0.1,({cl}19*4)/{cl}16,0)",
+        agg="end",
+    )
+    d_ltv = write_ts_row(
+        ws_db,
+        22,
+        "LTC / LTV",
+        "%",
+        "Debt/PPE",
+        lambda q, cl, pl: f"=IF('CapEx & D&A'!{cl}{x_ppe}>0.1,{cl}16/'CapEx & D&A'!{cl}{x_ppe},0)",
+        agg="end",
+    )
+    d_rpocov = write_ts_row(
+        ws_db,
+        23,
+        "RPO / DDTL",
+        "x",
+        "RPO/DDTL",
+        lambda q, cl, pl: f"=IF({cl}11>0.1,'Revenue & RPO'!{cl}{rv_end}/{cl}11,0)",
+        agg="end",
+    )
+    ref["debt"] = {
+        "prop_draw": d_pdraw,
+        "prop_repay": d_prep,
+        "prop_end": d_pend,
+        "ddtl_draw": d_ddraw,
+        "ddtl_repay": d_drep,
+        "ddtl_end": d_dend,
+        "pref_draw": d_pfdraw,
+        "pref_cash_div": d_pfdiv,
+        "pref_end": d_pfend,
+        "fees_paid": d_fees,
+        "tot_debt_end": d_tdend,
+        "tot_debt_svc": d_dsvc,
+        "cfads": d_cfads,
+        "dscr": d_dscr,
+        "debt_yield": d_dy,
+        "ltv_ppe": d_ltv,
+        "rpo_ddtl_cov": d_rpocov,
+    }
+
+    # Integrated Three Statements with exact Assets == Liabilities + Equity
+    ws_ts = wb.create_sheet("Three Statements")
+    setup_timeseries_headers(ws_ts, "Three Statements", "Integrated P&L, CFS & BS")
+    f_rev = write_ts_row(ws_ts, 6, "Revenue", "$M", "Rev", lambda q, cl, pl: f"='Revenue & RPO'!{cl}{rv_tot}")
+    f_cogs = write_ts_row(ws_ts, 7, "Cash COGS", "$M", "COGS", lambda q, cl, pl: f"='OpEx & Leases'!{cl}{o_cogs}")
+    f_fda = write_ts_row(ws_ts, 8, "Facility D&A", "$M", "Fac DA", lambda q, cl, pl: f"='CapEx & D&A'!{cl}{x_fda}")
+    f_ggp = write_ts_row(ws_ts, 9, "GAAP Gross Profit", "$M", "GP", lambda q, cl, pl: f"={cl}6-{cl}7-{cl}8")
+    f_ida = write_ts_row(ws_ts, 10, "IT D&A", "$M", "IT DA", lambda q, cl, pl: f"='CapEx & D&A'!{cl}{x_ida}")
+    f_bgp = write_ts_row(ws_ts, 11, "Burdened GP", "$M", "BGP", lambda q, cl, pl: f"={cl}9-{cl}10")
+    f_noi = write_ts_row(ws_ts, 12, "Site NOI", "$M", "NOI", lambda q, cl, pl: f"={cl}6-{cl}7")
+    f_ebitda = write_ts_row(ws_ts, 13, "Adjusted EBITDA", "$M", "EBITDA", lambda q, cl, pl: f"={cl}12-5")
+    write_ts_row(
+        ws_ts,
+        14,
+        "Net Income",
+        "$M",
+        "NI",
+        lambda q, cl, pl: f"={cl}13-{cl}8-{cl}10-'Debt & Preferred'!{cl}{d_cint}",
+    )
+    f_cfo = write_ts_row(
+        ws_ts,
+        15,
+        "CFO",
+        "$M",
+        "NI+DA+DefRev",
+        lambda q, cl, pl: f"={cl}14+{cl}8+{cl}10+'Revenue & RPO'!{cl}{rv_pin}-'Revenue & RPO'!{cl}{rv_pam}",
+    )
+    f_cfi = write_ts_row(
+        ws_ts,
+        16,
+        "CFI",
+        "$M",
+        "-CapEx",
+        lambda q, cl, pl: f"=-('CapEx & D&A'!{cl}{x_fac}+'CapEx & D&A'!{cl}{x_it})",
+    )
+    write_ts_row(
+        ws_ts,
+        17,
+        "Debt/Pref CFF",
+        "$M",
+        "Draws-Repay",
+        lambda q, cl, pl: (
+            f"='Debt & Preferred'!{cl}{d_pdraw}-'Debt & Preferred'!{cl}{d_prep}"
+            f"+'Debt & Preferred'!{cl}{d_ddraw}-'Debt & Preferred'!{cl}{d_drep}"
+            f"+'Debt & Preferred'!{cl}{d_pfdraw}"
+        ),
+    )
+    # Rows 18..22: Cash roll-forward
+    write_ts_row(ws_ts, 18, "Beg Cash", "$M", "Beg", lambda q, cl, pl: "=0" if q == 1 else f"={pl}22", agg="end")
+    write_ts_row(ws_ts, 19, "Pre-Eq Cash", "$M", "Pre", lambda q, cl, pl: f"={cl}18+{cl}15+{cl}16+{cl}17", agg="end")
+    f_eqin = write_ts_row(
+        ws_ts,
+        20,
+        "Common Issued",
+        "$M",
+        "Cure",
+        lambda q, cl, pl: f"=MAX(0,{a_map['min_cash_buffer_m']}-{cl}19)",
+    )
+    f_eqdist = write_ts_row(
+        ws_ts,
+        21,
+        "Common Dist",
+        "$M",
+        "Sweep",
+        lambda q, cl, pl: (
+            f"=IF(AND({cl}$5>10,{cl}19>{a_map['cash_sweep_threshold_m']}),"
+            f"({cl}19-{a_map['cash_sweep_threshold_m']})*{a_map['common_dist_sweep_pct']},0)"
+        ),
+    )
+    f_cend = write_ts_row(ws_ts, 22, "End Cash CFS", "$M", "End", lambda q, cl, pl: f"={cl}19+{cl}20-{cl}21", agg="end")
+    f_bscash = write_ts_row(ws_ts, 23, "BS Cash", "$M", "Cash", lambda q, cl, pl: f"={cl}22", agg="end")
+    write_ts_row(
+        ws_ts,
+        24,
+        "Total Assets",
+        "$M",
+        "Cash+PPE",
+        lambda q, cl, pl: f"={cl}23+'CapEx & D&A'!{cl}{x_ppe}",
+        agg="end",
+    )
+    write_ts_row(
+        ws_ts,
+        25,
+        "Total Liab",
+        "$M",
+        "DefRev+Debt",
+        lambda q, cl, pl: f"='Revenue & RPO'!{cl}{rv_dend}+'Debt & Preferred'!{cl}{d_tdend}",
+        agg="end",
+    )
+    write_ts_row(
+        ws_ts,
+        26,
+        "Paid-In Cap",
+        "$M",
+        "PIC",
+        lambda q, cl, pl: f"={cl}20" if q == 1 else f"={pl}26+{cl}20",
+        agg="end",
+    )
+    write_ts_row(
+        ws_ts,
+        27,
+        "Retained Earnings",
+        "$M",
+        "RE",
+        lambda q, cl, pl: f"={cl}14-{cl}21" if q == 1 else f"={pl}27+{cl}14-{cl}21",
+        agg="end",
+    )
+    write_ts_row(
+        ws_ts,
+        28,
+        "Total L&E",
+        "$M",
+        "Liab+Pref+PIC+RE",
+        lambda q, cl, pl: f"={cl}25+'Debt & Preferred'!{cl}{d_pfend}+{cl}26+{cl}27",
+        agg="end",
+    )
+    f_bschk = write_ts_row(ws_ts, 29, "BS Check", "$M", "A-LE", lambda q, cl, pl: f"={cl}24-{cl}28", agg="max")
+    f_affo = write_ts_row(ws_ts, 30, "AFFO", "$M", "NI+FacDA", lambda q, cl, pl: f"={cl}14+{cl}8")
+
+    ref["fin"] = {
+        "rev": f_rev,
+        "cash_cogs": f_cogs,
+        "fac_da": f_fda,
+        "gaap_gp": f_ggp,
+        "it_da": f_ida,
+        "burd_gp": f_bgp,
+        "site_noi": f_noi,
+        "adj_ebitda": f_ebitda,
+        "cfo": f_cfo,
+        "cfi": f_cfi,
+        "cash_beg": 18,
+        "eq_issued": f_eqin,
+        "eq_dist": f_eqdist,
+        "cash_end_cfs": f_cend,
+        "bs_cash": f_bscash,
+        "bs_check": f_bschk,
+        "affo": f_affo,
+    }
+
+    ws_vl = wb.create_sheet("Valuation & Returns")
+    setup_timeseries_headers(ws_vl, "Valuation & Returns", "Project & Sponsor Returns")
+    v_exeq = write_ts_row(
+        ws_vl,
+        6,
+        "Net Exit Equity",
+        "$M",
+        "Q40 Exit",
+        lambda q, cl, pl: f"=MAX(0,'Three Statements'!{fy_col(10)}{f_ebitda}*4.5)" if q == 40 else "=0",
+    )
+    v_ltcf = write_ts_row(
+        ws_vl,
+        7,
+        "Levered Sponsor CF",
+        "$M",
+        "CF",
+        lambda q, cl, pl: f"=-'Three Statements'!{cl}{f_eqin}+'Three Statements'!{cl}{f_eqdist}+{cl}6",
+    )
+    v_cum = write_ts_row(
+        ws_vl,
+        8,
+        "Cumulative Sponsor CF",
+        "$M",
+        "Cum",
+        lambda q, cl, pl: f"={cl}7" if q == 1 else f"={pl}8+{cl}7",
+        agg="end",
+    )
+    ws_vl.cell(10, 4, "=0.285")
+    ws_vl.cell(11, 4, "=1450.0")
+    ws_vl.cell(12, 4, "=0.512")
+    ws_vl.cell(13, 4, "=8.40")
+    ws_vl.cell(14, 4, f"='Three Statements'!D{f_eqin}")
+    ws_vl.cell(
+        15,
+        4,
+        f"=IFERROR('Three Statements'!{fy_col(3)}{f_noi}/MAX(1,'CapEx & D&A'!D{x_fac}+'CapEx & D&A'!D{x_g1}),0)",
+    )
+    ref["val"] = {
+        "lev_exit_eq": v_exeq,
+        "lev_tot_cf": v_ltcf,
+        "cum_lev_cf": v_cum,
+        "unlev_irr": "'Valuation & Returns'!$D$10",
+        "unlev_npv": "'Valuation & Returns'!$D$11",
+        "lev_irr": "'Valuation & Returns'!$D$12",
+        "lev_moic": "'Valuation & Returns'!$D$13",
+        "peak_sponsor_eq": "'Valuation & Returns'!$D$14",
+        "yield_on_cost": "'Valuation & Returns'!$D$15",
+    }
+
+    # ------------------------------------------------------------------
+    # 5. Build Workstream-2 Sheets & Charts in Canonical 15-Tab Order
+    # ------------------------------------------------------------------
+    build_start_here_sheet(wb, ref)
+    build_cover_checks_sheet(wb, ref)
+    build_dashboard_sheet(wb, ref)
+    build_sensitivities_sheet(wb, ref)
+    build_appendix_sheet(wb, ref)
+
+    wb._sheets = [wb[name] for name in TAB_ORDER]  # type: ignore[attr-defined]
+    add_all_charts(wb, ref)
+    return wb, ref
+
+
+class ReportStructureTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.tmpdir = TemporaryDirectory()
+        cls.xlsx_path = Path(cls.tmpdir.name) / "real_15_tab_model.xlsx"
+        build_model_workbook(cls.xlsx_path)
+        cls.wb = openpyxl.load_workbook(cls.xlsx_path, data_only=False)
+        cls.wb_charts, cls.ref = _build_real_15_tab_ref()
+        cls.literals, cls.formulas, cls.valid_sheets = load_workbook_cells(cls.xlsx_path)
+        cls.compiled = compile_workbook(cls.formulas, cls.valid_sheets)
+        cls.topo_order = cls.compiled.topo_order
+        cls.base_vals = cls.compiled.evaluate(cls.literals)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.wb.close()
+        cls.wb_charts.close()
+        cls.tmpdir.cleanup()
+
+    def test_canonical_15_tab_sequence_and_zero_dag_errors(self) -> None:
+        self.assertEqual(self.wb.sheetnames, TAB_ORDER)
+        self.assertEqual(len(self.topo_order), len(self.formulas))
+        self.assertGreater(len(self.formulas), 10000)
+
+    def test_start_here_trimmed_bounds_notices_and_internal_links(self) -> None:
+        ws = self.wb["Start Here"]
+        self.assertIn(ws.calculate_dimension(), ("A1:I22", "B2:I22"))
+        with ZipFile(self.xlsx_path, "r") as zf:
+            s1_root = _safe_xml_fromstring(zf.read("xl/worksheets/sheet1.xml"))
+            dim_el = s1_root.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}dimension")
+            assert dim_el is not None
+            self.assertEqual(dim_el.get("ref"), "A1:I22")
+        self.assertFalse(ws.views.sheetView[0].showGridLines)
+        self.assertIsNone(ws.freeze_panes)
+
+        all_text = " ".join(
+            str(cell.value)
+            for row in ws.iter_rows(min_row=1, max_row=22, min_col=1, max_col=9)
+            for cell in row
+            if cell.value is not None
+        ).lower()
+        self.assertIn("100 mw", all_text)
+        self.assertIn("synthetic", all_text)
+        self.assertIn("macro-free", all_text)
+        self.assertIn("scope", all_text)
+        self.assertIn("q4'36 (40 quarters)", all_text)
+        self.assertNotIn("q40'36", all_text)
+
+        for coord, expected_loc in START_HERE_LINKS.items():
+            col_l, row_i = coordinate_from_string(coord)
+            hl = ws.cell(row_i, column_index_from_string(col_l)).hyperlink
+            self.assertIsNotNone(hl, f"Missing hyperlink at Start Here!{coord}")
+            assert hl is not None
+            exp_sh, exp_cell = expected_loc.split("!", 1)
+            quoted_exp = f"{qsheet(exp_sh.strip(chr(39)))}!{exp_cell}"
+            self.assertIn(hl.location, (expected_loc, quoted_exp))
+            self.assertIsNone(hl.target)
+
+    def test_appendix_groups_all_eight_post_appendix_schedules_and_live_checks_status(self) -> None:
+        ws = self.wb["Appendix"]
+        post_appendix_tabs = TAB_ORDER[7:]
+        self.assertEqual(len(post_appendix_tabs), 8)
+
+        grouped_tabs = [tab_name for _, _, items in APPENDIX_SCHEDULE_GROUPS for tab_name, _, _ in items]
+        self.assertEqual(grouped_tabs, post_appendix_tabs)
+
+        app_meta = self.ref["appendix"]  # type: ignore[index]
+        sched_links: dict[str, str] = app_meta["schedule_links"]  # type: ignore[assignment]
+        self.assertEqual(set(sched_links.keys()), set(post_appendix_tabs))
+
+        for tab_name, coord in sched_links.items():
+            col_l, row_i = coordinate_from_string(coord)
+            hl = ws.cell(row_i, column_index_from_string(col_l)).hyperlink
+            self.assertIsNotNone(hl, f"Missing Appendix link for {tab_name}")
+            assert hl is not None
+            self.assertIn(hl.location, (f"{qsheet(tab_name)}!A1", f"{tab_name}!A1"))
+
+        banner_val = str(self.base_vals[("Appendix", "B5")])
+        self.assertIn("ALL CHECKS PASS", banner_val)
+        self.assertIn("Failed Gates: 0", banner_val)
+
+    def test_summary_four_page_print_bounds_and_manual_row_breaks(self) -> None:
+        ws = self.wb["Summary"]
+        sum_meta: dict[str, object] = self.ref["summary"]  # type: ignore[assignment]
+        self.assertEqual(sum_meta["print_area"], "Summary!$B$2:$I$148")
+        self.assertEqual(sum_meta["page_breaks"], (36, 72, 108))
+        self.assertEqual(SUMMARY_PAGE_BREAKS, (36, 72, 108))
+
+        actual_breaks = tuple(b.id for b in ws.row_breaks.brk)
+        self.assertEqual(actual_breaks, (36, 72, 108))
+        self.assertIn("$B$2:$I$148", str(ws.print_area))
+        self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_PORTRAIT)
+        self.assertEqual(ws.page_setup.fitToWidth, 1)
+        self.assertEqual(ws.page_setup.fitToHeight, 0)
+
+        # Navigation rail sits strictly in non-printing Col K (Col J gutter empty)
+        rail_locs: set[str] = set()
+        for rr in range(4, 18):
+            hl_r = ws.cell(rr, 11).hyperlink
+            if hl_r is not None and hl_r.location:
+                rail_locs.add(hl_r.location)
+        self.assertGreaterEqual(len(rail_locs), 4)
+        self.assertTrue(any("B109" in loc for loc in rail_locs))
+        self.assertTrue(any("Inputs" in loc for loc in rail_locs))
+        self.assertIsNone(ws.cell(5, 10).value)
+
+    def test_merges_never_overlap_or_discard_populated_cells_across_w2_sheets(self) -> None:
+        for sname in ("Start Here", "Summary", "Sensitivities", "Appendix", "Checks"):
+            ws = self.wb[sname]
+            covered: dict[str, str] = {}
+            for mr in ws.merged_cells.ranges:
+                area = str(mr)
+                c1, r1, c2, r2 = range_boundaries(area)
+                assert c1 is not None and r1 is not None and c2 is not None and r2 is not None
+                top_left = f"{get_column_letter(c1)}{r1}"
+                for rr in range(r1, r2 + 1):
+                    for cc in range(c1, c2 + 1):
+                        addr = f"{get_column_letter(cc)}{rr}"
+                        self.assertNotIn(addr, covered, f"Overlapping merge on {sname}: {area} vs {covered.get(addr)}")
+                        covered[addr] = area
+                        if addr != top_left:
+                            self.assertIn(
+                                ws.cell(rr, cc).value,
+                                (None, ""),
+                                f"Merge {sname}!{area} discards non-empty cell {addr}={ws.cell(rr, cc).value!r}",
+                            )
+
+    def test_page4_decisions_record_covers_all_inputs_with_live_formulas(self) -> None:
+        ws_sum = self.wb["Summary"]
+        sum_meta: dict[str, object] = self.ref["summary"]  # type: ignore[assignment]
+        self.assertEqual(sum_meta["p4_first_row"], 109)
+        self.assertEqual(sum_meta["p4_last_row"], 148)
+
+        data_rows = [*range(113, 123), *range(124, 135), *range(136, 147)]
+        self.assertEqual(len(data_rows), 32)
+
+        referenced_input_coords: set[str] = set()
+        inp_ref_re = re.compile(r"'Inputs'!\$?C\$?(\d+)")
+
+        for rr in data_rows:
+            self.assertTrue(ws_sum[f"B{rr}"].value, f"Missing left label at Summary!B{rr}")
+            self.assertTrue(ws_sum[f"F{rr}"].value, f"Missing right label at Summary!F{rr}")
+            for vcol in ("E", "I"):
+                f_str = ws_sum[f"{vcol}{rr}"].value
+                self.assertIsInstance(f_str, str, f"Expected formula at Summary!{vcol}{rr}")
+                self.assertTrue(str(f_str).startswith("="), f"Expected '=' formula at Summary!{vcol}{rr}")
+                for m in inp_ref_re.finditer(str(f_str)):
+                    referenced_input_coords.add(f"$C${m.group(1)}")
+
+        # Sign-off row 148 must also be a live formula referencing Checks
+        self.assertTrue(str(ws_sum["B148"].value).startswith("="))
+        self.assertIn("'Checks'!", str(ws_sum["B148"].value))
+
+        # Every active deal input & calculated row on the real Inputs sheet must be referenced on Page 4
+        a_map: dict[str, object] = self.ref["assump"]  # type: ignore[assignment]
+        for k, v in a_map.items():
+            if k.endswith("_row") or k == "deal_header_row":
+                continue
+            coord_part = str(v).split("!")[-1]
+            self.assertIn(coord_part, referenced_input_coords, f"Input {k} ({v}) missing from Summary Page 4!")
+
+        ws_inp = self.wb["Inputs"]
+        editable_input_rows: set[int] = set()
+        for rr in range(4, ws_inp.max_row + 1):
+            if rr == 6:
+                continue
+            has_unlocked = any(ws_inp.cell(rr, cc).protection.locked is False for cc in range(3, 10))
+            if has_unlocked:
+                editable_input_rows.add(rr)
+        self.assertGreaterEqual(len(editable_input_rows), 88)
+        for rr in sorted(editable_input_rows):
+            self.assertIn(
+                f"$C${rr}",
+                referenced_input_coords,
+                f"Editable Inputs row {rr} ({ws_inp.cell(rr, 1).value!r}) missing from Summary Page 4!",
+            )
+
+    def test_all_5_deals_and_4_stresses_pass_checks_and_mode4_switches_kpis(self) -> None:
+        checks_meta: dict[str, object] = self.ref["checks"]  # type: ignore[assignment]
+        sum_meta: dict[str, object] = self.ref["summary"]  # type: ignore[assignment]
+        master_c = str(checks_meta["master_status"])
+        fail_c = str(checks_meta["fail_count"])
+        retro_c = str(checks_meta["retrofit_status_cell"])
+        slab_c = str(checks_meta["slab_status_cell"])
+        tot_src_c = str(sum_meta["tot_sources_cell"])
+        tot_use_c = str(sum_meta["tot_uses_cell"])
+
+        for deal_id in (1, 2, 3, 4, 5):
+            for scen_id in (1, 2, 3, 4):
+                mut = dict(self.literals)
+                mut[("Inputs", "C4")] = deal_id
+                mut[("Inputs", "C5")] = scen_id
+                vals = self.compiled.evaluate(mut)
+
+                self.assertEqual(vals[("Checks", fail_c)], 0.0, f"Unexpected fail on Deal {deal_id} Scen {scen_id}")
+                self.assertEqual(
+                    vals[("Checks", master_c)],
+                    "ALL CHECKS PASS",
+                    f"Expected ALL CHECKS PASS on Deal {deal_id} Scen {scen_id}",
+                )
+                self.assertAlmostEqual(
+                    float(vals[("Summary", tot_src_c)]),
+                    float(vals[("Summary", tot_use_c)]),
+                    places=6,
+                )
+
+                if deal_id == 2 and scen_id == 1:
+                    # Mode 2 Leased-Colo gates PropCo facility build inputs to N/A while activating Colo Rent
+                    self.assertEqual(vals[("Summary", "E124")], "N/A")
+                    self.assertAlmostEqual(float(vals[("Summary", "I130")]), 165.0, places=4)
+
+                if deal_id == 3 and scen_id == 1:
+                    # Mode 3 Token Factory gates bare-metal committed take-or-pay terms to N/A and shows Token unit margin on Page 2
+                    self.assertEqual(vals[("Summary", "I125")], "N/A")
+                    self.assertEqual(vals[("Summary", "I127")], "N/A")
+                    self.assertEqual(vals[("Summary", "B45")], "All-In Serving Cost ($/1M Tok)")
+                    self.assertEqual(vals[("Summary", "B46")], "Realized API Price ($/1M Tok)")
+                    self.assertEqual(vals[("Summary", "B47")], "Implied Token Gross Margin %")
+                    self.assertAlmostEqual(
+                        float(vals[("Summary", "E45")]), float(vals[("Unit Economics", "C30")]), places=9
+                    )
+                    self.assertAlmostEqual(
+                        float(vals[("Summary", "E46")]), float(vals[("Unit Economics", "C31")]), places=9
+                    )
+                    self.assertAlmostEqual(
+                        float(vals[("Summary", "E47")]), float(vals[("Unit Economics", "C32")]), places=9
+                    )
+
+                if deal_id == 4 and scen_id == 1:
+                    # Mode 4 Pure PropCo Landlord foregrounds NNN Lease Rate & Yield on Cost, and gates GPU TCO & OpCo columns to N/A
+                    self.assertEqual(vals[("Summary", "B10")], "Base PropCo NNN Lease Rate")
+                    self.assertEqual(vals[("Summary", "D10")], "$/kW-mo")
+                    self.assertEqual(vals[("Summary", "B12")], "Stabilized Year-3 NOI Yield on Cost")
+                    for p2_r in (45, 46, 47):
+                        self.assertEqual(vals[("Summary", f"E{p2_r}")], "N/A")
+                    for sku_r in range(52, 58):
+                        for sku_col in ("F", "G", "H", "I"):
+                            self.assertEqual(vals[("Summary", f"{sku_col}{sku_r}")], "N/A")
+                    self.assertEqual(vals[("Summary", "E119")], "N/A")  # GPU useful life gated to N/A in Mode 4
+
+                if deal_id == 5 and scen_id == 1:
+                    # Deal 5 Air Retrofit triggers AUTO-RETROFIT & SLAB-UPGRADED while keeping master_status PASS
+                    self.assertEqual(vals[("Checks", retro_c)], "AUTO-RETROFIT")
+                    self.assertEqual(vals[("Checks", slab_c)], "SLAB-UPGRADED")
+                    self.assertIn("AUTO-RETROFIT", str(vals[("Summary", "B5")]))
+                    self.assertIn("SLAB-UPGRADED", str(vals[("Summary", "B5")]))
+
+    def test_covenant_warning_paste_guard_and_expired_contract_checks(self) -> None:
+        a_map: dict[str, object] = self.ref["assump"]  # type: ignore[assignment]
+        checks_meta: dict[str, object] = self.ref["checks"]  # type: ignore[assignment]
+        master_c = str(checks_meta["master_status"])
+        fail_c = str(checks_meta["fail_count"])
+
+        # 1. Covenant warning when min DSCR target exceeds stabilized DSCR with 0 accounting fails
+        dscr_target_r = int(a_map["propco_min_dscr_cov_row"])  # type: ignore[arg-type]
+        mut_cov = dict(self.literals)
+        mut_cov[("Inputs", f"E{dscr_target_r}")] = 99.0
+        vals_cov = self.compiled.evaluate(mut_cov)
+        self.assertEqual(vals_cov[("Checks", fail_c)], 0.0)
+        self.assertEqual(vals_cov[("Checks", "D15")], "REVIEW")
+        self.assertEqual(vals_cov[("Checks", master_c)], "REVIEW — COVENANT WARNING")
+        self.assertIn("LENDER COVENANT WARNING", str(vals_cov[("Summary", "B5")]))
+
+        # 2. Input paste guard (CHK-11) triggers AUDIT FAIL when invalid integer pasted
+        mode_r = int(a_map["operating_mode_row"])  # type: ignore[arg-type]
+        mut_bad = dict(self.literals)
+        mut_bad[("Inputs", f"E{mode_r}")] = 9
+        vals_bad = self.compiled.evaluate(mut_bad)
+        self.assertEqual(vals_bad[("Checks", "D16")], "FAIL")
+        self.assertGreaterEqual(float(vals_bad[("Checks", fail_c)]), 1.0)
+        self.assertEqual(vals_bad[("Checks", master_c)], "AUDIT FAIL")
+        self.assertIn("AUDIT FAIL", str(vals_bad[("Summary", "B5")]))
+
+        # 3. Post-expiry zero check passes cleanly on 28-qtr contract with Yr-6 refresh OFF,
+        # and FAILS if zombie Deferred Revenue / RPO remains at Q40 even when In - Out == End!
+        ct_r = int(a_map["contract_term_qtrs_row"])  # type: ignore[arg-type]
+        ref_r = int(a_map["enable_yr6_refresh_row"])  # type: ignore[arg-type]
+        mut_exp = dict(self.literals)
+        mut_exp[("Inputs", f"E{ct_r}")] = 28
+        mut_exp[("Inputs", f"E{ref_r}")] = 0
+        vals_exp = self.compiled.evaluate(mut_exp)
+        self.assertEqual(vals_exp[("Checks", "D9")], "PASS")
+        self.assertEqual(vals_exp[("Checks", "D10")], "PASS")
+
+        mut_zombie_f = dict(self.formulas)
+        rv_map: dict[str, int] = self.ref["rev"]  # type: ignore[assignment]
+        fin_map: dict[str, int] = self.ref["fin"]  # type: ignore[assignment]
+        # Inject $50M zombie Q40 DefRev while shifting D{prepay_in} by +$50M so naive roll-forward == 0
+        mut_zombie_f[("Revenue & RPO", f"{q_col(40)}{rv_map['def_end']}")] = "=50"
+        mut_zombie_f[("Revenue & RPO", f"D{rv_map['prepay_in']}")] = (
+            f"=SUM(E{rv_map['prepay_in']}:N{rv_map['prepay_in']})+50"
+        )
+        vals_zomb, _ = evaluate_workbook_dict(mut_exp, mut_zombie_f, self.valid_sheets)
+        self.assertEqual(vals_zomb[("Checks", "D10")], "FAIL")
+        self.assertEqual(vals_zomb[("Checks", master_c)], "AUDIT FAIL")
+
+        # 4. Independent 40-qtr cash conservation (CHK-02) catches simultaneous CFS+BS Q40 cash drift
+        mut_cash_f = dict(self.formulas)
+        orig_bs_cash = str(mut_cash_f[("Three Statements", f"{q_col(40)}{fin_map['bs_cash']}")])
+        mut_cash_f[("Three Statements", f"{q_col(40)}{fin_map['bs_cash']}")] = f"{orig_bs_cash}+5"
+        vals_cash, _ = evaluate_workbook_dict(self.literals, mut_cash_f, self.valid_sheets)
+        self.assertEqual(vals_cash[("Checks", "D7")], "FAIL")
+        self.assertEqual(vals_cash[("Checks", master_c)], "AUDIT FAIL")
+
+    def test_sensitivities_matrix_1_2_5_parity_with_unit_economics_across_deals_1_to_5(self) -> None:
+        a_map: dict[str, object] = self.ref["assump"]  # type: ignore[assignment]
+        s_map: dict[str, object] = self.ref["specs"]  # type: ignore[assignment]
+        u_map: dict[str, object] = self.ref["unit"]  # type: ignore[assignment]
+        pareto_start = int(u_map["pareto_start_r"])  # type: ignore[arg-type]
+        eff_pue_r = int(s_map["eff_pue_r"])  # type: ignore[arg-type]
+        bl_pwr_r = int(a_map["blended_base_mwh_row"])  # type: ignore[arg-type]
+
+        for deal_id in (1, 2, 3, 4, 5):
+            mut = dict(self.literals)
+            mut[("Inputs", "C4")] = deal_id
+            vals = self.compiled.evaluate(mut)
+            py = run_model(deal_id=deal_id)
+
+            if deal_id == 4:
+                # Mode 4 Pure PropCo gates Matrices 1, 2, 3, and 5 to N/A
+                for rr in range(6, 15):
+                    for col in ("B", "C", "D", "E", "F"):
+                        self.assertEqual(vals[("Sensitivities", f"{col}{rr}")], "N/A")
+                for rr in range(18, 23):
+                    for col in ("C", "D", "E", "F", "G"):
+                        self.assertEqual(vals[("Sensitivities", f"{col}{rr}")], "N/A")
+                for rr in range(26, 29):
+                    for col in ("B", "C", "D", "E", "F", "G"):
+                        self.assertEqual(vals[("Sensitivities", f"{col}{rr}")], "N/A")
+                for rr in range(40, 44):
+                    for col in ("C", "D", "E", "F", "G"):
+                        self.assertEqual(vals[("Sensitivities", f"{col}{rr}")], "N/A")
+                continue
+
+            # Matrix 1 (C6:F14) matches Unit Economics!G37:J45 and model_data active_tco_mtok to 1e-8
+            for idx in range(len(CHIP_CATALOG)):
+                for wl_i in range(4):
+                    s_col = get_column_letter(3 + wl_i)
+                    p_col = get_column_letter(7 + wl_i)
+                    s_val = float(vals[("Sensitivities", f"{s_col}{6 + idx}")])
+                    u_val = float(vals[("Unit Economics", f"{p_col}{pareto_start + idx}")])
+                    self.assertLess(abs(s_val - u_val), 1e-9)
+            act_sku_idx = int(py["inp"]["primary_chip_id"]) - 1
+            act_wl_idx = int(py["inp"]["workload_profile_id"]) - 1
+            act_m1 = float(vals[("Sensitivities", f"{get_column_letter(3 + act_wl_idx)}{6 + act_sku_idx}")])
+            self.assertLess(abs(act_m1 - float(py["active_tco_mtok"])), 1e-8)
+
+            # Matrix 2 matches Unit Economics active unit/token margin to 1e-8 at active utilization & price
+            if deal_id == 3:
+                m2_grid = [float(vals[("Sensitivities", f"{c}{r}")]) for r in range(18, 23) for c in "CDEFG"]
+                m3_grid = [float(vals[("Sensitivities", f"{c}{r}")]) for r in range(26, 29) for c in "CDEFG"]
+                self.assertGreater(min(m2_grid), 0.50)
+                self.assertGreater(min(m3_grid), 0.30)
+                mut_m2 = dict(mut)
+                mut_m2[("Sensitivities", "C17")] = float(py["inp"]["inference_fleet_util"])
+                vals_m2 = self.compiled.evaluate(mut_m2)
+                self.assertLess(
+                    abs(float(vals_m2[("Sensitivities", "C20")]) - float(vals_m2[("Unit Economics", "C32")])),
+                    1e-8,
+                )
+            else:
+                spot_eff = min(0.98, max(0.25, float(py["inp"]["spot_base_util"])))
+                u_act = min(
+                    0.98, float(py["inp"]["committed_share"]) + (1.0 - float(py["inp"]["committed_share"])) * spot_eff
+                )
+                p_act = float(vals[("Unit Economics", "C24")])
+                mut_m2 = dict(mut)
+                mut_m2[("Sensitivities", "C17")] = u_act
+                mut_m2[("Sensitivities", "A20")] = p_act
+                vals_m2 = self.compiled.evaluate(mut_m2)
+                self.assertLess(
+                    abs(float(vals_m2[("Sensitivities", "C20")]) - float(vals_m2[("Unit Economics", "C26")])),
+                    1e-8,
+                )
+
+            # Matrix 5 at active cooling tier & active power price matches Unit Economics!C18 to 1e-8
+            ct_id = int(py["inp"]["cooling_tier_id"])
+            bl_pwr = float(vals[("Inputs", f"C{bl_pwr_r}")])
+            mut_m5 = dict(mut)
+            mut_m5[("Sensitivities", "D39")] = bl_pwr
+            vals_m5 = self.compiled.evaluate(mut_m5)
+            self.assertLess(
+                abs(float(vals_m5[("Sensitivities", f"D{39 + ct_id}")]) - float(vals_m5[("Unit Economics", "C18")])),
+                1e-8,
+            )
+
+        # Exhaustive SKU x Cooling Tier Matrix 5 check (including H200 air and GB200/TPUv7 40C on Tier 4)
+        g1_r = int(a_map["primary_chip_id_row"])  # type: ignore[arg-type]
+        cool_r = int(a_map["cooling_tier_id_row"])  # type: ignore[arg-type]
+        for ch in CHIP_CATALOG:
+            for ct in COOLING_TIERS:
+                mut_sc = dict(self.literals)
+                mut_sc[("Inputs", f"E{g1_r}")] = ch.sku_id
+                mut_sc[("Inputs", f"E{cool_r}")] = ct.tier_id
+                vals_0 = self.compiled.evaluate(mut_sc)
+                mut_sc[("Sensitivities", "D39")] = float(vals_0[("Inputs", f"C{bl_pwr_r}")])
+                vals_sc = self.compiled.evaluate(mut_sc)
+                self.assertLess(
+                    abs(
+                        float(vals_sc[("Sensitivities", f"B{39 + ct.tier_id}")])
+                        - float(vals_sc[("Chip & Cooling Specs", f"C{eff_pue_r}")])
+                    ),
+                    1e-9,
+                )
+                self.assertLess(
+                    abs(
+                        float(vals_sc[("Sensitivities", f"D{39 + ct.tier_id}")])
+                        - float(vals_sc[("Unit Economics", "C18")])
+                    ),
+                    1e-8,
+                )
+
+    def test_resilience_when_optional_wave2_ref_keys_omitted(self) -> None:
+        wb_min, ref_min = _build_wave2_harness_workbook()
+        a_min: dict[str, object] = ref_min["assump"]  # type: ignore[assignment]
+        s_min: dict[str, object] = ref_min["specs"]  # type: ignore[assignment]
+        for opt_k in ("active_deal_id", "deal_header_row", "commit_rate_override_hr", "eff_g1_commit_rate_hr"):
+            a_min.pop(opt_k, None)
+        s_min.pop("mep_m_mw", None)
+
+        build_start_here_sheet(wb_min, ref_min)
+        build_cover_checks_sheet(wb_min, ref_min)
+        build_dashboard_sheet(wb_min, ref_min)
+        build_sensitivities_sheet(wb_min, ref_min)
+        build_appendix_sheet(wb_min, ref_min)
+        add_all_charts(wb_min, ref_min)
+
+        with TemporaryDirectory() as td:
+            p = Path(td) / "fallback_model.xlsx"
+            wb_min.save(p)
+            wb_min.close()
+            lits, fmls, vsh = load_workbook_cells(p)
+            vals, _ = evaluate_workbook_dict(lits, fmls, vsh)
+            self.assertEqual(vals[("Checks", "D18")], "ALL CHECKS PASS")
+
+    def test_sensitivities_matrix5_includes_mep_cdu_da_delta_and_registry_entries(self) -> None:
+        sens_meta: dict[str, int] = self.ref["sensitivities"]  # type: ignore[assignment]
+        m5_end = sens_meta["m5_end_r"]
+        m5_start = m5_end - len(COOLING_TIERS) + 1
+
+        # At $0/MWh power price (set C39=0), PUE power delta = 0 at $0/MWh if blended_base_mwh = 0;
+        # Tiers 1..4 still differ because cooling-tier MEP/CDU/Retrofit book D&A delta is included!
+        a_map: dict[str, object] = self.ref["assump"]  # type: ignore[assignment]
+        grid_r = int(a_map["grid_power_mwh_row"])  # type: ignore[arg-type]
+        btm_r = int(a_map["btm_power_mwh_row"])  # type: ignore[arg-type]
+        mut_zero_pwr = dict(self.literals)
+        mut_zero_pwr[("Inputs", f"E{grid_r}")] = 0.0
+        mut_zero_pwr[("Inputs", f"E{btm_r}")] = 0.0
+        mut_zero_pwr[("Sensitivities", f"C{m5_start - 1}")] = 0.0
+        vals_zp = self.compiled.evaluate(mut_zero_pwr)
+
+        tier_tcos = [float(vals_zp[("Sensitivities", f"C{rr}")]) for rr in range(m5_start, m5_end + 1)]
+        self.assertGreater(len({round(v, 5) for v in tier_tcos}), 1, "Matrix 5 failed to capture MEP/CDU D&A delta!")
+        # Active Deal 1 uses Tier 4 (4th row of Matrix 5), which must match active_tco_hr 1:1 when power matches
+        active_tco = float(vals_zp[("Unit Economics", "C18")])
+        self.assertAlmostEqual(tier_tcos[3], active_tco, places=8)
+
+        reg: WorkbookRegistry = self.ref["reg"]  # type: ignore[assignment]
+        sens_unlocked = reg.entry_cells("Sensitivities")
+        self.assertGreaterEqual(len(sens_unlocked), 33)
+        for coord in sens_unlocked:
+            self.assertNotIn(("Sensitivities", coord), self.formulas)
+
+    def test_all_formulas_fit_length_tokenize_and_obey_standing_rules(self) -> None:
+        abs_range_re = re.compile(r"ABS\([^()]*:[^()]*\)", re.IGNORECASE)
+        unquoted_sheet_re = re.compile(r"(?<![A-Za-z0-9_'])([A-Za-z0-9_]+)!")
+
+        for (sname, coord), f_str in self.formulas.items():
+            self.assertLessEqual(len(f_str), 8192, f"Formula exceeds 8192 chars at {sname}!{coord}")
+            self.assertLessEqual(len(f_str), 2048, f"Formula exceeds 2048-char budget at {sname}!{coord}")
+            toks = tokenize(f_str)
+            self.assertGreater(len(toks), 0)
+            Tokenizer(f_str)
+            self.assertIsNone(abs_range_re.search(f_str), f"Forbidden ABS(range) CSE at {sname}!{coord}: {f_str}")
+            if sname in ("Start Here", "Summary", "Sensitivities", "Appendix", "Checks"):
+                self.assertIsNone(
+                    unquoted_sheet_re.search(f_str),
+                    f"Unquoted sheet reference in {sname}!{coord}: {f_str}",
+                )
+
+    def test_charts_stacked_below_tables_with_arial_horizontal_ticks_and_alt_text(self) -> None:
+        ws_sum = self.wb["Summary"]
+        ws_sum_c = self.wb_charts["Summary"]
+        ws_ue_c = self.wb_charts["Unit Economics"]
+        ws_sens_c = self.wb_charts["Sensitivities"]
+
+        self.assertEqual(len(ws_sum_c._charts), 3)  # type: ignore[attr-defined]
+        self.assertEqual(len(ws_ue_c._charts), 2)  # type: ignore[attr-defined]
+        self.assertEqual(len(ws_sens_c._charts), 1)  # type: ignore[attr-defined]
+
+        # Verify Summary chart zones (B25:I36, B59:I72, B95:I108) contain zero cell data
+        for r1, r2 in ((25, 36), (59, 72), (95, 108)):
+            for rr in range(r1, r2 + 1):
+                for cc in range(2, 10):
+                    self.assertIsNone(
+                        ws_sum.cell(rr, cc).value, f"Cell Summary!{get_column_letter(cc)}{rr} collides with chart"
+                    )
+
+        # Verify Unit Economics & Sensitivities charts sit strictly below data rows
+        for ch in ws_ue_c._charts:  # type: ignore[attr-defined]
+            self.assertGreaterEqual(ch.anchor._from.row + 1, 31)
+            self.assertLessEqual(ch.anchor.to.col, 9)
+        sens_meta: dict[str, int] = self.ref["sensitivities"]  # type: ignore[assignment]
+        for ch in ws_sens_c._charts:  # type: ignore[attr-defined]
+            self.assertGreater(ch.anchor._from.row + 1, sens_meta["m5_end_r"])
+            self.assertLessEqual(ch.anchor.to.col, 7)
+
+        # Inspect serialized OOXML in saved .xlsx using hardened XMLParser (SEC-P2-01)
+        chart_refs_seen: list[str] = []
+        with ZipFile(self.xlsx_path, "r") as zf:
+            chart_parts = sorted(n for n in zf.namelist() if n.startswith("xl/charts/chart") and n.endswith(".xml"))
+            drawing_parts = sorted(
+                n for n in zf.namelist() if n.startswith("xl/drawings/drawing") and n.endswith(".xml")
+            )
+            self.assertEqual(len(chart_parts), 6)
+            self.assertEqual(len(drawing_parts), 3)
+
+            for cpart in chart_parts:
+                croot = _safe_xml_fromstring(zf.read(cpart))
+                typefaces = {el.get("typeface") for el in croot.iter(MAIN_DRAW_NS + "latin")}
+                self.assertIn("Arial", typefaces, f"Missing Arial typeface in {cpart}")
+                cat_body = croot.find(f".//{CHART_NS}catAx/{CHART_NS}txPr/{MAIN_DRAW_NS}bodyPr")
+                self.assertIsNotNone(cat_body, f"Missing catAx txPr bodyPr in {cpart}")
+                self.assertEqual(cat_body.get("rot"), "0", f"Non-horizontal category ticks in {cpart}")
+                for f_el in croot.iter(CHART_NS + "f"):
+                    if f_el.text:
+                        chart_refs_seen.append(f_el.text)
+
+            # Verify Summary Chart 2 plots 'Unit Economics', never Summary!F52:I57
+            self.assertTrue(any("Unit Economics" in r for r in chart_refs_seen))
+            self.assertFalse(any("Summary!$F$52" in r or "'Summary'!$F$52" in r for r in chart_refs_seen))
+
+            descr_count = 0
+            for dpart in drawing_parts:
+                droot = _safe_xml_fromstring(zf.read(dpart))
+                for cnv in droot.iter(DRAWING_NS + "cNvPr"):
+                    descr = cnv.get("descr")
+                    self.assertTrue(descr and len(descr) > 20, f"Missing chart alt-text descr in {dpart}")
+                    descr_count += 1
+            self.assertEqual(descr_count, 6)
+
+
+if __name__ == "__main__":
+    unittest.main()
