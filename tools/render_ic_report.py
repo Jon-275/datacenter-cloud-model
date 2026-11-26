@@ -46,7 +46,7 @@ PAGE_BOOKMARKS: tuple[str, ...] = (
     "1. Financial Summary & Returns",
     "2. Unit Economics & Workload Costs",
     "3. Capital Stack & Lender Covenants",
-    "4. Model Assumptions & Top 10 Drivers",
+    "4. Active Model Assumptions",
 )
 
 PAGE_PNG_NAMES: tuple[str, ...] = (
@@ -800,7 +800,7 @@ def _parse_summary_pages(
                     bg_rgb = C_SUBTOTAL
                 elif cell_bg_hex == "D4EDDA" or "ALL CHECKS PASS" in disp:
                     bg_rgb = C_OK_BG
-                elif cell_bg_hex == "CBEAE4" or disp.startswith("[Top 10]"):
+                elif cell_bg_hex == "CBEAE4":
                     bg_rgb = C_TOP10_BG
                     fg_rgb = C_TOP10_FG
                 elif cell_bg_hex == "EDF4F7":
@@ -1404,19 +1404,19 @@ def _render_page_stream(
                 cs.line(X_LEFT, row_bottom, X_RIGHT, row_bottom, C_NAVY, width=0.8)
                 data_zebra_idx = 0
             elif r_obj.kind == "data":
-                # Keep Page 4 (chart is None) pure white so the 10 teal-highlighted [Top 10] boxes stand out starkly
+                # Keep Page 4 (chart is None) pure white so the teal-highlighted primary drivers stand out cleanly
                 if chart is not None and data_zebra_idx % 2 == 1:
                     cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, C_ZEBRA)
                 cs.line(X_LEFT, row_bottom, X_RIGHT, row_bottom, C_GRID, width=0.3)
                 data_zebra_idx += 1
 
-            # Individual span backgrounds (e.g., green PASS pill, Top-10 mint box, or focal band) & text
+            # Individual span backgrounds (e.g., green PASS pill, highlighted driver box, or focal band) & text
             for sp, lines, used_fs in r_spans:
                 sx0 = col_x[sp.col_start - 2]
                 sx1 = col_x[sp.col_end - 1]
                 if sp.bg_rgb in (C_OK_BG, C_BAND, C_TOP10_BG) and r_obj.kind == "data":
                     cs.rect_fill(sx0 + 0.4, row_bottom + 0.5, (sx1 - sx0) - 0.8, rh - 1.0, sp.bg_rgb)
-                    if sp.bg_rgb == C_TOP10_BG and sp.text.startswith("[Top 10]"):
+                    if sp.bg_rgb == C_TOP10_BG and sp.col_start in (2, 6):
                         cs.rect_fill(sx0 + 0.4, row_bottom + 0.5, 3.4, rh - 1.0, C_TEAL)
 
                 eff_fs = used_fs * fs_scale
@@ -1432,10 +1432,10 @@ def _render_page_stream(
                     elif sp.align == "center":
                         tx = max(sx0 + 2.5, sx0 + (sx1 - sx0 - tw) / 2.0)
                     else:
-                        is_t10_lbl = sp.bg_rgb == C_TOP10_BG and sp.text.startswith("[Top 10]")
+                        is_hi_lbl = sp.bg_rgb == C_TOP10_BG and sp.col_start in (2, 6)
                         left_pad = (
                             6.5
-                            if is_t10_lbl
+                            if is_hi_lbl
                             else (7.5 if r_obj.kind == "callout" else (5.0 if r_obj.kind == "title" else 3.0))
                         )
                         tx = sx0 + left_pad

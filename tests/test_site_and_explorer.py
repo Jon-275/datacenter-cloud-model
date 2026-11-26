@@ -353,6 +353,9 @@ class SiteAndExplorerTests(unittest.TestCase):
                 "executive / ic",
                 "deal desk",
                 "decision takeaway",
+                "[top 10]",
+                "top 10",
+                "top-10",
                 "/releases",
             ):
                 self.assertNotIn(

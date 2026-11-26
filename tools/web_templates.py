@@ -89,7 +89,7 @@ def render_index_html(fx: Any) -> str:
           <article class="guide-card">
             <span class="guide-time">5 min · Summary Review</span>
             <h3>Read the 4-page financial summary</h3>
-            <p>Review check status, Levered and Project IRR, unit cost floors, debt coverage, and the 10 key model assumptions.</p>
+            <p>Review check status, Levered and Project IRR, unit cost floors, debt coverage, and active model assumptions.</p>
             <a class="text-link" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF) &rarr;</a>
           </article>
           <article class="guide-card">
@@ -221,11 +221,11 @@ def render_index_html(fx: Any) -> str:
           </figure>
           <figure>
             <a href="assets/input-decisions.png">
-              <img loading="lazy" src="assets/input-decisions.png" width="1160" height="1500" alt="Page 4 of the four-page financial summary listing active assumptions with the Top 10 key drivers highlighted in teal">
+              <img loading="lazy" src="assets/input-decisions.png" width="1160" height="1500" alt="Page 4 of the four-page financial summary listing active model assumptions with primary drivers highlighted in teal">
             </a>
             <figcaption>
-              <h3>Page 4: Assumptions &amp; Top 10 Drivers</h3>
-              <p>Highlights the 10 primary drivers in teal (<code>[Top 10]</code>) while listing every active capacity, hardware, cooling, pricing, and debt setting from <code>Inputs</code>.</p>
+              <h3>Page 4: Active Model Assumptions</h3>
+              <p>Highlights the primary return and cost drivers in teal while listing every active capacity, hardware, cooling, pricing, and debt setting from <code>Inputs</code>.</p>
             </figcaption>
           </figure>
         </div>

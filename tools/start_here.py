@@ -298,7 +298,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         9,
         (
             "Switch across 5 reference 100 MW cases (GB300 Self-Build, Leased-Colo, Rubin Token Factory, PropCo "
-            "Landlord, Air Retrofit) and Top-10 key inputs on Inputs, or size queue collateral on Pre-NTP."
+            "Landlord, Air Retrofit) and key inputs on Inputs, or size queue collateral on Pre-NTP."
         ),
         font=FONT_CAPTION,
     )
@@ -326,7 +326,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         9,
         (
             "Review check status, project and sponsor IRRs, $/Chip-hr & $/1M-token cost floors, GAAP vs. burdened "
-            "margins, balanced Sources & Uses, and the Page-4 Model Assumptions & Top-10 Drivers summary."
+            "margins, balanced Sources & Uses, and the Page-4 Active Model Assumptions summary."
         ),
         font=FONT_CAPTION,
     )

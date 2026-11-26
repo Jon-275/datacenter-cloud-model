@@ -37,12 +37,12 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 
 ## Inputs
 
-**Inputs** holds every single-campus operating, hardware, schedule, and financing assumption across the 40-quarter horizon (`Q1'27` to `Q4'36`), with the 10 highest-impact drivers shaded for quick access.
+**Inputs** holds every single-campus operating, hardware, schedule, and financing assumption across the 40-quarter horizon (`Q1'27` to `Q4'36`), with primary drivers shaded for quick access.
 
 - **Deal selector (`C4`):** chooses `1` through `5` across five reference case columns (`Cols E:I`) and copies that column into **Column C (`Active Value`)**.
 - **Global stress overlay (`C5`):** layers `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` across pricing, utilization, CapEx, [RFS](glossary.md#rfs) timing, power rates, and debt spreads.
-- **Cross-case marker (`Col D`):** shows whether each row is `SHARED` or `VARIES` across the five preloaded cases and flags Top-10 drivers.
-- **Where to begin:** test the [Top 10 high-impact assumptions](input-reference.md#top-10-high-impact-assumptions-start-here) before adjusting detailed working-capital or overhead rows.
+- **Cross-case marker (`Col D`):** shows whether each row is `SHARED` or `VARIES` across the five preloaded cases.
+- **Where to begin:** test the [key assumptions](input-reference.md#key-assumptions-start-here) before adjusting detailed working-capital or overhead rows.
 
 ## Summary
 
@@ -53,7 +53,7 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 | 1. Financial summary | Does the project meet return targets? | Check banner (`Summary!B5`), Unlevered & Levered [IRR](glossary.md#irr), [NPV](glossary.md#npv), [MOIC](glossary.md#moic), payback, unit [TCO](glossary.md#tco), 10-yr cash chart. |
 | 2. Unit economics | Do contracted prices cover full hardware-burdened cost? | `$/Chip-hr` TCO breakdown, `$/1M` token margin, GAAP vs. [Burdened Compute GM](glossary.md#burdened-gm), breakeven utilization, 9-chip table. |
 | 3. Capital & covenants | Does cash flow cover debt service above lender floors? | Balanced 10-yr Sources & Uses (`$M`), peak debt, [DSCR](glossary.md#dscr), [Debt Yield](glossary.md#debt-yield), [RPO](glossary.md#rpo)-to-DDTL coverage. |
-| 4. Key assumptions | Which inputs produced these numbers? | Active settings across capacity, RFS dates, hardware, pricing, and debt, with the 10 primary drivers marked `[Top 10]` in teal. |
+| 4. Key assumptions | Which inputs produced these numbers? | Active settings across capacity, RFS dates, hardware, pricing, and debt, with primary drivers highlighted in teal. |
 
 ### Print the four-page report
 

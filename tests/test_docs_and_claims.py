@@ -1145,14 +1145,14 @@ class DocsAndClaimsTests(unittest.TestCase):
             f"docs/README.md must present 4 task/time onboarding rows (found {len(hub_paths)}). {std_hint}",
         )
 
-        # 2. 80/20 Top-10 high-impact assumptions shortlist on docs/input-reference.md
-        top10_rows = _parse_md_table_under_heading(
-            ROOT / "docs" / "input-reference.md", "## Top 10 high-impact assumptions (start here)"
+        # 2. Key assumptions shortlist on docs/input-reference.md
+        top_rows = _parse_md_table_under_heading(
+            ROOT / "docs" / "input-reference.md", "## Key assumptions (start here)"
         )
         self.assertEqual(
-            len(top10_rows),
+            len(top_rows),
             10,
-            f"docs/input-reference.md must surface 10 high-impact inputs up front (found {len(top10_rows)}). {std_hint}",
+            f"docs/input-reference.md must surface the 10 key inputs up front (found {len(top_rows)}). {std_hint}",
         )
 
         # 3. 4-mode Operating Models table & 4-branch Return-Driver Tree in docs/model-guide.md
@@ -1199,6 +1199,9 @@ class DocsAndClaimsTests(unittest.TestCase):
             "executive / ic",
             "deal desk",
             "deal-desk",
+            "[top 10]",
+            "top 10",
+            "top-10",
             "**intuition:**",
             "**decision supported:**",
             "**decision takeaway:**",

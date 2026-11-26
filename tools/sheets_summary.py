@@ -362,7 +362,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (6, "Page 1 · Financial Summary", "Summary!B2", "Jump to Page 1 Financial Summary"),
         (7, "Page 2 · Unit Economics", "Summary!B37", "Jump to Page 2 Unit Economics & Margin Bridge"),
         (8, "Page 3 · Capital & Covenants", "Summary!B73", "Jump to Page 3 Sources & Uses & Covenants"),
-        (9, "Page 4 · Key Assumptions", "Summary!B109", "Jump to Page 4 Model Assumptions & Top 10 Drivers"),
+        (9, "Page 4 · Key Assumptions", "Summary!B109", "Jump to Page 4 Active Model Assumptions"),
         (11, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
         (12, "Open Pre-NTP & Queue →", "'Pre-NTP & Queue Security'!A1", "Inspect queue escrows & L/Cs"),
         (13, "Open Corporate Roll-Up →", "'Corporate Roll-Up'!A1", "Inspect multi-campus JV consolidation"),
@@ -1255,7 +1255,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws.row_dimensions[r_ch3].height = 18
 
     # ==================================================================
-    # PAGE 4 (Rows 109–148): Model Assumptions & Top 10 Drivers
+    # PAGE 4 (Rows 109–148): Active Model Assumptions
     # ==================================================================
     p4_first_row = 109
     ws.row_dimensions[109].height = 17
@@ -1277,7 +1277,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         110,
         9,
-        "Model Assumptions  •  Top 10 Key Drivers Highlighted in Teal",
+        "Active Model Assumptions",
         font=FONT_RPT_PAGE_TITLE,
     )
     _merge_write(
@@ -1286,7 +1286,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         111,
         9,
-        "The 10 teal-highlighted [Top 10] items drive most variation in returns and unit costs; all other active settings appear on white rows.",
+        "Teal-highlighted items mark the primary return and unit-cost drivers; all other active settings appear on white rows.",
         font=FONT_RPT_RIBBON,
     )
 
@@ -1331,15 +1331,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             r_hi = r_lbl in p4_top10_labels
             lf = FILL_RPT_TOP10 if l_hi else None
             rf = FILL_RPT_TOP10 if r_hi else None
-            l_disp = f"[Top 10] {l_lbl}" if l_hi else l_lbl
-            r_disp = f"[Top 10] {r_lbl}" if r_hi else r_lbl
             _merge_write(
                 ws,
                 curr_r,
                 2,
                 curr_r,
                 4,
-                l_disp,
+                l_lbl,
                 font=FONT_P4_TOP10 if l_hi else FONT_P4_LBL,
                 fill=lf,
                 border=BDR_RPT_CELL,
@@ -1363,7 +1361,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 6,
                 curr_r,
                 8,
-                r_disp,
+                r_lbl,
                 font=FONT_P4_TOP10 if r_hi else FONT_P4_LBL,
                 fill=rf,
                 border=BDR_RPT_CELL,

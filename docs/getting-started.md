@@ -17,7 +17,7 @@ Two blue cells at the top of **Inputs** control all single-campus tabs:
 - **Active Reference Deal (`C4`, `1` to `5`):** copies one of five 100 MW reference columns (`Cols E:I`) into **Column C (`Active Value`)**.
 - **Global Stress Overlay (`C5`, `1` to `4`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to the active case.
 
-Leave `C4 = 1` (**100 MW GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with the 10 primary drivers highlighted in teal.
+Leave `C4 = 1` (**100 MW GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
 
 ## 3. Compare operating models, delays and useful lives
 
@@ -67,7 +67,7 @@ Equity-method JVs (`Mode 3`) keep non-recourse site debt off the parent Balance 
 
 ## 6. Print or export the four-page summary
 
-Select **Summary** alone, then choose **File -> Print -> Active Sheets** (`Letter` or `A4` portrait). Check in Print Preview that all four pages fit cleanly, ending with Page 4 (**Model Assumptions & Top 10 Drivers**), and save a PDF before testing your next scenario.
+Select **Summary** alone, then choose **File -> Print -> Active Sheets** (`Letter` or `A4` portrait). Check in Print Preview that all four pages fit cleanly, ending with Page 4 (**Active Model Assumptions**), and save a PDF before testing your next scenario.
 
 ## If something does not work
 
