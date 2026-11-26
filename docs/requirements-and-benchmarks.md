@@ -4,7 +4,7 @@
 
 Modern digital infrastructure financial models no longer treat a data center as commercial real estate priced per square foot. Across SEC filings, investment banking coverage, institutional TCO models, and Strategic Finance / Infrastructure Finance job descriptions, underwriting has shifted to a **power-and-compute stack denominated in Megawatts (MW), $/GPU-hour, and $/Million Tokens**[6][7][8].
 
-Because accelerator selection simultaneously dictates **token generation capacity** on the revenue side and **rack power density, liquid-cooling architecture, floor loading, and electrical CapEx** on the facility side, the model cannot treat "GPUs" or "Megawatts" as generic commodities[6][19][21]. To meet institutional underwriting and operator FP&A standards, our workbook will model a **modular, three-layer value chain coupled to a physical Chip & Cooling Architecture Engine**—allowing the user to evaluate a standalone **Data Center Landlord (PropCo)**, a **Neocloud / GPU Fleet Operator (OpCo)**, an **Inference / Token Platform**, or a **Vertically Integrated Hyperscaler / AI Factory**[7][8].
+Because accelerator selection simultaneously dictates **token generation capacity** on the revenue side and **rack power density, liquid-cooling architecture, floor loading, and electrical CapEx** on the facility side, the model cannot treat "GPUs" or "Megawatts" as generic commodities[6][19][21]. To meet institutional underwriting and operator FP&A standards, our workbook models a **modular, three-layer value chain coupled to a physical Chip & Cooling Architecture Engine**—allowing the user to evaluate a standalone **Data Center Landlord (PropCo)**, a **Neocloud / GPU Fleet Operator (OpCo)**, an **Inference / Token Platform**, or a **Vertically Integrated Hyperscaler / AI Factory**[7][8].
 
 ### 1.1 Primary Analysis Lens: Internal Strategic Finance with External Lender Collaboration
 
@@ -55,7 +55,7 @@ Public disclosures and institutional research divide the stack into three distin
 
 ### 2.3 Institutional & Wall Street Excel Model Archetypes
 
-Public and institutional models fall into two complementary designs that our workbook will unify:
+Public and institutional models fall into two complementary designs that our workbook unifies:
 
 1. **GPU Cloud & Cluster TCO Models (e.g., SemiAnalysis AI Cloud & TCO / Tokenomics Models)**
    - Builds bottoms-up **$/GPU-hr total cost of ownership** from server BOM, back-end/front-end networking (InfiniBand/Ethernet switches, transceivers, cabling), storage, rack TDP, PUE, power rate ($/kWh), colocation rent or self-build depreciation, RMA/spares/maintenance, and WACC[8][9].
@@ -144,61 +144,48 @@ Reviewing active and recent Strategic Finance, Capacity Finance, and Data Center
 
 ---
 
-## 5. Proposed 13-Tab Workbook Architecture & Functional Requirements
+## 5. Delivered 15-Tab Workbook Architecture & Functional Scope
 
-To integrate the **Chip Architecture & Physical Deployment Engine** cleanly with the **Three-Layer Financial Engine**, we expand the design to **13 linked, zero-circularity `.xlsx` tabs**:
+The workbook (`workbook/datacenter-neocloud-model.xlsx`) integrates the **Chip Architecture & Physical Deployment Engine** with the **Three-Layer Financial Engine** across **15 non-circular `.xlsx` tabs** (`contracts.TAB_ORDER`):
 
-### Module A — Control, Executive Dashboard & Inputs
-1. **`00_Cover_Checks`**: Architecture map, color legend (blue inputs, black same-sheet formulas, green cross-sheet links), global reconciliation & physical-constraint audit banner (`Balance Sheet A - (L+E) = 0`, Cash bridge, **Cooling/Chip Compatibility Check**, **Slab & White-Space Floor Check**, Debt covenant flags).
-2. **`01_Dashboard_IC`**: One-page Investment Committee & Executive Summary:
-   - Selectors: **Operating Mode** *(PropCo Landlord / Leased-Colo Neocloud / Self-Build AI Factory / Full-Stack Token Platform)*, **Primary Chip Architecture** *(H200 Air, B200 Air, GB200 NVL72, GB300 NVL72, Vera Rubin NVL72, MI355X DLC, AMD Helios, TPUv7 Ironwood, Trainium3 Air/Liquid)*, **Facility Cooling Tier** *(Air, Air+L2A Sidecar, Chiller DLC, Warm-Water W45 DLC)*, and **Scenario** *(Base / Upside / Downside / 6-Mo Energization Delay)*.
-   - KPI summary: Utility MW, PUE, Critical IT MW, White-Space SqFt, Racks & CDUs, Billable Chips, **Tokens/sec/MW**, **$/GPU-hr TCO**, **$/1M Tokens Cost & Margin**, ACV/MW, GAAP vs. Burdened Compute Gross Margin, Site NOI, Adj. EBITDA, AFFO, Unlevered/Levered IRR, NPV, MOIC, Yield on Cost, and Payback.
-3. **`02_Assumptions`**: Centralized blue-font inputs for timeline, macro/power tariffs, PropCo land & shell/MEP costs, commercial contract terms, OpEx staffing, financing stacks, and tax schedules.
+### Module A — Decision-First Reader, Inputs & Executive Views (`Tabs 1-7`)
+1. **`Start Here`**: Selected on open (`tabSelected="1"`), documenting workbook scope, synthetic 100 MW campus conventions, macro-free `.xlsx` compatibility, and one-click navigation links to **Inputs**, **Summary**, and **Appendix**.
+2. **`Inputs`**: Orthogonal 5-Deal (`C4`, `Cols E:I`) by 4-Stress (`C5`, `Cols E:H`) blue-font parameter ledger covering operating mode, chip/cooling/SLA selectors, phased RFS schedules, PropCo land/shell/MEP costs, RPO/prepayment and ASC 842 lease terms, token API pricing, power tariffs, debt covenants, and tax/valuation parameters.
+3. **`Summary`**: Four-page portrait (`Letter` / `A4`) Investment Committee report (`Cols B:I`, non-printing navigation rail `Col K`) presenting Page 1 executive verdict (`Summary!B5`: `ALL 11 ACCOUNTING, PHYSICAL & COVENANT GATES PASS ...`), returns and cash trajectory, Page 2 unit TCO and GAAP vs. Burdened Compute Gross Margin bridge, Page 3 balanced 10-year Sources & Uses and lender covenants, and Page 4 **Input & Financing Decisions Record** (`Summary!B148`: `ALL CHECKS PASS` audit sign-off).
+4. **`Unit Economics`**: Side-by-side cohort benchmark matrix across all 9 accelerator SKUs normalized to **100 MW provisioned utility power**, **1 GPU-hour**, and **1 million blended tokens** (`Section 1`), paired with the active deal-desk bridge (`Section 2`, including campus-burdened `Joules / Token` in `Unit Economics!C28` and metered energy cost per 1M tokens in `C29`), the 4-regime Pareto SLA matrix (`Section 3`), and two stacked-below native charts.
+5. **`Chip & Cooling Specs`**: Structured engineering-to-finance reference library and active resolver for all **9 accelerator platforms** (`600 mm` EIA `1.00x` vs. `750 mm` OCP Open Rack Wide `1.25x` pitch) and **4 facility cooling tiers** (`Tier A Air` `1.38` base PUE, `Tier B Air + L2A Sidecar` `1.33`, `Tier C Chiller DLC` `1.20`, and `Tier D Warm-Water Chillerless ASHRAE W45` `1.14` qualifying for `>=43C` liquid silicon, with a `+0.06` trim-chiller penalty to `1.20` on `<43C` liquid SKUs and `1.34`/`1.38` air-loop PUE guard on `0%`-liquid SKUs).
+6. **`Sensitivities`**: Five dynamic formula-driven 2D underwriting matrices (plus a stacked-below margin curve chart):
+   - `Chip Architecture (9 SKUs) x Interactivity SLA (4 Profiles)` -> `All-In Serving TCO ($ / 1M Blended Tokens)`
+   - `Rental Pricing ($/Chip-hr) x Fleet Utilization (%)` -> `Burdened Unit Operating Margin (%)`
+   - `GPU Useful Life (4y / 5y / 6y) x Debt Spread (bps)` -> `Burdened Pre-Tax Margin (%)`
+   - `PropCo Build Cost ($M/MW) x Base NNN Lease Rate ($/kW-mo)` -> `Stabilized NOI Yield on Cost (%)`
+   - `Cooling Tier (PUE & MEP/CDU D&A) x Power Price ($/MWh)` -> `Active Chip All-In TCO ($/hr)`
+7. **`Appendix`**: Live `Checks` status readout (`Appendix!B5`) and question-indexed guide routing auditors to the eight supporting schedules (`Tabs 8-15`).
 
-### Module B — Chip Architecture, Space/Cooling/Power Physics & Unit TCO
-4. **`03_Chip_Cooling_Specs`**: Structured engineering-to-finance lookup library for all **9 accelerator platforms** and **4 facility cooling tiers**:
-   - **Hardware & Deployment Specs:** Chips/rack, HBM GB & TB/s, FP8/FP4 PFLOPS, nameplate IT kW/rack, peak busway kW, heat-to-liquid %, max inlet °C, flow L/min, rack footprint (`mm` + ORW width multiplier), wet weight (`kg/rack` & `kN/m²`), CDU ratio, network/storage rack overhead %, hardware BOM $/rack, deployed integration $/rack.
-   - **Token Performance Curves:** Parameterized `tok/s/chip` across **Workload Profiles** *(Chat 1K/1K, Reasoning 1K/8K, Summarization/Agentic 8K/1K, Batch)*, **Precision** *(FP8 vs. FP4/MXFP4)*, **Interactivity SLA** *(Low 20, Med 60, High 100+ tok/s/user)*, **PD-Disagg / MTP uplift**, **Prompt-Cache Hit Rate**, **Multi-Node Scale-Out Penalty** (when model + KV cache > domain HBM), and **Workload Thermal Load Factor %** (training vs. decode power draw).
-5. **`04_Capacity_Space_Power`**: Quarterly 10-year (40-quarter) physical roll-forward:
-   - `Utility MW → Cooling Tier PUE → Critical IT MW → Compute IT MW vs. Fabric/Storage IT MW`.
-   - **Space & Cooling Sizing:** Compute racks, In-row/Sidecar CDUs, Spine/Storage racks, required White-Space SqFt, Gross Building SqFt (incl. MEP rooms), coolant flow (`L/min`), residual room-air kW, and automatic **Compatibility / Retrofit Triggers** (e.g., auto-adding L2A sidecar or DLC retrofit CapEx & schedule lag if deploying >50 kW racks into an air hall).
-   - **Metered Energy vs. Billed Capacity:** Separates **Provisioned Critical IT kW** (drives colo rent & CapEx) from **Metered MWh** (`Provisioned IT MW × Utilization × Thermal_Load_Factor% × PUE × Hours`).
-6. **`05_CapEx_Depreciation`**:
-   - Phased campus construction S-curves (Core/Shell, Electrical MEP, Liquid Cooling/CDUs, BTM Power Bridge) + IT Fleet BOM procurement (**PO Commitment → Vendor Prepay → GAAP Accrued CapEx → Cash Outflow → RFS Depreciation Start**).
-   - Separate book straight-line schedules for **Shell (30 yr)**, **MEP/Cooling (15 yr)**, **Fit-out (5 yr)**, and **GPUs/Switches (4 / 5 / 6 yr toggle)** + **Tax MACRS / Bonus Depreciation** and Year 5–6 **Fleet Refresh / Rack Repowering** logic (testing whether existing power/cooling halls can accept higher-kW next-gen racks at refresh!).
-7. **`06_Unit_Economics_Tokens`**: Side-by-side cohort comparison across all 9 chip architectures normalized to **1 MW Utility Power**, **1 GPU-Hour**, and **1 Million Input/Output Tokens**:
-   - Full TCO stack (`Chip/Server D&A + Fabric/Storage D&A + CDU/Cooling + Facility/Colo + Metered Power + Ops/RMA + Cost of Capital`).
-   - Outputs `Tokens/sec per Utility MW`, `Joules/Token`, `Breakeven $/GPU-hr`, `Breakeven $/1M Tokens`, and **Own Self-Build vs. Own-in-Colo vs. Rent Neocloud vs. Hyperscaler ASIC** comparison table.
-
-### Module C — Commercial Revenue, OpEx & Lease Accounting
-8. **`07_Revenue_RPO`**:
-   - Multi-mode revenue engine: Layer 1 NNN $/kW-mo lease + power pass-through + cross-connects; Layer 2 Take-or-Pay RPO waterfall (24m / 48m / 49m+ buckets) + **Customer Prepayment (Deferred Revenue)** roll-forward + Spot/Secondary-Life GPU-hr revenue; Layer 3 Token API revenue (`Billable Chips × tok/s/chip × Util% × Input/Output Price Mix`).
-9. **`08_OpEx_Leases`**:
-   - Direct site COGS (metered electricity, water/coolant maintenance, colo rent, DC technicians, RMA/spares, property tax/insurance) vs. *Technology & Infrastructure* (GPU/network D&A, platform SREs) vs. R&D and SG&A.
-   - **ASC 842 Lease Schedule** tracking *undiscounted uncommenced leases* prior to RFS and ROU Asset / Lease Liability amortization post-RFS.
-
-### Module D — Financing, 3-Statement Financials & Valuation
-10. **`09_Debt_Preferred`**:
-    - **PropCo 4-Way Sized Construction-to-Term Loan** (`MIN(LTC, LTV, Sculpted DSCR, Debt Yield)`, capitalized IDC, equity-cure trigger on construction delay) + **Optional Perpetual Preferred Equity** (PIK/cash step-up + MOIC floor).
-    - **OpCo GPU-Backed DDTL / ABS Facility** (gated on signed RPO, sculpted amortization inside contract life) + quarterly **DSCR, LTV, Debt Yield, and RPO/Debt** covenant tracking.
-11. **`10_Three_Statements`**: Integrated quarterly & annual **Income Statement** (reporting both **GAAP Gross Margin** and **Burdened Compute Gross Margin**, Site NOI, Adj. EBITDA, EBIT, Net Income), **Balance Sheet**, and **Cash Flow Statement** (plus **REIT FFO / AFFO** reconciliation).
-12. **`11_Valuation_Returns`**: Unlevered Project & Levered Equity IRR, NPV, MOIC, Yield on Cost, Development Spread (`YoC − Exit Cap Rate`), and Payback (gross vs. net of customer prepayments), with toggleable Terminal Value (Exit Cap Rate, EV/NTM EBITDA, or Fleet Run-Off/Salvage).
-13. **`12_Sensitivities`**: Dynamic scenario comparison + 2D sensitivity matrices covering:
-    - `Chip Architecture × Interactivity SLA (tok/s/user)` → `$/1M Tokens` & `Annual Revenue / Utility MW`
-    - `$/GPU-hr Rate × Utilization %` → Levered Equity IRR & Min DSCR
-    - `GPU Useful Life (4 / 5 / 6 yr) × Debt Spread` → Burdened EBIT Margin & Net Income
-    - `Build Cost ($/MW) × Energization Delay (0–12 mos)` → Yield on Cost & Peak Sponsor Equity
-    - `Cooling Tier (Air / L2A / Chiller DLC / W45 Free-Cooling) × Power Price ($/MWh)` → PUE, TCO/GPU-hr & Site NOI
+### Module B — Supporting 40-Quarter Schedules & Master Reconciliation (`Tabs 8-15`)
+8. **`Capacity & Power`**: 54-column (`10-Yr`, `FY2027E-FY2036E`, `Q1'27-Q4'36`) physical roll-forward tracking energized Critical IT MW, Gen-1/Gen-2 MW cohorts, `Effective PUE`, Provisioned Utility MW, compute racks, `1.80 MW` in-row CDUs / `L2A` sidecars, white-space and gross SqFt, billable chips, metered MWh, and quarterly token volume.
+9. **`CapEx & D&A`**: Phased facility construction S-curves and beginning-balance capitalized construction IDC (`Section 1`), OEM hardware deposits (`2` quarters pre-RFS) and `1`-quarter CapEx AP settlement (`Section 2`), placed-in-service straight-line book D&A (`30-yr` shell, `15-yr` MEP, `5-yr` maintenance, `4/5/6-yr` GPU cohorts) vs. `60%` Year-1 bonus + IRS MACRS tax depreciation (`Section 3`), and Balance Sheet Net PP&E roll-forwards (`Section 4`).
+10. **`Revenue & RPO`**: Mode 4 NNN base rent, pass-through recovery, and cross-connects (`Section 1`), Modes 1-3 committed/spot GPU-hr and prefix-cached Token API revenue (`Section 2`), and unsatisfied RPO (`Current 24m` vs. total) and Deferred Revenue prepayment waterfalls (`Section 3`).
+11. **`OpEx & Leases`**: Direct site cash COGS (`Section 1`), below-gross-profit SRE, R&D, and SG&A (`Section 2`), and escalated **ASC 842** uncommenced lease disclosures, ROU Asset, and Lease Liability amortization (`Section 3`).
+12. **`Debt & Preferred`**: Four-constraint non-circular PropCo senior construction-to-term debt with un-energized MW fraction IDC (`MAX(0, 1 - Active_IT_MW / Total_Campus_MW)`) (`Section 1`), RPO-gated GPU DDTL SPV debt amortizing over `MIN(ddtl_amort_qtrs, contract_term_qtrs)` (`Section 2`), perpetual preferred equity (`PIK` in build, cash post-RFS, `1.80x` MOIC floor) and debt fee amortization (`Section 3`), and quarterly `CFADS`, `DSCR`, `Debt Yield`, `LTC`, and `RPO / DDTL` ratios (`Section 4`).
+13. **`Three Statements`**: Consolidated Income Statement reporting both unburdened **GAAP Gross Margin** and **True Burdened Compute Gross Margin** (`Section 1`), Working Capital and non-circular Cash Flow Statement (`Section 2`), Balance Sheet (`Assets = Liabilities + Equity`, `Section 3`), and **REIT FFO / AFFO** (`Section 4`).
+14. **`Valuation & Returns`**: Unlevered Project and Levered Sponsor Common Equity cash flow waterfalls (`Section 1`) and `IRR`, `NPV`, `MOIC`, `Stabilized Site NOI Yield on Cost`, `Development Spread`, and `Payback` (`Section 2`).
+15. **`Checks`**: Evaluates **11 automated gates** (`CHK-01..CHK-11`: Balance Sheet, Cash conservation, Cash floor, RPO, Deferred Revenue, Net PP&E, PUE conservation, Cooling compatibility, Slab adequacy, Stabilized DSCR, and Input domain paste guard) plus `ADV-01` (Year-3 Debt Yield headroom), `MASTER` (`Checks!D18`), and the `CTX-SIG` `ModelContracts/v1` provenance digest.
 
 ---
 
-## 6. Ready-to-Build Defaults (Confirm or Adjust to Generate `.xlsx`)
+## 6. Preloaded Synthetic Reference Deals & Baseline Conventions
 
-Unless you want any adjustments, we will build `workbook/datacenter-neocloud-model.xlsx` with all modes, scenarios, and all **9 chip architectures + 4 cooling tiers** pre-loaded and switchable from `01_Dashboard_IC`, anchored on these defaults:
+`workbook/datacenter-neocloud-model.xlsx` ships with five synthetic 100 MW reference deals (`Inputs!C4 = 1..5`), four global stress overlays (`Inputs!C5 = 1..4`), all **9 chip architectures**, and all **4 cooling tiers** preloaded for immediate evaluation:
 
-1. **Active Default Case:** **100 MW Critical IT AI Factory** (3 phased tranches: 25 MW → +35 MW → +40 MW) running **NVIDIA GB300 NVL72** on **Warm-Water Direct Liquid Cooling (`ASHRAE W45`, PUE 1.15)**, vertically integrated with toggleable isolation for *Pure PropCo Landlord*, *Leased-Colo Neocloud*, and *Full-Stack Token Factory*.
-2. **Horizon & Granularity:** **40 Quarters (10 Years)** with annual summary columns—capturing initial build/energization, a 5-year primary compute contract + DDTL payoff, and a **mid-life Year 6 fleet refresh into 200+ kW Vera Rubin / Helios-class racks** (testing power/cooling/busway upgrade economics).
-3. **Tokenomics & Chip Comparison:** Live side-by-side benchmark table comparing all 9 architectures (`H200`, `B200`, `GB200 NVL72`, `GB300 NVL72`, `Vera Rubin NVL72`, `MI355X`, `AMD Helios`, `TPUv7 Ironwood`, `Trainium3 Air & Liquid`) on `Racks/MW`, `SqFt/MW`, `Cooling CapEx`, `Tokens/sec/MW`, `$/GPU-hr`, and `$/1M Tokens`.
+1. **Five Preloaded 100 MW Reference Deals (`Inputs!C4`, `Cols E:I`):**
+   - **`1: GB300 Self-Build` (Active Default):** Vertically integrated `100 MW` Critical IT campus (`25 MW` Q3 -> `+35 MW` Q5 -> `+40 MW` Q8) running **NVIDIA GB300 NVL72** on **Tier 4 Warm-Water Chillerless DLC (`ASHRAE W45`, `PUE 1.14`)**, `5-year` GPU useful life, and Year-6 fleet refresh into **Vera Rubin VR200 NVL72**.
+   - **`2: GB300 Leased-Colo`:** Mode 2 turnkey colocation lease under ASC 842 (`$165/kW-mo`) on Tier 3 Chiller DLC (`PUE 1.20`) with an owned **GB300 NVL72** fleet (`6-year` GPU useful life).
+   - **`3: Rubin Token Factory`:** Mode 3 self-built Tier 4 W45 (`PUE 1.14`) campus running **Vera Rubin VR200 NVL72** (refreshing into **AMD Helios MI455X**) monetized via managed inference API tokens (`$/1M`).
+   - **`4: Turnkey PropCo`:** Mode 4 pure-play triple-net REIT/landlord (`$152/kW-mo`, `100%` utility pass-through) on Tier 3 Chiller DLC (`PUE 1.20`) with tenant-supplied IT hardware.
+   - **`5: Air Retrofit / Custom`:** Mode 1 brownfield deployment of `138 kW` **GB300 NVL72** racks into a Tier 1 Standard Air Hall (`4-year` GPU useful life), automatically triggering `AUTO-RETROFIT` (`PUE 1.30`) and `SLAB-UPGRADED` CapEx guardrails.
+2. **Horizon & Granularity:** **40 Quarters (`Q1'27` to `Q4'36`, 10 Fiscal Years `FY2027E` to `FY2036E`)** with `10-Yr` and annual ratio-of-sums roll-ups capturing phased construction, initial 5-year RPO contract and GPU DDTL payoff, and Year-6 fleet refresh / busway repowering economics.
+3. **100 MW Cross-Architecture Benchmark:** Live comparison on `Unit Economics` normalizing all 9 architectures (`H200`, `B200`, `GB200 NVL72`, `GB300 NVL72`, `Vera Rubin NVL72`, `MI355X`, `AMD Helios`, `TPUv7 Ironwood`, `Trainium3`) to **100 MW provisioned utility power** across `Compute Racks`, `White-Space SqFt`, `Billable Chips`, `IT + Fac CapEx`, `All-In $/Chip-hr TCO`, `M Tok/s / 100MW`, campus-burdened `Joules / Token`, and `$/1M Tokens`.
 
 ## Sources
 
