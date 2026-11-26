@@ -747,6 +747,25 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
         fy27_rev_bar, fy27_eb_bar = plot_bars[0], plot_bars[1]
         self.assertLess(fy27_eb_bar[1], fy27_rev_bar[1])
 
+        # Non-negative left-axis bars paired with negative right-axis DSCR must render cleanly without UnboundLocalError
+        right_neg_spec = ChartSpec(
+            title="Capital Balances & Negative Stress DSCR",
+            subtitle="Positive debt bars with negative right-axis DSCR",
+            alt_text="Right-axis negative line test.",
+            categories=("FY27", "FY28"),
+            bar_series=(("PropCo Debt", (400.0, 380.0), C_NAVY),),
+            stacked=True,
+            line_label="DSCR (x)",
+            line_values=(-0.4, 1.8),
+            line_color=C_TEAL,
+            line_right_axis=True,
+            y_prefix="$",
+            y_suffix="M",
+        )
+        cs_r = _ContentStream()
+        _draw_chart_panel(cs_r, right_neg_spec)
+        self.assertIn("x)", cs_r.encode().decode("latin1"))
+
 
 if __name__ == "__main__":
     unittest.main()

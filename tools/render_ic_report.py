@@ -1077,11 +1077,15 @@ def _draw_chart_panel(
 
     raw_r_min = min(0.0, min(spec.line_values, default=0.0)) if spec.line_right_axis else 0.0
     if spec.line_right_axis:
-        r_pos_max, _ = _nice_axis_max(max(max(spec.line_values, default=1.0), abs(raw_r_min)))
-        r_step = r_pos_max / n_steps if raw_r_min >= -1e-9 else (r_pos_max / base_steps)
+        raw_r_max = max(0.0, max(spec.line_values, default=1.0))
+        r_pos_max, _ = _nice_axis_max(max(raw_r_max, abs(raw_r_min), 1.0))
         if raw_r_min < -1e-9:
-            r_min = -neg_steps * r_step
-            r_max = pos_steps * r_step
+            r_unit = r_pos_max / max(1, base_steps)
+            r_neg_steps = min(max(1, n_steps - 1), max(1, math.ceil((abs(raw_r_min) * 1.08) / r_unit)))
+            r_pos_steps = max(1, n_steps - r_neg_steps)
+            r_step = max(r_unit, (raw_r_max * 1.08) / r_pos_steps if raw_r_max > 0 else r_unit)
+            r_min = -r_neg_steps * r_step
+            r_max = r_pos_steps * r_step
         else:
             r_min = 0.0
             r_max = r_pos_max
