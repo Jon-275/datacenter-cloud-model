@@ -9,7 +9,7 @@ This Excel model links grid power, hardware specs, cooling design, and financing
 | What you want to do | Time | Where to go |
 | --- | --- | --- |
 | **Review project returns and export a PDF** | `5 min` | [5-minute walkthrough](getting-started.md) · [4-page summary (PDF)](examples/datacenter-ic-example.pdf) |
-| **Compare cases, chip costs, and portfolios** | `15 min` | [Workbook guide](model-guide.md) · [Top 10 & full inputs](input-reference.md) |
+| **Compare cases, chip costs, and portfolios** | `15 min` | [Workbook guide](model-guide.md) · [Key & full inputs](input-reference.md) |
 | **Check 40-quarter schedules, debt, and accounting** | `30 min` | [Schedules](workbook-schedules.md) · [Methods](model-methods.md) · [Benchmarks](requirements-and-benchmarks.md) |
 | **Look up a term, acronym, or input range** | `1 min` | [174-term glossary](glossary.md) · [Inputs reference](input-reference.md) |
 
@@ -18,7 +18,7 @@ This Excel model links grid power, hardware specs, cooling design, and financing
 | Workbook tab | Guide |
 | --- | --- |
 | Start Here | [Save a working copy and run the 5-minute walkthrough](getting-started.md) |
-| Inputs | [Switch cases and stresses](model-guide.md#inputs) · [Top 10 drivers and row reference](input-reference.md) |
+| Inputs | [Switch cases and stresses](model-guide.md#inputs) · [Key drivers and row reference](input-reference.md) |
 | Summary | [Read the four-page financial summary](model-guide.md#summary) · [Print or export PDF](model-guide.md#print-the-four-page-report) |
 | Unit Economics | [Compare 9 chips on 100 MW power and check cost floors](model-guide.md#unit-economics) |
 | Chip & Cooling Specs | [Match rack kW and cooling tiers to avoid hall retrofits](model-guide.md#chip-and-cooling-specs) |
@@ -29,7 +29,7 @@ This Excel model links grid power, hardware specs, cooling design, and financing
 ## Reference guides
 
 - [Glossary of terms and acronyms (`174` plain-English definitions)](glossary.md)
-- [Inputs reference (`Top 10` drivers + Tab 2, Tab 9, and Tab 7 tables)](input-reference.md)
+- [Inputs reference (key drivers + Tab 2, Tab 9, and Tab 7 tables)](input-reference.md)
 - [Calculation methods and Deal 1 worked examples](model-methods.md)
 - [Public SEC filings, grid tariffs, and hardware benchmarks](requirements-and-benchmarks.md)
 - [Items to estimate separately](model-guide.md#items-to-estimate-separately)

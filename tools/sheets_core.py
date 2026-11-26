@@ -251,11 +251,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             border=BORDER_GRID,
             font=FONT_INPUT_SELECTED,
         )
-        comp_f = (
-            f'="TOP-10 • "&IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))'
-            if is_top10
-            else f'=IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))'
-        )
+        comp_f = f'=IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))'
         c_comp = write_cell(
             ws,
             r,

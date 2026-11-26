@@ -574,7 +574,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     tab_descriptions: dict[str, str] = {
         "Start Here": "Workbook scope, synthetic 100 MW campus notice, macro-free guarantee & quick-start links.",
         "Inputs": "5-column Reference Deal presets, Global Stress selector, and centralized blue assumptions.",
-        "Summary": "4-page Letter/A4 portrait summary report with returns, unit cost bridges, covenants & Top-10 drivers.",
+        "Summary": "4-page Letter/A4 portrait summary report with returns, unit cost bridges, covenants & active assumptions.",
         "Unit Economics": "100 MW 9-SKU benchmark matrix ($/Chip-hr TCO, M Tok/s, $/1M Tok) & stacked charts.",
         "Chip & Cooling Specs": "9 accelerator platforms, 4 cooling tiers, and Gen-1/Gen-2 physical/MEP resolver.",
         "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",

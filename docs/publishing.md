@@ -16,17 +16,17 @@ Every workbook view, printed summary page, and web table follows three design st
 ### 2. Visual encoding and decluttering (`data-to-ink ratio`)
 - **Accurate visual channels:** Use position and length encodings (zero-baseline bar and column charts for comparisons; line series for 10-year trajectories). Never use 3D charts, gauges, dual-pie charts, or truncated bar baselines.
 - **Eliminate chart clutter:** Use horizontal Arial tick labels, direct unit titles (`$M`, `%`, `$/1M Tokens`), muted light gridlines, and descriptive alt text; stack native Excel charts **below** source tables so time-series columns never collide.
-- **Progressive disclosure:** Surface the 10 primary drivers in teal (`[Top 10]`) on `Summary` Page 4 and `Inputs`, and keep quarterly detail (`Cols O:BB`) inside collapsible Excel Column Group `[1]`.
+- **Progressive disclosure:** Highlight primary return and cost drivers in teal on `Summary` Page 4 and `Inputs`, and keep quarterly detail (`Cols O:BB`) inside collapsible Excel Column Group `[1]`.
 
 ### 3. Colorblind-safe semantics and accessibility
-- **Never rely on color alone:** Roughly `9%` of men and `0.5%` of women have color-vision deficiency. Every status indicator pairs high-contrast semantic fill/text (`>= 4.5:1` WCAG 2.2 AA) with explicit words (`PASS`, `ALL CHECKS PASS`, `AUTO-RETROFIT`, `SLAB-UPGRADED`, `REVIEW`, `FAIL`, `[Top 10]`).
+- **Never rely on color alone:** Roughly `9%` of men and `0.5%` of women have color-vision deficiency. Every status indicator pairs high-contrast semantic fill/text (`>= 4.5:1` WCAG 2.2 AA) with explicit words (`PASS`, `ALL CHECKS PASS`, `AUTO-RETROFIT`, `SLAB-UPGRADED`, `REVIEW`, `FAIL`).
 - **Consistent spreadsheet conventions:** Blue text on soft blue fill marks editable inputs; black text marks same-sheet formulas; dark green text marks cross-sheet links.
 
 ### Pre-release visual & story QA checklist
 - [ ] **Quick scan:** Can a reader state Deal 1's check status, IRR, unit margin, and covenant headroom from `Summary` Page 1 in under 60 seconds?
-- [ ] **Top 10 clarity:** Are all 10 `[Top 10]` primary drivers immediately distinguishable in teal against white rows on Page 4 (`input-decisions.png`)?
+- [ ] **Driver clarity:** Are the teal-highlighted primary drivers immediately distinguishable against white rows on Page 4 (`input-decisions.png`)?
 - [ ] **Chart hygiene:** Do all bar axes start at zero, use horizontal labels, and sit stacked below tables with zero overlapping text?
-- [ ] **Print fidelity:** Does `Summary` render cleanly across 4 portrait `Letter`/`A4` pages ending with Page 4 (*Model Assumptions & Top 10 Drivers*)?
+- [ ] **Print fidelity:** Does `Summary` render cleanly across 4 portrait `Letter`/`A4` pages ending with Page 4 (*Active Model Assumptions*)?
 - [ ] **Accessibility & zero-JS:** Do `site/index.html` and `site/explorer.html` pass landmark, contrast, sticky-column, and zero-script checks?
 - [ ] **Working links & CI audit:** Do all `.xlsx?raw=1` download links, internal anchors, and `tests/test_docs_and_claims.py` checks pass with zero errors?
 

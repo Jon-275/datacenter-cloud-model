@@ -7,11 +7,11 @@ This dictionary documents every parameter row on **Inputs** in exact top-to-bott
 
 [Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Try the synthetic 100 MW example](getting-started.md)
 
-<a id="top-10-high-impact-assumptions-start-here"></a>
+<a id="key-assumptions-start-here"></a>
 
-## Top 10 high-impact assumptions (start here)
+## Key assumptions (start here)
 
-Roughly `80%` of return, unit-cost, and covenant movement comes from ten inputs across Tabs `2`, `9`, and `7`. Test these levers first before adjusting minor working-capital or overhead rows:
+Most variation in returns, unit costs, and covenant headroom comes from the primary drivers below across Tabs `2`, `9`, and `7`. Test these settings first before adjusting minor working-capital or overhead rows:
 
 | Sheet & cells | Assumption | Deal 1 default | Primary outputs driven |
 | --- | --- | --- | --- |
