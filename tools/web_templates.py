@@ -219,6 +219,7 @@ def render_index_html(fx: Any) -> str:
       <div>
         <a href="explorer.html">Explorer</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose">Get help</a>
         <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>
@@ -566,6 +567,7 @@ def render_explorer_html(fx: Any) -> str:
       <div>
         <a href="index.html">Home</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose">Get help</a>
         <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>

@@ -337,6 +337,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         active_docs = [
             ROOT / "README.md",
             ROOT / "docs" / "README.md",
+            ROOT / "docs" / "glossary.md",
             ROOT / "docs" / "getting-started.md",
             ROOT / "docs" / "model-guide.md",
             ROOT / "docs" / "input-reference.md",
@@ -550,12 +551,59 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(len(fx.chips), len(CHIP_CATALOG))
         self.assertEqual(len(fx.cooling_tiers), len(COOLING_TIERS))
 
+        ev_base = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1})
+        ev_uc3_cash = self.compiled.evaluate(
+            {**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Pre-NTP & Queue Security", "E23"): 0.0}
+        )
+        ev_uc3_lc = self.compiled.evaluate(
+            {**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Pre-NTP & Queue Security", "E23"): 1.0}
+        )
+        ev_uc4_m1 = self.compiled.evaluate(
+            {**self.literals, ("Corporate Roll-Up", "G9"): 1, ("Corporate Roll-Up", "H9"): 1.0}
+        )
+
         contracts: list[ClaimContract] = [
             # README & Structural counts
             ClaimContract("README.md", "intro", "100 MW"),
             ClaimContract("README.md", "intro", "40 quarters (10 years)"),
             ClaimContract("docs/model-guide.md", "intro", "17 tabs"),
             ClaimContract("docs/model-guide.md", "sensitivities", "five live formula-driven 2D matrices"),
+            # UC-3 Pre-NTP & UC-4 Corporate Roll-Up walkthroughs in docs/getting-started.md
+            ClaimContract(
+                "docs/getting-started.md",
+                "UC3 GrossSec",
+                f"${float(ev_base[('Pre-NTP & Queue Security', 'O36')]):,.1f}M",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "UC3 LCPosted",
+                f"${float(ev_base[('Pre-NTP & Queue Security', 'O37')]):,.1f}M",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "UC3 RestCash",
+                f"${float(ev_base[('Pre-NTP & Queue Security', 'O38')]):,.1f}M",
+            ),
+            ClaimContract("docs/getting-started.md", "UC3 BaseEq", f"${float(ev_base[('Summary', 'I12')]):,.1f}M"),
+            ClaimContract("docs/getting-started.md", "UC3 CashEq", f"${float(ev_uc3_cash[('Summary', 'I12')]):,.1f}M"),
+            ClaimContract("docs/getting-started.md", "UC3 CashIRR", f"{float(ev_uc3_cash[('Summary', 'I10')]):.1%}"),
+            ClaimContract("docs/getting-started.md", "UC3 LCEq", f"${float(ev_uc3_lc[('Summary', 'I12')]):,.1f}M"),
+            ClaimContract("docs/getting-started.md", "UC3 LCIRR", f"{float(ev_uc3_lc[('Summary', 'I10')]):.1%}"),
+            ClaimContract(
+                "docs/getting-started.md", "UC4 ManagedMW", f"{float(ev_base[('Corporate Roll-Up', 'D29')]):,.0f} MW"
+            ),
+            ClaimContract(
+                "docs/getting-started.md", "UC4 ConsolMW", f"{float(ev_base[('Corporate Roll-Up', 'D30')]):,.0f} MW"
+            ),
+            ClaimContract(
+                "docs/getting-started.md", "UC4 RunwayMW", f"{float(ev_base[('Corporate Roll-Up', 'D31')]):,.0f} MW"
+            ),
+            ClaimContract(
+                "docs/getting-started.md", "UC4 BaseRev", f"${float(ev_base[('Corporate Roll-Up', 'D38')]):,.1f}M"
+            ),
+            ClaimContract(
+                "docs/getting-started.md", "UC4 ConsolRev", f"${float(ev_uc4_m1[('Corporate Roll-Up', 'D38')]):,.1f}M"
+            ),
             # Deal 1..5 in docs/getting-started.md answer key
             ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
             ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.2f}/hr rate"),
@@ -761,6 +809,261 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertEqual(r_cool[2], f"{_fcell('Chip & Cooling Specs', sp_r, 4):.2f}")
             self.assertEqual(r_cool[3], f"{_fcell('Chip & Cooling Specs', sp_r, 8):.0f} kW")
             self.assertEqual(r_cool[4], f"{_fcell('Chip & Cooling Specs', sp_r, 9):,.0f} kg")
+
+    def test_pillar6_glossary_clarity_audience_and_tab7_9_bijection(self) -> None:
+        """Verify glossary completeness, audience boundaries, sentence clarity, and Tab 7/9 input parity."""
+        # 1. Glossary structure, unique anchors, and concise plain-English definitions
+        gl_path = ROOT / "docs" / "glossary.md"
+        self.assertTrue(gl_path.is_file(), "Missing docs/glossary.md")
+        gl_text = gl_path.read_text(encoding="utf-8")
+        gl_h2 = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", gl_text, flags=re.MULTILINE)]
+        self.assertEqual(
+            gl_h2,
+            [
+                "Business models and commercial contracts",
+                "Site permitting, power grid and pre-construction",
+                "Data center power, space and cooling",
+                "AI chips, cluster hardware and token economics",
+                "Project finance, credit covenants and returns",
+                "Accounting standards, REIT metrics and tax",
+                "Workbook audit and provenance codes",
+            ],
+        )
+
+        anchor_ids = re.findall(r'<a\s+id=["\']([^"\']+)["\']></a>', gl_text)
+        self.assertGreaterEqual(len(anchor_ids), 155, f"Expected >= 155 glossary entries, found {len(anchor_ids)}")
+        self.assertEqual(len(anchor_ids), len(set(anchor_ids)), "Duplicate <a id> anchors in docs/glossary.md")
+
+        for line_no, line in enumerate(gl_text.splitlines(), start=1):
+            s = line.strip()
+            if '<a id="' in s and s.startswith("|") and s.endswith("|"):
+                cols = [c.strip() for c in s.strip("|").split("|")]
+                meaning_col = cols[2] if len(cols) == 4 else cols[1]
+                meaning_words = len(re.sub(r"`[^`]+`", "code", meaning_col).split())
+                self.assertLessEqual(
+                    meaning_words,
+                    30,
+                    f"docs/glossary.md:{line_no}: glossary definition exceeds 30-word plain-language cap ({meaning_words}w)",
+                )
+
+        # 2. 100% domain acronym coverage across user and methodology docs
+        glossary_tokens = set(re.findall(r"\b[A-Z][A-Z0-9/-]{1,12}\b", gl_text))
+        allowed_non_domain = {
+            "ALL",
+            "AND",
+            "FOR",
+            "NOT",
+            "THE",
+            "VIA",
+            "MIN",
+            "MAX",
+            "SUM",
+            "INDEX",
+            "CHOOSE",
+            "ISBLANK",
+            "CEILING",
+            "TEXT",
+            "IF",
+            "OR",
+            "PASS",
+            "CHECK",
+            "CHECKS",
+            "OK",
+            "YES",
+            "NO",
+            "BEGIN",
+            "END",
+            "SYNC",
+            "HTML",
+            "CSS",
+            "PNG",
+            "PDF",
+            "XML",
+            "URL",
+            "CLI",
+            "UTF",
+            "II",
+            "III",
+            "IV",
+            "VI",
+            "STATES",
+            "UNITED",
+            "CORP",
+            "INC",
+            "NV",
+            "LTD",
+            "NVIDIA",
+            "AMD",
+            "AWS",
+            "SHARED",
+            "VARIES",
+            "REVIEW",
+            "FAIL",
+            "WATCH",
+            "AUDIT",
+            "DEAL",
+            "SCEN",
+            "CODE",
+            "PROF",
+            "TIER",
+            "USD",
+            "VBA",
+            "SHA",
+            "LICENSE",
+            "README",
+            "ADV",
+            "AUTO",
+            "BB",
+            "CHK",
+            "CTX",
+            "EV",
+            "GS",
+            "PG",
+            "RETROFIT",
+            "SIG",
+            "SLAB",
+            "UPGRADED",
+        }
+        user_and_method_docs = (
+            "README.md",
+            "docs/README.md",
+            "docs/getting-started.md",
+            "docs/model-guide.md",
+            "docs/input-reference.md",
+            "docs/workbook-schedules.md",
+            "docs/model-methods.md",
+        )
+        missing_acronyms: list[str] = []
+        for rel in user_and_method_docs:
+            clean_txt = re.sub(r"https?://\S+", " ", (ROOT / rel).read_text(encoding="utf-8"))
+            clean_txt = re.sub(r"<!--.*?-->", " ", clean_txt, flags=re.DOTALL)
+            for tok in sorted(set(re.findall(r"\b[A-Z]{2,8}\b", clean_txt))):
+                singular = tok[:-1] if tok.endswith("S") and len(tok) > 3 else tok
+                if (
+                    tok not in glossary_tokens
+                    and singular not in glossary_tokens
+                    and tok not in allowed_non_domain
+                    and singular not in allowed_non_domain
+                ):
+                    missing_acronyms.append(f"{rel}: {tok}")
+        self.assertEqual(
+            missing_acronyms, [], f"Undefined domain acronyms missing from docs/glossary.md: {missing_acronyms}"
+        )
+
+        # 3. Audience boundary: zero Python file paths or developer CLI tokens in spreadsheet user guides
+        user_surfaces: list[tuple[str, str]] = [
+            (
+                "README.md (above ## Development)",
+                (ROOT / "README.md").read_text(encoding="utf-8").split("## Development", 1)[0],
+            ),
+            (
+                "docs/README.md (above ## Maintain)",
+                (ROOT / "docs" / "README.md").read_text(encoding="utf-8").split("## Maintain", 1)[0],
+            ),
+            ("docs/glossary.md", gl_text),
+            ("docs/getting-started.md", (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")),
+            ("docs/model-guide.md", (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")),
+            ("docs/input-reference.md", (ROOT / "docs" / "input-reference.md").read_text(encoding="utf-8")),
+            ("docs/workbook-schedules.md", (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")),
+        ]
+        dev_leak_tokens = ("tools/", ".py", ".venv/", "uv sync", "pytest", "unittest", "git clone")
+        for label, body in user_surfaces:
+            for bad_tok in dev_leak_tokens:
+                self.assertNotIn(bad_tok, body, f"{label}: developer token {bad_tok!r} leaked into user guide")
+
+        # 4. Plain-language sentence length budgets across all 14 documentation files
+        doc_budgets: tuple[tuple[str, float], ...] = (
+            ("README.md", 25.0),
+            ("docs/README.md", 25.0),
+            ("docs/glossary.md", 25.0),
+            ("docs/getting-started.md", 25.0),
+            ("docs/model-guide.md", 25.0),
+            ("docs/input-reference.md", 25.0),
+            ("docs/workbook-schedules.md", 25.0),
+            ("docs/model-methods.md", 27.0),
+            ("docs/requirements-and-benchmarks.md", 27.0),
+            ("docs/publishing.md", 27.0),
+            ("docs/development/enterprise-operations.md", 27.0),
+            ("docs/development/model-contracts.md", 27.0),
+            ("docs/development/enhancement-plan.md", 27.0),
+            ("tests/README.md", 27.0),
+        )
+        for rel, max_avg in doc_budgets:
+            raw_md = (ROOT / rel).read_text(encoding="utf-8").split("## Sources", 1)[0]
+            no_code = re.sub(r"^(?:```|~~~).*?^(?:```|~~~)\s*$", "", raw_md, flags=re.MULTILINE | re.DOTALL)
+            sent_lengths: list[int] = []
+            for ln_no, ln in enumerate(no_code.splitlines(), start=1):
+                if not ln.strip() or ln.strip().startswith(("|", "#", "<!--", "<a ", "> ")):
+                    continue
+                clean_ln = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", ln)
+                clean_ln = re.sub(r"^\s*(?:[-*]|\d+\.)\s+", "", clean_ln)
+                for s in re.split(r"(?<=[.!?])\s+", clean_ln):
+                    wc = len(s.split())
+                    if wc >= 4:
+                        self.assertLessEqual(
+                            wc, 45, f"{rel}:{ln_no}: prose sentence exceeds 45-word cap ({wc}w): {s!r}"
+                        )
+                        sent_lengths.append(wc)
+            avg_wc = sum(sent_lengths) / max(1, len(sent_lengths))
+            self.assertLessEqual(avg_wc, max_avg, f"{rel}: average sentence length {avg_wc:.1f}w exceeds {max_avg}w")
+
+        # 5. Full Tab 9 (Pre-NTP) and Tab 7 (Corporate Roll-Up) row/cell bijection on docs/input-reference.md
+        ir_lines = (ROOT / "docs" / "input-reference.md").read_text(encoding="utf-8").splitlines()
+        prentp_rows: dict[int, tuple[str, str, str]] = {}
+        holdco_cells: dict[str, tuple[str, str, str]] = {}
+        mode = ""
+        for ln in ir_lines:
+            s = ln.strip()
+            if s.startswith("| Pre-NTP row |"):
+                mode = "prentp"
+                continue
+            if s.startswith("| Cell | Parameter |"):
+                mode = "holdco"
+                continue
+            if mode and (s.startswith("| ---:") or s.startswith("| --- |")):
+                continue
+            if mode and s.startswith("|") and s.endswith("|"):
+                parts = [p.strip().strip("`") for p in s.strip("|").split("|")]
+                if mode == "prentp":
+                    prentp_rows[int(parts[0])] = (parts[1], parts[2], parts[3])
+                elif mode == "holdco":
+                    holdco_cells[parts[0]] = (parts[1], parts[2], parts[3])
+            else:
+                mode = ""
+
+        self.assertEqual(sorted(prentp_rows), list(range(8, 33)), "Expected Pre-NTP rows 8..32 in input-reference.md")
+        ws_pre = self.wb_values["Pre-NTP & Queue Security"]
+        for r_idx in range(8, 33):
+            d_lbl, d_unit, d_def = prentp_rows[r_idx]
+            self.assertEqual(d_lbl, ws_pre.cell(r_idx, 1).value, f"Pre-NTP row {r_idx} label mismatch")
+            self.assertEqual(d_unit, ws_pre.cell(r_idx, 2).value, f"Pre-NTP row {r_idx} unit mismatch")
+            parsed_pre = _parse_numeric_default(d_def)
+            self.assertIsNotNone(parsed_pre)
+            self.assertAlmostEqual(
+                float(parsed_pre or 0.0),
+                float(ws_pre.cell(r_idx, 4).value),
+                places=1,
+                msg=f"Pre-NTP row {r_idx} default",
+            )
+
+        expected_holdco = [f"D{r}" for r in range(14, 22)] + [f"J{r}" for r in range(14, 22)]
+        self.assertEqual(
+            sorted(holdco_cells), sorted(expected_holdco), "Expected all 16 HoldCo cells D14:D21 & J14:J21"
+        )
+        ws_corp = self.wb_values["Corporate Roll-Up"]
+        for coord, (d_lbl, d_unit, d_def) in holdco_cells.items():
+            r_idx = int(coord[1:])
+            lbl_col, unit_col, val_col = (1, 2, 4) if coord.startswith("D") else (5, 9, 10)
+            self.assertEqual(d_lbl, ws_corp.cell(r_idx, lbl_col).value, f"Corporate {coord} label mismatch")
+            self.assertEqual(d_unit, ws_corp.cell(r_idx, unit_col).value, f"Corporate {coord} unit mismatch")
+            parsed_hc = _parse_numeric_default(d_def)
+            self.assertIsNotNone(parsed_hc)
+            self.assertAlmostEqual(
+                float(parsed_hc or 0.0),
+                float(ws_corp.cell(r_idx, val_col).value),
+                places=4,
+                msg=f"Corporate {coord} default",
+            )
 
 
 if __name__ == "__main__":
