@@ -382,7 +382,7 @@ def run_corporate_portfolio(
 
     corp_total_rev_m = cons_rev_m + jv_mgmt_fee_m
     corp_adj_ebitda_m = cons_seg_ebitda_m + jv_mgmt_fee_m - holdco_rd_m - holdco_ga_m
-    corp_ebit_m = corp_adj_ebitda_m - cons_da_m - holdco_sbc_m + jv_equity_income_m
+    corp_ebit_m = corp_adj_ebitda_m - cons_da_m - holdco_sbc_m
 
     convert_bal_m = np.full(N_QUARTERS, float(holdco.holdco_convert_principal_m) if has_any_active else 0.0)
     convert_int_m = convert_bal_m * (float(holdco.holdco_convert_coupon_pct) / 4.0)
@@ -410,7 +410,7 @@ def run_corporate_portfolio(
         nol_end_m[q] = nol_beg_m[q] + nol_gen_m[q] - nol_used_m[q]
         corp_cash_tax_m[q] = taxable_q * tax_rate
 
-    corp_net_income_m = corp_ebt_m - corp_cash_tax_m
+    corp_net_income_m = corp_ebt_m - corp_cash_tax_m + jv_equity_income_m
     corp_net_inc_parent_m = corp_net_income_m - vie_nci_net_inc_m
 
     # Consolidated Free Cash Flow to Equity (FCFE) & Corporate Platform Valuation
@@ -429,12 +429,9 @@ def run_corporate_portfolio(
         + jv_cash_div_in_m
     )
     corp_cfi_m = cons_capex_cfi_ex_restr_m + corp_cfi_restr_cash_m - jv_equity_contrib_m
+    unlev_tax_m = np.maximum(0.0, corp_ebit_m) * tax_rate
     corp_fcff_m = (
-        corp_adj_ebitda_m * (1.0 - np.where(corp_adj_ebitda_m > 0.0, tax_rate, 0.0))
-        + cons_wc_prepay_cfo_m
-        + cons_lease_cfo_m
-        + jv_cash_div_in_m
-        + corp_cfi_m
+        corp_adj_ebitda_m - unlev_tax_m + cons_wc_prepay_cfo_m + cons_lease_cfo_m + jv_cash_div_in_m + corp_cfi_m
     )
     corp_fcfe_m = corp_cfo_m + corp_cfi_m + cons_spv_cff_m + convert_draw_m - vie_nci_cf_leak_m
 

@@ -428,27 +428,27 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
             res = values.get(grid[r_idx - 1][0])
             return 0.0 if res is None else res
         if fn == "SUM":
-            tot = 0.0
+            ns_sum: list[float] = []
             for a in raw_args:
                 if a[0] == "RANGE":
                     for row in a[1]:
                         for cell in row:
                             v = values.get(cell)
                             if type(v) in (int, float):
-                                tot += v
+                                ns_sum.append(float(v))
                 elif a[0] == "REF":
                     v = values.get(a[1])
                     if type(v) in (int, float):
-                        tot += v
+                        ns_sum.append(float(v))
                 else:
                     ev_a = _eval_ast(a, values)
                     if isinstance(ev_a, list):
                         for x in _flat([ev_a]):
                             if type(x) in (int, float):
-                                tot += x
+                                ns_sum.append(float(x))
                     elif type(ev_a) in (int, float):
-                        tot += ev_a
-            return float(tot)
+                        ns_sum.append(float(ev_a))
+            return float(sum(ns_sum))
 
         args = [_eval_ast(a, values) for a in raw_args]
         if fn == "TRUE":

@@ -50,6 +50,7 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
             np.testing.assert_allclose(corp["corp_adj_ebitda_m"], m1["adj_ebitda"], atol=1e-12)
             np.testing.assert_allclose(corp["corp_ebit_m"], m1["ebit"], atol=1e-12)
             np.testing.assert_allclose(corp["corp_ebt_m"], m1["ebt"], atol=1e-12)
+            np.testing.assert_allclose(corp["corp_fcff_vec"][:39], (m1["unlev_op_cf"] + m1["cfi"])[:39], atol=1e-12)
             rc = m1.get("restr_cash_end", np.zeros(N_QUARTERS, dtype=float))
             np.testing.assert_allclose(corp["net_restr_cash_end_m"], rc, atol=1e-12)
 
@@ -59,6 +60,10 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
         self.assertAlmostEqual(float(corp5["stage5_active_consolidated_mw"].max()), 800.0, places=9)
         self.assertGreater(float(corp5["jv_mgmt_fee_m"].sum()), 0.0)
         self.assertGreater(float(corp5["vie_nci_net_inc_m"].sum()), 0.0)
+        s_jv = (CampusSlotSpec(slot_id=1, name="JV", target_it_mw=200.0, consolidation_mode=3, sponsor_stake_pct=0.25),)
+        c_jv = run_corporate_portfolio(s_jv, HoldCoConfig(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
+        self.assertEqual(float(c_jv["corp_ebit_m"].sum()), 0.0)
+        self.assertEqual(float(c_jv["corp_cash_tax_m"].sum()), 0.0)
 
         s_own = (CampusSlotSpec(slot_id=1, name="C1", target_it_mw=300.0, consolidation_mode=1, sponsor_stake_pct=1.0),)
         s_vie = (CampusSlotSpec(slot_id=1, name="C1", target_it_mw=300.0, consolidation_mode=2, sponsor_stake_pct=0.6),)
