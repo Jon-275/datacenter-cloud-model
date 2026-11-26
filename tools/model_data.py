@@ -3,14 +3,18 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any
+
 import numpy as np
 import numpy_financial as npf
 
+from contracts import ACCOUNTING, DEAL_PRESETS, PHYSICS, ContractValidationError
 
-N_QUARTERS = 40
-N_YEARS = 10
-HOURS_PER_QTR = 2190.0  # 8,760 / 4
+
+N_QUARTERS = PHYSICS.n_quarters
+N_YEARS = PHYSICS.n_years
+HOURS_PER_QTR = PHYSICS.hours_per_quarter  # 2,190.0 (8,760 / 4)
 
 
 @dataclass(frozen=True)
@@ -33,7 +37,7 @@ class ChipSpec:
     flow_lpm_rack: float  # Typical coolant flow L/min per rack
     rack_weight_kg: float  # Wet rack weight (kg)
     floor_load_knm2: float  # Structural slab load (kN/m2)
-    width_mult: float  # 1.0 standard 600-750mm, 1.35 ORW double-wide
+    width_mult: float  # 1.0 standard 600mm EIA, 1.25 OCP ORW 750mm
     racks_per_cdu: int  # Compute racks served per 1.8MW in-row CDU (0 if air)
     hw_bom_m_rack: float  # Hardware BOM ($M per rack)
     integ_bom_m_rack: float  # Networking, storage, optics, integration ($M per rack)
@@ -268,7 +272,7 @@ CHIP_CATALOG: tuple[ChipSpec, ...] = (
         flow_lpm_rack=165.0,
         rack_weight_kg=1920.0,
         floor_load_knm2=24.0,
-        width_mult=1.35,
+        width_mult=PHYSICS.orw_rack_width_mm / PHYSICS.standard_rack_width_mm,  # 750 / 600 = 1.25x
         racks_per_cdu=6,
         hw_bom_m_rack=5.40,
         integ_bom_m_rack=0.95,
@@ -364,6 +368,7 @@ class CoolingTierSpec:
     slab_rating_kg: float  # Base floor structural rating (kg/rack)
     whitespace_sqft_rack: float  # White-space SqFt per rack equivalent incl. aisles
     mep_area_ratio: float  # Additional MEP/support SqFt per White-Space SqFt
+    slab_rating_knm2: float  # Distributed structural slab rating (kN/m2)
 
 
 COOLING_TIERS: tuple[CoolingTierSpec, ...] = (
@@ -379,6 +384,7 @@ COOLING_TIERS: tuple[CoolingTierSpec, ...] = (
         1100.0,
         38.0,
         1.15,
+        12.0,
     ),
     CoolingTierSpec(
         2,
@@ -392,6 +398,7 @@ COOLING_TIERS: tuple[CoolingTierSpec, ...] = (
         1600.0,
         42.0,
         1.25,
+        18.0,
     ),
     CoolingTierSpec(
         3,
@@ -405,6 +412,7 @@ COOLING_TIERS: tuple[CoolingTierSpec, ...] = (
         2000.0,
         34.0,
         1.40,
+        24.0,
     ),
     CoolingTierSpec(
         4,
@@ -418,6 +426,7 @@ COOLING_TIERS: tuple[CoolingTierSpec, ...] = (
         2100.0,
         34.0,
         1.45,
+        26.0,
     ),
 )
 
@@ -445,6 +454,7 @@ SCENARIOS: tuple[ScenarioSpec, ...] = (
 
 DEFAULT_INPUTS: dict[str, Any] = {
     # Active Selectors
+    "active_deal_id": 1,  # 1..5 Reference Deal Preset
     "operating_mode": 1,  # 1=Self-Build Neocloud, 2=Leased-Colo Neocloud, 3=Full-Stack Token Factory, 4=Pure PropCo Landlord
     "primary_chip_id": 4,  # 4=NVIDIA GB300 NVL72
     "refresh_chip_id": 5,  # 5=NVIDIA Vera Rubin NVL72 (Year 6 refresh)
@@ -479,6 +489,7 @@ DEFAULT_INPUTS: dict[str, Any] = {
     # Compute Fleet & Neocloud Commercial Assumptions
     "compute_it_share": 0.88,  # 88% Critical IT to compute racks, 12% spine/storage/mgmt
     "rma_spare_buffer": 0.03,  # 3% installed chips held as hot spares/RMA buffer
+    "commit_rate_override_hr": 0.0,  # 0.0 = auto-pull from Chip Catalog; >0 = deal-desk $/chip-hr override
     "committed_share": 0.85,  # 85% capacity on take-or-pay RPO, 15% spot/on-demand
     "contract_term_qtrs": 20,  # 5-year (20-quarter) committed contract duration
     "customer_prepay_pct": 0.20,  # 20% upfront customer prepayment of committed IT CapEx
@@ -510,7 +521,7 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "sre_infra_pct_rev": 0.055,  # Platform SRE & orchestration opex % of revenue
     "rd_base_qtr_m": 4.50,  # $M/qtr R&D base (0 in Pure PropCo Mode 4)
     "rd_pct_rev": 0.055,
-    "sga_base_qtr_m": 4.50,  # $M/qtr SG&A base ($1.5M in Pure PropCo Mode 4)
+    "sga_base_qtr_m": 4.50,  # $M/qtr SG&A base ($1.5M in Deal 4 Pure PropCo preset)
     "sga_pct_rev": 0.050,
     "ar_days": 35.0,
     "ap_days": 35.0,
@@ -533,8 +544,8 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "corp_tax_rate": 0.21,
     "year1_bonus_depr_pct": 0.60,  # 60% Year-1 accelerated tax bonus depreciation on IT gear
     "min_cash_buffer_m": 25.0,  # $25M minimum cash floor
-    "cash_sweep_threshold_m": 75.0,
-    "common_dist_sweep_pct": 0.75,  # Distribute 75% of excess cash above $75M post-ramp
+    "cash_sweep_threshold_m": 75.0,  # $75M excess cash sweep threshold
+    "common_dist_sweep_pct": 0.75,  # Distribute 75% of excess cash above threshold post-ramp
     "wacc": 0.095,  # 9.5% WACC for Unlevered NPV
     "cost_of_equity": 0.145,  # 14.5% Cost of Equity for Levered NPV
     "exit_cap_rate": 0.065,  # 6.50% Exit Cap Rate (PropCo Mode 4)
@@ -545,32 +556,94 @@ DEFAULT_INPUTS: dict[str, Any] = {
 
 
 def get_chip(sku_id: int) -> ChipSpec:
-    return CHIP_CATALOG[sku_id - 1]
+    if not 1 <= int(sku_id) <= len(CHIP_CATALOG):
+        raise ContractValidationError(f"primary/refresh_chip_id must be in 1..{len(CHIP_CATALOG)}")
+    return CHIP_CATALOG[int(sku_id) - 1]
 
 
 def get_cooling(tier_id: int) -> CoolingTierSpec:
-    return COOLING_TIERS[tier_id - 1]
+    if not 1 <= int(tier_id) <= len(COOLING_TIERS):
+        raise ContractValidationError(f"cooling_tier_id must be in 1..{len(COOLING_TIERS)}")
+    return COOLING_TIERS[int(tier_id) - 1]
 
 
 def get_scenario(scen_id: int) -> ScenarioSpec:
-    return SCENARIOS[scen_id - 1]
+    if not 1 <= int(scen_id) <= len(SCENARIOS):
+        raise ContractValidationError(f"scenario_id must be in 1..{len(SCENARIOS)}")
+    return SCENARIOS[int(scen_id) - 1]
+
+
+def resolve_inputs(overrides: dict[str, Any] | None = None, deal_id: int | None = None) -> dict[str, Any]:
+    """Merge DEFAULT_INPUTS with optional Reference Deal preset (1..5) and explicit overrides."""
+    inp = dict(DEFAULT_INPUTS)
+    eff_deal = deal_id
+    if eff_deal is None and overrides and "active_deal_id" in overrides:
+        eff_deal = int(overrides["active_deal_id"])
+    if eff_deal is not None:
+        d_idx = int(eff_deal)
+        if not 1 <= d_idx <= len(DEAL_PRESETS):
+            raise ContractValidationError(f"deal_id must be in 1..{len(DEAL_PRESETS)}")
+        inp.update(DEAL_PRESETS[d_idx - 1].overrides)
+        inp["active_deal_id"] = d_idx
+    if overrides:
+        inp.update(overrides)
+    return inp
 
 
 def effective_tps(chip: ChipSpec, workload_id: int, use_fp4: int, pd_mult: float, fp4_mult: float) -> float:
     base = (chip.tps_chat, chip.tps_reasoning, chip.tps_agentic, chip.tps_batch)[workload_id - 1]
     prec_boost = fp4_mult if (use_fp4 == 1 and chip.native_fp4 == 1) else 1.0
-    # Apply MoE domain factor on Reasoning (2) and Agentic (3) frontier workloads
-    domain = chip.moe_domain_factor if workload_id in (2, 3) else (0.85 + 0.15 * chip.moe_domain_factor)
+    domain = (
+        chip.moe_domain_factor
+        if workload_id in (2, 3)
+        else (PHYSICS.non_moe_domain_floor + PHYSICS.non_moe_domain_slope * chip.moe_domain_factor)
+    )
     return base * prec_boost * pd_mult * domain
 
 
-def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+def resolve_pue(chip: ChipSpec, cool: CoolingTierSpec) -> tuple[float, int, int]:
+    """Return (eff_pue, needs_retrofit, w45_trim_flag) matching exact workbook thermodynamics."""
+    needs_ret = 1 if chip.rack_it_kw > cool.max_rack_kw_native else 0
+    w45_trim = (
+        1 if (cool.tier_id == 4 and chip.liquid_heat_share > 0.0 and chip.max_inlet_c < PHYSICS.w45_min_inlet_c) else 0
+    )
+    if chip.liquid_heat_share == 0.0:
+        if cool.tier_id <= 2:
+            pue = 1.38 - (PHYSICS.tier1_retrofit_pue_credit if (needs_ret and cool.tier_id == 1) else 0.0)
+        else:
+            pue = 1.34
+    else:
+        pue = (
+            cool.base_pue
+            - (PHYSICS.tier1_retrofit_pue_credit if (needs_ret and cool.tier_id == 1) else 0.0)
+            + (PHYSICS.w45_trim_chiller_pue_penalty if w45_trim else 0.0)
+        )
+    return pue, needs_ret, w45_trim
+
+
+def cdu_count_for_racks(racks: float | np.ndarray, chip: ChipSpec, cool: CoolingTierSpec) -> float | np.ndarray:
+    """Compute in-row or sidecar CDUs matching Excel ROUNDUP/ROUND semantics."""
+    needs_ret = chip.rack_it_kw > cool.max_rack_kw_native
+    if cool.tier_id >= 3 or (cool.tier_id == 1 and needs_ret):
+        if chip.racks_per_cdu > 0:
+            return np.ceil(racks / chip.racks_per_cdu - 1e-12)
+        if cool.tier_id == 1 and needs_ret:
+            racks_per_rdhx = max(1.0, float(round(1800.0 / chip.rack_it_kw)))
+            return np.ceil(racks / racks_per_rdhx - 1e-12)
+        return np.zeros_like(racks) if isinstance(racks, np.ndarray) else 0.0
+    if cool.tier_id == 2 and chip.racks_per_cdu > 0:
+        return np.ceil(racks * PHYSICS.tier_b_sidecar_per_rack - 1e-12)
+    return np.zeros_like(racks) if isinstance(racks, np.ndarray) else 0.0
+
+
+def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = None) -> dict[str, Any]:
     """Run full 40-quarter deterministic simulation matching the exact Excel formulas."""
-    inp = dict(DEFAULT_INPUTS)
-    if overrides:
-        inp.update(overrides)
+    inp = resolve_inputs(overrides, deal_id=deal_id)
 
     mode = int(inp["operating_mode"])
+    if mode not in (1, 2, 3, 4):
+        raise ContractValidationError(f"operating_mode must be 1..4, got {mode!r}")
+
     has_propco = 1 if mode in (1, 3, 4) else 0
     has_opco = 1 if mode in (1, 2, 3) else 0
     is_leased_colo = 1 if mode == 2 else 0
@@ -582,26 +655,45 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     cool = get_cooling(int(inp["cooling_tier_id"]))
     scen = get_scenario(int(inp["scenario_id"]))
 
-    gpu_life_q = int(inp["gpu_useful_life_yrs"]) * 4
-    shell_life_q = int(inp["shell_life_yrs"]) * 4
-    mep_life_q = int(inp["mep_life_yrs"]) * 4
-    contract_q = int(inp["contract_term_qtrs"])
-    build_q = int(inp["build_quarters"])
+    gpu_life_q = max(1, int(inp["gpu_useful_life_yrs"]) * 4)
+    shell_life_q = max(1, int(inp["shell_life_yrs"]) * 4)
+    mep_life_q = max(1, int(inp["mep_life_yrs"]) * 4)
+    contract_q = max(1, int(inp["contract_term_qtrs"]))
+    build_q = max(1, int(inp["build_quarters"]))
+    refresh_on = 1 if (has_opco and int(inp["enable_yr6_refresh"]) == 1) else 0
 
-    # Cooling compatibility auto-retrofit logic
-    needs_retrofit_g1 = 1 if (has_opco and chip1.rack_it_kw > cool.max_rack_kw_native) else 0
-    eff_pue = cool.base_pue - (0.08 if (needs_retrofit_g1 and cool.tier_id == 1) else 0.0)
-    retrofit_capex_mw = 0.75 if (needs_retrofit_g1 and cool.tier_id == 1) else (0.35 if needs_retrofit_g1 else 0.0)
-    slab_upgrade_mw = (
-        0.18 if (has_opco and max(chip1.rack_weight_kg, chip2.rack_weight_kg) > cool.slab_rating_kg) else 0.0
+    # Thermodynamic PUE, auto-retrofit, and dual kg + kN/m2 slab checks
+    eff_pue, needs_retrofit_g1, w45_trim_flag = resolve_pue(chip1, cool)
+    eff_pue_g2, needs_retrofit_g2, w45_trim_flag_g2 = resolve_pue(chip2, cool)
+    retrofit_capex_mw = (
+        PHYSICS.retrofit_capex_tier1_m_mw
+        if (needs_retrofit_g1 and cool.tier_id == 1)
+        else (PHYSICS.retrofit_capex_other_m_mw if needs_retrofit_g1 else 0.0)
+    )
+    g1_slab_over = (chip1.rack_weight_kg > cool.slab_rating_kg) or (chip1.floor_load_knm2 > cool.slab_rating_knm2)
+    g2_slab_over = bool(
+        refresh_on and ((chip2.rack_weight_kg > cool.slab_rating_kg) or (chip2.floor_load_knm2 > cool.slab_rating_knm2))
+    )
+    slab_upgrade_mw = PHYSICS.slab_upgrade_capex_m_mw if (has_propco and (g1_slab_over or g2_slab_over)) else 0.0
+    g1_slab_mw = PHYSICS.slab_upgrade_capex_m_mw if (has_propco and g1_slab_over) else 0.0
+    g2_only_slab_mw = (
+        PHYSICS.slab_upgrade_capex_m_mw if (has_propco and refresh_on and g2_slab_over and not g1_slab_over) else 0.0
     )
 
-    # Tax multiplier on non-exempt equipment share
     eff_sales_tax_mult = 1.0 + inp["sales_tax_rate"] * (1.0 - inp["dc_tax_exemption_pct"])
+    g2_only_retrofit_mw = (
+        (
+            (PHYSICS.retrofit_capex_tier1_m_mw if cool.tier_id == 1 else PHYSICS.retrofit_capex_other_m_mw)
+            * scen.capex_mult
+            * eff_sales_tax_mult
+        )
+        if (has_propco and refresh_on and needs_retrofit_g2 and not needs_retrofit_g1)
+        else 0.0
+    )
 
-    # Facility $/MW build cost (before IDC)
+    # Initial Facility $/MW build cost (before IDC; strictly causal to Gen-1)
     land_mw = inp["land_interconnect_m_mw"] * scen.capex_mult
-    shell_mw = inp["core_shell_m_mw"] * scen.capex_mult + slab_upgrade_mw
+    shell_mw = inp["core_shell_m_mw"] * scen.capex_mult + g1_slab_mw
     mep_mw = (
         (inp["base_mep_m_mw"] * cool.mep_capex_mult + cool.cdu_piping_m_per_mw + retrofit_capex_mw)
         * scen.capex_mult
@@ -616,7 +708,8 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         int(inp["phase3_rfs_q"]) + scen.delay_quarters,
     ]
     phase_mws = [float(inp["phase1_mw"]), float(inp["phase2_mw"]), float(inp["phase3_mw"])]
-    refresh_rfs_qs = [rq + contract_q for rq in rfs_qs]  # Year 6 refresh per tranche
+    total_campus_mw = sum(phase_mws)
+    refresh_rfs_qs = [rq + contract_q for rq in rfs_qs]
 
     # Compute racks & BOM per Critical IT MW for Gen 1 and Gen 2
     compute_kw_per_mw = 1000.0 * inp["compute_it_share"]
@@ -625,11 +718,23 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     it_capex_per_mw_g1 = (
         racks_per_mw_g1 * (chip1.hw_bom_m_rack + chip1.integ_bom_m_rack) * scen.capex_mult * eff_sales_tax_mult
     )
-    # Repowering busway/CDU delta if Gen-2 rack kW exceeds Gen-1 rack kW
-    repower_mep_mw = max(0.0, (chip2.rack_it_kw - chip1.rack_it_kw) / 100.0) * 0.45 * scen.capex_mult
+    repower_mep_mw = (
+        (
+            max(0.0, (chip2.rack_it_kw - chip1.rack_it_kw) / 100.0) * PHYSICS.repower_mep_m_per_100kw * scen.capex_mult
+            + g2_only_slab_mw
+            + g2_only_retrofit_mw
+        )
+        if refresh_on
+        else 0.0
+    )
     it_capex_per_mw_g2 = (
         racks_per_mw_g2 * (chip2.hw_bom_m_rack + chip2.integ_bom_m_rack) * scen.capex_mult * eff_sales_tax_mult
     )
+
+    # Effective committed rates ($/chip-hr, including scenario price multiplier and deal-desk override)
+    override_rate = float(inp.get("commit_rate_override_hr", 0.0))
+    eff_g1_commit_rate_hr = (override_rate if override_rate > 0.0 else chip1.committed_rate_hr) * scen.price_mult
+    eff_g2_commit_rate_hr = (override_rate if override_rate > 0.0 else chip2.committed_rate_hr) * scen.price_mult
 
     tps_g1 = effective_tps(
         chip1,
@@ -654,8 +759,129 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         (1.0 - inp["output_token_share"]) * eff_in_price + inp["output_token_share"] * inp["output_price_m_tok"]
     ) * scen.price_mult
 
+    blended_base_mwh = (
+        (1.0 - inp["btm_gas_share"]) * inp["grid_power_mwh"] + inp["btm_gas_share"] * inp["btm_power_mwh"]
+    ) * scen.power_price_mult
+
+    spot_util_scalar = float(np.clip(inp["spot_base_util"] + scen.spot_util_delta, 0.25, 0.98))
+    infer_util_scalar = float(np.clip(inp["inference_fleet_util"] + scen.spot_util_delta, 0.25, 0.90))
+    lf_g1 = (
+        chip1.infer_load_factor
+        if is_token_mode
+        else (
+            PHYSICS.baremetal_train_lf_weight * chip1.train_load_factor
+            + PHYSICS.baremetal_infer_lf_weight * chip1.infer_load_factor
+        )
+    )
+    lf_g2 = (
+        chip2.infer_load_factor
+        if is_token_mode
+        else (
+            PHYSICS.baremetal_train_lf_weight * chip2.train_load_factor
+            + PHYSICS.baremetal_infer_lf_weight * chip2.infer_load_factor
+        )
+    )
+
+    # Debt rates & Non-Circular 4-Constraint PropCo Facility LTC Sizing (EC-05)
+    propco_rate_q = (inp["base_sofr"] + (inp["propco_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0) / 4.0
+    ddtl_rate_q = (inp["base_sofr"] + (inp["ddtl_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0) / 4.0
+    pref_rate_q = inp["pref_pik_div_rate"] / 4.0
+
+    eff_pref_share = inp["pref_share_of_fac"] if (has_propco and int(inp["enable_pref_equity"]) == 1) else 0.0
+    if has_propco:
+        eff_campus_mw = max(1.0, total_campus_mw)
+        if is_pure_propco:
+            base_rent_mw_yr = (
+                1000.0 * inp["propco_lease_kw_mo"] * scen.price_mult * 12.0
+                + racks_per_mw_g1 * inp["cross_connect_rack_mo"] * 12.0
+            ) / 1e6
+            pwr_mw_yr = (
+                0.95
+                * PHYSICS.propco_default_thermal_lf
+                * eff_pue
+                * PHYSICS.hours_per_year
+                * (blended_base_mwh + inp["water_chem_mwh"])
+                / 1e6
+            )
+            net_util_leak_mw = pwr_mw_yr * (inp["propco_nnn_passthrough"] - 1.0)
+            stab_ebitda_mw = (
+                base_rent_mw_yr * (1.0 - inp["sga_pct_rev"])
+                + net_util_leak_mw
+                - inp["dc_ops_staff_mw_yr"]
+                - inp["prop_tax_ins_mw_yr"]
+                - (4.0 * inp["sga_base_qtr_m"] / eff_campus_mw)
+            )
+            stab_cfads_mw = stab_ebitda_mw - base_rent_mw_yr * inp["maint_capex_pct_rev"]
+            ddtl_init_mw = 0.0
+            ddtl_ann_ds_mw = 0.0
+        else:
+            chips_mw_g1 = racks_per_mw_g1 * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
+            if is_token_mode:
+                rev_mw_yr = (
+                    chips_mw_g1
+                    * tps_g1
+                    * infer_util_scalar
+                    * PHYSICS.hours_per_year
+                    * 3600.0
+                    / 1e6
+                    * blended_tok_price
+                    / 1e6
+                )
+                u_mw = infer_util_scalar
+            else:
+                rev_mw_yr = (
+                    chips_mw_g1
+                    * PHYSICS.hours_per_year
+                    * (
+                        inp["committed_share"] * eff_g1_commit_rate_hr
+                        + (1.0 - inp["committed_share"]) * spot_util_scalar * chip1.ondemand_rate_hr * scen.price_mult
+                    )
+                    / 1e6
+                )
+                u_mw = min(0.98, inp["committed_share"] + (1.0 - inp["committed_share"]) * spot_util_scalar)
+            pwr_mw_yr = (
+                u_mw * lf_g1 * eff_pue * PHYSICS.hours_per_year * (blended_base_mwh + inp["water_chem_mwh"]) / 1e6
+            )
+            site_opex_mw = (
+                pwr_mw_yr
+                + inp["dc_ops_staff_mw_yr"]
+                + it_capex_per_mw_g1 * inp["rma_maint_pct_it"]
+                + inp["prop_tax_ins_mw_yr"]
+            )
+            corp_opex_mw = rev_mw_yr * (inp["sre_infra_pct_rev"] + inp["rd_pct_rev"] + inp["sga_pct_rev"]) + (
+                4.0 * (inp["rd_base_qtr_m"] + inp["sga_base_qtr_m"]) / eff_campus_mw
+            )
+            stab_ebitda_mw = rev_mw_yr - site_opex_mw - corp_opex_mw
+            stab_cfads_mw = stab_ebitda_mw - rev_mw_yr * inp["maint_capex_pct_rev"]
+            unprep_frac = 1.0 - (0.0 if is_token_mode else inp["committed_share"] * inp["customer_prepay_pct"])
+            ddtl_init_mw = it_capex_per_mw_g1 * unprep_frac * inp["ddtl_advance_rate"]
+            eff_ddtl_amort_q = max(1, min(int(inp["ddtl_amort_qtrs"]), int(inp["contract_term_qtrs"])))
+            ddtl_ann_ds_mw = ddtl_init_mw * (4.0 * ddtl_rate_q + 4.0 / eff_ddtl_amort_q)
+
+        dy_ltc_cap = max(
+            0.0,
+            (stab_ebitda_mw / max(0.001, inp["propco_min_debt_yield"]) - ddtl_init_mw) / max(0.001, total_fac_mw),
+        )
+        prop_ann_const = 4.0 * propco_rate_q + 4.0 / max(1, int(inp["propco_amort_qtrs"]))
+        dscr_ltc_cap = max(
+            0.0,
+            ((stab_cfads_mw / max(0.1, inp["propco_min_dscr_cov"])) - ddtl_ann_ds_mw)
+            / max(0.001, prop_ann_const * total_fac_mw),
+        )
+        eff_propco_ltc = max(
+            0.0,
+            min(
+                float(inp["propco_max_ltc"]),
+                1.0 - eff_pref_share - ACCOUNTING.min_common_equity_cushion,
+                dy_ltc_cap,
+                dscr_ltc_cap,
+            ),
+        )
+    else:
+        eff_propco_ltc = 0.0
+
     # Arrays (length 40, index 0..39 for Q1..Q40)
-    def z():
+    def z() -> np.ndarray:
         return np.zeros(N_QUARTERS, dtype=float)
 
     active_it_mw = z()
@@ -675,11 +901,23 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     prepay_cash_in = z()
     prepay_rev_amort = z()
     new_rou_add = z()
+    colo_rent_exp = z()
+    colo_cash_rent = z()
+    uncomm_leases = z()
 
-    # Populate tranche schedules
+    # Escalated ASC 842 Operating Lease Parameters (EC-08)
     q_disc = inp["asc842_discount_rate"] / 4.0
-    lease_term_q = int(inp["colo_lease_term_qtrs"])
-    pv_factor_1kw = (1.0 - (1.0 + q_disc) ** (-lease_term_q)) / q_disc if q_disc > 0 else float(lease_term_q)
+    lease_term_q = max(1, int(inp["colo_lease_term_qtrs"]))
+    g_q_lease = (1.0 + inp["propco_annual_escalator"]) ** 0.25 - 1.0
+    if abs(g_q_lease) < 1e-6:
+        tot_esc_fac = float(lease_term_q)
+    else:
+        tot_esc_fac = ((1.0 + g_q_lease) ** lease_term_q - 1.0) / g_q_lease
+    sl_lease_mult = tot_esc_fac / lease_term_q
+    if abs(q_disc - g_q_lease) < 1e-6:
+        pv_factor_1kw = lease_term_q / (1.0 + q_disc)
+    else:
+        pv_factor_1kw = (1.0 - ((1.0 + g_q_lease) / (1.0 + q_disc)) ** lease_term_q) / (q_disc - g_q_lease)
 
     for p_idx in range(3):
         mw = phase_mws[p_idx]
@@ -696,10 +934,10 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
                     fac_mep_add[q1 - 1] += mw * mep_mw / n_bq
 
         # Active IT MW from rq onward
-        for q1 in range(rq, N_QUARTERS + 1):
+        for q1 in range(max(1, rq), N_QUARTERS + 1):
             active_it_mw[q1 - 1] += mw
             if has_opco:
-                if int(inp["enable_yr6_refresh"]) == 1 and q1 >= ref_q:
+                if refresh_on and q1 >= ref_q:
                     g2_active_mw[q1 - 1] += mw
                     if q1 < ref_q + contract_q:
                         g2_in_contract_mw[q1 - 1] += mw
@@ -710,12 +948,18 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
                     else:
                         g1_post_contract_mw[q1 - 1] += mw
 
-        # Leased Colo ASC 842 ROU addition at rq (Mode 2)
-        if is_leased_colo and 1 <= rq <= N_QUARTERS:
-            qtr_rent_m = mw * 1000.0 * inp["colo_rent_kw_mo"] * 3.0 / 1e6
-            new_rou_add[rq - 1] += qtr_rent_m * pv_factor_1kw
+        # Leased Colo ASC 842 ROU & straight-line vs cash rent (Mode 2)
+        if is_leased_colo:
+            base_qtr_rent_m = mw * 1000.0 * inp["colo_rent_kw_mo"] * 3.0 / 1e6
+            for q1 in range(1, min(N_QUARTERS + 1, rq)):
+                uncomm_leases[q1 - 1] += base_qtr_rent_m * tot_esc_fac
+            if 1 <= rq <= N_QUARTERS:
+                new_rou_add[rq - 1] += base_qtr_rent_m * pv_factor_1kw
+            for q1 in range(max(1, rq), min(N_QUARTERS + 1, rq + lease_term_q)):
+                colo_rent_exp[q1 - 1] += base_qtr_rent_m * sl_lease_mult
+                colo_cash_rent[q1 - 1] += base_qtr_rent_m * ((1.0 + g_q_lease) ** (q1 - rq))
 
-        # Gen 1 IT procurement & RPO/Prepay
+        # Gen 1 IT procurement & RPO/Prepay (supports rq == 1 immediate Q1 RFS!)
         if has_opco and 1 <= rq <= N_QUARTERS:
             g1_cap = mw * it_capex_per_mw_g1
             it_g1_gaap_add[rq - 1] += g1_cap
@@ -725,16 +969,8 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
             hw_deposit_applied[rq - 1] += dep_amt
 
             if not is_token_mode:
-                # Committed 5-yr contract TCV & upfront prepay
                 chips_tranche = mw * racks_per_mw_g1 * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-                qtr_comm_rev = (
-                    chips_tranche
-                    * inp["committed_share"]
-                    * HOURS_PER_QTR
-                    * chip1.committed_rate_hr
-                    * scen.price_mult
-                    / 1e6
-                )
+                qtr_comm_rev = chips_tranche * inp["committed_share"] * HOURS_PER_QTR * eff_g1_commit_rate_hr / 1e6
                 tcv = qtr_comm_rev * contract_q
                 sign_q = max(1, rq - 1)
                 new_rpo_bookings[sign_q - 1] += tcv
@@ -744,7 +980,7 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
                     prepay_rev_amort[k - 1] += prepay / contract_q
 
         # Gen 2 Refresh IT procurement & RPO/Prepay at ref_q
-        if has_opco and int(inp["enable_yr6_refresh"]) == 1 and 1 <= ref_q <= N_QUARTERS:
+        if refresh_on and 1 <= ref_q <= N_QUARTERS:
             g2_cap = mw * it_capex_per_mw_g2
             it_g2_gaap_add[ref_q - 1] += g2_cap
             if has_propco:
@@ -756,14 +992,7 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
 
             if not is_token_mode:
                 chips_tranche2 = mw * racks_per_mw_g2 * chip2.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-                qtr_comm_rev2 = (
-                    chips_tranche2
-                    * inp["committed_share"]
-                    * HOURS_PER_QTR
-                    * chip2.committed_rate_hr
-                    * scen.price_mult
-                    / 1e6
-                )
+                qtr_comm_rev2 = chips_tranche2 * inp["committed_share"] * HOURS_PER_QTR * eff_g2_commit_rate_hr / 1e6
                 tcv2 = qtr_comm_rev2 * contract_q
                 sign_q2 = max(1, ref_q - 1)
                 new_rpo_bookings[sign_q2 - 1] += tcv2
@@ -773,26 +1002,21 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
                     prepay_rev_amort[k - 1] += prepay2 / contract_q
 
     # Physical arrays across Q1..Q40
-    utility_mw = active_it_mw * eff_pue
-    compute_racks = np.where(
-        has_opco,
-        g1_active_mw * racks_per_mw_g1 + g2_active_mw * racks_per_mw_g2,
-        active_it_mw * (1000.0 * inp["compute_it_share"] / 138.0),
+    utility_mw = (g1_active_mw * eff_pue + g2_active_mw * eff_pue_g2) if has_opco else (active_it_mw * eff_pue)
+    eff_pue_vec = np.divide(utility_mw, active_it_mw, out=np.zeros_like(utility_mw), where=active_it_mw > 0.0)
+    g1_racks = (g1_active_mw if has_opco else active_it_mw) * racks_per_mw_g1
+    g2_racks = (g2_active_mw * racks_per_mw_g2) if has_opco else z()
+    compute_racks = g1_racks + g2_racks
+
+    inrow_cdus = cdu_count_for_racks(g1_racks, chip1, cool) + (
+        cdu_count_for_racks(g2_racks, chip2, cool) if has_opco else 0.0
     )
-    inrow_cdus = np.where(
-        cool.tier_id >= 3,
-        np.ceil(g1_active_mw * racks_per_mw_g1 / max(1, chip1.racks_per_cdu))
-        + np.ceil(g2_active_mw * racks_per_mw_g2 / max(1, chip2.racks_per_cdu)),
-        np.where(cool.tier_id == 2, compute_racks * 0.5, 0.0),
-    )
-    spine_storage_racks = compute_racks * 0.14
+    spine_storage_racks = compute_racks * PHYSICS.spine_rack_overhead_ratio
+    eff_sidecar_pen = cool.sidecar_slot_penalty if chip1.liquid_heat_share > 0.0 else 0.0
+    eff_sidecar_pen_g2 = cool.sidecar_slot_penalty if chip2.liquid_heat_share > 0.0 else 0.0
     eff_width_racks = (
-        (
-            (g1_active_mw * racks_per_mw_g1 * chip1.width_mult + g2_active_mw * racks_per_mw_g2 * chip2.width_mult)
-            if has_opco
-            else compute_racks
-        )
-        * (1.0 + cool.sidecar_slot_penalty)
+        g1_racks * chip1.width_mult * (1.0 + eff_sidecar_pen)
+        + g2_racks * chip2.width_mult * (1.0 + eff_sidecar_pen_g2)
         + inrow_cdus
         + spine_storage_racks
     )
@@ -812,29 +1036,24 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     )
     billable_chips = billable_chips_g1 + billable_chips_g2
 
-    spot_util = np.clip(inp["spot_base_util"] + scen.spot_util_delta, 0.25, 0.98)
-    infer_util = np.clip(inp["inference_fleet_util"] + scen.spot_util_delta, 0.25, 0.90)
+    spot_util = np.full(N_QUARTERS, spot_util_scalar, dtype=float)
+    infer_util = np.full(N_QUARTERS, infer_util_scalar, dtype=float)
     blended_util = np.where(
         active_it_mw > 0,
-        (inp["inference_fleet_util"] + scen.spot_util_delta)
+        infer_util
         if is_token_mode
         else (inp["committed_share"] * 1.0 + (1.0 - inp["committed_share"]) * spot_util if has_opco else 0.95),
         0.0,
     )
     blended_util = np.clip(blended_util, 0.0, 0.98)
 
-    thermal_lf = (
-        (
-            chip1.infer_load_factor
-            if is_token_mode
-            else (0.65 * chip1.train_load_factor + 0.35 * chip1.infer_load_factor)
-        )
+    weighted_util_lf_mw = (
+        (g1_active_mw * lf_g1 * eff_pue + g2_active_mw * lf_g2 * eff_pue_g2)
         if has_opco
-        else 0.80
+        else (active_it_mw * PHYSICS.propco_default_thermal_lf * eff_pue)
     )
-    metered_mwh = active_it_mw * np.where(active_it_mw > 0, blended_util, 0.0) * thermal_lf * eff_pue * HOURS_PER_QTR
+    metered_mwh = weighted_util_lf_mw * np.where(active_it_mw > 0, blended_util, 0.0) * HOURS_PER_QTR
 
-    # Token output (Billions of tokens per quarter)
     tokens_bn_qtr = (
         ((billable_chips_g1 * tps_g1 + billable_chips_g2 * tps_g2) * infer_util * (HOURS_PER_QTR * 3600.0) / 1e9)
         if has_opco
@@ -842,9 +1061,6 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     )
 
     # Power price $/MWh with annual escalator
-    blended_base_mwh = (
-        (1.0 - inp["btm_gas_share"]) * inp["grid_power_mwh"] + inp["btm_gas_share"] * inp["btm_power_mwh"]
-    ) * scen.power_price_mult
     power_rate_mwh = np.array(
         [blended_base_mwh * ((1.0 + inp["power_annual_esc"]) ** (q // 4)) for q in range(N_QUARTERS)]
     )
@@ -858,10 +1074,10 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         if is_pure_propco
         else z()
     )
-    propco_power_pass_m = (power_cost_m * inp["propco_nnn_passthrough"]) if is_pure_propco else z()
+    propco_power_pass_m = ((power_cost_m + water_cost_m) * inp["propco_nnn_passthrough"]) if is_pure_propco else z()
     propco_xconn_m = (compute_racks * inp["cross_connect_rack_mo"] * 3.0 / 1e6) if is_pure_propco else z()
 
-    sec_retain = np.clip(inp["secondary_rate_retain"] + scen.post_contract_retain_delta, 0.20, 0.95)
+    sec_retain = float(np.clip(inp["secondary_rate_retain"] + scen.post_contract_retain_delta, 0.20, 0.95))
     comm_compute_rev_m = z()
     spot_compute_rev_m = z()
     token_api_rev_m = z()
@@ -874,8 +1090,8 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         g2_post_chips = g2_post_mw * racks_per_mw_g2 * chip2.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
 
         comm_compute_rev_m = (
-            g1_in_chips * inp["committed_share"] * HOURS_PER_QTR * chip1.committed_rate_hr * scen.price_mult
-            + g2_in_chips * inp["committed_share"] * HOURS_PER_QTR * chip2.committed_rate_hr * scen.price_mult
+            g1_in_chips * inp["committed_share"] * HOURS_PER_QTR * eff_g1_commit_rate_hr
+            + g2_in_chips * inp["committed_share"] * HOURS_PER_QTR * eff_g2_commit_rate_hr
         ) / 1e6
 
         spot_compute_rev_m = (
@@ -891,8 +1107,8 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
             * spot_util
             * chip2.ondemand_rate_hr
             * scen.price_mult
-            + g1_post_chips * HOURS_PER_QTR * spot_util * chip1.committed_rate_hr * sec_retain * scen.price_mult
-            + g2_post_chips * HOURS_PER_QTR * spot_util * chip2.committed_rate_hr * sec_retain * scen.price_mult
+            + g1_post_chips * HOURS_PER_QTR * spot_util * eff_g1_commit_rate_hr * sec_retain
+            + g2_post_chips * HOURS_PER_QTR * spot_util * eff_g2_commit_rate_hr * sec_retain
         ) / 1e6
 
     if is_token_mode:
@@ -906,6 +1122,7 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         + spot_compute_rev_m
         + token_api_rev_m
     )
+    ex_pwr_rev_m = total_rev_m - propco_power_pass_m
     cash_billed_rev_m = np.maximum(0.0, total_rev_m - prepay_rev_amort)
 
     # RPO & Deferred Revenue Roll-Forwards
@@ -916,17 +1133,10 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         def_rev_beg[q] = def_rev_end[q - 1] if q > 0 else 0.0
         def_rev_end[q] = max(0.0, def_rev_beg[q] + prepay_cash_in[q] - prepay_rev_amort[q])
 
-    # Maintenance CapEx
-    maint_capex_m = total_rev_m * inp["maint_capex_pct_rev"]
+    # Maintenance CapEx driven by revenue ex-pass-through power (EC-10)
+    maint_capex_m = ex_pwr_rev_m * inp["maint_capex_pct_rev"]
 
     # Debt & IDC Setup (PropCo Loan, GPU DDTL, Preferred Equity)
-    propco_rate_q = (inp["base_sofr"] + (inp["propco_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0) / 4.0
-    ddtl_rate_q = (inp["base_sofr"] + (inp["ddtl_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0) / 4.0
-    pref_rate_q = inp["pref_pik_div_rate"] / 4.0
-
-    eff_pref_share = inp["pref_share_of_fac"] if (has_propco and int(inp["enable_pref_equity"]) == 1) else 0.0
-    eff_propco_ltc = min(inp["propco_max_ltc"], 1.0 - eff_pref_share - 0.05) if has_propco else 0.0
-
     propco_debt_beg, propco_debt_draw, propco_debt_repay, propco_debt_end = z(), z(), z(), z()
     cap_idc_m, propco_cash_int_m = z(), z()
     pref_beg, pref_draw, pref_pik, pref_cash_div, pref_end = z(), z(), z(), z(), z()
@@ -934,21 +1144,20 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     ddtl_beg, ddtl_draw, ddtl_repay, ddtl_end, ddtl_cash_int_m = z(), z(), z(), z(), z()
     debt_fees_paid, unamort_fees_beg, fee_amort_m, unamort_fees_end = z(), z(), z(), z()
 
-    first_rfs_q = rfs_qs[0]
-    last_rfs_q = rfs_qs[2]
+    last_rfs_q = max(rfs_qs)
+    eff_tot_campus_mw = max(0.001, total_campus_mw)
 
     for q in range(N_QUARTERS):
         q1 = q + 1
-        # PropCo Debt & IDC (IDC capitalizes while construction tranches are pre-RFS, based on beg debt)
         propco_debt_beg[q] = propco_debt_end[q - 1] if q > 0 else 0.0
         raw_fac_spend = fac_land_shell_add[q] + fac_mep_add[q]
-        in_build_share = 1.0 if q1 < first_rfs_q else (0.5 if q1 < last_rfs_q else 0.0)
+        # Exact un-energized MW fraction for IDC capitalization (EC-07)
+        in_build_share = max(0.0, 1.0 - active_it_mw[q] / eff_tot_campus_mw)
         cap_idc_m[q] = propco_debt_beg[q] * propco_rate_q * in_build_share
         propco_cash_int_m[q] = propco_debt_beg[q] * propco_rate_q * (1.0 - in_build_share)
 
         tot_fac_cap_q = raw_fac_spend + cap_idc_m[q]
         propco_debt_draw[q] = tot_fac_cap_q * eff_propco_ltc
-        # Scheduled amortization starts once all 3 phases reach RFS
         if q1 > last_rfs_q and propco_debt_beg[q] > 0:
             rem_q = max(1, int(inp["propco_amort_qtrs"]) - (q1 - last_rfs_q - 1))
             propco_debt_repay[q] = min(propco_debt_beg[q], propco_debt_beg[q] / rem_q)
@@ -963,7 +1172,7 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
             pref_cash_div[q] = pref_beg[q] * pref_rate_q
         pref_end[q] = pref_beg[q] + pref_draw[q] + pref_pik[q]
 
-        # GPU DDTL SPV Debt (drawn against net unprepaid IT CapEx at RFS; amortized over ddtl_amort_qtrs)
+        # GPU DDTL SPV Debt
         ddtl_beg[q] = ddtl_end[q - 1] if q > 0 else 0.0
         it_add_q = it_g1_gaap_add[q] + it_g2_gaap_add[q]
         net_unprepaid_it = it_add_q * (
@@ -972,9 +1181,8 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         ddtl_draw[q] = net_unprepaid_it * inp["ddtl_advance_rate"] if has_opco else 0.0
         ddtl_cash_int_m[q] = ddtl_beg[q] * ddtl_rate_q
 
-        # Cohort-exact straight-line DDTL repayment over ddtl_amort_qtrs starting 1 qtr after draw
         sched_ddtl_rep = 0.0
-        amort_n = int(inp["ddtl_amort_qtrs"])
+        amort_n = max(1, min(int(inp["ddtl_amort_qtrs"]), int(inp["contract_term_qtrs"])))
         for past_q in range(max(0, q - amort_n), q):
             sched_ddtl_rep += ddtl_draw[past_q] / amort_n
         ddtl_repay[q] = min(ddtl_beg[q] + ddtl_draw[q], sched_ddtl_rep)
@@ -983,68 +1191,66 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         # Debt Issuance Fees
         unamort_fees_beg[q] = unamort_fees_end[q - 1] if q > 0 else 0.0
         debt_fees_paid[q] = (propco_debt_draw[q] + ddtl_draw[q]) * inp["debt_upfront_fee_pct"]
-        fee_amort_n = int(inp["fee_amort_qtrs"])
+        fee_amort_n = max(1, int(inp["fee_amort_qtrs"]))
         sched_fee_am = 0.0
         for past_q in range(max(0, q - fee_amort_n + 1), q + 1):
             sched_fee_am += debt_fees_paid[past_q] / fee_amort_n
         fee_amort_m[q] = min(unamort_fees_beg[q] + debt_fees_paid[q], sched_fee_am)
         unamort_fees_end[q] = unamort_fees_beg[q] + debt_fees_paid[q] - fee_amort_m[q]
 
-    # Book Straight-Line Depreciation (starts strictly at Phase RFS, never during CIP!)
+    # Causal Initial-Build IDC Markup & Book/Tax Depreciation (EC-06 & EC-07)
     fac_shell_da = z()
     fac_mep_da = z()
     it_book_da = z()
     tax_depr_m = z()
 
-    # Track total per-phase shell & MEP cost (including allocated IDC) placed in service at each phase RFS
-    tot_raw_fac = float(np.sum(fac_land_shell_add + fac_mep_add))
+    init_energized_mw = sum(mw for mw, rq in zip(phase_mws, rfs_qs) if rq <= N_QUARTERS)
+    init_raw_fac = (init_energized_mw * total_fac_mw) if has_propco else 0.0
     tot_idc = float(np.sum(cap_idc_m))
-    idc_markup = (tot_raw_fac + tot_idc) / tot_raw_fac if tot_raw_fac > 0 else 1.0
+    idc_markup = (init_raw_fac + tot_idc) / init_raw_fac if init_raw_fac > 0.0 else 1.0
 
     for p_idx in range(3):
         mw = phase_mws[p_idx]
         rq = rfs_qs[p_idx]
         ref_q = refresh_rfs_qs[p_idx]
         if has_propco and 1 <= rq <= N_QUARTERS:
-            # Land (~34% of land+shell) is non-depreciable; depreciate shell over shell_life_q, MEP over mep_life_q
             shell_pis = mw * shell_mw * idc_markup
             mep_pis = mw * mep_mw * idc_markup
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + shell_life_q)):
                 fac_shell_da[k] += shell_pis / shell_life_q
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + mep_life_q)):
                 fac_mep_da[k] += mep_pis / mep_life_q
-                tax_depr_m[k] += (shell_pis / 156.0) + (mep_pis / 60.0)
+            # Exact IRS MACRS: 156-qtr (39-yr) shell + 60-qtr (15-yr) MEP
+            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + ACCOUNTING.shell_tax_depr_qtrs)):
+                tax_depr_m[k] += shell_pis / ACCOUNTING.shell_tax_depr_qtrs
+            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + ACCOUNTING.mep_tax_depr_qtrs)):
+                tax_depr_m[k] += mep_pis / ACCOUNTING.mep_tax_depr_qtrs
 
-        if has_opco and 1 <= rq <= N_QUARTERS:
-            g1_pis = it_g1_gaap_add[rq - 1]
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + gpu_life_q)):
-                it_book_da[k] += g1_pis / gpu_life_q
-            # Tax: Year-1 bonus + 20-qtr remainder
-            bonus1 = g1_pis * inp["year1_bonus_depr_pct"]
-            tax_depr_m[rq - 1] += bonus1
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + 20)):
-                tax_depr_m[k] += (g1_pis - bonus1) / 20.0
+        if refresh_on and has_propco and 1 <= ref_q <= N_QUARTERS:
+            rep_pis = mw * repower_mep_mw
+            for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + mep_life_q)):
+                fac_mep_da[k] += rep_pis / mep_life_q
+            for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + ACCOUNTING.mep_tax_depr_qtrs)):
+                tax_depr_m[k] += rep_pis / ACCOUNTING.mep_tax_depr_qtrs
 
-        if has_opco and int(inp["enable_yr6_refresh"]) == 1 and 1 <= ref_q <= N_QUARTERS:
-            g2_pis = it_g2_gaap_add[ref_q - 1]
-            for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + gpu_life_q)):
-                it_book_da[k] += g2_pis / gpu_life_q
-            if has_propco:
-                rep_pis = mw * repower_mep_mw
-                for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + mep_life_q)):
-                    fac_mep_da[k] += rep_pis / mep_life_q
-            bonus2 = g2_pis * inp["year1_bonus_depr_pct"]
-            tax_depr_m[ref_q - 1] += bonus2
-            for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + 20)):
-                tax_depr_m[k] += (g2_pis - bonus2) / 20.0
+    for q in range(N_QUARTERS):
+        it_pis = it_g1_gaap_add[q] + it_g2_gaap_add[q]
+        if it_pis > 0.0:
+            for k in range(q, min(N_QUARTERS, q + gpu_life_q)):
+                it_book_da[k] += it_pis / gpu_life_q
+            bonus_it = it_pis * inp["year1_bonus_depr_pct"]
+            tax_depr_m[q] += bonus_it
+            for k in range(q, min(N_QUARTERS, q + ACCOUNTING.it_macrs_depr_qtrs)):
+                tax_depr_m[k] += (it_pis - bonus_it) / ACCOUNTING.it_macrs_depr_qtrs
 
-    # Maintenance CapEx depreciated over 20 qtrs
+    # Maintenance CapEx depreciated over 20 qtrs (both Book & Tax 5-yr MACRS)
     maint_da = z()
     for q in range(N_QUARTERS):
-        for k in range(q, min(N_QUARTERS, q + 20)):
-            maint_da[k] += maint_capex_m[q] / 20.0
+        for k in range(q, min(N_QUARTERS, q + ACCOUNTING.maint_capex_depr_qtrs)):
+            maint_da[k] += maint_capex_m[q] / ACCOUNTING.maint_capex_depr_qtrs
     fac_mep_da_tot = fac_mep_da + maint_da
     fac_book_da = fac_shell_da + fac_mep_da_tot
+    tax_depr_m = tax_depr_m + maint_da
 
     # PP&E & Vendor Deposit Roll-Forwards
     fac_ppe_net_beg, fac_ppe_net_end = z(), z()
@@ -1070,20 +1276,21 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
 
     cash_it_capex = hw_deposit_paid + (tot_it_gaap_add - hw_deposit_applied) - (capex_ap_end - capex_ap_beg)
 
-    # ASC 842 Operating Lease Roll-Forward (Mode 2 Leased Colo)
-    colo_rent_exp = (active_it_mw * 1000.0 * inp["colo_rent_kw_mo"] * propco_esc * 3.0 / 1e6) if is_leased_colo else z()
-    colo_cash_rent = colo_rent_exp.copy()
+    # ASC 842 Operating Lease Roll-Forward (Mode 2 Leased Colo, EC-08)
     rou_beg, rou_amort, rou_end = z(), z(), z()
-    lease_liab_beg, lease_liab_repay, lease_liab_end = z(), z(), z()
+    lease_liab_beg, lease_imp_int, lease_liab_repay, lease_liab_end = z(), z(), z(), z()
 
     for q in range(N_QUARTERS):
         rou_beg[q] = rou_end[q - 1] if q > 0 else 0.0
         lease_liab_beg[q] = lease_liab_end[q - 1] if q > 0 else 0.0
-        imp_int = (lease_liab_beg[q] + new_rou_add[q]) * q_disc if is_leased_colo else 0.0
-        lease_liab_repay[q] = min(lease_liab_beg[q] + new_rou_add[q], max(0.0, colo_cash_rent[q] - imp_int))
-        rou_amort[q] = min(rou_beg[q] + new_rou_add[q], max(0.0, colo_rent_exp[q] - imp_int))
-        lease_liab_end[q] = lease_liab_beg[q] + new_rou_add[q] - lease_liab_repay[q]
-        rou_end[q] = rou_beg[q] + new_rou_add[q] - rou_amort[q]
+        if is_leased_colo:
+            lease_imp_int[q] = (lease_liab_beg[q] + new_rou_add[q]) * q_disc
+            lease_liab_repay[q] = min(lease_liab_beg[q] + new_rou_add[q], colo_cash_rent[q] - lease_imp_int[q])
+            rou_amort[q] = min(rou_beg[q] + new_rou_add[q], colo_rent_exp[q] - lease_imp_int[q])
+        lease_liab_end[q] = max(0.0, lease_liab_beg[q] + new_rou_add[q] - lease_liab_repay[q])
+        rou_end[q] = max(0.0, rou_beg[q] + new_rou_add[q] - rou_amort[q])
+
+    cfo_lease_adj = rou_amort - lease_liab_repay
 
     # Operating Costs ($M)
     dc_staff_m = active_it_mw * inp["dc_ops_staff_mw_yr"] / 4.0
@@ -1096,17 +1303,17 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     gaap_gross_profit = total_rev_m - gaap_cogs
     burdened_compute_gp = gaap_gross_profit - it_book_da
 
-    sre_staff_m = (total_rev_m * inp["sre_infra_pct_rev"]) if has_opco else z()
+    sre_staff_m = (ex_pwr_rev_m * inp["sre_infra_pct_rev"]) if has_opco else z()
     tech_and_infra_m = it_book_da + sre_staff_m
-    rd_m = (inp["rd_base_qtr_m"] + total_rev_m * inp["rd_pct_rev"]) if has_opco else z()
-    sga_m = (1.50 if is_pure_propco else inp["sga_base_qtr_m"]) + total_rev_m * inp["sga_pct_rev"]
+    rd_m = (inp["rd_base_qtr_m"] + ex_pwr_rev_m * inp["rd_pct_rev"]) if has_opco else z()
+    sga_m = inp["sga_base_qtr_m"] + ex_pwr_rev_m * inp["sga_pct_rev"]
 
     cash_opex_below_gp = sre_staff_m + rd_m + sga_m
     tot_cash_costs = direct_cash_cogs + cash_opex_below_gp
 
     site_noi = total_rev_m - direct_cash_cogs
     adj_ebitda = total_rev_m - tot_cash_costs
-    ebit = gaap_gross_profit - tech_and_infra_m - rd_m - sga_m  # Identical to adj_ebitda - fac_book_da - it_book_da
+    ebit = gaap_gross_profit - tech_and_infra_m - rd_m - sga_m
 
     tot_cash_interest = propco_cash_int_m + ddtl_cash_int_m
     ebt = ebit - tot_cash_interest - fee_amort_m
@@ -1142,7 +1349,6 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         cash_tax_paid[q] = cash_taxable * inp["corp_tax_rate"]
 
         raw_dtl_delta = book_tax_prov[q] - cash_tax_paid[q]
-        # Floor DTL at 0 so net deferred tax assets aren't booked without valuation allowance
         if dtl_beg[q] + raw_dtl_delta < 0:
             def_tax_exp[q] = -dtl_beg[q]
             book_tax_prov[q] = cash_tax_paid[q] + def_tax_exp[q]
@@ -1157,15 +1363,14 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     ar_beg, ar_end, ap_beg, ap_end = z(), z(), z(), z()
     for q in range(N_QUARTERS):
         ar_beg[q] = ar_end[q - 1] if q > 0 else 0.0
-        ar_end[q] = cash_billed_rev_m[q] * (inp["ar_days"] / 91.25)
+        ar_end[q] = cash_billed_rev_m[q] * (inp["ar_days"] / PHYSICS.days_per_quarter)
         ap_beg[q] = ap_end[q - 1] if q > 0 else 0.0
-        ap_end[q] = tot_cash_costs[q] * (inp["ap_days"] / 91.25)
+        ap_end[q] = tot_cash_costs[q] * (inp["ap_days"] / PHYSICS.days_per_quarter)
 
     # Cash Flow Statement & Zero-Circularity Common Equity Funding / Sweep
     cfo_ar = -(ar_end - ar_beg)
     cfo_ap = ap_end - ap_beg
     cfo_def_rev = def_rev_end - def_rev_beg
-    cfo_lease_adj = rou_amort - lease_liab_repay
 
     cfo = (
         net_income
@@ -1197,7 +1402,10 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         pre_common_cash = cash_beg[q] + cfo[q] + cfi[q] + debt_pref_cff[q]
         if pre_common_cash < inp["min_cash_buffer_m"]:
             common_eq_issued[q] = inp["min_cash_buffer_m"] - pre_common_cash
-        elif q1 > last_rfs_q + 2 and pre_common_cash > inp["cash_sweep_threshold_m"]:
+        elif (
+            q1 > last_rfs_q + ACCOUNTING.sweep_stabilization_lag_qtrs
+            and pre_common_cash > inp["cash_sweep_threshold_m"]
+        ):
             common_cash_dist[q] = (pre_common_cash - inp["cash_sweep_threshold_m"]) * inp["common_dist_sweep_pct"]
 
         cash_end[q] = pre_common_cash + common_eq_issued[q] - common_cash_dist[q]
@@ -1217,22 +1425,34 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     # Credit, Covenant & REIT FFO/AFFO Metrics
     cfads = adj_ebitda - cash_tax_paid - maint_capex_m
     tot_debt_service = tot_cash_interest + propco_debt_repay + ddtl_repay
-    dscr = np.divide(cfads, tot_debt_service, out=np.zeros_like(cfads), where=tot_debt_service > 0.01)
+    dscr = np.divide(
+        cfads, tot_debt_service, out=np.zeros_like(cfads), where=tot_debt_service > ACCOUNTING.dscr_min_debt_svc_m
+    )
     tot_debt_end = propco_debt_end + ddtl_end
-    debt_yield = np.divide(adj_ebitda * 4.0, tot_debt_end, out=np.zeros_like(adj_ebitda), where=tot_debt_end > 0.1)
-    rpo_to_ddtl = np.divide(rpo_end, ddtl_end, out=np.zeros_like(rpo_end), where=ddtl_end > 0.1)
+    debt_yield = np.divide(
+        adj_ebitda * 4.0,
+        tot_debt_end,
+        out=np.zeros_like(adj_ebitda),
+        where=tot_debt_end > ACCOUNTING.debt_ratio_min_denom_m,
+    )
+    rpo_to_ddtl = np.divide(
+        rpo_end, ddtl_end, out=np.zeros_like(rpo_end), where=ddtl_end > ACCOUNTING.debt_ratio_min_denom_m
+    )
 
     ffo = net_income + fac_book_da
     affo = ffo - maint_capex_m
 
     # Valuation & Returns (Unlevered Project & Levered Common Equity)
     unlev_tax = np.maximum(0.0, ebit) * inp["corp_tax_rate"]
-    unlev_fcf = ebit - unlev_tax + fac_book_da + it_book_da + cfo_ar + cfo_ap + cfo_def_rev + cfi
+    unlev_op_cf = ebit - unlev_tax + fac_book_da + it_book_da + cfo_lease_adj + cfo_ar + cfo_ap + cfo_def_rev
+    unlev_fcf = unlev_op_cf + cfi
 
     # Terminal Value at Q40
     y10_noi = float(np.sum(site_noi[36:40]))
     y10_ebitda = float(np.sum(adj_ebitda[36:40]))
-    salvage_val = float(fac_ppe_net_end[39] * 0.80 + active_it_bom_m[39] * inp["hw_salvage_pct"])
+    salvage_val = float(
+        fac_ppe_net_end[39] * ACCOUNTING.fac_salvage_net_ppe_mult + active_it_bom_m[39] * inp["hw_salvage_pct"]
+    )
     if int(inp["terminal_method"]) == 2:
         term_ev = salvage_val
     elif is_pure_propco:
@@ -1243,35 +1463,90 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     unlev_cf_vec = unlev_fcf.copy()
     unlev_cf_vec[39] += term_ev
 
-    # Levered Common Equity CF: -Contributions + Cash Distributions + Net Exit Equity
+    # Levered Common Equity CF: -Contributions + Cash Distributions + Net Exit Equity (net of unearned DefRev in Method 1)
     tot_pref_invested = float(np.sum(pref_draw))
-    pref_payoff = max(float(pref_end[39]), tot_pref_invested * inp["pref_moic_floor"]) if tot_pref_invested > 0 else 0.0
-    net_exit_eq = max(0.0, term_ev + float(cash_end[39]) - float(tot_debt_end[39]) - pref_payoff)
+    pref_payoff = (
+        max(float(pref_end[39]), tot_pref_invested * inp["pref_moic_floor"]) if tot_pref_invested > 0.0 else 0.0
+    )
+    exit_def_rev_ded = float(def_rev_end[39]) if int(inp["terminal_method"]) == 1 else 0.0
+    net_exit_eq = max(0.0, term_ev + float(cash_end[39]) - float(tot_debt_end[39]) - exit_def_rev_ded - pref_payoff)
 
     lev_cf_vec = -common_eq_issued + common_cash_dist
     lev_cf_vec[39] += net_exit_eq
+    cum_lev_cf = np.cumsum(lev_cf_vec)
 
     q_wacc = (1.0 + inp["wacc"]) ** 0.25 - 1.0
     q_ke = (1.0 + inp["cost_of_equity"]) ** 0.25 - 1.0
 
-    q_u_irr = float(npf.irr(np.insert(unlev_cf_vec, 0, 0.0)))
-    unlev_irr = (1.0 + q_u_irr) ** 4 - 1.0 if np.isfinite(q_u_irr) else 0.0
+    # Excel IRR(Q1..Q40) takes the 40-element range directly (no prepended 0)
+    q_u_irr = float(npf.irr(unlev_cf_vec))
+    unlev_irr = (1.0 + q_u_irr) ** 4 - 1.0 if math.isfinite(q_u_irr) else 0.0
     unlev_npv = float(np.sum(unlev_cf_vec / ((1.0 + q_wacc) ** np.arange(1, N_QUARTERS + 1))))
-    u_neg = float(-np.sum(np.minimum(0.0, unlev_cf_vec)))
-    u_pos = float(np.sum(np.maximum(0.0, unlev_cf_vec)))
-    unlev_moic = u_pos / u_neg if u_neg > 0 else 0.0
+    u_capex_out = float(-np.sum(cfi))
+    unlev_moic = (float(np.sum(unlev_op_cf)) + term_ev) / u_capex_out if u_capex_out > 0.0 else 0.0
 
-    q_l_irr = float(npf.irr(np.insert(lev_cf_vec, 0, 0.0)))
-    lev_irr = (1.0 + q_l_irr) ** 4 - 1.0 if np.isfinite(q_l_irr) else 0.0
+    q_l_irr = float(npf.irr(lev_cf_vec))
+    lev_irr = (1.0 + q_l_irr) ** 4 - 1.0 if math.isfinite(q_l_irr) else 0.0
     lev_npv = float(np.sum(lev_cf_vec / ((1.0 + q_ke) ** np.arange(1, N_QUARTERS + 1))))
     l_neg = float(np.sum(common_eq_issued))
     l_pos = float(np.sum(common_cash_dist) + net_exit_eq)
-    lev_moic = l_pos / l_neg if l_neg > 0 else 0.0
+    lev_moic = l_pos / l_neg if l_neg > 0.0 else 0.0
+    lev_payback_yrs = 99.9 if float(cum_lev_cf[39]) < 0.0 else float(np.sum(cum_lev_cf < 0.0)) / 4.0
 
     # Stabilized Year 3 (Q9..Q12) Yield on Cost
     y3_noi = float(np.sum(site_noi[8:12]))
     init_dev_capex = float(np.sum(tot_fac_cash_capex[:12]) + np.sum(it_g1_gaap_add[:12]))
-    yield_on_cost = y3_noi / init_dev_capex if init_dev_capex > 0 else 0.0
+    yield_on_cost = y3_noi / init_dev_capex if init_dev_capex > 0.0 else 0.0
+
+    # Active Unit Economics (100 MW Provisioned Utility Power Benchmark, EC-09)
+    ue_crit_mw = PHYSICS.unit_econ_utility_mw_norm / eff_pue
+    ue_racks = (ue_crit_mw * 1000.0 * inp["compute_it_share"]) / chip1.rack_it_kw
+    ue_bill_chips = ue_racks * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
+    ue_fac_capex = (ue_crit_mw * total_fac_mw) if has_propco else 0.0
+    ue_it_capex = (
+        ue_racks * (chip1.hw_bom_m_rack + chip1.integ_bom_m_rack) * scen.capex_mult * eff_sales_tax_mult
+        if has_opco
+        else 0.0
+    )
+    ue_util = (
+        infer_util_scalar
+        if is_token_mode
+        else (
+            min(0.98, inp["committed_share"] + (1.0 - inp["committed_share"]) * spot_util_scalar) if has_opco else 0.95
+        )
+    )
+    ue_hw_da_slot = (ue_it_capex * 1e6) / (inp["gpu_useful_life_yrs"] * PHYSICS.hours_per_year * ue_bill_chips)
+    if is_leased_colo:
+        ue_fac_fixed_yr = (ue_crit_mw * 1000.0 * inp["colo_rent_kw_mo"] * 12.0 / 1e6) * sl_lease_mult
+    else:
+        ue_fac_fixed_yr = ue_crit_mw * (
+            shell_mw / inp["shell_life_yrs"] + mep_mw / inp["mep_life_yrs"] + inp["prop_tax_ins_mw_yr"]
+        )
+    ue_ops_fixed_yr = ue_crit_mw * inp["dc_ops_staff_mw_yr"] + ue_it_capex * inp["rma_maint_pct_it"]
+    ue_fac_ops_slot = ((ue_fac_fixed_yr + ue_ops_fixed_yr) * 1e6) / (PHYSICS.hours_per_year * ue_bill_chips)
+
+    prop_ann_rate = inp["base_sofr"] + (inp["propco_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0
+    ddtl_ann_rate = inp["base_sofr"] + (inp["ddtl_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0
+    unprep_frac_ue = 1.0 - (0.0 if is_token_mode else inp["committed_share"] * inp["customer_prepay_pct"])
+    ue_int_yr = (ue_fac_capex * eff_propco_ltc * 0.5 * prop_ann_rate if has_propco else 0.0) + (
+        ue_it_capex * unprep_frac_ue * inp["ddtl_advance_rate"] * 0.5 * ddtl_ann_rate if has_opco else 0.0
+    )
+    ue_int_slot = (ue_int_yr * 1e6) / (PHYSICS.hours_per_year * ue_bill_chips)
+    ue_fixed_slot_hr = ue_hw_da_slot + ue_fac_ops_slot + ue_int_slot
+
+    ue_lf_mode = lf_g1 if has_opco else PHYSICS.propco_default_thermal_lf
+    ue_pwr_mode_hr = (
+        PHYSICS.unit_econ_utility_mw_norm * ue_lf_mode * (blended_base_mwh + inp["water_chem_mwh"]) / ue_bill_chips
+    )
+    ue_pwr_inf_hr = (
+        PHYSICS.unit_econ_utility_mw_norm
+        * chip1.infer_load_factor
+        * (blended_base_mwh + inp["water_chem_mwh"])
+        / ue_bill_chips
+    )
+    active_tco_hr = ue_fixed_slot_hr / ue_util + ue_pwr_mode_hr
+    joules_per_tok = PHYSICS.unit_econ_utility_mw_norm * 1e6 * chip1.infer_load_factor / (ue_bill_chips * tps_g1)
+    active_tco_mtok = (ue_fixed_slot_hr / infer_util_scalar + ue_pwr_inf_hr) / (tps_g1 * 3600.0 / 1e6)
 
     return {
         "inp": inp,
@@ -1280,11 +1555,29 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         "cool": cool,
         "scen": scen,
         "eff_pue": eff_pue,
+        "eff_pue_g2": eff_pue_g2,
+        "eff_pue_vec": eff_pue_vec,
+        "eff_sidecar_pen": eff_sidecar_pen,
+        "eff_sidecar_pen_g2": eff_sidecar_pen_g2,
+        "needs_retrofit_g1": needs_retrofit_g1,
+        "needs_retrofit_g2": needs_retrofit_g2,
+        "w45_trim_flag": w45_trim_flag,
+        "w45_trim_flag_g2": w45_trim_flag_g2,
+        "slab_upgrade_mw": slab_upgrade_mw,
+        "eff_propco_ltc": eff_propco_ltc,
+        "eff_g1_commit_rate_hr": eff_g1_commit_rate_hr,
+        "eff_g2_commit_rate_hr": eff_g2_commit_rate_hr,
         "total_fac_mw": total_fac_mw,
+        "repower_mep_mw": repower_mep_mw,
         "racks_per_mw_g1": racks_per_mw_g1,
         "it_capex_per_mw_g1": it_capex_per_mw_g1,
         "tps_g1": tps_g1,
         "blended_tok_price": blended_tok_price,
+        "active_tco_hr": active_tco_hr,
+        "active_tco_mtok": active_tco_mtok,
+        "joules_per_tok": joules_per_tok,
+        "active_fixed_slot_hr": ue_fixed_slot_hr,
+        "active_pwr_inf_hr": ue_pwr_inf_hr,
         "active_it_mw": active_it_mw,
         "utility_mw": utility_mw,
         "compute_racks": compute_racks,
@@ -1319,6 +1612,7 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         "spot_compute_rev_m": spot_compute_rev_m,
         "token_api_rev_m": token_api_rev_m,
         "total_rev_m": total_rev_m,
+        "ex_pwr_rev_m": ex_pwr_rev_m,
         "prepay_cash_in": prepay_cash_in,
         "prepay_rev_amort": prepay_rev_amort,
         "new_rpo_bookings": new_rpo_bookings,
@@ -1329,6 +1623,12 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         "power_cost_m": power_cost_m,
         "water_cost_m": water_cost_m,
         "colo_rent_exp": colo_rent_exp,
+        "colo_cash_rent": colo_cash_rent,
+        "uncomm_leases": uncomm_leases,
+        "new_rou_add": new_rou_add,
+        "rou_amort": rou_amort,
+        "lease_liab_repay": lease_liab_repay,
+        "cfo_lease_adj": cfo_lease_adj,
         "dc_staff_m": dc_staff_m,
         "rma_maint_m": rma_maint_m,
         "prop_tax_ins_m": prop_tax_ins_m,
@@ -1397,8 +1697,10 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         "rpo_to_ddtl": rpo_to_ddtl,
         "ffo": ffo,
         "affo": affo,
+        "unlev_op_cf": unlev_op_cf,
         "unlev_cf_vec": unlev_cf_vec,
         "lev_cf_vec": lev_cf_vec,
+        "cum_lev_cf": cum_lev_cf,
         "term_ev": term_ev,
         "net_exit_eq": net_exit_eq,
         "unlev_irr": unlev_irr,
@@ -1407,5 +1709,6 @@ def run_model(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
         "lev_irr": lev_irr,
         "lev_npv": lev_npv,
         "lev_moic": lev_moic,
+        "lev_payback_yrs": lev_payback_yrs,
         "yield_on_cost": yield_on_cost,
     }

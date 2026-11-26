@@ -1,10 +1,12 @@
-"""Builders for Revenue/RPO, OpEx/ASC 842 Leases, Debt/Preferred, 3-Statements, and Valuation/Returns."""
+"""Builders for Revenue & RPO, OpEx & Leases, Debt & Preferred, Three Statements, and Valuation & Returns."""
 
 from __future__ import annotations
 
 from typing import Any
+
 from openpyxl import Workbook
 
+from contracts import WorkbookRegistry, qsheet
 from xl_styles import (
     ALIGN_CENTER,
     BORDER_GRID,
@@ -14,34 +16,50 @@ from xl_styles import (
     FMT_DEC_1,
     FMT_DEC_2,
     FMT_MULT,
+    FMT_PAYBACK,
     FMT_PCT,
     FMT_PCT_2,
     FONT_NOTE,
+    HT_DATA_ROW,
     add_section_row,
     fy_col,
     q_col,
+    set_row_height,
     setup_timeseries_headers,
     write_cell,
     write_ts_row,
 )
 
 
-def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    """Build 08_OpEx_Leases (created with sheet structure so power_cost row is known for PropCo pass-through)."""
-    ws = wb.create_sheet("08_OpEx_Leases")
+SH_CAP = "Capacity & Power"
+SH_CAPEX = "CapEx & D&A"
+SH_REV = "Revenue & RPO"
+SH_OPEX = "OpEx & Leases"
+SH_DEBT = "Debt & Preferred"
+SH_FIN = "Three Statements"
+SH_VAL = "Valuation & Returns"
+
+
+def build_opex_leases_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    """Build OpEx & Leases (created first so power_cost & water_cost rows exist for PropCo pass-through)."""
+    ws = wb.create_sheet(SH_OPEX)
+    reg: WorkbookRegistry | None = ref.get("reg")
     setup_timeseries_headers(
         ws,
-        "08. Operating Expenses & ASC 842 Data Center Lease Schedule",
-        "Direct data center cash COGS, Technology & Infrastructure, R&D, SG&A, and uncommenced-to-active ROU lease accounting",
+        "Operating Expenses & ASC 842 Data Center Lease Schedule",
+        "Direct data center cash COGS, Technology & Infrastructure, R&D, SG&A, and escalated ASC 842 ROU lease accounting",
+        reg=reg,
     )
     o_map: dict[str, int] = {}
     ref["opex"] = o_map
     a = ref["assump"]
     s = ref["specs"]
     c = ref["cap"]
+    qi = f"${reg.q_header_row(SH_OPEX)}" if reg is not None else "$5"
+    q_cap = qsheet(SH_CAP)
 
     r = 6
-    add_section_row(ws, r, "1. Direct Data Center Operating Costs (Cash Cost of Revenue)")
+    add_section_row(ws, r, "1. Direct Data Center Operating Costs (Cost of Revenue)", reg=reg)
     r += 1
 
     o_map["power_rate"] = write_ts_row(
@@ -53,6 +71,9 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: f"={a['blended_base_mwh']}*(1+{a['power_annual_esc']})^{int((q - 1) // 4)}",
         FMT_CURR_2,
         "avg",
+        reg=reg,
+        ns="opex",
+        key="power_rate",
     )
     r += 1
     o_map["power_cost"] = write_ts_row(
@@ -61,9 +82,12 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "Metered Electricity Expense",
         "$M",
         "Metered MWh x Blended Power Rate / 1e6",
-        lambda q, cl, pl: f"='04_Capacity_Space_Power'!{cl}{c['metered_mwh']}*{cl}{o_map['power_rate']}/1000000",
+        lambda q, cl, pl: f"={q_cap}!{cl}{c['metered_mwh']}*{cl}{o_map['power_rate']}/1000000",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="power_cost",
     )
     r += 1
     o_map["water_cost"] = write_ts_row(
@@ -72,22 +96,43 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "Cooling Water, Glycol & Loop Treatment",
         "$M",
         "Metered MWh x Water/Loop $/MWh",
-        lambda q, cl, pl: f"='04_Capacity_Space_Power'!{cl}{c['metered_mwh']}*{a['water_chem_mwh']}/1000000",
+        lambda q, cl, pl: f"={q_cap}!{cl}{c['metered_mwh']}*{a['water_chem_mwh']}/1000000",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="water_cost",
     )
     r += 1
+
+    # Escalated ASC 842 straight-line GAAP lease expense over exact lease term (EC-08)
+    p1q, p2q, p3q = a["eff_p1_rfs_q"], a["eff_p2_rfs_q"], a["eff_p3_rfs_q"]
+    p1m, p2m, p3m = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
+    lt_q = f"MAX(1,{a['colo_lease_term_qtrs']})"
+    qd = f"({a['asc842_discount_rate']}/4)"
+    gq = f"((1+{a['propco_annual_escalator']})^0.25-1)"
+    tot_esc_fac = f"IF(ABS({gq})<0.000001,{lt_q},((1+{gq})^{lt_q}-1)/{gq})"
+    sl_mult = f"({tot_esc_fac}/{lt_q})"
+    pv_fac = f"IF(ABS({qd}-{gq})<0.000001,{lt_q}/(1+{qd}),(1-((1+{gq})/(1+{qd}))^{lt_q})/({qd}-{gq}))"
+
     o_map["colo_rent"] = write_ts_row(
         ws,
         r,
-        "Third-Party Turnkey Colocation Rent (Mode 2)",
+        "Third-Party Turnkey Colocation Lease Expense (Mode 2)",
         "$M",
-        "Active IT MW x $/kW-mo x 3 mos (escalated)",
+        "ASC 842 straight-line lease cost over Colo Lease Term",
         lambda q, cl, pl: (
-            f"=IF({a['is_leased_colo']}=0,0,'04_Capacity_Space_Power'!{cl}{c['active_it_mw']}*1000*{a['colo_rent_kw_mo']}*(1+{a['propco_annual_escalator']})^{int((q - 1) // 4)}*3/1000000)"
+            f"=IF({a['is_leased_colo']}=0,0,("
+            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{lt_q}),{p1m},0)"
+            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{lt_q}),{p2m},0)"
+            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{lt_q}),{p3m},0))"
+            f"*1000*{a['colo_rent_kw_mo']}*3/1000000*{sl_mult})"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="colo_rent",
     )
     r += 1
     o_map["dc_staff"] = write_ts_row(
@@ -96,9 +141,12 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "Data Center Technicians, Ops & Physical Security",
         "$M",
         "Active IT MW x $/MW-yr / 4",
-        lambda q, cl, pl: f"='04_Capacity_Space_Power'!{cl}{c['active_it_mw']}*{a['dc_ops_staff_mw_yr']}/4",
+        lambda q, cl, pl: f"={q_cap}!{cl}{c['active_it_mw']}*{a['dc_ops_staff_mw_yr']}/4",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="dc_staff",
     )
     r += 1
     o_map["rma_maint"] = write_ts_row(
@@ -108,10 +156,13 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "$M",
         "Active Gross IT BOM x Annual RMA % / 4",
         lambda q, cl, pl: (
-            f"=IF({a['has_opco']}=0,0,('04_Capacity_Space_Power'!{cl}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+'04_Capacity_Space_Power'!{cl}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['rma_maint_pct_it']}/4)"
+            f"=IF({a['has_opco']}=0,0,({q_cap}!{cl}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+{q_cap}!{cl}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['rma_maint_pct_it']}/4)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="rma_maint",
     )
     r += 1
     o_map["prop_tax_ins"] = write_ts_row(
@@ -120,61 +171,84 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "Property Taxes & Facility Insurance",
         "$M",
         "Incurred when owning facility (has_propco=1)",
-        lambda q, cl, pl: (
-            f"=IF({a['has_propco']}=0,0,'04_Capacity_Space_Power'!{cl}{c['active_it_mw']}*{a['prop_tax_ins_mw_yr']}/4)"
-        ),
+        lambda q, cl, pl: f"=IF({a['has_propco']}=0,0,{q_cap}!{cl}{c['active_it_mw']}*{a['prop_tax_ins_mw_yr']}/4)",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="prop_tax_ins",
     )
     r += 1
     o_map["direct_cash_cogs"] = write_ts_row(
         ws,
         r,
-        "Total Direct Cash Cost of Revenue",
+        "Total Direct Cost of Revenue (excl. Facility D&A)",
         "$M",
-        "Sum of direct site cash costs (excl. D&A)",
+        "Sum of direct site costs (excl. D&A)",
         lambda q, cl, pl: f"=SUM({cl}{o_map['power_cost']}:{cl}{o_map['prop_tax_ins']})",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="opex",
+        key="direct_cash_cogs",
     )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    add_section_row(ws, r, "2. Operating Expenses Below Gross Profit (SRE, R&D, SG&A)")
+    add_section_row(ws, r, "2. Operating Expenses Below Gross Profit (SRE, R&D, SG&A)", reg=reg)
     r += 1
-    # Placeholders linked once 07_Revenue_RPO tot_rev row is registered
-    o_map["sre_staff"] = r
+    for pkey in ("sre_staff", "rd_exp", "sga_exp", "tot_cash_opex", "tot_cash_costs"):
+        o_map[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("opex", pkey, SH_OPEX, r)
+        r += 1
+    set_row_height(ws, r, 8.0)
     r += 1
-    o_map["rd_exp"] = r
-    r += 1
-    o_map["sga_exp"] = r
-    r += 1
-    o_map["tot_cash_opex"] = r
-    r += 1
-    o_map["tot_cash_costs"] = r
-    r += 2
 
-    add_section_row(ws, r, "3. ASC 842 Operating Lease Schedule (Uncommenced Commitments -> ROU Asset & Liability)")
+    add_section_row(
+        ws,
+        r,
+        "3. ASC 842 Operating Lease Schedule (Escalated PV -> ROU Asset & Liability Amortization)",
+        reg=reg,
+    )
     r += 1
-    p1q, p2q, p3q = a["eff_p1_rfs_q"], a["eff_p2_rfs_q"], a["eff_p3_rfs_q"]
-    p1m, p2m, p3m = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
-    lt_q = a["colo_lease_term_qtrs"]
-    qd = f"({a['asc842_discount_rate']}/4)"
-    pv_fac = f"((1-(1+{qd})^(-{lt_q}))/{qd})"
-
     o_map["uncomm_leases"] = write_ts_row(
         ws,
         r,
         "Off-B/S Undiscounted Leases Not Yet Commenced",
         "$M",
-        "Signed colo leases prior to tranche RFS (ASC 842 footnote)",
+        "Signed escalated colo leases prior to tranche RFS (ASC 842)",
         lambda q, cl, pl: (
             f"=IF({a['is_leased_colo']}=0,0,("
-            f"IF({cl}$5<{p1q},{p1m},0)+IF({cl}$5<{p2q},{p2m},0)+IF({cl}$5<{p3q},{p3m},0))"
-            f"*1000*{a['colo_rent_kw_mo']}*3*{lt_q}/1000000)"
+            f"IF({cl}{qi}<{p1q},{p1m},0)+IF({cl}{qi}<{p2q},{p2m},0)+IF({cl}{qi}<{p3q},{p3m},0))"
+            f"*1000*{a['colo_rent_kw_mo']}*3*{tot_esc_fac}/1000000)"
         ),
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="opex",
+        key="uncomm_leases",
+    )
+    r += 1
+    o_map["colo_cash_rent"] = write_ts_row(
+        ws,
+        r,
+        "Cash Colocation Lease Payments (Escalated)",
+        "$M",
+        "Contractual cash rent paid per active lease quarter",
+        lambda q, cl, pl: (
+            f"=IF({a['is_leased_colo']}=0,0,("
+            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{lt_q}),{p1m}*(1+{gq})^({cl}{qi}-{p1q}),0)"
+            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{lt_q}),{p2m}*(1+{gq})^({cl}{qi}-{p2q}),0)"
+            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{lt_q}),{p3m}*(1+{gq})^({cl}{qi}-{p3q}),0))"
+            f"*1000*{a['colo_rent_kw_mo']}*3/1000000)"
+        ),
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="opex",
+        key="colo_cash_rent",
     )
     r += 1
     o_map["rou_add"] = write_ts_row(
@@ -182,25 +256,34 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         r,
         "New ROU Asset / Lease Liability Additions at RFS",
         "$M",
-        "PV of lease payments recognized upon hall RFS",
+        "Closed-form geometric PV of escalated lease stream at RFS",
         lambda q, cl, pl: (
             f"=IF({a['is_leased_colo']}=0,0,("
-            f"IF({cl}$5={p1q},{p1m},0)+IF({cl}$5={p2q},{p2m},0)+IF({cl}$5={p3q},{p3m},0))"
+            f"IF({cl}{qi}={p1q},{p1m},0)+IF({cl}{qi}={p2q},{p2m},0)+IF({cl}{qi}={p3q},{p3m},0))"
             f"*1000*{a['colo_rent_kw_mo']}*3/1000000*{pv_fac})"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="rou_add",
     )
     r += 1
-    o_map["lease_liab_beg"] = r
-    r += 1
-    o_map["lease_imp_int"] = r
-    r += 1
-    o_map["lease_liab_repay"] = r
-    r += 1
-    o_map["lease_liab_end"] = r
-    r += 1
-    o_map["rou_end"] = r
+
+    for pkey in (
+        "lease_liab_beg",
+        "lease_imp_int",
+        "lease_liab_repay",
+        "lease_liab_end",
+        "rou_beg",
+        "rou_amort",
+        "rou_end",
+        "cfo_lease_adj",
+    ):
+        o_map[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("opex", pkey, SH_OPEX, r)
+        r += 1
 
     write_ts_row(
         ws,
@@ -211,6 +294,9 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{o_map['lease_liab_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="opex",
+        key="lease_liab_beg",
     )
     write_ts_row(
         ws,
@@ -221,29 +307,70 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: f"=IF({a['is_leased_colo']}=0,0,({cl}{o_map['lease_liab_beg']}+{cl}{o_map['rou_add']})*{qd})",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="lease_imp_int",
     )
     write_ts_row(
         ws,
         o_map["lease_liab_repay"],
         "Operating Lease Principal Reduction",
         "$M",
-        "Cash Colo Rent - Imputed Lease Interest",
+        "Escalated Cash Rent - Imputed Lease Interest",
         lambda q, cl, pl: (
-            f"=MIN({cl}{o_map['lease_liab_beg']}+{cl}{o_map['rou_add']},MAX(0,{cl}{o_map['colo_rent']}-{cl}{o_map['lease_imp_int']}))"
+            f"=IF({a['is_leased_colo']}=0,0,MIN({cl}{o_map['lease_liab_beg']}+{cl}{o_map['rou_add']},"
+            f"{cl}{o_map['colo_cash_rent']}-{cl}{o_map['lease_imp_int']}))"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="lease_liab_repay",
     )
     write_ts_row(
         ws,
         o_map["lease_liab_end"],
         "Ending Operating Lease Liability",
         "$M",
-        "Flows to Balance Sheet Liabilities",
-        lambda q, cl, pl: f"={cl}{o_map['lease_liab_beg']}+{cl}{o_map['rou_add']}-{cl}{o_map['lease_liab_repay']}",
+        "Amortizes cleanly to $0.0M at exact lease expiry",
+        lambda q, cl, pl: (
+            f"=MAX(0,{cl}{o_map['lease_liab_beg']}+{cl}{o_map['rou_add']}-{cl}{o_map['lease_liab_repay']})"
+        ),
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="opex",
+        key="lease_liab_end",
+    )
+    write_ts_row(
+        ws,
+        o_map["rou_beg"],
+        "Beginning Operating Lease ROU Asset",
+        "$M",
+        "Prior quarter ending ROU asset",
+        lambda q, cl, pl: "=0" if q == 1 else f"={pl}{o_map['rou_end']}",
+        FMT_CURR_M,
+        "end",
+        reg=reg,
+        ns="opex",
+        key="rou_beg",
+    )
+    write_ts_row(
+        ws,
+        o_map["rou_amort"],
+        "Operating Lease ROU Asset Amortization",
+        "$M",
+        "Straight-Line Lease Expense - Imputed Lease Interest",
+        lambda q, cl, pl: (
+            f"=IF({a['is_leased_colo']}=0,0,MIN({cl}{o_map['rou_beg']}+{cl}{o_map['rou_add']},"
+            f"{cl}{o_map['colo_rent']}-{cl}{o_map['lease_imp_int']}))"
+        ),
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="opex",
+        key="rou_amort",
     )
     write_ts_row(
         ws,
@@ -251,19 +378,37 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "Ending Operating Lease Right-of-Use (ROU) Asset",
         "$M",
         "Flows to Balance Sheet Assets",
-        lambda q, cl, pl: f"={cl}{o_map['lease_liab_end']}",
+        lambda q, cl, pl: f"=MAX(0,{cl}{o_map['rou_beg']}+{cl}{o_map['rou_add']}-{cl}{o_map['rou_amort']})",
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="opex",
+        key="rou_end",
+    )
+    write_ts_row(
+        ws,
+        o_map["cfo_lease_adj"],
+        "Non-Cash ASC 842 Lease Timing Adjustment (CFO)",
+        "$M",
+        "ROU Amortization - Lease Liability Principal Reduction",
+        lambda q, cl, pl: f"={cl}{o_map['rou_amort']}-{cl}{o_map['lease_liab_repay']}",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="opex",
+        key="cfo_lease_adj",
     )
 
 
-def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("07_Revenue_RPO")
+def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    ws = wb.create_sheet(SH_REV)
+    reg: WorkbookRegistry | None = ref.get("reg")
     setup_timeseries_headers(
         ws,
-        "07. Multi-Layer Commercial Revenue, RPO Backlog & Customer Prepayment Waterfall",
+        "Multi-Layer Commercial Revenue, RPO Backlog & Customer Prepayment Waterfall",
         "Models PropCo NNN leases, Neocloud committed take-or-pay vs. spot GPU-hrs, Token API revenue, RPO & Deferred Revenue",
+        reg=reg,
     )
     rv: dict[str, int] = {}
     ref["rev"] = rv
@@ -272,9 +417,15 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
     c = ref["cap"]
     x = ref["capex"]
     o = ref["opex"]
+    q_cap = qsheet(SH_CAP)
+    q_capex = qsheet(SH_CAPEX)
+    q_opex = qsheet(SH_OPEX)
+    q_rev = qsheet(SH_REV)
 
     r = 6
-    add_section_row(ws, r, "1. Layer 1 — Data Center Landlord (PropCo) Lease & Pass-Through Revenue (Active in Mode 4)")
+    add_section_row(
+        ws, r, "1. Layer 1 — Data Center Landlord (PropCo) Lease & Pass-Through Revenue (Active in Mode 4)", reg=reg
+    )
     r += 1
     rv["propco_rent"] = write_ts_row(
         ws,
@@ -283,23 +434,30 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "$M",
         "Active IT MW x $/kW-mo x Annual Escalator x 3 mos",
         lambda q, cl, pl: (
-            f"=IF({a['is_pure_propco']}=0,0,'04_Capacity_Space_Power'!{cl}{c['active_it_mw']}*1000*{a['propco_lease_kw_mo']}*{a['scen_price_mult']}*(1+{a['propco_annual_escalator']})^{int((q - 1) // 4)}*3/1000000)"
+            f"=IF({a['is_pure_propco']}=0,0,{q_cap}!{cl}{c['active_it_mw']}*1000*{a['propco_lease_kw_mo']}*{a['scen_price_mult']}*(1+{a['propco_annual_escalator']})^{int((q - 1) // 4)}*3/1000000)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="propco_rent",
     )
     r += 1
+    # Pass both electricity and water/loop treatment through in NNN recovery (EC-10)
     rv["propco_pwr_pass"] = write_ts_row(
         ws,
         r,
-        "Tenant Metered Power Pass-Through Revenue",
+        "Tenant Metered Utility Pass-Through Revenue",
         "$M",
-        "Metered Electricity Expense x Pass-Through %",
+        "(Electricity + Water/Loop Expense) x Pass-Through %",
         lambda q, cl, pl: (
-            f"=IF({a['is_pure_propco']}=0,0,'08_OpEx_Leases'!{cl}{o['power_cost']}*{a['propco_nnn_passthrough']})"
+            f"=IF({a['is_pure_propco']}=0,0,({q_opex}!{cl}{o['power_cost']}+{q_opex}!{cl}{o['water_cost']})*{a['propco_nnn_passthrough']})"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="propco_pwr_pass",
     )
     r += 1
     rv["propco_xconn"] = write_ts_row(
@@ -309,14 +467,20 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "$M",
         "Compute Racks x $/rack-mo x 3 mos",
         lambda q, cl, pl: (
-            f"=IF({a['is_pure_propco']}=0,0,'04_Capacity_Space_Power'!{cl}{c['compute_racks']}*{a['cross_connect_rack_mo']}*3/1000000)"
+            f"=IF({a['is_pure_propco']}=0,0,{q_cap}!{cl}{c['compute_racks']}*{a['cross_connect_rack_mo']}*3/1000000)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="propco_xconn",
     )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    add_section_row(ws, r, "2. Layer 2 & Layer 3 — Neocloud Compute Rental & Managed Token API Revenue (Modes 1-3)")
+    add_section_row(
+        ws, r, "2. Layer 2 & Layer 3 — Neocloud Compute Rental & Managed Token API Revenue (Modes 1-3)", reg=reg
+    )
     r += 1
     g1_chips_per_mw = f"({s['racks_per_mw']}*{s['chips_per_rack']}*(1-{a['rma_spare_buffer']}))"
     g2_chips_per_mw = f"({s['racks_per_mw_g2']}*{s['chips_per_rack_g2']}*(1-{a['rma_spare_buffer']}))"
@@ -327,15 +491,18 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         r,
         "Committed Take-or-Pay Compute Revenue",
         "$M",
-        "Contracted Gen-1 & Gen-2 chips x 2,190h x Committed Rate",
+        "Contracted Gen-1 & Gen-2 chips x 2,190h x Eff Committed Rate",
         lambda q, cl, pl: (
             f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,("
-            f"'04_Capacity_Space_Power'!{cl}{c['g1_in_mw']}*{g1_chips_per_mw}*{s['commit_rate_hr']}"
-            f"+'04_Capacity_Space_Power'!{cl}{c['g2_in_mw']}*{g2_chips_per_mw}*{s['commit_rate_hr_g2']})"
-            f"*{a['committed_share']}*2190*{a['scen_price_mult']}/1000000)"
+            f"{q_cap}!{cl}{c['g1_in_mw']}*{g1_chips_per_mw}*{a['eff_g1_commit_rate_hr']}"
+            f"+{q_cap}!{cl}{c['g2_in_mw']}*{g2_chips_per_mw}*{a['eff_g2_commit_rate_hr']})"
+            f"*{a['committed_share']}*2190/1000000)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="comm_rev",
     )
     r += 1
     rv["spot_rev"] = write_ts_row(
@@ -346,12 +513,15 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "Spot pool + post-contract secondary fleet revenue",
         lambda q, cl, pl: (
             f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,("
-            f"('04_Capacity_Space_Power'!{cl}{c['g1_in_mw']}*{g1_chips_per_mw}*{s['spot_rate_hr']}+'04_Capacity_Space_Power'!{cl}{c['g2_in_mw']}*{g2_chips_per_mw}*{s['spot_rate_hr_g2']})*(1-{a['committed_share']})"
-            f"+('04_Capacity_Space_Power'!{cl}{c['g1_post_mw']}*{g1_chips_per_mw}*{s['commit_rate_hr']}+'04_Capacity_Space_Power'!{cl}{c['g2_post_mw']}*{g2_chips_per_mw}*{s['commit_rate_hr_g2']})*{sec_ret})"
-            f"*'04_Capacity_Space_Power'!{cl}{c['spot_util']}*2190*{a['scen_price_mult']}/1000000)"
+            f"({q_cap}!{cl}{c['g1_in_mw']}*{g1_chips_per_mw}*{s['spot_rate_hr']}*{a['scen_price_mult']}+{q_cap}!{cl}{c['g2_in_mw']}*{g2_chips_per_mw}*{s['spot_rate_hr_g2']}*{a['scen_price_mult']})*(1-{a['committed_share']})"
+            f"+({q_cap}!{cl}{c['g1_post_mw']}*{g1_chips_per_mw}*{a['eff_g1_commit_rate_hr']}+{q_cap}!{cl}{c['g2_post_mw']}*{g2_chips_per_mw}*{a['eff_g2_commit_rate_hr']})*{sec_ret})"
+            f"*{q_cap}!{cl}{c['spot_util']}*2190/1000000)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="spot_rev",
     )
     r += 1
     rv["token_rev"] = write_ts_row(
@@ -361,10 +531,13 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         "$M",
         "Bn Tokens Produced x 1,000 x Blended $/1M Tokens",
         lambda q, cl, pl: (
-            f"=IF({a['is_token_mode']}=0,0,'04_Capacity_Space_Power'!{cl}{c['tokens_bn']}*1000*{a['blended_tok_price']}/1000000)"
+            f"=IF({a['is_token_mode']}=0,0,{q_cap}!{cl}{c['tokens_bn']}*1000*{a['blended_tok_price']}/1000000)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="token_rev",
     )
     r += 1
     rv["tot_rev"] = write_ts_row(
@@ -379,37 +552,57 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         FMT_CURR_M,
         "sum",
         is_total=True,
+        reg=reg,
+        ns="rev",
+        key="tot_rev",
     )
+    r += 1
+    # Ex-pass-through revenue row driving % Rev OpEx & Maint CapEx (EC-10)
+    rv["ex_pwr_rev"] = write_ts_row(
+        ws,
+        r,
+        "Revenue Excl. Metered Utility Pass-Through",
+        "$M",
+        "Total GAAP Revenue - PropCo Utility Pass-Through",
+        lambda q, cl, pl: f"={cl}{rv['tot_rev']}-{cl}{rv['propco_pwr_pass']}",
+        FMT_CURR_M,
+        "sum",
+        is_subtotal=True,
+        reg=reg,
+        ns="rev",
+        key="ex_pwr_rev",
+    )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    add_section_row(ws, r, "3. Remaining Performance Obligations (RPO Backlog) & Customer Prepayment Waterfall")
+    add_section_row(
+        ws, r, "3. Remaining Performance Obligations (RPO Backlog) & Customer Prepayment Waterfall", reg=reg
+    )
     r += 1
     ct_q = a["contract_term_qtrs"]
 
-    # Bookings & upfront prepayments occur 1 quarter ahead of RFS (or Q1 if RFS=1)
+    # Bookings & upfront prepayments occur 1 qtr ahead of RFS, PLUS Q1 captures immediate RFS=1 tranches (EC-02)
     def bookings_f(q1: int, _cl: str, _pl: str | None) -> str:
-        nxt_col = q_col(q1 + 1) if q1 < 40 else None
-        if nxt_col is None:
+        if q1 >= 40:
             return "=0"
-        # Tranche 1/2/3 Gen-1 or Gen-2 IT additions happen at RFS in 05_CapEx_Depreciation; when next qtr has new IT additions, book TCV!
-        g1_next = f"'05_CapEx_Depreciation'!{nxt_col}{x['it_g1_add']}"
-        g2_next = f"'05_CapEx_Depreciation'!{nxt_col}{x['it_g2_add']}"
-        mw_g1_next = f"({g1_next}/MAX(0.001,{s['it_capex_per_mw']}))"
-        mw_g2_next = f"({g2_next}/MAX(0.001,{s['it_capex_per_mw_g2']}))"
-        q_rev1 = f"({mw_g1_next}*{g1_chips_per_mw}*{a['committed_share']}*2190*{s['commit_rate_hr']}*{a['scen_price_mult']}/1000000)"
-        q_rev2 = f"({mw_g2_next}*{g2_chips_per_mw}*{a['committed_share']}*2190*{s['commit_rate_hr_g2']}*{a['scen_price_mult']}/1000000)"
+        if q1 == 1:
+            g1_src = f"({q_capex}!O{x['it_g1_add']}+{q_capex}!P{x['it_g1_add']})"
+            g2_src = f"({q_capex}!O{x['it_g2_add']}+{q_capex}!P{x['it_g2_add']})"
+        else:
+            nxt_col = q_col(q1 + 1)
+            g1_src = f"{q_capex}!{nxt_col}{x['it_g1_add']}"
+            g2_src = f"{q_capex}!{nxt_col}{x['it_g2_add']}"
+        mw_g1_src = f"({g1_src}/MAX(0.001,{s['it_capex_per_mw']}))"
+        mw_g2_src = f"({g2_src}/MAX(0.001,{s['it_capex_per_mw_g2']}))"
+        q_rev1 = f"({mw_g1_src}*{g1_chips_per_mw}*{a['committed_share']}*2190*{a['eff_g1_commit_rate_hr']}/1000000)"
+        q_rev2 = f"({mw_g2_src}*{g2_chips_per_mw}*{a['committed_share']}*2190*{a['eff_g2_commit_rate_hr']}/1000000)"
         return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,({q_rev1}+{q_rev2})*{ct_q})"
 
-    rv["rpo_beg"] = r
-    r += 1
-    rv["rpo_book"] = r
-    r += 1
-    rv["rpo_rec"] = r
-    r += 1
-    rv["rpo_end"] = r
-    r += 1
-    rv["rpo_curr_24m"] = r
-    r += 1
+    for pkey in ("rpo_beg", "rpo_book", "rpo_rec", "rpo_end", "rpo_curr_24m"):
+        rv[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("rev", pkey, SH_REV, r)
+        r += 1
 
     write_ts_row(
         ws,
@@ -420,16 +613,22 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{rv['rpo_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="rev",
+        key="rpo_beg",
     )
     write_ts_row(
         ws,
         rv["rpo_book"],
         "New Committed Contract Bookings (TCV)",
         "$M",
-        "Signed 1 qtr ahead of cluster RFS",
+        "Signed 1 qtr ahead of cluster RFS (or Q1 if RFS=1)",
         bookings_f,
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="rpo_book",
     )
     write_ts_row(
         ws,
@@ -440,17 +639,23 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: f"=-{cl}{rv['comm_rev']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="rpo_rec",
     )
     write_ts_row(
         ws,
         rv["rpo_end"],
         "Ending Unsatisfied RPO Backlog",
         "$M",
-        "CoreWeave 10-K key backlog visibility KPI",
+        "Contracted remaining performance obligations",
         lambda q, cl, pl: f"=MAX(0,{cl}{rv['rpo_beg']}+{cl}{rv['rpo_book']}+{cl}{rv['rpo_rec']})",
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="rev",
+        key="rpo_end",
     )
     write_ts_row(
         ws,
@@ -465,34 +670,46 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         ),
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="rev",
+        key="rpo_curr_24m",
     )
+    set_row_height(ws, r, 8.0)
     r += 1
 
+    # Immediate Q1 RFS + Full 40-quarter lookback in Customer Prepayments (EC-02 & EC-03)
     def prepay_in_f(q1: int, _cl: str, _pl: str | None) -> str:
         if q1 >= 40:
             return "=0"
-        nxt_it = f"'05_CapEx_Depreciation'!{q_col(q1 + 1)}{x['tot_it_add']}"
-        return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,{nxt_it}*{a['committed_share']}*{a['customer_prepay_pct']})"
+        if q1 == 1:
+            it_src = f"({q_capex}!O{x['tot_it_add']}+{q_capex}!P{x['tot_it_add']})"
+        else:
+            it_src = f"{q_capex}!{q_col(q1 + 1)}{x['tot_it_add']}"
+        return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,{it_src}*{a['committed_share']}*{a['customer_prepay_pct']})"
+
+    r1_prepay_expr = (
+        f"IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,"
+        f"{q_capex}!O{x['tot_it_add']}*{a['committed_share']}*{a['customer_prepay_pct']})"
+    )
 
     def prepay_amort_f(q1: int, _cl: str, _pl: str | None) -> str:
-        # Each tranche's prepay_in at (rfs - 1) amortizes over rfs .. rfs + contract_term_qtrs - 1 (i.e. 1..contract_term_qtrs qtrs after cash receipt)
-        terms = []
-        for past_q in range(max(1, q1 - 24), q1):
+        ct_q_safe = f"MAX(1,{ct_q})"
+        if q1 == 1:
+            return f"={r1_prepay_expr}/{ct_q_safe}"
+        terms = [
+            f"IF({q1}<={ct_q},{r1_prepay_expr},0)",
+            f"IF({q1 - 1}<={ct_q},MAX(0,O{rv['prepay_in']}-{r1_prepay_expr}),0)",
+        ]
+        for past_q in range(2, q1):
             lag = q1 - past_q
             terms.append(f"IF({lag}<={ct_q},{q_col(past_q)}{rv['prepay_in']},0)")
-        if not terms:
-            return "=0"
-        return f"=({'+'.join(terms)})/{ct_q}"
+        return f"=({'+'.join(terms)})/{ct_q_safe}"
 
-    rv["def_beg"] = r
-    r += 1
-    rv["prepay_in"] = r
-    r += 1
-    rv["prepay_amort"] = r
-    r += 1
-    rv["def_end"] = r
-    r += 1
-    rv["cash_billed_rev"] = r
+    for pkey in ("def_beg", "prepay_in", "prepay_amort", "def_end", "cash_billed_rev"):
+        rv[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("rev", pkey, SH_REV, r)
+        r += 1
 
     write_ts_row(
         ws,
@@ -503,37 +720,49 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{rv['def_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="rev",
+        key="def_beg",
     )
     write_ts_row(
         ws,
         rv["prepay_in"],
         "Plus: Upfront Customer Prepayment Cash Inflows",
         "$M",
-        "% of committed IT CapEx collected pre-RFS",
+        "% of committed IT CapEx collected pre-RFS (or Q1 if RFS=1)",
         prepay_in_f,
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="prepay_in",
     )
     write_ts_row(
         ws,
         rv["prepay_amort"],
         "Less: Deferred Revenue Amortized to GAAP Revenue",
         "$M",
-        "Ratable amortization over contract window",
+        "Exact 40-qtr cohort amortization over contract window",
         prepay_amort_f,
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="prepay_amort",
     )
     write_ts_row(
         ws,
         rv["def_end"],
         "Ending Deferred Revenue Liability (Curr + Non-Curr)",
         "$M",
-        "Flows to Balance Sheet Liabilities",
+        "Flows to Balance Sheet Liabilities (0 post-contract)",
         lambda q, cl, pl: f"=MAX(0,{cl}{rv['def_beg']}+{cl}{rv['prepay_in']}-{cl}{rv['prepay_amort']})",
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="rev",
+        key="def_end",
     )
     write_ts_row(
         ws,
@@ -544,43 +773,53 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         lambda q, cl, pl: f"=MAX(0,{cl}{rv['tot_rev']}-{cl}{rv['prepay_amort']})",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="rev",
+        key="cash_billed_rev",
     )
 
-    # Now finalize OpEx rows in 08_OpEx_Leases that reference tot_rev
-    ws_op = wb["08_OpEx_Leases"]
+    # Finalize OpEx rows in OpEx & Leases using ex_pwr_rev for NNN neutrality (EC-10)
+    ws_op = wb[SH_OPEX]
     write_ts_row(
         ws_op,
         o["sre_staff"],
         "Cloud Platform SRE & Infrastructure Staff",
         "$M",
-        "% of Revenue (in Technology & Infrastructure)",
-        lambda q, cl, pl: f"=IF({a['has_opco']}=0,0,'07_Revenue_RPO'!{cl}{rv['tot_rev']}*{a['sre_infra_pct_rev']})",
+        "% of Ex-Power Revenue (in Tech & Infrastructure)",
+        lambda q, cl, pl: f"=IF({a['has_opco']}=0,0,{q_rev}!{cl}{rv['ex_pwr_rev']}*{a['sre_infra_pct_rev']})",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="sre_staff",
     )
     write_ts_row(
         ws_op,
         o["rd_exp"],
         "Research & Software Development (R&D)",
         "$M",
-        "Fixed base + % of Revenue ($0 in Pure PropCo)",
+        "Fixed base + % of Ex-Power Revenue ($0 in Pure PropCo)",
         lambda q, cl, pl: (
-            f"=IF({a['has_opco']}=0,0,{a['rd_base_qtr_m']}+'07_Revenue_RPO'!{cl}{rv['tot_rev']}*{a['rd_pct_rev']})"
+            f"=IF({a['has_opco']}=0,0,{a['rd_base_qtr_m']}+{q_rev}!{cl}{rv['ex_pwr_rev']}*{a['rd_pct_rev']})"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="rd_exp",
     )
     write_ts_row(
         ws_op,
         o["sga_exp"],
         "Sales, Deal-Desk & General Administrative (SG&A)",
         "$M",
-        "Base ($1.5M in PropCo) + % of Revenue",
-        lambda q, cl, pl: (
-            f"=IF({a['is_pure_propco']}=1,1.5,{a['sga_base_qtr_m']})+'07_Revenue_RPO'!{cl}{rv['tot_rev']}*{a['sga_pct_rev']}"
-        ),
+        "Fixed base + % of Ex-Power Revenue",
+        lambda q, cl, pl: f"={a['sga_base_qtr_m']}+{q_rev}!{cl}{rv['ex_pwr_rev']}*{a['sga_pct_rev']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="opex",
+        key="sga_exp",
     )
     write_ts_row(
         ws_op,
@@ -592,53 +831,64 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> Non
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="opex",
+        key="tot_cash_opex",
     )
     write_ts_row(
         ws_op,
         o["tot_cash_costs"],
-        "Total Consolidated Cash Operating Costs",
+        "Total Consolidated Operating Costs (excl. D&A)",
         "$M",
-        "Direct Cash COGS + Cash OpEx (Drives AP)",
+        "Direct COGS + Cash OpEx (Drives AP)",
         lambda q, cl, pl: f"={cl}{o['direct_cash_cogs']}+{cl}{o['tot_cash_opex']}",
         FMT_CURR_M,
         "sum",
         is_total=True,
+        reg=reg,
+        ns="opex",
+        key="tot_cash_costs",
     )
 
 
-def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("09_Debt_Preferred")
+def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    ws = wb.create_sheet(SH_DEBT)
+    reg: WorkbookRegistry | None = ref.get("reg")
     setup_timeseries_headers(
         ws,
-        "09. External Lender & Capital Markets Schedule: Project Debt, GPU DDTL & Preferred",
-        "Zero-circularity PropCo construction-to-term debt, RPO-backed GPU DDTL SPV facility, PIK/Cash Preferred & Lender Covenants",
+        "External Lender & Capital Markets Schedule: Project Debt, GPU DDTL & Preferred",
+        "Non-circular 4-way PropCo loan sizing, un-energized MW IDC, RPO-backed GPU DDTL SPV, Preferred & Covenants",
+        reg=reg,
     )
     d: dict[str, int] = {}
     ref["debt"] = d
     a = ref["assump"]
+    s = ref["specs"]
+    c = ref["cap"]
     x = ref["capex"]
+    qi = f"${reg.q_header_row(SH_DEBT)}" if reg is not None else "$5"
+    q_cap = qsheet(SH_CAP)
+    q_capex = qsheet(SH_CAPEX)
 
     r = 6
-    add_section_row(ws, r, "1. PropCo Construction-to-Permanent Facility Loan (Senior Real-Asset Tranche)")
+    add_section_row(ws, r, "1. PropCo Construction-to-Permanent Facility Loan (4-Way Sized Senior Tranche)", reg=reg)
     r += 1
 
     eff_pref_expr = f"IF(AND({a['has_propco']}=1,{a['enable_pref_equity']}=1),{a['pref_share_of_fac']},0)"
-    eff_ltc_expr = f"IF({a['has_propco']}=0,0,MIN({a['propco_max_ltc']},1-{eff_pref_expr}-0.05))"
     prop_q_rate = f"(({a['base_sofr']}+({a['propco_spread_bps']}+{a['scen_spread_bps']})/10000)/4)"
-    p1q, p3q = a["eff_p1_rfs_q"], a["eff_p3_rfs_q"]
+    p3q = f"MAX({a['eff_p1_rfs_q']},{a['eff_p2_rfs_q']},{a['eff_p3_rfs_q']})"
 
-    d["prop_beg"] = r
+    for pkey in ("prop_beg", "cap_idc", "prop_draw", "prop_repay", "prop_end", "prop_cash_int"):
+        d[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("debt", pkey, SH_DEBT, r)
+        r += 1
+    set_row_height(ws, r, 8.0)
     r += 1
-    d["cap_idc"] = r
-    r += 1
-    d["prop_draw"] = r
-    r += 1
-    d["prop_repay"] = r
-    r += 1
-    d["prop_end"] = r
-    r += 1
-    d["prop_cash_int"] = r
-    r += 2
+
+    # Exact un-energized MW fraction for IDC capitalization (EC-07)
+    def in_build_f(cl: str) -> str:
+        return f"MAX(0,1-{q_cap}!{cl}{c['active_it_mw']}/MAX(0.001,{a['total_campus_mw']}))"
 
     write_ts_row(
         ws,
@@ -649,26 +899,36 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{d['prop_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="debt",
+        key="prop_beg",
     )
     write_ts_row(
         ws,
         d["cap_idc"],
         "Capitalized Interest During Construction (IDC)",
         "$M",
-        "Accrued pre-campus-stabilization on Beg Debt",
-        lambda q, cl, pl: f"={cl}{d['prop_beg']}*{prop_q_rate}*IF({cl}$5<{p1q},1,IF({cl}$5<{p3q},0.5,0))",
+        "Beg Debt x Rate x Un-Energized Campus MW Share",
+        lambda q, cl, pl: f"={cl}{d['prop_beg']}*{prop_q_rate}*{in_build_f(cl)}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="cap_idc",
     )
+    # Uses 4-way constrained eff_propco_ltc from Chip & Cooling Specs (EC-05)
     write_ts_row(
         ws,
         d["prop_draw"],
         "Plus: PropCo Facility Debt Draws",
         "$M",
-        "Effective LTC % x (Base Facility Spend + IDC)",
-        lambda q, cl, pl: f"=('05_CapEx_Depreciation'!{cl}{x['raw_fac_spend']}+{cl}{d['cap_idc']})*{eff_ltc_expr}",
+        "4-Way Sized LTC % x (Base Facility Spend + IDC)",
+        lambda q, cl, pl: f"=({q_capex}!{cl}{x['raw_fac_spend']}+{cl}{d['cap_idc']})*{s['eff_propco_ltc']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="prop_draw",
     )
     write_ts_row(
         ws,
@@ -677,10 +937,13 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         "$M",
         "Amortizes post-Phase-3 RFS over PropCo Tenor",
         lambda q, cl, pl: (
-            f"=IF(AND({cl}$5>{p3q},{cl}{d['prop_beg']}>0),MIN({cl}{d['prop_beg']},{cl}{d['prop_beg']}/MAX(1,{a['propco_amort_qtrs']}-({cl}$5-{p3q}-1))),0)"
+            f"=IF(AND({cl}{qi}>{p3q},{cl}{d['prop_beg']}>0),MIN({cl}{d['prop_beg']},{cl}{d['prop_beg']}/MAX(1,{a['propco_amort_qtrs']}-({cl}{qi}-{p3q}-1))),0)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="prop_repay",
     )
     write_ts_row(
         ws,
@@ -692,33 +955,36 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="debt",
+        key="prop_end",
     )
     write_ts_row(
         ws,
         d["prop_cash_int"],
         "PropCo Cash Interest Expense",
         "$M",
-        "Post-RFS interest expensed on Income Statement",
-        lambda q, cl, pl: f"={cl}{d['prop_beg']}*{prop_q_rate}*(1-IF({cl}$5<{p1q},1,IF({cl}$5<{p3q},0.5,0)))",
+        "Energized campus share expensed on Income Statement",
+        lambda q, cl, pl: f"={cl}{d['prop_beg']}*{prop_q_rate}*(1-{in_build_f(cl)})",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="prop_cash_int",
     )
 
-    add_section_row(ws, r, "2. GPU-Backed Delayed Draw Term Loan (DDTL / SPV Compute Tranche)")
+    add_section_row(ws, r, "2. GPU-Backed Delayed Draw Term Loan (DDTL / SPV Compute Tranche)", reg=reg)
     r += 1
     ddtl_q_rate = f"(({a['base_sofr']}+({a['ddtl_spread_bps']}+{a['scen_spread_bps']})/10000)/4)"
-    ddtl_am_q = a["ddtl_amort_qtrs"]
+    ddtl_am_q = s.get("eff_ddtl_amort_q", f"MAX(1,MIN({a['ddtl_amort_qtrs']},{a['contract_term_qtrs']}))")
 
-    d["ddtl_beg"] = r
+    for pkey in ("ddtl_beg", "ddtl_draw", "ddtl_repay", "ddtl_end", "ddtl_cash_int"):
+        d[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("debt", pkey, SH_DEBT, r)
+        r += 1
+    set_row_height(ws, r, 8.0)
     r += 1
-    d["ddtl_draw"] = r
-    r += 1
-    d["ddtl_repay"] = r
-    r += 1
-    d["ddtl_end"] = r
-    r += 1
-    d["ddtl_cash_int"] = r
-    r += 2
 
     write_ts_row(
         ws,
@@ -729,6 +995,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{d['ddtl_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="debt",
+        key="ddtl_beg",
     )
     write_ts_row(
         ws,
@@ -737,19 +1006,20 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         "$M",
         "Advance Rate % x Unprepaid Hardware Additions",
         lambda q, cl, pl: (
-            f"=IF({a['has_opco']}=0,0,'05_CapEx_Depreciation'!{cl}{x['tot_it_add']}*(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))*{a['ddtl_advance_rate']})"
+            f"=IF({a['has_opco']}=0,0,{q_capex}!{cl}{x['tot_it_add']}*(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))*{a['ddtl_advance_rate']})"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="ddtl_draw",
     )
 
+    # Full 40-quarter lookback for DDTL repayment (EC-03)
     def ddtl_rep_f(q1: int, cl: str, _pl: str | None) -> str:
         if q1 == 1:
             return "=0"
-        terms = []
-        for past_q in range(max(1, q1 - 24), q1):
-            lag = q1 - past_q
-            terms.append(f"IF({lag}<={ddtl_am_q},{q_col(past_q)}{d['ddtl_draw']},0)")
+        terms = [f"IF({q1 - past_q}<={ddtl_am_q},{q_col(past_q)}{d['ddtl_draw']},0)" for past_q in range(1, q1)]
         return f"=MIN({cl}{d['ddtl_beg']}+{cl}{d['ddtl_draw']},({'+'.join(terms)})/{ddtl_am_q})"
 
     write_ts_row(
@@ -757,10 +1027,13 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         d["ddtl_repay"],
         "Less: Sculpted DDTL Principal Amortization",
         "$M",
-        "Fully amortizes inside 5-yr contract window",
+        "40-qtr cohort amortization over DDTL Tenor",
         ddtl_rep_f,
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="ddtl_repay",
     )
     write_ts_row(
         ws,
@@ -772,6 +1045,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="debt",
+        key="ddtl_end",
     )
     write_ts_row(
         ws,
@@ -782,27 +1058,30 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         lambda q, cl, pl: f"={cl}{d['ddtl_beg']}*{ddtl_q_rate}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="ddtl_cash_int",
     )
 
-    add_section_row(ws, r, "3. PropCo Perpetual Preferred Equity & Capitalized Debt Issuance Costs")
+    add_section_row(ws, r, "3. PropCo Perpetual Preferred Equity & Capitalized Debt Issuance Costs", reg=reg)
     r += 1
     pref_q_rate = f"({a['pref_pik_div_rate']}/4)"
-    d["pref_beg"] = r
+    for pkey in (
+        "pref_beg",
+        "pref_draw",
+        "pref_pik",
+        "pref_cash_div",
+        "pref_end",
+        "fees_paid",
+        "fee_amort",
+        "unamort_fees_end",
+    ):
+        d[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("debt", pkey, SH_DEBT, r)
+        r += 1
+    set_row_height(ws, r, 8.0)
     r += 1
-    d["pref_draw"] = r
-    r += 1
-    d["pref_pik"] = r
-    r += 1
-    d["pref_cash_div"] = r
-    r += 1
-    d["pref_end"] = r
-    r += 1
-    d["fees_paid"] = r
-    r += 1
-    d["fee_amort"] = r
-    r += 1
-    d["unamort_fees_end"] = r
-    r += 2
 
     write_ts_row(
         ws,
@@ -813,6 +1092,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{d['pref_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="debt",
+        key="pref_beg",
     )
     write_ts_row(
         ws,
@@ -820,9 +1102,12 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         "Plus: Preferred Equity Funding Draws",
         "$M",
         "Preferred % of Facility Build",
-        lambda q, cl, pl: f"=('05_CapEx_Depreciation'!{cl}{x['raw_fac_spend']}+{cl}{d['cap_idc']})*{eff_pref_expr}",
+        lambda q, cl, pl: f"=({q_capex}!{cl}{x['raw_fac_spend']}+{cl}{d['cap_idc']})*{eff_pref_expr}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="pref_draw",
     )
     write_ts_row(
         ws,
@@ -830,9 +1115,12 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         "Plus: Preferred PIK Accrual (Construction Phase)",
         "$M",
         "Accretes non-cash through Phase-3 RFS",
-        lambda q, cl, pl: f"=IF({cl}$5<={p3q},{cl}{d['pref_beg']}*{pref_q_rate},0)",
+        lambda q, cl, pl: f"=IF({cl}{qi}<={p3q},{cl}{d['pref_beg']}*{pref_q_rate},0)",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="pref_pik",
     )
     write_ts_row(
         ws,
@@ -840,9 +1128,12 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         "Preferred Cash Dividend Paid (Post-Stabilization)",
         "$M",
         "Paid in cash post-Phase-3 RFS",
-        lambda q, cl, pl: f"=IF({cl}$5>{p3q},{cl}{d['pref_beg']}*{pref_q_rate},0)",
+        lambda q, cl, pl: f"=IF({cl}{qi}>{p3q},{cl}{d['pref_beg']}*{pref_q_rate},0)",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="pref_cash_div",
     )
     write_ts_row(
         ws,
@@ -854,6 +1145,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="debt",
+        key="pref_end",
     )
 
     write_ts_row(
@@ -865,11 +1159,15 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         lambda q, cl, pl: f"=({cl}{d['prop_draw']}+{cl}{d['ddtl_draw']})*{a['debt_upfront_fee_pct']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="fees_paid",
     )
 
+    # Full 40-quarter lookback for fee amortization (EC-03)
     def fee_am_f(q1: int, cl: str, pl: str | None) -> str:
-        fa_q = a["fee_amort_qtrs"]
-        terms = [f"IF({q1 - pq}<{fa_q},{q_col(pq)}{d['fees_paid']},0)" for pq in range(max(1, q1 - 24), q1 + 1)]
+        fa_q = f"MAX(1,{a['fee_amort_qtrs']})"
+        terms = [f"IF({q1 - pq}<{fa_q},{q_col(pq)}{d['fees_paid']},0)" for pq in range(1, q1 + 1)]
         avail = f"{cl}{d['fees_paid']}" if q1 == 1 else f"({pl}{d['unamort_fees_end']}+{cl}{d['fees_paid']})"
         return f"=MIN({avail},({'+'.join(terms)})/{fa_q})"
 
@@ -878,10 +1176,13 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         d["fee_amort"],
         "Non-Cash Debt Issuance Cost Amortization",
         "$M",
-        "Amortized over 20 quarters",
+        "40-qtr cohort amortization over Fee Period",
         fee_am_f,
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="fee_amort",
     )
     write_ts_row(
         ws,
@@ -896,9 +1197,12 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         ),
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="debt",
+        key="unamort_fees_end",
     )
 
-    add_section_row(ws, r, "4. Consolidated Debt Summary & External Lender Credit / Covenant Ratios")
+    add_section_row(ws, r, "4. Consolidated Debt Summary & External Lender Credit / Covenant Ratios", reg=reg)
     r += 1
     d["tot_debt_end"] = write_ts_row(
         ws,
@@ -910,6 +1214,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="debt",
+        key="tot_debt_end",
     )
     r += 1
     d["tot_cash_int"] = write_ts_row(
@@ -921,6 +1228,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         lambda q, cl, pl: f"={cl}{d['prop_cash_int']}+{cl}{d['ddtl_cash_int']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="debt",
+        key="tot_cash_int",
     )
     r += 1
     d["tot_debt_svc"] = write_ts_row(
@@ -933,27 +1243,27 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> 
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="debt",
+        key="tot_debt_svc",
     )
     r += 1
 
-    # Placeholders populated after 10_Three_Statements is built
-    d["cfads"] = r
-    r += 1
-    d["dscr"] = r
-    r += 1
-    d["debt_yield"] = r
-    r += 1
-    d["ltv_ppe"] = r
-    r += 1
-    d["rpo_ddtl_cov"] = r
+    for pkey in ("cfads", "dscr", "debt_yield", "ltv_ppe", "rpo_ddtl_cov"):
+        d[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("debt", pkey, SH_DEBT, r)
+        r += 1
 
 
-def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("10_Three_Statements")
+def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    ws = wb.create_sheet(SH_FIN)
+    reg: WorkbookRegistry | None = ref.get("reg")
     setup_timeseries_headers(
         ws,
-        "10. Integrated Three Financial Statements, Working Capital & REIT FFO/AFFO",
+        "Integrated Three Financial Statements, Working Capital & REIT FFO/AFFO",
         "GAAP & Burdened Compute P&L, Zero-Circularity Cash Flow Statement, Fully Reconciled Balance Sheet (A = L + E) & AFFO",
+        reg=reg,
     )
     f: dict[str, int] = {}
     ref["fin"] = f
@@ -962,31 +1272,43 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
     rv = ref["rev"]
     o = ref["opex"]
     d = ref["debt"]
+    qi = f"${reg.q_header_row(SH_FIN)}" if reg is not None else "$5"
+    q_capex = qsheet(SH_CAPEX)
+    q_rev = qsheet(SH_REV)
+    q_opex = qsheet(SH_OPEX)
+    q_debt = qsheet(SH_DEBT)
+    q_fin = qsheet(SH_FIN)
 
     r = 6
-    add_section_row(ws, r, "1. Consolidated Income Statement (GAAP & Economic Margin Reconciliation)")
+    add_section_row(ws, r, "1. Consolidated Income Statement (GAAP & Economic Margin Reconciliation)", reg=reg)
     r += 1
     f["rev"] = write_ts_row(
         ws,
         r,
         "Total Revenue",
         "$M",
-        "From 07_Revenue_RPO",
-        lambda q, cl, pl: f"='07_Revenue_RPO'!{cl}{rv['tot_rev']}",
+        "From Revenue & RPO",
+        lambda q, cl, pl: f"={q_rev}!{cl}{rv['tot_rev']}",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="rev",
     )
     r += 1
     f["cash_cogs"] = write_ts_row(
         ws,
         r,
-        "Direct Data Center Cash Cost of Revenue",
+        "Direct Data Center Cost of Revenue (excl. D&A)",
         "$M",
-        "Power, water, colo rent, site staff, RMA, prop tax",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['direct_cash_cogs']}",
+        "Power, water, ASC 842 colo lease, site staff, RMA, prop tax",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['direct_cash_cogs']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="cash_cogs",
     )
     r += 1
     f["fac_da"] = write_ts_row(
@@ -994,10 +1316,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Facility & Power Installation D&A (in GAAP COGS)",
         "$M",
-        "CoreWeave / APLD GAAP COGS convention",
-        lambda q, cl, pl: f"='05_CapEx_Depreciation'!{cl}{x['fac_book_da']}",
+        "GAAP Cost of Revenue convention",
+        lambda q, cl, pl: f"={q_capex}!{cl}{x['fac_book_da']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="fac_da",
     )
     r += 1
     f["gaap_gp"] = write_ts_row(
@@ -1005,22 +1330,32 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "GAAP Gross Profit (Excl. Server/GPU D&A)",
         "$M",
-        "Revenue - Direct Cash COGS - Facility D&A",
+        "Revenue - Direct COGS - Facility D&A",
         lambda q, cl, pl: f"={cl}{f['rev']}-{cl}{f['cash_cogs']}-{cl}{f['fac_da']}",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="gaap_gp",
     )
     r += 1
+    # Ratio-of-sums annual & 10-Yr GAAP GM% (EC-01)
     f["gaap_gm_pct"] = write_ts_row(
         ws,
         r,
         "  GAAP Gross Margin %",
         "%",
-        "Peer-reported unburdened gross margin",
-        lambda q, cl, pl: f"=IFERROR({cl}{f['gaap_gp']}/{cl}{f['rev']},0)",
+        "Period GAAP Gross Profit / Period Revenue",
+        lambda q, cl, pl: f"=IF({cl}{f['rev']}>0.001,{cl}{f['gaap_gp']}/{cl}{f['rev']},0)",
         FMT_PCT,
-        "avg",
+        "ratio",
+        num_row=f["gaap_gp"],
+        den_row=f["rev"],
+        min_den=0.001,
+        reg=reg,
+        ns="fin",
+        key="gaap_gm_pct",
     )
     r += 1
     f["it_da"] = write_ts_row(
@@ -1029,9 +1364,12 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Server, GPU, Switch & Storage Book D&A",
         "$M",
         "4/5/6-yr straight-line hardware D&A",
-        lambda q, cl, pl: f"='05_CapEx_Depreciation'!{cl}{x['it_book_da']}",
+        lambda q, cl, pl: f"={q_capex}!{cl}{x['it_book_da']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="it_da",
     )
     r += 1
     f["burd_gp"] = write_ts_row(
@@ -1044,6 +1382,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="burd_gp",
     )
     r += 1
     f["burd_gm_pct"] = write_ts_row(
@@ -1051,10 +1392,16 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "  True Burdened Compute Gross Margin %",
         "%",
-        "True unit infrastructure gross margin",
-        lambda q, cl, pl: f"=IFERROR({cl}{f['burd_gp']}/{cl}{f['rev']},0)",
+        "Period Burdened Gross Profit / Period Revenue",
+        lambda q, cl, pl: f"=IF({cl}{f['rev']}>0.001,{cl}{f['burd_gp']}/{cl}{f['rev']},0)",
         FMT_PCT,
-        "avg",
+        "ratio",
+        num_row=f["burd_gp"],
+        den_row=f["rev"],
+        min_den=0.001,
+        reg=reg,
+        ns="fin",
+        key="burd_gm_pct",
     )
     r += 1
     f["sre_exp"] = write_ts_row(
@@ -1063,9 +1410,12 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Platform SRE & Cloud Engineering (Tech & Infra)",
         "$M",
         "Non-D&A Tech & Infrastructure opex",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['sre_staff']}",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['sre_staff']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="sre_exp",
     )
     r += 1
     f["rd_exp"] = write_ts_row(
@@ -1073,10 +1423,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Research & Development (R&D)",
         "$M",
-        "From 08_OpEx_Leases",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['rd_exp']}",
+        "From OpEx & Leases",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['rd_exp']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="rd_exp",
     )
     r += 1
     f["sga_exp"] = write_ts_row(
@@ -1084,10 +1437,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Sales, General & Administrative (SG&A)",
         "$M",
-        "From 08_OpEx_Leases",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['sga_exp']}",
+        "From OpEx & Leases",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['sga_exp']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="sga_exp",
     )
     r += 1
     f["site_noi"] = write_ts_row(
@@ -1095,10 +1451,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Site Net Operating Income (NOI — Memo)",
         "$M",
-        "Revenue - Direct Data Center Cash COGS",
+        "Revenue - Direct Data Center COGS",
         lambda q, cl, pl: f"={cl}{f['rev']}-{cl}{f['cash_cogs']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="site_noi",
     )
     r += 1
     f["adj_ebitda"] = write_ts_row(
@@ -1111,6 +1470,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="adj_ebitda",
     )
     r += 1
     f["ebitda_pct"] = write_ts_row(
@@ -1118,10 +1480,16 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "  Adjusted EBITDA Margin %",
         "%",
-        "Adjusted EBITDA / Revenue",
-        lambda q, cl, pl: f"=IFERROR({cl}{f['adj_ebitda']}/{cl}{f['rev']},0)",
+        "Period Adjusted EBITDA / Period Revenue",
+        lambda q, cl, pl: f"=IF({cl}{f['rev']}>0.001,{cl}{f['adj_ebitda']}/{cl}{f['rev']},0)",
         FMT_PCT,
-        "avg",
+        "ratio",
+        num_row=f["adj_ebitda"],
+        den_row=f["rev"],
+        min_den=0.001,
+        reg=reg,
+        ns="fin",
+        key="ebitda_pct",
     )
     r += 1
     f["ebit"] = write_ts_row(
@@ -1134,6 +1502,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="ebit",
     )
     r += 1
     f["cash_int"] = write_ts_row(
@@ -1142,9 +1513,12 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Cash Interest Expense",
         "$M",
         "PropCo + GPU DDTL cash interest",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['tot_cash_int']}",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['tot_cash_int']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="cash_int",
     )
     r += 1
     f["fee_amort"] = write_ts_row(
@@ -1152,10 +1526,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Amortization of Debt Issuance Costs",
         "$M",
-        "From 09_Debt_Preferred",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['fee_amort']}",
+        "From Debt & Preferred",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['fee_amort']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="fee_amort",
     )
     r += 1
     f["ebt"] = write_ts_row(
@@ -1168,24 +1545,17 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="ebt",
     )
     r += 1
 
-    # Book NOL, Tax NOL, Cash Tax, Deferred Tax, Book Tax Provision
-    f["book_nol_end"] = r
-    r += 1
-    f["tax_ebt"] = r
-    r += 1
-    f["tax_nol_end"] = r
-    r += 1
-    f["cash_tax"] = r
-    r += 1
-    f["def_tax"] = r
-    r += 1
-    f["book_tax"] = r
-    r += 1
-    f["dtl_end"] = r
-    r += 1
+    for pkey in ("book_nol_end", "tax_ebt", "tax_nol_end", "cash_tax", "def_tax", "book_tax", "dtl_end"):
+        f[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("fin", pkey, SH_FIN, r)
+        r += 1
 
     write_ts_row(
         ws,
@@ -1196,6 +1566,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"=MAX(0,-{cl}{f['ebt']})" if q == 1 else f"=MAX(0,{pl}{f['book_nol_end']}-{cl}{f['ebt']})",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="book_nol_end",
     )
     write_ts_row(
         ws,
@@ -1204,10 +1577,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "$M",
         "Adj. EBITDA - Tax D&A - Interest - Fee Amort",
         lambda q, cl, pl: (
-            f"={cl}{f['adj_ebitda']}-'05_CapEx_Depreciation'!{cl}{x['tax_da']}-{cl}{f['cash_int']}-{cl}{f['fee_amort']}"
+            f"={cl}{f['adj_ebitda']}-{q_capex}!{cl}{x['tax_da']}-{cl}{f['cash_int']}-{cl}{f['fee_amort']}"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="tax_ebt",
     )
     write_ts_row(
         ws,
@@ -1220,6 +1596,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         ),
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="tax_nol_end",
     )
     write_ts_row(
         ws,
@@ -1234,6 +1613,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="cash_tax",
     )
     write_ts_row(
         ws,
@@ -1248,6 +1630,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="def_tax",
     )
     write_ts_row(
         ws,
@@ -1258,6 +1643,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['cash_tax']}+{cl}{f['def_tax']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="book_tax",
     )
     write_ts_row(
         ws,
@@ -1268,6 +1656,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['def_tax']}" if q == 1 else f"={pl}{f['dtl_end']}+{cl}{f['def_tax']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="dtl_end",
     )
 
     f["net_inc"] = write_ts_row(
@@ -1280,6 +1671,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_total=True,
+        reg=reg,
+        ns="fin",
+        key="net_inc",
     )
     r += 1
     f["pref_div_tot"] = write_ts_row(
@@ -1287,10 +1681,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Less: Preferred Dividends (PIK + Cash)",
         "$M",
-        "From 09_Debt_Preferred",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['pref_pik']}+'09_Debt_Preferred'!{cl}{d['pref_cash_div']}",
+        "From Debt & Preferred",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['pref_pik']}+{q_debt}!{cl}{d['pref_cash_div']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="pref_div_tot",
     )
     r += 1
     f["net_inc_common"] = write_ts_row(
@@ -1303,11 +1700,14 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="net_inc_common",
     )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    # Working Capital (AR & OpEx AP)
-    add_section_row(ws, r, "2. Working Capital & Statement of Cash Flows")
+    add_section_row(ws, r, "2. Working Capital & Statement of Cash Flows", reg=reg)
     r += 1
     f["ar_end"] = write_ts_row(
         ws,
@@ -1315,9 +1715,12 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Ending Accounts Receivable (Net of Prepays)",
         "$M",
         "Cash-Billed Revenue x AR_Days / 91.25",
-        lambda q, cl, pl: f"='07_Revenue_RPO'!{cl}{rv['cash_billed_rev']}*{a['ar_days']}/91.25",
+        lambda q, cl, pl: f"={q_rev}!{cl}{rv['cash_billed_rev']}*{a['ar_days']}/91.25",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="ar_end",
     )
     r += 1
     f["ap_end"] = write_ts_row(
@@ -1325,10 +1728,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Ending Operating Accounts Payable",
         "$M",
-        "Total Cash Costs x AP_Days / 91.25",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['tot_cash_costs']}*{a['ap_days']}/91.25",
+        "Total Operating Costs x AP_Days / 91.25",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['tot_cash_costs']}*{a['ap_days']}/91.25",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="ap_end",
     )
     r += 1
 
@@ -1339,26 +1745,33 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "$M",
         "-dAR + dAP + dDeferred_Revenue (Customer Prepays)",
         lambda q, cl, pl: (
-            f"=-{cl}{f['ar_end']}+{cl}{f['ap_end']}+'07_Revenue_RPO'!{cl}{rv['def_end']}"
+            f"=-{cl}{f['ar_end']}+{cl}{f['ap_end']}+{q_rev}!{cl}{rv['def_end']}"
             if q == 1
-            else f"=-({cl}{f['ar_end']}-{pl}{f['ar_end']})+({cl}{f['ap_end']}-{pl}{f['ap_end']})+('07_Revenue_RPO'!{cl}{rv['def_end']}-'07_Revenue_RPO'!{pl}{rv['def_end']})"
+            else f"=-({cl}{f['ar_end']}-{pl}{f['ar_end']})+({cl}{f['ap_end']}-{pl}{f['ap_end']})+({q_rev}!{cl}{rv['def_end']}-{q_rev}!{pl}{rv['def_end']})"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="cfo_wc",
     )
     r += 1
+    # Includes ASC 842 cfo_lease_adj so CFO reflects actual escalated cash rent while BS reconciles identically (EC-08)
     f["cfo"] = write_ts_row(
         ws,
         r,
         "Cash Flow from Operating Activities (CFO)",
         "$M",
-        "Net Income + Book D&A + Fee Amort + Def Tax + WC/Prepays",
+        "Net Income + Book D&A + Fee Amort + Def Tax + Lease Adj + WC",
         lambda q, cl, pl: (
-            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{cl}{f['it_da']}+{cl}{f['fee_amort']}+{cl}{f['def_tax']}+{cl}{f['cfo_wc']}"
+            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{cl}{f['it_da']}+{cl}{f['fee_amort']}+{cl}{f['def_tax']}+{q_opex}!{cl}{o['cfo_lease_adj']}+{cl}{f['cfo_wc']}"
         ),
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="cfo",
     )
     r += 1
     f["cfi"] = write_ts_row(
@@ -1367,12 +1780,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Cash Flow from Investing Activities (CFI)",
         "$M",
         "-(Cash Facility CapEx + Cash IT CapEx)",
-        lambda q, cl, pl: (
-            f"=-('05_CapEx_Depreciation'!{cl}{x['tot_fac_capex']}+'05_CapEx_Depreciation'!{cl}{x['cash_it_capex']})"
-        ),
+        lambda q, cl, pl: f"=-({q_capex}!{cl}{x['tot_fac_capex']}+{q_capex}!{cl}{x['cash_it_capex']})",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="cfi",
     )
     r += 1
     f["fcf"] = write_ts_row(
@@ -1384,6 +1798,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['cfo']}+{cl}{f['cfi']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="fcf",
     )
     r += 1
 
@@ -1394,29 +1811,25 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "$M",
         "PropCo + DDTL net draws - Fees + Pref draws - Pref cash div",
         lambda q, cl, pl: (
-            f"='09_Debt_Preferred'!{cl}{d['prop_draw']}-'09_Debt_Preferred'!{cl}{d['prop_repay']}"
-            f"+'09_Debt_Preferred'!{cl}{d['ddtl_draw']}-'09_Debt_Preferred'!{cl}{d['ddtl_repay']}"
-            f"-'09_Debt_Preferred'!{cl}{d['fees_paid']}+'09_Debt_Preferred'!{cl}{d['pref_draw']}-'09_Debt_Preferred'!{cl}{d['pref_cash_div']}"
+            f"={q_debt}!{cl}{d['prop_draw']}-{q_debt}!{cl}{d['prop_repay']}"
+            f"+{q_debt}!{cl}{d['ddtl_draw']}-{q_debt}!{cl}{d['ddtl_repay']}"
+            f"-{q_debt}!{cl}{d['fees_paid']}+{q_debt}!{cl}{d['pref_draw']}-{q_debt}!{cl}{d['pref_cash_div']}"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="debt_pref_cff",
     )
     r += 1
 
-    f["cash_beg"] = r
+    for pkey in ("cash_beg", "pre_eq_cash", "eq_issued", "eq_dist", "cff", "net_ch_cash", "cash_end_cfs"):
+        f[pkey] = r
+        if reg is not None:
+            reg.register_ts_row("fin", pkey, SH_FIN, r)
+        r += 1
+    set_row_height(ws, r, 8.0)
     r += 1
-    f["pre_eq_cash"] = r
-    r += 1
-    f["eq_issued"] = r
-    r += 1
-    f["eq_dist"] = r
-    r += 1
-    f["cff"] = r
-    r += 1
-    f["net_ch_cash"] = r
-    r += 1
-    f["cash_end_cfs"] = r
-    r += 2
 
     write_ts_row(
         ws,
@@ -1427,6 +1840,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: "=0" if q == 1 else f"={pl}{f['cash_end_cfs']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="cash_beg",
     )
     write_ts_row(
         ws,
@@ -1437,6 +1853,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['cash_beg']}+{cl}{f['cfo']}+{cl}{f['cfi']}+{cl}{f['debt_pref_cff']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="pre_eq_cash",
     )
     write_ts_row(
         ws,
@@ -1447,18 +1866,25 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"=MAX(0,{a['min_cash_buffer_m']}-{cl}{f['pre_eq_cash']})",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="eq_issued",
     )
+    last_rfs_fin = f"MAX({a['eff_p1_rfs_q']},{a['eff_p2_rfs_q']},{a['eff_p3_rfs_q']})"
     write_ts_row(
         ws,
         f["eq_dist"],
         "Less: Excess Cash Distributions to Common Equity",
         "$M",
-        "Sweeps surplus cash above threshold post-Phase-3 ramp",
+        "Sweeps surplus cash above threshold post-campus RFS ramp",
         lambda q, cl, pl: (
-            f"=IF(AND({cl}$5>{a['eff_p3_rfs_q']}+2,{cl}{f['pre_eq_cash']}>{a['cash_sweep_threshold_m']}),({cl}{f['pre_eq_cash']}-{a['cash_sweep_threshold_m']})*{a['common_dist_sweep_pct']},0)"
+            f"=IF(AND({cl}{qi}>{last_rfs_fin}+2,{cl}{f['pre_eq_cash']}>{a['cash_sweep_threshold_m']}),({cl}{f['pre_eq_cash']}-{a['cash_sweep_threshold_m']})*{a['common_dist_sweep_pct']},0)"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="eq_dist",
     )
     write_ts_row(
         ws,
@@ -1470,6 +1896,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="cff",
     )
     write_ts_row(
         ws,
@@ -1480,6 +1909,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['cfo']}+{cl}{f['cfi']}+{cl}{f['cff']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="net_ch_cash",
     )
     write_ts_row(
         ws,
@@ -1491,10 +1923,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "end",
         is_total=True,
+        reg=reg,
+        ns="fin",
+        key="cash_end_cfs",
     )
 
     # Section 3: Balance Sheet
-    add_section_row(ws, r, "3. Consolidated Balance Sheet (Assets = Liabilities + Equity)")
+    add_section_row(ws, r, "3. Consolidated Balance Sheet (Assets = Liabilities + Equity)", reg=reg)
     r += 1
     f["bs_cash"] = write_ts_row(
         ws,
@@ -1505,10 +1940,23 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['cash_end_cfs']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_cash",
     )
     r += 1
     f["bs_ar"] = write_ts_row(
-        ws, r, "Accounts Receivable", "$M", "Billed AR", lambda q, cl, pl: f"={cl}{f['ar_end']}", FMT_CURR_M, "end"
+        ws,
+        r,
+        "Accounts Receivable",
+        "$M",
+        "Billed AR",
+        lambda q, cl, pl: f"={cl}{f['ar_end']}",
+        FMT_CURR_M,
+        "end",
+        reg=reg,
+        ns="fin",
+        key="bs_ar",
     )
     r += 1
     f["bs_vdep"] = write_ts_row(
@@ -1516,10 +1964,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Equipment Vendor Prepayments & Deposits",
         "$M",
-        "From 05_CapEx_Depreciation",
-        lambda q, cl, pl: f"='05_CapEx_Depreciation'!{cl}{x['vend_dep_end']}",
+        "From CapEx & D&A",
+        lambda q, cl, pl: f"={q_capex}!{cl}{x['vend_dep_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_vdep",
     )
     r += 1
     f["bs_fac_ppe"] = write_ts_row(
@@ -1527,10 +1978,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Net Facility PP&E (incl. CIP & Capitalized IDC)",
         "$M",
-        "From 05_CapEx_Depreciation",
-        lambda q, cl, pl: f"='05_CapEx_Depreciation'!{cl}{x['fac_ppe_end']}",
+        "From CapEx & D&A",
+        lambda q, cl, pl: f"={q_capex}!{cl}{x['fac_ppe_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_fac_ppe",
     )
     r += 1
     f["bs_it_ppe"] = write_ts_row(
@@ -1538,10 +1992,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Net IT / GPU Hardware PP&E",
         "$M",
-        "From 05_CapEx_Depreciation",
-        lambda q, cl, pl: f"='05_CapEx_Depreciation'!{cl}{x['it_ppe_end']}",
+        "From CapEx & D&A",
+        lambda q, cl, pl: f"={q_capex}!{cl}{x['it_ppe_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_it_ppe",
     )
     r += 1
     f["bs_rou"] = write_ts_row(
@@ -1549,10 +2006,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Operating Lease Right-of-Use (ROU) Asset",
         "$M",
-        "From 08_OpEx_Leases (ASC 842)",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['rou_end']}",
+        "From OpEx & Leases (ASC 842)",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['rou_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_rou",
     )
     r += 1
     f["bs_fees"] = write_ts_row(
@@ -1560,10 +2020,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Unamortized Debt Issuance Costs",
         "$M",
-        "From 09_Debt_Preferred",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['unamort_fees_end']}",
+        "From Debt & Preferred",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['unamort_fees_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_fees",
     )
     r += 1
     f["tot_assets"] = write_ts_row(
@@ -1576,6 +2039,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "end",
         is_total=True,
+        reg=reg,
+        ns="fin",
+        key="tot_assets",
     )
     r += 1
 
@@ -1588,6 +2054,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['ap_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_ap",
     )
     r += 1
     f["bs_capex_ap"] = write_ts_row(
@@ -1595,10 +2064,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Unpaid CapEx Accounts Payable",
         "$M",
-        "From 05_CapEx_Depreciation",
-        lambda q, cl, pl: f"='05_CapEx_Depreciation'!{cl}{x['capex_ap_end']}",
+        "From CapEx & D&A",
+        lambda q, cl, pl: f"={q_capex}!{cl}{x['capex_ap_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_capex_ap",
     )
     r += 1
     f["bs_def_rev"] = write_ts_row(
@@ -1606,10 +2078,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Deferred Revenue (Customer Prepayments)",
         "$M",
-        "From 07_Revenue_RPO",
-        lambda q, cl, pl: f"='07_Revenue_RPO'!{cl}{rv['def_end']}",
+        "From Revenue & RPO",
+        lambda q, cl, pl: f"={q_rev}!{cl}{rv['def_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_def_rev",
     )
     r += 1
     f["bs_lease_l"] = write_ts_row(
@@ -1617,10 +2092,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "Operating Lease Liability (ASC 842)",
         "$M",
-        "From 08_OpEx_Leases",
-        lambda q, cl, pl: f"='08_OpEx_Leases'!{cl}{o['lease_liab_end']}",
+        "From OpEx & Leases",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['lease_liab_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_lease_l",
     )
     r += 1
     f["bs_prop_d"] = write_ts_row(
@@ -1628,10 +2106,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "PropCo Senior Facility Debt",
         "$M",
-        "From 09_Debt_Preferred",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['prop_end']}",
+        "From Debt & Preferred",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['prop_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_prop_d",
     )
     r += 1
     f["bs_ddtl_d"] = write_ts_row(
@@ -1639,10 +2120,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         r,
         "GPU DDTL SPV Debt",
         "$M",
-        "From 09_Debt_Preferred",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['ddtl_end']}",
+        "From Debt & Preferred",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['ddtl_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_ddtl_d",
     )
     r += 1
     f["bs_dtl"] = write_ts_row(
@@ -1654,6 +2138,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['dtl_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_dtl",
     )
     r += 1
     f["tot_liab"] = write_ts_row(
@@ -1666,6 +2153,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="tot_liab",
     )
     r += 1
 
@@ -1675,9 +2165,12 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Perpetual Preferred Equity",
         "$M",
         "Accreted preferred balance",
-        lambda q, cl, pl: f"='09_Debt_Preferred'!{cl}{d['pref_end']}",
+        lambda q, cl, pl: f"={q_debt}!{cl}{d['pref_end']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_pref",
     )
     r += 1
     f["bs_pic"] = r
@@ -1690,6 +2183,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['eq_issued']}" if q == 1 else f"={pl}{f['bs_pic']}+{cl}{f['eq_issued']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_pic",
     )
     r += 1
     f["bs_re"] = r
@@ -1706,6 +2202,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         ),
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="fin",
+        key="bs_re",
     )
     r += 1
     f["tot_eq"] = write_ts_row(
@@ -1718,6 +2217,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "end",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="tot_eq",
     )
     r += 1
     f["tot_l_eq"] = write_ts_row(
@@ -1730,6 +2232,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         FMT_CURR_M,
         "end",
         is_total=True,
+        reg=reg,
+        ns="fin",
+        key="tot_l_eq",
     )
     r += 1
     f["bs_check"] = write_ts_row(
@@ -1740,13 +2245,16 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Must equal $0.0M in every period",
         lambda q, cl, pl: f"={cl}{f['tot_assets']}-{cl}{f['tot_l_eq']}",
         FMT_DEC_2,
-        "max",
+        "end",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="bs_check",
     )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    # Section 4: REIT / PropCo FFO & AFFO
-    add_section_row(ws, r, "4. REIT / PropCo Supplemental Cash Flow Metrics (FFO & AFFO)")
+    add_section_row(ws, r, "4. REIT / PropCo Supplemental Cash Flow Metrics (FFO & AFFO)", reg=reg)
     r += 1
     f["ffo"] = write_ts_row(
         ws,
@@ -1757,6 +2265,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         lambda q, cl, pl: f"={cl}{f['net_inc']}+{cl}{f['fac_da']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="fin",
+        key="ffo",
     )
     r += 1
     f["affo"] = write_ts_row(
@@ -1765,14 +2276,17 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Adjusted Funds From Operations (AFFO)",
         "$M",
         "FFO - Recurring Maintenance CapEx",
-        lambda q, cl, pl: f"={cl}{f['ffo']}-'05_CapEx_Depreciation'!{cl}{x['maint_capex']}",
+        lambda q, cl, pl: f"={cl}{f['ffo']}-{q_capex}!{cl}{x['maint_capex']}",
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="fin",
+        key="affo",
     )
 
-    # Finalize Lender Covenant rows on 09_Debt_Preferred
-    ws_d = wb["09_Debt_Preferred"]
+    # Finalize Lender Covenant rows on Debt & Preferred (DSCR uses agg="ratio", EC-01)
+    ws_d = wb[SH_DEBT]
     write_ts_row(
         ws_d,
         d["cfads"],
@@ -1780,21 +2294,30 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "$M",
         "Adj. EBITDA - Cash Taxes - Maintenance CapEx",
         lambda q, cl, pl: (
-            f"='10_Three_Statements'!{cl}{f['adj_ebitda']}-'10_Three_Statements'!{cl}{f['cash_tax']}-'05_CapEx_Depreciation'!{cl}{x['maint_capex']}"
+            f"={q_fin}!{cl}{f['adj_ebitda']}-{q_fin}!{cl}{f['cash_tax']}-{q_capex}!{cl}{x['maint_capex']}"
         ),
         FMT_CURR_M,
         "sum",
         is_subtotal=True,
+        reg=reg,
+        ns="debt",
+        key="cfads",
     )
     write_ts_row(
         ws_d,
         d["dscr"],
         "Consolidated Debt Service Coverage Ratio (DSCR)",
         "x",
-        "CFADS / Total Cash Debt Service",
+        "Period CFADS / Period Cash Debt Service",
         lambda q, cl, pl: f"=IF({cl}{d['tot_debt_svc']}>0.05,{cl}{d['cfads']}/{cl}{d['tot_debt_svc']},0)",
         FMT_MULT,
-        "avg",
+        "ratio",
+        num_row=d["cfads"],
+        den_row=d["tot_debt_svc"],
+        min_den=0.05,
+        reg=reg,
+        ns="debt",
+        key="dscr",
     )
     write_ts_row(
         ws_d,
@@ -1803,10 +2326,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "%",
         "4 x Quarterly Adj. EBITDA / Ending Total Debt",
         lambda q, cl, pl: (
-            f"=IF({cl}{d['tot_debt_end']}>0.1,('10_Three_Statements'!{cl}{f['adj_ebitda']}*4)/{cl}{d['tot_debt_end']},0)"
+            f"=IF({cl}{d['tot_debt_end']}>0.1,({q_fin}!{cl}{f['adj_ebitda']}*4)/{cl}{d['tot_debt_end']},0)"
         ),
         FMT_PCT,
         "end",
+        reg=reg,
+        ns="debt",
+        key="debt_yield",
     )
     write_ts_row(
         ws_d,
@@ -1815,10 +2341,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "%",
         "Ending Total Debt / Ending Net PP&E",
         lambda q, cl, pl: (
-            f"=IF('05_CapEx_Depreciation'!{cl}{x['tot_ppe_end']}>0.1,{cl}{d['tot_debt_end']}/'05_CapEx_Depreciation'!{cl}{x['tot_ppe_end']},0)"
+            f"=IF({q_capex}!{cl}{x['tot_ppe_end']}>0.1,{cl}{d['tot_debt_end']}/{q_capex}!{cl}{x['tot_ppe_end']},0)"
         ),
         FMT_PCT,
         "end",
+        reg=reg,
+        ns="debt",
+        key="ltv_ppe",
     )
     write_ts_row(
         ws_d,
@@ -1826,18 +2355,23 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -
         "Unsatisfied RPO to GPU DDTL Debt Coverage",
         "x",
         "Ending RPO Backlog / Ending DDTL Debt",
-        lambda q, cl, pl: f"=IF({cl}{d['ddtl_end']}>0.1,'07_Revenue_RPO'!{cl}{rv['rpo_end']}/{cl}{d['ddtl_end']},0)",
+        lambda q, cl, pl: f"=IF({cl}{d['ddtl_end']}>0.1,{q_rev}!{cl}{rv['rpo_end']}/{cl}{d['ddtl_end']},0)",
         FMT_MULT,
         "end",
+        reg=reg,
+        ns="debt",
+        key="rpo_ddtl_cov",
     )
 
 
-def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("11_Valuation_Returns")
+def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    ws = wb.create_sheet(SH_VAL)
+    reg: WorkbookRegistry | None = ref.get("reg")
     setup_timeseries_headers(
         ws,
-        "11. Project & Sponsor Valuation, IRR, NPV, MOIC & Yield on Cost",
+        "Project & Sponsor Valuation, IRR, NPV, MOIC & Yield on Cost",
         "Unlevered Project & Levered Common Equity cash flow waterfalls, terminal value toggle & institutional return summary",
+        reg=reg,
     )
     v: dict[str, Any] = {}
     ref["val"] = v
@@ -1845,24 +2379,38 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
     s = ref["specs"]
     c = ref["cap"]
     x = ref["capex"]
+    rv = ref["rev"]
+    o = ref["opex"]
     d = ref["debt"]
     f = ref["fin"]
 
+    q_cap = qsheet(SH_CAP)
+    q_capex = qsheet(SH_CAPEX)
+    q_rev = qsheet(SH_REV)
+    q_opex = qsheet(SH_OPEX)
+    q_debt = qsheet(SH_DEBT)
+    q_fin = qsheet(SH_FIN)
+    q_val = qsheet(SH_VAL)
+
     r = 6
-    add_section_row(ws, r, "1. Unlevered Project & Levered Sponsor Equity Cash Flow Waterfalls")
+    add_section_row(ws, r, "1. Unlevered Project & Levered Sponsor Equity Cash Flow Waterfalls", reg=reg)
     r += 1
 
     v["unlev_op_cf"] = write_ts_row(
         ws,
         r,
-        "Unlevered Operating Cash Flow (NOPAT + D&A + WC)",
+        "Unlevered Operating Cash Flow (NOPAT + D&A + Lease Adj + WC)",
         "$M",
-        "EBIT*(1-Tax) + Book D&A + Working Cap / Prepay Delta",
+        "EBIT*(1-Tax) + Book D&A + Lease Adj + Working Cap / Prepay Delta",
         lambda q, cl, pl: (
-            f"='10_Three_Statements'!{cl}{f['ebit']}-MAX(0,'10_Three_Statements'!{cl}{f['ebit']})*{a['corp_tax_rate']}+'05_CapEx_Depreciation'!{cl}{x['tot_book_da']}+'10_Three_Statements'!{cl}{f['cfo_wc']}"
+            f"={q_fin}!{cl}{f['ebit']}-MAX(0,{q_fin}!{cl}{f['ebit']})*{a['corp_tax_rate']}"
+            f"+{q_capex}!{cl}{x['tot_book_da']}+{q_opex}!{cl}{o['cfo_lease_adj']}+{q_fin}!{cl}{f['cfo_wc']}"
         ),
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="val",
+        key="unlev_op_cf",
     )
     r += 1
     v["unlev_capex"] = write_ts_row(
@@ -1871,18 +2419,26 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         "Less: Total Cash Capital Expenditures",
         "$M",
         "From Cash Flow from Investing (CFI)",
-        lambda q, cl, pl: f"='10_Three_Statements'!{cl}{f['cfi']}",
+        lambda q, cl, pl: f"={q_fin}!{cl}{f['cfi']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="val",
+        key="unlev_capex",
     )
     r += 1
 
-    # Terminal Enterprise Value in Q40 (col BB)
-    y10_noi = f"'10_Three_Statements'!{fy_col(10)}{f['site_noi']}"
-    y10_ebitda = f"'10_Three_Statements'!{fy_col(10)}{f['adj_ebitda']}"
+    y10_noi = f"{q_fin}!{fy_col(10)}{f['site_noi']}"
+    y10_ebitda = f"{q_fin}!{fy_col(10)}{f['adj_ebitda']}"
     q40 = q_col(40)
-    salvage_expr = f"('05_CapEx_Depreciation'!{q40}{x['fac_ppe_end']}*0.80+('04_Capacity_Space_Power'!{q40}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+'04_Capacity_Space_Power'!{q40}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['hw_salvage_pct']})"
-    term_ev_expr = f"IF({a['terminal_method']}=2,{salvage_expr},IF({a['is_pure_propco']}=1,{y10_noi}/{a['exit_cap_rate']},{y10_ebitda}*{a['exit_ebitda_mult']}))"
+    salvage_expr = (
+        f"({q_capex}!{q40}{x['fac_ppe_end']}*0.80"
+        f"+({q_cap}!{q40}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+{q_cap}!{q40}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['hw_salvage_pct']})"
+    )
+    term_ev_expr = (
+        f"IF({a['terminal_method']}=2,{salvage_expr},"
+        f"IF({a['is_pure_propco']}=1,{y10_noi}/MAX(0.001,{a['exit_cap_rate']}),{y10_ebitda}*{a['exit_ebitda_mult']}))"
+    )
 
     v["term_ev_row"] = write_ts_row(
         ws,
@@ -1893,6 +2449,9 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         lambda q, cl, pl: f"={term_ev_expr}" if q == 40 else "=0",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="val",
+        key="term_ev_row",
     )
     r += 1
     v["unlev_tot_cf"] = write_ts_row(
@@ -1905,7 +2464,11 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         FMT_CURR_M,
         "sum",
         is_total=True,
+        reg=reg,
+        ns="val",
+        key="unlev_tot_cf",
     )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
     v["lev_contrib"] = write_ts_row(
@@ -1914,9 +2477,12 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         "Sponsor Common Equity Contributions",
         "$M",
         "Negative cash outflow when funding build/cures",
-        lambda q, cl, pl: f"=-'10_Three_Statements'!{cl}{f['eq_issued']}",
+        lambda q, cl, pl: f"=-{q_fin}!{cl}{f['eq_issued']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="val",
+        key="lev_contrib",
     )
     r += 1
     v["lev_dist"] = write_ts_row(
@@ -1925,24 +2491,38 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         "Interim Common Cash Distributions",
         "$M",
         "Quarterly cash sweep distributions",
-        lambda q, cl, pl: f"='10_Three_Statements'!{cl}{f['eq_dist']}",
+        lambda q, cl, pl: f"={q_fin}!{cl}{f['eq_dist']}",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="val",
+        key="lev_dist",
     )
     r += 1
 
-    pref_payoff = f"IF('09_Debt_Preferred'!D{d['pref_draw']}>0,MAX('09_Debt_Preferred'!{q40}{d['pref_end']},'09_Debt_Preferred'!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
-    net_eq_exit = f"MAX(0,{q40}{v['term_ev_row']}+'10_Three_Statements'!{q40}{f['bs_cash']}-'09_Debt_Preferred'!{q40}{d['tot_debt_end']}-{pref_payoff})"
+    # Deduct unearned Q40 Deferred Revenue liability in Terminal Method 1 + Preferred MOIC floor (EC-10)
+    pref_payoff = (
+        f"IF({q_debt}!D{d['pref_draw']}>0,"
+        f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
+    )
+    def_rev_exit = f"IF({a['terminal_method']}=1,{q_rev}!{q40}{rv['def_end']},0)"
+    net_eq_exit = (
+        f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}"
+        f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff})"
+    )
 
     v["lev_exit_eq"] = write_ts_row(
         ws,
         r,
-        "Net Exit Equity Proceeds (After Debt & Preferred Floor)",
+        "Net Exit Equity Proceeds (After Debt, DefRev & Pref Floor)",
         "$M",
-        "Terminal EV + Cash - Debt - MAX(Pref Accreted, MOIC Floor)",
+        "Term EV + Cash - Debt - Unearned DefRev - MAX(Pref, MOIC Floor)",
         lambda q, cl, pl: f"={net_eq_exit}" if q == 40 else "=0",
         FMT_CURR_M,
         "sum",
+        reg=reg,
+        ns="val",
+        key="lev_exit_eq",
     )
     r += 1
     v["lev_tot_cf"] = write_ts_row(
@@ -1955,6 +2535,9 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         FMT_CURR_M,
         "sum",
         is_total=True,
+        reg=reg,
+        ns="val",
+        key="lev_tot_cf",
     )
     r += 1
     v["cum_lev_cf"] = r
@@ -1967,20 +2550,27 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         lambda q, cl, pl: f"={cl}{v['lev_tot_cf']}" if q == 1 else f"={pl}{v['cum_lev_cf']}+{cl}{v['lev_tot_cf']}",
         FMT_CURR_M,
         "end",
+        reg=reg,
+        ns="val",
+        key="cum_lev_cf",
     )
+    set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    # Section 2: Return & Underwriting KPI Block (Cols A..D, rows r+)
-    add_section_row(ws, r, "2. Institutional Return & Underwriting Summary (Unlevered vs. Levered)", 8)
+    add_section_row(ws, r, "2. Institutional Return & Underwriting Summary (Unlevered vs. Levered)", 8, reg=reg)
     r += 1
     q_rng_u = f"{q_col(1)}{v['unlev_tot_cf']}:{q_col(40)}{v['unlev_tot_cf']}"
     q_rng_l = f"{q_col(1)}{v['lev_tot_cf']}:{q_col(40)}{v['lev_tot_cf']}"
-    q_wacc = f"((1+{a['wacc']})^0.25-1)"
-    q_ke = f"((1+{a['cost_of_equity']})^0.25-1)"
+    q_wacc = f"((1+MAX(-0.99,{a['wacc']}))^0.25-1)"
+    q_ke = f"((1+MAX(-0.99,{a['cost_of_equity']}))^0.25-1)"
 
-    init_capex_3yr = f"(SUM('05_CapEx_Depreciation'!{fy_col(1)}{x['tot_fac_capex']}:{fy_col(3)}{x['tot_fac_capex']})+SUM('05_CapEx_Depreciation'!{fy_col(1)}{x['it_g1_add']}:{fy_col(3)}{x['it_g1_add']}))"
-    y3_noi = f"'10_Three_Statements'!{fy_col(3)}{f['site_noi']}"
+    init_capex_3yr = (
+        f"(SUM({q_capex}!{fy_col(1)}{x['tot_fac_capex']}:{fy_col(3)}{x['tot_fac_capex']})"
+        f"+SUM({q_capex}!{fy_col(1)}{x['it_g1_add']}:{fy_col(3)}{x['it_g1_add']}))"
+    )
+    y3_noi = f"{q_fin}!{fy_col(3)}{f['site_noi']}"
 
+    # Note: setup_timeseries_headers / write_ts_row places the 40-quarter 10-Yr Total (=SUM(O:BB)) in Column D; Q1..Q40 are Columns O..BB.
     kpis = [
         ("unlev_irr", "Unlevered Project IRR (Annualized)", "%", f"=IFERROR((1+IRR({q_rng_u}))^4-1,0)", FMT_PCT),
         ("unlev_npv", "Unlevered Project NPV (@ WACC)", "$M", f"=NPV({q_wacc},{q_rng_u})", FMT_CURR_M),
@@ -2017,17 +2607,19 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
         ),
         (
             "lev_payback_yrs",
-            "Levered Equity Payback Period (Post-RFS)",
+            "Levered Equity Payback Period (Bounded)",
             "Years",
-            f'=COUNTIF({q_col(1)}{v["cum_lev_cf"]}:{q_col(40)}{v["cum_lev_cf"]},"<0")/4',
-            FMT_DEC_2,
+            f'=IF({q40}{v["cum_lev_cf"]}<0,99.9,COUNTIF({q_col(1)}{v["cum_lev_cf"]}:{q40}{v["cum_lev_cf"]},"<0")/4)',
+            FMT_PAYBACK,
         ),
     ]
     for k_id, k_lbl, k_u, k_f, k_fmt in kpis:
-        ws.row_dimensions[r].height = 19
+        set_row_height(ws, r, HT_DATA_ROW)
         write_cell(ws, r, 1, k_lbl, bold=True, border=BORDER_GRID)
         write_cell(ws, r, 2, k_u, align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 3, "40-Quarter DCF / Waterfall", border=BORDER_GRID).font = FONT_NOTE
         write_cell(ws, r, 4, k_f, num_fmt=k_fmt, bold=True, fill=FILL_SUBTOTAL, border=BORDER_GRID)
-        v[k_id] = f"'11_Valuation_Returns'!$D${r}"
+        v[k_id] = f"{q_val}!$D${r}"
+        if reg is not None:
+            reg.register_cell("val", k_id, SH_VAL, "D", r, editable=False)
         r += 1
