@@ -198,9 +198,11 @@ def _validate_zip_safety(zin: ZipFile) -> list[str]:
 
 
 def _check_forbidden_parts(names: list[str]) -> None:
+    exact_lower = {p.lower() for p in FORBIDDEN_EXACT_PARTS}
+    prefixes_lower = tuple(p.lower() for p in FORBIDDEN_PART_PREFIXES)
     for name in names:
         lower = name.lower()
-        if name in FORBIDDEN_EXACT_PARTS or name.startswith(FORBIDDEN_PART_PREFIXES):
+        if lower in exact_lower or lower.startswith(prefixes_lower):
             raise PrivacyAuditError(f"Forbidden OOXML part present in archive: {name}")
         if lower.endswith(".bin"):
             raise PrivacyAuditError(f"Forbidden binary part present in archive: {name}")

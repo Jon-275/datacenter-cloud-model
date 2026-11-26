@@ -371,6 +371,8 @@ class WorkbookPrivacyTests(unittest.TestCase):
             ("comments", {"xl/comments1.xml": b"<comments/>"}, "Forbidden"),
             ("custom_props", {"docProps/custom.xml": b"<Properties/>"}, "Forbidden"),
             ("calc_chain", {"xl/calcChain.xml": b"<calcChain/>"}, "Forbidden"),
+            ("mixed_case_ext", {"XL/EXTERNALlinks/ExternalLink1.XML": b"<externalLink/>"}, "Forbidden"),
+            ("mixed_case_props", {"DOCPROPS/CUSTOM.XML": b"<Properties/>"}, "Forbidden"),
         ]
         for label, extra, msg in forbidden_parts:
             with self.subTest(part=label), TemporaryDirectory() as tmpdir:

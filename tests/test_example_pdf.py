@@ -89,7 +89,7 @@ def _cell_float(ws, r: int, c: int) -> float:
     v = ws.cell(r, c).value
     if not isinstance(v, (int, float)) or isinstance(v, bool):
         raise AssertionError(f"Expected numeric value at {ws.title}!R{r}C{c}, got {v!r}")
-    return max(0.0, float(v))
+    return float(v)
 
 
 def _independent_workbook_charts(xlsx_path: Path) -> tuple[_ExpectedChartData, _ExpectedChartData, _ExpectedChartData]:
