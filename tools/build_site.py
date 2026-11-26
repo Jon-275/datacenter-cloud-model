@@ -1,0 +1,317 @@
+"""Build and verify the dependency-free static showcase site and W1 explorer."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+from html.parser import HTMLParser
+import os
+from pathlib import Path
+import re
+import shutil
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parents[1]
+SITE_MARKER = ".datacenter-model-site"
+SITE_HTML_FILES: tuple[str, ...] = ("index.html", "explorer.html")
+SITE_STATIC_FILES: tuple[str, ...] = ("index.html", "explorer.html", "styles.css")
+EXPECTED_REPORT_PNGS: tuple[str, ...] = (
+    "summary.png",
+    "unit-economics.png",
+    "capital-covenants.png",
+    "input-decisions.png",
+    "social-preview.png",
+)
+FORBIDDEN_HTML_TAGS: frozenset[str] = frozenset(
+    {"script", "style", "base", "form", "input", "textarea", "select", "iframe", "object", "embed"}
+)
+_EXTERNAL_CSS_URL_RE = re.compile(
+    r"url\(\s*['\"]?\s*(?:https?:|//|javascript:|vbscript:|data:)",
+    re.IGNORECASE,
+)
+_EXTERNAL_SVG_HREF_RE = re.compile(
+    r"\b(?:xlink:)?href\s*=\s*['\"]\s*(?:https?:|//|javascript:|vbscript:|data:)",
+    re.IGNORECASE,
+)
+
+
+class _SiteAuditParser(HTMLParser):
+    """Collect element IDs, local/external references, and forbidden HTML constructs."""
+
+    def __init__(self, source_name: str) -> None:
+        super().__init__(convert_charrefs=True)
+        self.source_name = source_name
+        self.ids: set[str] = set()
+        self.duplicate_ids: list[str] = []
+        self.references: list[tuple[str, str, str, dict[str, str]]] = []
+        self.violations: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        tag_l = tag.lower()
+        if tag_l in FORBIDDEN_HTML_TAGS:
+            self.violations.append(f"{self.source_name}: forbidden <{tag_l}> element")
+
+        attr_map: dict[str, str] = {}
+        for k, v in attrs:
+            key_l = k.lower()
+            val_s = "" if v is None else v
+            attr_map[key_l] = val_s
+            if key_l.startswith("on"):
+                self.violations.append(f"{self.source_name}: forbidden inline event attribute {key_l!r}")
+            if key_l == "id" and val_s:
+                if val_s in self.ids:
+                    self.duplicate_ids.append(val_s)
+                self.ids.add(val_s)
+
+        if tag_l == "meta" and "http-equiv" in attr_map:
+            self.violations.append(f"{self.source_name}: forbidden <meta http-equiv=...> directive")
+
+        if "style" in attr_map:
+            style_low = attr_map["style"].lower()
+            if any(tok in style_low for tok in ("url(", "@import", "expression(", "javascript:", "vbscript:", "data:")):
+                self.violations.append(f"{self.source_name}: forbidden construct in inline style attribute")
+
+        for ref_attr in ("href", "src", "action", "formaction"):
+            if ref_attr in attr_map:
+                self.references.append((tag_l, ref_attr, attr_map[ref_attr], attr_map))
+
+        if "srcset" in attr_map:
+            raw_srcset = attr_map["srcset"].strip()
+            if not raw_srcset:
+                self.violations.append(f"{self.source_name}: empty srcset on <{tag_l}>")
+            else:
+                for candidate in raw_srcset.split(","):
+                    parts = candidate.strip().split()
+                    self.references.append((tag_l, "srcset", parts[0] if parts else "", attr_map))
+
+
+def sha256_file(path: Path) -> str:
+    """Return lowercase hexadecimal SHA-256 digest of a file."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _audit_css_and_svg_assets(output: Path) -> None:
+    """Verify all .css and .svg assets contain zero @import, @font-face, scripts, or external URLs."""
+    for asset_path in sorted(output.rglob("*")):
+        if asset_path.is_symlink():
+            raise ValueError(f"Symlink forbidden inside built site directory: {asset_path}")
+        if not asset_path.is_file():
+            continue
+        suffix = asset_path.suffix.lower()
+        if suffix not in (".css", ".svg"):
+            continue
+
+        rel_name = asset_path.relative_to(output).as_posix()
+        raw_text = asset_path.read_text(encoding="utf-8")
+        stripped_text = re.sub(r"/\*.*?\*/", "", raw_text, flags=re.DOTALL)
+
+        for variant in (raw_text, stripped_text):
+            low = variant.lower()
+            if "@import" in low:
+                raise ValueError(f"{rel_name}: forbidden @import rule")
+            if "@font-face" in low:
+                raise ValueError(f"{rel_name}: forbidden @font-face rule")
+            if _EXTERNAL_CSS_URL_RE.search(variant):
+                raise ValueError(f"{rel_name}: forbidden external or active url(...) reference")
+
+        if suffix == ".svg":
+            svg_low = raw_text.lower()
+            for bad_svg in ("<script", "<foreignobject", "<iframe", "javascript:", "vbscript:", "data:text/html"):
+                if bad_svg in svg_low:
+                    raise ValueError(f"{rel_name}: forbidden SVG construct {bad_svg!r}")
+            if re.search(r"\bon[a-z]+\s*=", svg_low):
+                raise ValueError(f"{rel_name}: forbidden inline event handler in SVG")
+            if _EXTERNAL_SVG_HREF_RE.search(raw_text):
+                raise ValueError(f"{rel_name}: forbidden external href in SVG")
+
+
+def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) -> None:
+    """Parse generated HTML/CSS/SVG assets and assert zero forbidden constructs and 100% local link validity."""
+    output = output.resolve()
+    skipped = skipped_optional or set()
+    _audit_css_and_svg_assets(output)
+
+    parsers: dict[Path, _SiteAuditParser] = {}
+    for html_name in SITE_HTML_FILES:
+        cand = output / html_name
+        if cand.is_symlink():
+            raise ValueError(f"Symlink forbidden for HTML entry: {cand}")
+        html_path = cand.resolve()
+        if not html_path.is_relative_to(output) or not html_path.is_file():
+            raise FileNotFoundError(f"Missing generated HTML page: {html_path}")
+        parser = _SiteAuditParser(html_name)
+        parser.feed(html_path.read_text(encoding="utf-8"))
+        if parser.violations:
+            raise ValueError("; ".join(parser.violations))
+        if parser.duplicate_ids:
+            raise ValueError(f"{html_name}: duplicate id attributes: {parser.duplicate_ids}")
+        parsers[html_path] = parser
+
+    for html_path, parser in parsers.items():
+        for tag_l, ref_attr, raw_val, _attr_map in parser.references:
+            val = raw_val.strip()
+            if not val:
+                raise ValueError(f"{parser.source_name}: empty {ref_attr} on <{tag_l}>")
+            if val.lower().startswith(("javascript:", "data:", "vbscript:")):
+                raise ValueError(f"{parser.source_name}: unsafe scheme in {ref_attr}={val!r}")
+
+            url = urlsplit(val)
+            if url.scheme or url.netloc:
+                if tag_l == "link" or ref_attr in ("src", "srcset", "action", "formaction"):
+                    raise ValueError(f"{parser.source_name}: external asset dependency forbidden on <{tag_l}>: {val!r}")
+                if url.scheme.lower() not in ("http", "https"):
+                    raise ValueError(f"{parser.source_name}: disallowed URL scheme in {ref_attr}={val!r}")
+                continue
+
+            if url.path in ("./", "."):
+                target = (output / "index.html").resolve()
+            elif url.path:
+                raw_target = html_path.parent / unquote(url.path)
+                if raw_target.is_symlink():
+                    raise ValueError(f"{parser.source_name}: symlink target forbidden: {val!r}")
+                target = raw_target.resolve()
+            else:
+                target = html_path
+
+            if not target.is_relative_to(output):
+                raise ValueError(f"{parser.source_name}: path escapes site root: {val!r}")
+
+            if target.is_dir():
+                target = (target / "index.html").resolve()
+                if not target.is_relative_to(output):
+                    raise ValueError(f"{parser.source_name}: directory index escapes site root: {val!r}")
+
+            rel_posix = target.relative_to(output).as_posix()
+            if rel_posix in skipped:
+                continue
+            if not target.is_file():
+                raise ValueError(f"{parser.source_name}: missing local site target {val!r} ({rel_posix})")
+
+            if url.fragment:
+                if target not in parsers:
+                    raise ValueError(f"{parser.source_name}: fragment #{url.fragment} targets non-HTML {rel_posix}")
+                if url.fragment not in parsers[target].ids:
+                    raise ValueError(
+                        f"{parser.source_name}: missing fragment #{url.fragment} in {target.name} "
+                        f"(available: {sorted(parsers[target].ids)})"
+                    )
+
+
+def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -> dict[str, str]:
+    """Stage static site into a sibling temp dir, verify HTML/CSS/SVG & hashes, and atomically swap into `output`."""
+    root = root.resolve()
+    output = output.resolve()
+    marker = output / SITE_MARKER
+
+    if output.exists() and any(output.iterdir()):
+        if not marker.is_file():
+            raise ValueError(
+                f"Choose an empty directory or an existing generated site directory containing {SITE_MARKER}"
+            )
+
+    output.parent.mkdir(parents=True, exist_ok=True)
+    stage_dir = output.parent / f".{output.name}.tmp"
+    if stage_dir.exists():
+        shutil.rmtree(stage_dir)
+
+    skipped_optional: set[str] = set()
+    verified_hashes: dict[str, str] = {}
+    try:
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        (stage_dir / SITE_MARKER).touch()
+
+        for name in SITE_STATIC_FILES:
+            src_file = root / "site" / name
+            if not src_file.is_file():
+                raise FileNotFoundError(f"Missing site source file: {src_file}")
+            shutil.copy2(src_file, stage_dir / name)
+
+        assets = stage_dir / "assets"
+        assets.mkdir(exist_ok=True)
+        favicon_src = root / "site" / "favicon.svg"
+        if not favicon_src.is_file():
+            raise FileNotFoundError(f"Missing site favicon: {favicon_src}")
+        shutil.copy2(favicon_src, assets / "favicon.svg")
+
+        images_dir = root / "docs" / "images"
+        if images_dir.is_dir():
+            for png_path in sorted(images_dir.glob("*.png")):
+                shutil.copy2(png_path, assets / png_path.name)
+
+        for png_name in EXPECTED_REPORT_PNGS:
+            if not (assets / png_name).is_file():
+                if allow_missing_pdf:
+                    skipped_optional.add(f"assets/{png_name}")
+                elif png_name != "social-preview.png":
+                    raise FileNotFoundError(f"Missing required report preview image: {images_dir / png_name}")
+
+        downloads = stage_dir / "downloads"
+        downloads.mkdir(exist_ok=True)
+        download_sources: dict[str, Path] = {
+            "datacenter-neocloud-model.xlsx": root / "workbook" / "datacenter-neocloud-model.xlsx",
+            "datacenter-ic-example.pdf": root / "docs" / "examples" / "datacenter-ic-example.pdf",
+            "LICENSE.txt": root / "LICENSE",
+        }
+
+        for dl_name, src_path in download_sources.items():
+            if not src_path.is_file():
+                if allow_missing_pdf and dl_name in ("datacenter-ic-example.pdf", "LICENSE.txt"):
+                    skipped_optional.add(f"downloads/{dl_name}")
+                    continue
+                raise FileNotFoundError(f"Missing required download artifact: {src_path}")
+
+            dst_path = downloads / dl_name
+            shutil.copy2(src_path, dst_path)
+            src_sha = sha256_file(src_path)
+            dst_sha = sha256_file(dst_path)
+            if src_sha != dst_sha:
+                raise ValueError(f"SHA-256 mismatch copying {dl_name}: {src_sha} != {dst_sha}")
+            verified_hashes[dl_name] = dst_sha
+
+        (stage_dir / ".nojekyll").touch()
+        verify_site_html(stage_dir, skipped_optional=skipped_optional)
+
+        backup_dir = output.parent / f".{output.name}.old"
+        if backup_dir.exists():
+            shutil.rmtree(backup_dir)
+        if output.exists():
+            os.replace(output, backup_dir)
+        try:
+            os.replace(stage_dir, output)
+        except BaseException:
+            if backup_dir.exists() and not output.exists():
+                os.replace(backup_dir, output)
+            raise
+        finally:
+            if backup_dir.exists():
+                shutil.rmtree(backup_dir, ignore_errors=True)
+    except BaseException:
+        if stage_dir.exists():
+            shutil.rmtree(stage_dir, ignore_errors=True)
+        raise
+
+    if skipped_optional:
+        print(
+            f"Built site at {output} ({len(verified_hashes)} verified downloads; "
+            f"{len(skipped_optional)} pre-PDF optional artifacts skipped: {sorted(skipped_optional)})"
+        )
+    else:
+        print(f"Built site and verified local links and {len(verified_hashes)} download hashes: {output}")
+    return verified_hashes
+
+
+def main() -> None:
+    """CLI entry point for building the static showcase site."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=ROOT / "scratch" / "site")
+    parser.add_argument(
+        "--allow-missing-pdf",
+        action="store_true",
+        help="Allow missing report PDF/PNG/LICENSE artifacts in pre-PDF isolated unit tests only.",
+    )
+    args = parser.parse_args()
+    build(args.output, allow_missing_pdf=args.allow_missing_pdf)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,763 @@
+"""Five-pillar verifier for documentation links, tab sequence, Inputs parity, prose hygiene, and numerical claims."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import html
+from html.parser import HTMLParser
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from typing import Any
+import unittest
+from urllib.parse import unquote, urlsplit
+from zipfile import ZipFile
+
+from openpyxl import load_workbook
+from openpyxl.workbook.workbook import Workbook
+
+ROOT = Path(__file__).resolve().parents[1]
+TOOLS_DIR = ROOT / "tools"
+if str(TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(TOOLS_DIR))
+
+from build_site import build as build_site  # noqa: E402
+from contracts import TAB_ORDER  # noqa: E402
+from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
+from export_web_fixtures import (  # noqa: E402
+    ModelFixtures,
+    extract_inputs_rows_from_xlsx,
+    load_canonical_fixtures,
+)
+from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
+
+XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
+
+# Explicit named devloop CI / framework configuration files allowed to name automated review runners.
+DEVLOOP_FRAMEWORK_REFS: frozenset[str] = frozenset(
+    {
+        "devloop.toml",
+        ".github/workflows/model-reviews.yml",
+    }
+)
+
+LEGACY_V1_SHEETS: tuple[str, ...] = (
+    "00_Cover_Checks",
+    "01_Dashboard_IC",
+    "02_Assumptions",
+    "03_Chip_Cooling_Specs",
+    "04_Capacity_Space_Power",
+    "05_CapEx_Depreciation",
+    "06_Unit_Economics_Tokens",
+    "07_Revenue_RPO",
+    "08_OpEx_Leases",
+    "09_Debt_Preferred",
+    "10_Three_Statements",
+    "11_Valuation_Returns",
+    "12_Sensitivities",
+)
+
+
+class _HtmlIdAndLinkParser(HTMLParser):
+    """Extract element IDs and href/src references from an HTML file."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.ids: set[str] = set()
+        self.links: list[tuple[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        for k, v in attrs:
+            if v is None:
+                continue
+            kl = k.lower()
+            if kl == "id" and v:
+                self.ids.add(v)
+            elif kl in ("href", "src"):
+                self.links.append((tag.lower(), v))
+
+
+@dataclass(frozen=True)
+class ClaimContract:
+    """Declarative binding between a documented figure and its evaluated model value."""
+
+    doc_path: str
+    section_hint: str
+    expected_text: str
+
+
+def _strip_code_and_comments(md_text: str) -> str:
+    """Remove fenced code blocks, HTML comments, and inline code spans while preserving headings/links."""
+    no_comments = re.sub(r"<!--.*?-->", "", md_text, flags=re.DOTALL)
+    no_fences = re.sub(r"^(?:```|~~~).*?^(?:```|~~~)\s*$", "", no_comments, flags=re.MULTILINE | re.DOTALL)
+    return re.sub(r"`[^`\n]+`", "code", no_fences)
+
+
+def _github_heading_slug(raw_heading: str) -> str:
+    """Compute GitHub-compatible Markdown heading slug."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", raw_heading)
+    text = re.sub(r"[*_`~]", "", text)
+    text = html.unescape(text).strip().lower()
+    text = re.sub(r"[^\w\s-]", "", text)
+    return re.sub(r"\s+", "-", text)
+
+
+def collect_markdown_anchors(md_path: Path) -> set[str]:
+    """Collect explicit `<a id/name>` anchors and GitHub ATX heading slugs from a Markdown file."""
+    raw = md_path.read_text(encoding="utf-8")
+    no_fences = re.sub(r"^(?:```|~~~).*?^(?:```|~~~)\s*$", "", raw, flags=re.MULTILINE | re.DOTALL)
+    anchors: set[str] = set(re.findall(r'<a\s+[^>]*?(?:id|name)=["\']([^"\']+)["\']', no_fences, flags=re.IGNORECASE))
+
+    counts: dict[str, int] = {}
+    for m in re.finditer(r"^#{1,6}\s+(.+?)\s*#*$", no_fences, flags=re.MULTILINE):
+        base = _github_heading_slug(m.group(1))
+        if not base:
+            continue
+        if base not in counts:
+            counts[base] = 0
+            anchors.add(base)
+        else:
+            counts[base] += 1
+            anchors.add(f"{base}-{counts[base]}")
+    return anchors
+
+
+def _extract_markdown_links(md_path: Path) -> list[str]:
+    """Extract Markdown and inline HTML link/image targets outside code spans."""
+    cleaned = _strip_code_and_comments(md_path.read_text(encoding="utf-8"))
+    md_targets = [m.group(1).strip() for m in re.finditer(r"!?\[[^\]]*\]\(([^)\n]*)\)", cleaned)]
+    html_targets = [
+        m.group(1).strip()
+        for m in re.finditer(r'<(?:a|img)\b[^>]*?\b(?:href|src)=["\']([^"\']*)["\']', cleaned, flags=re.IGNORECASE)
+    ]
+    return md_targets + html_targets
+
+
+def _parse_md_table_under_heading(md_path: Path, heading_text: str) -> list[list[str]]:
+    """Return data rows of the first pipe-delimited Markdown table under `heading_text`."""
+    lines = md_path.read_text(encoding="utf-8").splitlines()
+    in_sec = False
+    table_lines: list[str] = []
+    for line in lines:
+        if line.startswith("## "):
+            if line.strip() == heading_text:
+                in_sec = True
+                continue
+            if in_sec:
+                break
+        if in_sec:
+            s = line.strip()
+            if s.startswith("|") and s.endswith("|"):
+                table_lines.append(s)
+            elif table_lines:
+                break
+    if len(table_lines) < 3:
+        return []
+    rows: list[list[str]] = []
+    for tline in table_lines[2:]:
+        cells = [re.sub(r"[*`]", "", c.strip()) for c in tline.strip("|").split("|")]
+        rows.append(cells)
+    return rows
+
+
+def _parse_numeric_default(raw_str: str) -> float | None:
+    """Parse formatted `Inputs` default string (`$25.0`, `85.0%`, `1.25x`, `4`) to float."""
+    s = raw_str.strip()
+    if not s or s == "-":
+        return None
+    is_pct = s.endswith("%")
+    s_clean = s.rstrip("%xX").lstrip("$").replace(",", "").strip()
+    val = float(s_clean)
+    return val / 100.0 if is_pct else val
+
+
+class DocsAndClaimsTests(unittest.TestCase):
+    """Five-pillar automated audit of documentation, links, Inputs bijection, hygiene, and claims."""
+
+    wb_formulas: Workbook
+    wb_values: Workbook
+    is_15tab_workbook: bool
+    literals: dict[tuple[str, str], Any]
+    compiled: CompiledWorkbook
+    fixtures: ModelFixtures
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.wb_formulas = load_workbook(XLSX_PATH, data_only=False)
+        cls.wb_values = load_workbook(XLSX_PATH, data_only=True)
+        cls.is_15tab_workbook = cls.wb_values.sheetnames == TAB_ORDER
+        cls.literals, formulas, valid_sheets = load_workbook_cells(XLSX_PATH)
+        cls.compiled = compile_workbook(formulas, valid_sheets)
+        cls.fixtures = load_canonical_fixtures(XLSX_PATH)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.wb_formulas.close()
+        cls.wb_values.close()
+
+    def _repo_files_by_suffix(self, suffixes: set[str]) -> list[Path]:
+        """Return sorted tracked + owned untracked repository files matching `suffixes`."""
+        found: set[Path] = set()
+        proc = subprocess.run(
+            ["git", "-C", str(ROOT), "ls-files"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode == 0:
+            for rel in proc.stdout.splitlines():
+                p = (ROOT / rel).resolve()
+                if p.is_file() and p.suffix in suffixes:
+                    found.add(p)
+        for sub in ("docs", "tests", "tools", "site", ".github"):
+            base = ROOT / sub
+            if base.is_dir():
+                for p in base.rglob("*"):
+                    if p.is_file() and p.suffix in suffixes:
+                        found.add(p.resolve())
+        readme = (ROOT / "README.md").resolve()
+        if readme.is_file() and ".md" in suffixes:
+            found.add(readme)
+        return sorted(found)
+
+    def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
+        """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
+        self.assertTrue(self.is_15tab_workbook, "Expected canonical 15-tab workbook")
+        md_files = self._repo_files_by_suffix({".md"})
+        src_html_files = [ROOT / "site" / "index.html", ROOT / "site" / "explorer.html"]
+        for hf in src_html_files:
+            self.assertTrue(hf.is_file(), f"Missing static site page: {hf}")
+
+        md_anchor_cache: dict[Path, set[str]] = {p: collect_markdown_anchors(p) for p in md_files}
+
+        def check_target(
+            source_file: Path, raw_target: str, root_bound: Path, html_cache: dict[Path, _HtmlIdAndLinkParser]
+        ) -> None:
+            rel_label = source_file.relative_to(root_bound)
+            self.assertTrue(raw_target, f"{rel_label}: empty link target")
+            low = raw_target.lower()
+            for bad in ("todo", "tbd", "<slug>", "example.com", "file://", "/users/"):
+                self.assertNotIn(bad, low, f"{rel_label}: placeholder/local link {raw_target!r}")
+
+            url = urlsplit(raw_target.split()[0])
+            if url.scheme or url.netloc:
+                return
+
+            if url.path in ("./", "."):
+                target = (source_file.parent / "index.html").resolve()
+            elif url.path:
+                target = (source_file.parent / unquote(url.path)).resolve()
+            else:
+                target = source_file.resolve()
+
+            self.assertTrue(
+                target.is_relative_to(root_bound.resolve()),
+                f"{rel_label}: link escapes root: {raw_target!r}",
+            )
+            rel_posix = target.relative_to(root_bound.resolve()).as_posix()
+            if not target.exists():
+                self.fail(f"{rel_label}: broken relative link {raw_target!r} -> {rel_posix}")
+
+            if url.fragment:
+                if target.suffix == ".md":
+                    anchors = md_anchor_cache.setdefault(target, collect_markdown_anchors(target))
+                    self.assertIn(
+                        url.fragment,
+                        anchors,
+                        f"{rel_label}: missing #{url.fragment} in {rel_posix} (available: {sorted(anchors)})",
+                    )
+                elif target.suffix == ".html":
+                    hp = html_cache.get(target)
+                    if hp is None:
+                        hp = _HtmlIdAndLinkParser()
+                        hp.feed(target.read_text(encoding="utf-8"))
+                        html_cache[target] = hp
+                    self.assertIn(
+                        url.fragment,
+                        hp.ids,
+                        f"{rel_label}: missing #{url.fragment} in {rel_posix} (available: {sorted(hp.ids)})",
+                    )
+
+        empty_html_cache: dict[Path, _HtmlIdAndLinkParser] = {}
+        for md_p in md_files:
+            for tgt in _extract_markdown_links(md_p):
+                check_target(md_p, tgt, ROOT, empty_html_cache)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            staged_dir = (Path(tmp) / "site").resolve()
+            build_site(staged_dir)
+            staged_html = [staged_dir / "index.html", staged_dir / "explorer.html"]
+            html_cache: dict[Path, _HtmlIdAndLinkParser] = {}
+            for hf in staged_html:
+                hp = _HtmlIdAndLinkParser()
+                hp.feed(hf.read_text(encoding="utf-8"))
+                html_cache[hf.resolve()] = hp
+            for html_p, hp in html_cache.items():
+                for _tag, tgt in hp.links:
+                    check_target(html_p, tgt, staged_dir, html_cache)
+
+    def test_pillar2_documented_tabs_match_workbook_order(self) -> None:
+        """Verify documented tab tables, guide sections, and schedule sections match `TAB_ORDER`."""
+        self.assertEqual(len(TAB_ORDER), 15)
+        if self.is_15tab_workbook:
+            self.assertEqual(self.wb_values.sheetnames, TAB_ORDER)
+
+        readme_rows = _parse_md_table_under_heading(ROOT / "README.md", "## Follow the workbook")
+        self.assertEqual([r[0] for r in readme_rows], TAB_ORDER[:7])
+
+        hub_rows = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Follow the workbook")
+        self.assertEqual([r[0] for r in hub_rows], TAB_ORDER[:7])
+
+        guide_text = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
+        guide_h2 = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", guide_text, flags=re.MULTILINE)]
+        self.assertIn("Items to estimate separately", guide_h2)
+        cutoff = guide_h2.index("Items to estimate separately")
+        self.assertEqual(guide_h2[:cutoff], TAB_ORDER[:7])
+
+        sched_text = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
+        sched_h2 = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", sched_text, flags=re.MULTILINE)]
+        self.assertEqual(sched_h2[0], "Find the right schedule by question")
+        sched_tab_prefixes = [h.split(":", 1)[0].strip() for h in sched_h2[1:]]
+        self.assertEqual(sched_tab_prefixes, TAB_ORDER[7:])
+
+        # README word budget (320-420 words) and zero Python/CLI instructions above ## Development
+        readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
+        raw_words = len(readme_text.split())
+        self.assertGreaterEqual(raw_words, 320, f"README.md too short: {raw_words} words")
+        self.assertLessEqual(raw_words, 420, f"README.md exceeds 420-word budget: {raw_words} words")
+        above_dev = readme_text.split("## Development", 1)[0]
+        self.assertIn("You do not need Python or a copy of the source code.", above_dev)
+        for cli_tok in ("uv sync", "pytest", "unittest", "git clone", ".venv/bin"):
+            self.assertNotIn(cli_tok, above_dev)
+
+        # Zero legacy V1 sheet names across active user/maintainer docs and site HTML
+        active_docs = [
+            ROOT / "README.md",
+            ROOT / "docs" / "README.md",
+            ROOT / "docs" / "getting-started.md",
+            ROOT / "docs" / "model-guide.md",
+            ROOT / "docs" / "input-reference.md",
+            ROOT / "docs" / "model-methods.md",
+            ROOT / "docs" / "workbook-schedules.md",
+            ROOT / "docs" / "publishing.md",
+            ROOT / "docs" / "requirements-and-benchmarks.md",
+            ROOT / "tests" / "README.md",
+            ROOT / "site" / "index.html",
+            ROOT / "site" / "explorer.html",
+        ]
+        for doc_p in active_docs:
+            txt = doc_p.read_text(encoding="utf-8")
+            for legacy in LEGACY_V1_SHEETS:
+                self.assertNotIn(legacy, txt, f"{doc_p.relative_to(ROOT)} references legacy V1 tab {legacy!r}")
+
+        # Verify all 27 [1]..[27] inline citations and ## Sources entries remain intact in requirements-and-benchmarks.md
+        req_text = (ROOT / "docs" / "requirements-and-benchmarks.md").read_text(encoding="utf-8")
+        self.assertIn("## Sources", req_text)
+        req_body, req_sources = req_text.split("## Sources", 1)
+        expected_cites = list(range(1, 28))
+        inline_cites = sorted({int(m) for m in re.findall(r"\[(\d+)\]", req_body)})
+        source_cites = sorted({int(m) for m in re.findall(r"^\[(\d+)\]\s+https?://", req_sources, flags=re.MULTILINE)})
+        self.assertEqual(inline_cites, expected_cites, "Broken or missing inline [1]..[27] citations")
+        self.assertEqual(source_cites, expected_cites, "Broken or missing [1]..[27] source definitions")
+        self.assertNotIn("Unless you want any adjustments", req_text)
+
+    def test_pillar3_input_reference_matches_inputs_sheet_cells(self) -> None:
+        """Verify monotonic row order and 1:1 row/label/unit/default bijection on `docs/input-reference.md`."""
+        ir_path = ROOT / "docs" / "input-reference.md"
+        lines = ir_path.read_text(encoding="utf-8").splitlines()
+        parsed_rows: list[tuple[int, str, str, str, str, str, str]] = []
+        in_param_table = False
+
+        for line in lines:
+            s = line.strip()
+            if s.startswith("| Row | Parameter |"):
+                in_param_table = True
+                continue
+            if in_param_table:
+                if s.startswith("| ---:"):
+                    continue
+                if s.startswith("|") and s.endswith("|"):
+                    parts = [p.replace("\\|", "|").strip() for p in s.strip("|").split("|")]
+                    self.assertEqual(len(parts), 7, f"Malformed parameter row in input-reference.md: {s}")
+                    parsed_rows.append((int(parts[0]), parts[1], parts[2], parts[3], parts[4], parts[5], parts[6]))
+                else:
+                    in_param_table = False
+
+        self.assertGreaterEqual(len(parsed_rows), 80, "Expected full Inputs parameter dictionary")
+
+        # Strictly monotonic row numbers and valid mode codes
+        prev_r = 0
+        valid_modes = {"All", "M1", "M2", "M3", "M4"}
+        for r_num, lbl, unit, def_s, bnd_s, mode_s, note_s in parsed_rows:
+            self.assertGreater(r_num, prev_r, f"Non-monotonic row number {r_num} after {prev_r}")
+            prev_r = r_num
+            self.assertTrue(lbl and unit and def_s and bnd_s and mode_s and note_s)
+            for m_tok in [x.strip() for x in mode_s.split(",")]:
+                self.assertIn(m_tok, valid_modes, f"Invalid mode token {m_tok!r} on row {r_num}")
+
+        doc_by_row = {r[0]: r for r in parsed_rows}
+        ir_full_text = ir_path.read_text(encoding="utf-8")
+        self.assertIn("## Capital markets, 4-way lender covenants, tax & valuation parameters", ir_full_text)
+        self.assertIn("## Global stress overlay matrix (indexed via $C$5 across Cols E:H)", ir_full_text)
+
+        sheet_rows = extract_inputs_rows_from_xlsx(self.wb_formulas, self.wb_values)
+
+        # Zero duplicate param_key mappings and 100% DEFAULT_INPUTS coverage
+        seen_keys: dict[str, list[int]] = {}
+        for sr in sheet_rows:
+            seen_keys.setdefault(sr.param_key, []).append(sr.row_num)
+        dup_keys = {k: rows for k, rows in seen_keys.items() if len(rows) > 1}
+        self.assertEqual(dup_keys, {}, f"Duplicate param_key mappings on Inputs sheet: {dup_keys}")
+
+        sheet_key_set = set(seen_keys.keys())
+        for dk in DEFAULT_INPUTS:
+            self.assertIn(dk, sheet_key_set, f"DEFAULT_INPUTS key {dk!r} missing from extracted Inputs rows")
+        for calc_k in ("eff_g1_commit_rate_hr", "eff_g2_commit_rate_hr"):
+            self.assertIn(calc_k, sheet_key_set, f"Calculated row key {calc_k!r} missing from extracted Inputs rows")
+
+        sr_by_key = {sr.param_key: sr for sr in sheet_rows}
+        self.assertEqual(sr_by_key["propco_spread_bps"].modes_display, "M1, M3, M4")
+        self.assertEqual(sr_by_key["ddtl_spread_bps"].modes_display, "M1, M2, M3")
+        self.assertEqual(sr_by_key["eff_g1_commit_rate_hr"].modes_display, "M1, M2, M3")
+        self.assertEqual(sr_by_key["eff_g2_commit_rate_hr"].modes_display, "M1, M2, M3")
+
+        sheet_input_nums = [sr.row_num for sr in sheet_rows if sr.row_kind == "INPUT"]
+        for r_in in sheet_input_nums:
+            self.assertIn(r_in, doc_by_row, f"Editable Inputs row {r_in} missing from docs/input-reference.md")
+
+        for sr in sheet_rows:
+            self.assertIn(sr.row_num, doc_by_row, f"Sheet row {sr.row_num} ({sr.label}) missing from docs")
+            _, d_lbl, d_unit, d_def, d_bnd, d_mode, d_note = doc_by_row[sr.row_num]
+            self.assertEqual(d_lbl, sr.label, f"Row {sr.row_num} label mismatch")
+            self.assertEqual(d_unit, sr.unit, f"Row {sr.row_num} unit mismatch")
+            self.assertEqual(d_mode, sr.modes_display, f"Row {sr.row_num} modes mismatch")
+            self.assertEqual(d_note, sr.note, f"Row {sr.row_num} note mismatch")
+            if sr.row_kind == "INPUT" and isinstance(sr.default_val, (int, float)):
+                parsed_v = _parse_numeric_default(d_def)
+                self.assertIsNotNone(parsed_v, f"Row {sr.row_num} default {d_def!r} failed numeric parse")
+                self.assertAlmostEqual(
+                    float(parsed_v or 0.0),
+                    float(sr.default_val),
+                    places=6,
+                    msg=f"Row {sr.row_num} default mismatch: doc={d_def!r} vs sheet={sr.default_val!r}",
+                )
+                self.assertEqual(d_bnd, sr.bounds_display, f"Row {sr.row_num} bounds mismatch")
+
+    def test_pillar4_zero_banned_attribution_and_slop_patterns(self) -> None:
+        """Verify zero coding-assistant attribution, chatbot slop, curly quotes, or emojis in repo & `.xlsx`."""
+        brand_tokens = [
+            "".join(parts)
+            for parts in (
+                ("cl", "aude"),
+                ("co", "dex"),
+                ("chat", "gpt"),
+                ("gem", "ini"),
+                ("copi", "lot"),
+                ("wind", "surf"),
+                ("her", "mes"),
+            )
+        ]
+        cur_cap = "".join(("Cur", "sor"))
+        cur_low = "".join(("cur", "sor"))
+        brand_re = re.compile(
+            r"\b(?:"
+            + "|".join(f"(?i:{tok})" for tok in brand_tokens)
+            + rf"|{cur_cap}"
+            + rf"|(?i:{cur_low})(?:\.(?:sh|com)|\s+(?:ide|ai|agent|editor))"
+            + r")\b"
+        )
+        attr_re = re.compile(
+            r"(?i)\b("
+            r"(?:generated|written|authored|created|powered|mapped|built|assisted)\s+(?:by|with)\s+"
+            r"(?:ai|an?\s+llm|an?\s+agent|an?\s+assistant)"
+            r"|llm[- ]generated|ai[- ]generated|ai[- ]assisted"
+            r"|co-authored-by:.*(?:noreply@anthropic|copilot|cursor|bot)"
+            r")\b"
+        )
+        slop_re = re.compile(
+            r"(?i)\b("
+            r"i hope this helps|let me know if you(?:'d| would) like"
+            r"|as of my last (?:training|knowledge) update"
+            r"|delve into|testament to|pivotal moment|evolving landscape|game-changer"
+            r")\b"
+        )
+        curly_re = re.compile("[\u2018\u2019\u201c\u201d]")
+        emoji_re = re.compile("[\U0001f300-\U0001faff\u2600-\u27bf]")
+
+        self_path = Path(__file__).resolve()
+        text_suffixes = {".md", ".html", ".css", ".svg", ".yml", ".yaml", ".toml", ".py", ".sh"}
+        prose_suffixes = {".md", ".html", ".css", ".svg"}
+
+        hits: list[str] = []
+        framework_brand_count = 0
+
+        for path in self._repo_files_by_suffix(text_suffixes):
+            if path == self_path:
+                continue
+            rel = path.relative_to(ROOT).as_posix()
+            if rel.startswith((".claude/", ".agents/", ".github/skills/", ".gemini/", "devloop/lenses/")):
+                continue
+
+            for line_no, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
+                if m_b := brand_re.search(line):
+                    if rel in DEVLOOP_FRAMEWORK_REFS:
+                        framework_brand_count += 1
+                    else:
+                        hits.append(f"{rel}:{line_no}: banned tool token {m_b.group(0)!r}")
+                if m_a := attr_re.search(line):
+                    hits.append(f"{rel}:{line_no}: banned attribution phrase {m_a.group(0)!r}")
+                if path.suffix in prose_suffixes:
+                    if m_s := slop_re.search(line):
+                        hits.append(f"{rel}:{line_no}: banned slop phrase {m_s.group(0)!r}")
+                    if curly_re.search(line):
+                        hits.append(f"{rel}:{line_no}: curly quote character forbidden")
+                    if emoji_re.search(line):
+                        hits.append(f"{rel}:{line_no}: emoji character forbidden")
+
+        # Scan every XML entry inside workbook/datacenter-neocloud-model.xlsx
+        with ZipFile(XLSX_PATH, "r") as zf:
+            for zname in zf.namelist():
+                if not zname.endswith(".xml"):
+                    continue
+                xml_txt = zf.read(zname).decode("utf-8", errors="replace")
+                if m_b := brand_re.search(xml_txt):
+                    hits.append(f"xlsx:{zname}: banned tool token {m_b.group(0)!r}")
+                if m_a := attr_re.search(xml_txt):
+                    hits.append(f"xlsx:{zname}: banned attribution phrase {m_a.group(0)!r}")
+                if curly_re.search(xml_txt):
+                    hits.append(f"xlsx:{zname}: curly quote character forbidden")
+                if emoji_re.search(xml_txt):
+                    hits.append(f"xlsx:{zname}: emoji character forbidden")
+
+        self.assertEqual(hits, [], "Standing prose/attribution violations:\n" + "\n".join(hits))
+        self.assertGreaterEqual(framework_brand_count, 0)
+
+    def test_pillar5_numerical_claims_match_workbook_cells(self) -> None:
+        """Verify 50+ bound numerical claims and ensure zero unregistered numbers in answer keys."""
+        fx = self.fixtures
+        d1, d2, d3, d4, d5 = fx.deals
+        p = fx.probes
+
+        # Structural invariants
+        self.assertEqual(fx.tab_count, 15)
+        self.assertEqual(len(fx.deals), 5)
+        self.assertEqual(len(fx.chips), len(CHIP_CATALOG))
+        self.assertEqual(len(fx.cooling_tiers), len(COOLING_TIERS))
+
+        contracts: list[ClaimContract] = [
+            # README & Structural counts
+            ClaimContract("README.md", "intro", "100 MW"),
+            ClaimContract("README.md", "intro", "40 quarters (10 years)"),
+            ClaimContract("docs/model-guide.md", "intro", "15 tabs"),
+            ClaimContract("docs/model-guide.md", "sensitivities", "five live formula-driven 2D matrices"),
+            # Deal 1..5 in docs/getting-started.md answer key
+            ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.2f}/hr rate"),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 1",
+                f"{d1.y3_gaap_gm_pct:.1%} GAAP / {d1.y3_burdened_gm_pct:.1%} Burdened",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 1",
+                f"{d1.unlev_irr_pct:.1%} / {d1.lev_irr_pct:.1%} ({d1.lev_moic_x:.2f}x MOIC)",
+            ),
+            ClaimContract("docs/getting-started.md", "Deal 1", f"${d1.peak_debt_m:,.1f}M / {d1.avg_dscr:.2f}x"),
+            ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.committed_rate_hr or 0.0):.2f}/hr rate"),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 2",
+                f"{d2.y3_gaap_gm_pct:.1%} GAAP / {d2.y3_burdened_gm_pct:.1%} Burdened",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 2",
+                f"{d2.unlev_irr_pct:.1%} / {d2.lev_irr_pct:.1%} ({d2.lev_moic_x:.2f}x MOIC)",
+            ),
+            ClaimContract("docs/getting-started.md", "Deal 2", f"${d2.peak_debt_m:,.1f}M / {d2.avg_dscr:.2f}x"),
+            ClaimContract("docs/getting-started.md", "Deal 3", f"${(d3.tco_per_mtok or 0.0):.2f}/1M tok TCO"),
+            ClaimContract("docs/getting-started.md", "Deal 3", f"${d3.api_rev_per_mtok:.2f}/1M tok API"),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 3",
+                f"{d3.y3_gaap_gm_pct:.1%} GAAP / {d3.y3_burdened_gm_pct:.1%} Burdened",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 3",
+                f"{d3.unlev_irr_pct:.1%} / {d3.lev_irr_pct:.1%} ({d3.lev_moic_x:.2f}x MOIC)",
+            ),
+            ClaimContract("docs/getting-started.md", "Deal 3", f"${d3.peak_debt_m:,.1f}M / {d3.avg_dscr:.2f}x"),
+            ClaimContract("docs/getting-started.md", "Deal 4", f"${d4.propco_lease_kw_mo:.0f}/kW-mo NNN"),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 4",
+                f"{d4.y3_gaap_gm_pct:.1%} GAAP / {d4.y3_burdened_gm_pct:.1%} Burdened",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 4",
+                f"{d4.unlev_irr_pct:.1%} / {d4.lev_irr_pct:.1%} ({d4.lev_moic_x:.2f}x MOIC)",
+            ),
+            ClaimContract("docs/getting-started.md", "Deal 4", f"${d4.peak_debt_m:,.1f}M / {d4.avg_dscr:.2f}x"),
+            ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.committed_rate_hr or 0.0):.2f}/hr rate"),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 5",
+                f"{d5.y3_gaap_gm_pct:.1%} GAAP / {d5.y3_burdened_gm_pct:.1%} Burdened",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "Deal 5",
+                f"{d5.unlev_irr_pct:.1%} / {d5.lev_irr_pct:.1%} ({d5.lev_moic_x:.2f}x MOIC)",
+            ),
+            ClaimContract("docs/getting-started.md", "Deal 5", f"${d5.peak_debt_m:,.1f}M / {d5.avg_dscr:.2f}x"),
+            ClaimContract("docs/getting-started.md", "Deal 5 flags", "AUTO-RETROFIT"),
+            ClaimContract("docs/getting-started.md", "Deal 5 flags", "SLAB-UPGRADED"),
+            # Probes in docs/getting-started.md
+            ClaimContract("docs/getting-started.md", "Stress 4", f"{p.delay_stress_u_irr_pct:.1%}"),
+            ClaimContract("docs/getting-started.md", "Stress 4", f"{p.delay_stress_l_irr_pct:.1%}"),
+            ClaimContract("docs/getting-started.md", "Stress 4", f"${p.delay_stress_eq_m:,.1f}M"),
+            ClaimContract("docs/getting-started.md", "Stress 4", f"{p.delay_stress_dscr_x:.2f}x"),
+            ClaimContract("docs/getting-started.md", "Life 4y", f"${p.life_4yr_tco_hr:.2f}/chip-hr"),
+            ClaimContract("docs/getting-started.md", "Life 4y", f"{p.life_4yr_burd_gm_pct:.1%}"),
+            ClaimContract("docs/getting-started.md", "Life 6y", f"${p.life_6yr_tco_hr:.2f}/chip-hr"),
+            ClaimContract("docs/getting-started.md", "Life 6y", f"{p.life_6yr_burd_gm_pct:.1%}"),
+            # site/index.html hero & report gallery claims
+            ClaimContract("site/index.html", "hero", f"{fx.formula_count:,} live formulas"),
+            ClaimContract("site/index.html", "hero", f"{d1.unlev_irr_pct:.1%} Unlev / {d1.lev_irr_pct:.1%} Lev IRR"),
+            ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.2f}/hr committed rate"),
+            ClaimContract("site/index.html", "hero", f"${(d1.tco_per_mtok or 0.0):.2f}/1M tokens"),
+            ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x average DSCR"),
+            ClaimContract("site/index.html", "page2", f"({d1.y3_gaap_gm_pct:.1%})"),
+            ClaimContract("site/index.html", "page2", f"({d1.y3_burdened_gm_pct:.1%})"),
+            ClaimContract("site/index.html", "page3", f"${d1.sources_uses.total_m:,.1f}M"),
+            ClaimContract("site/index.html", "page3", f"${d1.peak_debt_m:,.1f}M peak debt"),
+            ClaimContract("site/index.html", "page3", f"${d1.peak_rpo_m:,.1f}M peak RPO"),
+        ]
+        self.assertGreaterEqual(len(contracts), 45)
+
+        doc_texts: dict[str, str] = {}
+        for cc in contracts:
+            txt = doc_texts.setdefault(cc.doc_path, (ROOT / cc.doc_path).read_text(encoding="utf-8"))
+            self.assertIn(
+                cc.expected_text,
+                txt,
+                f"{cc.doc_path} ({cc.section_hint}): missing reconciled figure {cc.expected_text!r}",
+            )
+
+        # Mechanism B: Unregistered numeric token audit on answer-key block and site/index.html hero/report cards
+        num_tok_re = re.compile(r"\$\d[\d,]*(?:\.\d+)?M?|\b\d+\.\d+%|\b\d+\.\d+x\b")
+        registered_blob = " ".join(cc.expected_text for cc in contracts)
+        registered_tokens = set(num_tok_re.findall(registered_blob))
+
+        gs_text = doc_texts["docs/getting-started.md"]
+        ak_body = gs_text.split("<!-- BEGIN SYNC:DEAL_ANSWER_KEY -->", 1)[1].split(
+            "<!-- END SYNC:DEAL_ANSWER_KEY -->", 1
+        )[0]
+        for tok in num_tok_re.findall(ak_body):
+            self.assertIn(tok, registered_tokens, f"Unregistered numeric token {tok!r} in getting-started answer key")
+
+        idx_text = doc_texts["site/index.html"]
+        hero_and_report = idx_text.split('<section id="start"', 1)[0]
+        for tok in num_tok_re.findall(hero_and_report):
+            self.assertIn(tok, registered_tokens, f"Unregistered numeric token {tok!r} in site/index.html hero/report")
+
+        # Mechanism C: Cell-by-cell reconciliation of site/explorer.html tables against .xlsx cells
+        class _ExplorerTableParser(HTMLParser):
+            def __init__(self) -> None:
+                super().__init__(convert_charrefs=True)
+                self.tables: list[list[list[str]]] = []
+                self._cur_t: list[list[str]] | None = None
+                self._cur_r: list[str] | None = None
+                self._cur_c: list[str] | None = None
+
+            def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+                if tag == "table":
+                    self._cur_t = []
+                elif tag == "tr" and self._cur_t is not None:
+                    self._cur_r = []
+                elif tag in ("th", "td") and self._cur_r is not None:
+                    self._cur_c = []
+
+            def handle_data(self, data: str) -> None:
+                if self._cur_c is not None:
+                    self._cur_c.append(data)
+
+            def handle_endtag(self, tag: str) -> None:
+                if tag in ("th", "td") and self._cur_c is not None and self._cur_r is not None:
+                    self._cur_r.append(" ".join("".join(self._cur_c).split()))
+                    self._cur_c = None
+                elif tag == "tr" and self._cur_r is not None and self._cur_t is not None:
+                    if self._cur_r:
+                        self._cur_t.append(self._cur_r)
+                    self._cur_r = None
+                elif tag == "table" and self._cur_t is not None:
+                    self.tables.append(self._cur_t)
+                    self._cur_t = None
+
+        ep = _ExplorerTableParser()
+        ep.feed((ROOT / "site" / "explorer.html").read_text(encoding="utf-8"))
+        self.assertEqual(len(ep.tables), 4)
+        t_deals, t_su, t_chips, t_cool = ep.tables
+        deals_map = {r[0]: r[2:] for r in t_deals[1:] if len(r) == 7}
+        su_map = {r[0]: r[2:] for r in t_su[1:] if len(r) == 7}
+
+        for d_idx in range(1, 6):
+            ev = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): d_idx, ("Inputs", "C5"): 1})
+            ci = d_idx - 1
+            self.assertEqual(deals_map["Unlevered Project IRR"][ci], f"{float(ev[('Summary', 'I8')]):.1%}")
+            self.assertEqual(deals_map["Unlevered Project NPV (@ WACC)"][ci], f"${float(ev[('Summary', 'I9')]):,.1f}M")
+            self.assertEqual(deals_map["Levered Sponsor Equity IRR"][ci], f"{float(ev[('Summary', 'I10')]):.1%}")
+            self.assertEqual(deals_map["Levered Sponsor MOIC"][ci], f"{float(ev[('Summary', 'I11')]):.2f}x")
+            self.assertEqual(deals_map["Sponsor Common Equity"][ci], f"${float(ev[('Summary', 'I12')]):,.1f}M")
+            self.assertEqual(deals_map["Average Stabilized DSCR"][ci], f"{float(ev[('Summary', 'I13')]):.2f}x")
+            self.assertEqual(deals_map["Year-3 Total Revenue"][ci], f"${float(ev[('Summary', 'H42')]):,.1f}M")
+            self.assertEqual(deals_map["Year-3 GAAP Gross Margin"][ci], f"{float(ev[('Summary', 'I46')]):.1%}")
+            self.assertEqual(deals_map["Year-3 Burdened Compute GM"][ci], f"{float(ev[('Summary', 'I48')]):.1%}")
+            self.assertEqual(deals_map["Year-3 Adjusted EBITDA Margin"][ci], f"{float(ev[('Summary', 'I49')]):.1%}")
+            self.assertEqual(deals_map["Year-3 Annualized Debt Yield"][ci], f"{float(ev[('Summary', 'G89')]):.1%}")
+            self.assertEqual(deals_map["Year-3 REIT / PropCo AFFO"][ci], f"${float(ev[('Summary', 'G92')]):,.1f}M")
+            self.assertEqual(deals_map["Effective Facility PUE"][ci], f"{float(ev[('Summary', 'E118')]):.2f}")
+            self.assertEqual(
+                su_map["Total 10-Year Capital Sources (= Uses)"][ci], f"${float(ev[('Summary', 'D84')]):,.1f}M"
+            )
+            self.assertEqual(
+                su_map["Facility Land, Shell, MEP & IDC CapEx"][ci], f"${float(ev[('Summary', 'H78')]):,.1f}M"
+            )
+
+        def _fcell(ws_name: str, r_idx: int, c_idx: int) -> float:
+            raw: Any = self.wb_values[ws_name].cell(r_idx, c_idx).value
+            return float(raw)
+
+        for sku_idx in range(1, 10):
+            ev_sku = self.compiled.evaluate(
+                {**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Inputs", "E9"): sku_idx}
+            )
+            r_cells = t_chips[sku_idx]
+            ue_r = 5 + sku_idx
+            sp_r = 5 + sku_idx
+            self.assertEqual(r_cells[0], f"{sku_idx}. {self.wb_values['Chip & Cooling Specs'].cell(sp_r, 3).value}")
+            self.assertEqual(r_cells[4], f"{float(ev_sku[('Unit Economics', f'D{ue_r}')]):.2f}")
+            self.assertEqual(r_cells[8], f"${float(ev_sku[('Unit Economics', f'I{ue_r}')]):,.1f}M")
+            self.assertEqual(r_cells[9], f"${float(ev_sku[('Unit Economics', f'M{ue_r}')]):.2f}")
+            self.assertEqual(r_cells[12], f"{float(ev_sku[('Unit Economics', 'C28')]):.3f}")
+            self.assertEqual(r_cells[13], f"${float(ev_sku[('Unit Economics', f'P{ue_r}')]):.2f}")
+
+        for t_idx in range(1, 5):
+            r_cool = t_cool[t_idx]
+            sp_r = 18 + t_idx
+            self.assertEqual(r_cool[0], f"Tier {t_idx}: {self.wb_values['Chip & Cooling Specs'].cell(sp_r, 2).value}")
+            self.assertEqual(r_cool[2], f"{_fcell('Chip & Cooling Specs', sp_r, 4):.2f}")
+            self.assertEqual(r_cool[3], f"{_fcell('Chip & Cooling Specs', sp_r, 8):.0f} kW")
+            self.assertEqual(r_cool[4], f"{_fcell('Chip & Cooling Specs', sp_r, 9):,.0f} kg")
+
+
+if __name__ == "__main__":
+    unittest.main()

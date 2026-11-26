@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Deal &amp; Chip Architecture Explorer | Data Center &amp; Cloud Model</title>
+    <meta name="description" content="Read-only benchmark explorer comparing 5 synthetic 100 MW data center deals, 9 AI accelerator SKUs, and 4 cooling tiers reconciled to the Excel model.">
+    <meta property="og:title" content="5 Reference Deals &amp; 9 Accelerator SKUs | Read-Only Explorer">
+    <meta property="og:description" content="Inspect reconciled $/chip-hr TCO, $/1M token costs, GAAP vs. burdened margins, debt covenants, and IRR/MOIC across operating modes.">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://jon-275.github.io/datacenter-cloud-model/assets/social-preview.png">
+    <meta name="theme-color" content="#122d36">
+    <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="wrap">
+      <a class="brand" href="./" aria-label="Data Center and Cloud Model home">
+        <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="index.html#report">The IC Report</a>
+        <a href="explorer.html" aria-current="page">Deal &amp; Chip Explorer</a>
+        <a href="index.html#start">Get Started</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model">GitHub</a>
+      </nav>
+    </header>
+    <div class="subnav-bar">
+      <nav class="subnav wrap" aria-label="Explorer sections">
+        <a href="#deals">1. Five Reference Deals</a>
+        <a href="#chips">2. Nine Accelerator SKUs</a>
+        <a href="#cooling">3. Four Cooling Tiers</a>
+        <a href="#methodology">4. Provenance &amp; Checksums</a>
+      </nav>
+    </div>
+    <main id="main">
+      <section class="page-hero wrap">
+        <p class="eyebrow">Reconciled W1 Read-Only Benchmark Explorer</p>
+        <h1>Compare 5 reference deals, 9 chips, and 4 cooling tiers.</h1>
+        <p class="lead">Every figure on this page is exported deterministically from the 15-tab Excel model (ModelContracts/v1, catalog 2026.11.v1) with zero client-side JavaScript. To test custom power tariffs, lease rates, or debt structures, download the workbook and edit <code>Inputs</code> locally.</p>
+        <div class="actions">
+          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
+          <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page IC PDF</a>
+        </div>
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <span class="kpi-label">Default Campus Envelope</span>
+            <span class="kpi-val">100.0 MW IT</span>
+            <span class="kpi-note">114.0 MW utility @ 1.14 PUE</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Deal 1 Burdened Unit TCO</span>
+            <span class="kpi-val">$2.79 / hr</span>
+            <span class="kpi-note">$0.21 / 1M blended tokens</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Deal 1 Yr-3 Margin Bridge</span>
+            <span class="kpi-val">55.8% Burdened</span>
+            <span class="kpi-note">89.2% unburdened GAAP GM</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Deal 1 Project / Equity IRR</span>
+            <span class="kpi-val">30.3% / 57.4%</span>
+            <span class="kpi-note">11.27x MOIC · 2.55x Avg DSCR</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="deals" class="wrap section-tight">
+        <h2 id="deals-heading">1. Five synthetic 100 MW reference deals</h2>
+        <p>Corresponds to selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Scroll horizontally on narrow screens; the metric column stays pinned.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
+          <table class="data-table">
+            <caption>Side-by-side underwriting comparison across all 5 preloaded 100 MW reference deals (40-quarter horizon, FY2027E to FY2036E)</caption>
+            <thead>
+              <tr>
+                <th scope="col">Underwriting Metric</th>
+                <th scope="col" class="col-text">Units</th>
+                <th scope="col">1: GB300 Self-Build</th><th scope="col">2: GB300 Leased-Colo</th><th scope="col">3: Rubin Token Factory</th><th scope="col">4: Turnkey PropCo</th><th scope="col">5: Air Retrofit / Custom</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Architecture and Phased Timing</th></tr>
+              <tr><th scope="row">Operating Mode</th><td class="unit">Mode</td><td class="text">1: Self-Build Neocloud</td><td class="text">2: Leased-Colo Neocloud</td><td class="text">3: Full-Stack Token Factory</td><td class="text">4: Turnkey PropCo Landlord</td><td class="text">1: Self-Build Neocloud</td></tr>
+              <tr><th scope="row">Gen-1 Accelerator Fleet</th><td class="unit">SKU</td><td class="text">GB300 NVL72</td><td class="text">GB300 NVL72</td><td class="text">Vera Rubin VR200 NVL72</td><td class="text">Tenant Fleet</td><td class="text">GB300 NVL72</td></tr>
+              <tr><th scope="row">Cooling Architecture</th><td class="unit">Tier</td><td class="text">Tier 4: ASHRAE W45 DLC</td><td class="text">Tier 3: Chiller DLC</td><td class="text">Tier 4: ASHRAE W45 DLC</td><td class="text">Tier 3: Chiller DLC</td><td class="text">Tier 1: Air Hall</td></tr>
+              <tr><th scope="row">GPU GAAP Useful Life</th><td class="unit">Years</td><td class="num">5 yrs</td><td class="num">6 yrs</td><td class="num">5 yrs</td><td class="num">N/A</td><td class="num">4 yrs</td></tr>
+              <tr><th scope="row">Effective Phase 1-3 RFS</th><td class="unit">Quarter</td><td class="text">Q3 / Q5 / Q8</td><td class="text">Q2 / Q4 / Q7</td><td class="text">Q3 / Q5 / Q8</td><td class="text">Q3 / Q5 / Q8</td><td class="text">Q3 / Q5 / Q8</td></tr>
+              <tr><th scope="row">Effective Facility PUE</th><td class="unit">PUE</td><td class="num">1.14</td><td class="num">1.20</td><td class="num">1.14</td><td class="num">1.20</td><td class="num">1.30</td></tr>
+              <tr><th scope="row">Stabilized Billable Chips</th><td class="unit">Chips</td><td class="num">44,536</td><td class="num">44,536</td><td class="num">29,266</td><td class="num">0</td><td class="num">44,536</td></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Unit Economics and Stabilized Year-3 Margins</th></tr>
+              <tr><th scope="row">All-In Burdened Unit TCO</th><td class="unit">$/Chip-hr</td><td class="num strong">$2.79</td><td class="num strong">$2.75</td><td class="num strong">$7.05</td><td class="num strong"><span class="badge badge-na">N/A - Tenant Fleet</span></td><td class="num strong">$3.28</td></tr>
+              <tr><th scope="row">Primary Commercial Rate</th><td class="unit">Contract</td><td class="num">$5.45/hr</td><td class="num">$5.45/hr</td><td class="num">$0.49/1M tok</td><td class="num">$152/kW-mo</td><td class="num">$5.45/hr</td></tr>
+              <tr><th scope="row">Serving Cost per 1M Tokens</th><td class="unit">$/1M Tok</td><td class="num">$0.21</td><td class="num">$0.21</td><td class="num">$0.14</td><td class="num"><span class="badge badge-na">N/A - Tenant Fleet</span></td><td class="num">$0.25</td></tr>
+              <tr><th scope="row">Year-3 Total Revenue</th><td class="unit">$M / yr</td><td class="num">$2,161.5M</td><td class="num">$2,149.7M</td><td class="num">$3,111.0M</td><td class="num">$252.0M</td><td class="num">$2,161.5M</td></tr>
+              <tr><th scope="row">Year-3 GAAP Gross Margin</th><td class="unit">% Rev</td><td class="num">89.2%</td><td class="num">82.5%</td><td class="num">93.8%</td><td class="num">42.1%</td><td class="num">89.1%</td></tr>
+              <tr><th scope="row">Year-3 Burdened Compute GM</th><td class="unit">% Rev</td><td class="num strong">55.8%</td><td class="num strong">54.5%</td><td class="num strong">74.1%</td><td class="num strong">42.1%</td><td class="num strong">47.3%</td></tr>
+              <tr><th scope="row">Year-3 Adjusted EBITDA Margin</th><td class="unit">% Rev</td><td class="num">75.3%</td><td class="num">65.0%</td><td class="num">70.9%</td><td class="num">66.3%</td><td class="num">74.9%</td></tr>
+              <tr><th scope="row">Year-3 REIT / PropCo AFFO</th><td class="unit">$M / yr</td><td class="num">$577.7M</td><td class="num">$538.3M</td><td class="num">$1,141.5M</td><td class="num">$102.1M</td><td class="num">$430.1M</td></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Covenants</th></tr>
+              <tr><th scope="row">10-Year Total Capital Uses</th><td class="unit">$M</td><td class="num">$8,287.3M</td><td class="num">$6,847.1M</td><td class="num">$7,360.6M</td><td class="num">$1,305.2M</td><td class="num">$8,230.6M</td></tr>
+              <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td><td class="num">$2,488.7M</td><td class="num">$1,645.6M</td><td class="num">$1,814.9M</td><td class="num">$812.2M</td><td class="num">$2,452.2M</td></tr>
+              <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td><td class="num">$979.8M</td><td class="num">$793.8M</td><td class="num">$1,163.3M</td><td class="num">$266.3M</td><td class="num">$971.8M</td></tr>
+              <tr><th scope="row">Peak Unsatisfied RPO Backlog</th><td class="unit">$M</td><td class="num">$7,997.2M</td><td class="num">$8,467.7M</td><td class="num">$0.0M</td><td class="num">$0.0M</td><td class="num">$7,997.2M</td></tr>
+              <tr><th scope="row">Average Stabilized DSCR</th><td class="unit">x</td><td class="num strong">2.55x</td><td class="num strong">2.82x</td><td class="num strong">5.00x</td><td class="num strong">1.84x</td><td class="num strong">2.55x</td></tr>
+              <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td><td class="num">83.0%</td><td class="num">133.6%</td><td class="num">161.7%</td><td class="num">21.6%</td><td class="num">84.0%</td></tr>
+              <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td><td class="num">40.84%</td><td class="num">48.96%</td><td class="num">68.18%</td><td class="num">14.25%</td><td class="num">41.15%</td></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns and Engineering Audit</th></tr>
+              <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td><td class="num strong">30.3%</td><td class="num strong">39.3%</td><td class="num strong">50.6%</td><td class="num strong">20.7%</td><td class="num strong">31.1%</td></tr>
+              <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td><td class="num">$4,318.9M</td><td class="num">$3,924.8M</td><td class="num">$9,790.2M</td><td class="num">$1,373.7M</td><td class="num">$4,386.8M</td></tr>
+              <tr><th scope="row">Unlevered Project MOIC</th><td class="unit">x</td><td class="num">2.36x</td><td class="num">2.43x</td><td class="num">4.62x</td><td class="num">3.79x</td><td class="num">2.37x</td></tr>
+              <tr><th scope="row">Levered Sponsor Equity IRR</th><td class="unit">%</td><td class="num strong">57.4%</td><td class="num strong">70.1%</td><td class="num strong">73.5%</td><td class="num strong">36.4%</td><td class="num strong">57.7%</td></tr>
+              <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num">$3,077.6M</td><td class="num">$2,863.0M</td><td class="num">$6,956.5M</td><td class="num">$900.7M</td><td class="num">$3,071.7M</td></tr>
+              <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num">11.27x</td><td class="num">12.65x</td><td class="num">23.21x</td><td class="num">12.35x</td><td class="num">11.33x</td></tr>
+              <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td><td class="num">3.00 yrs</td><td class="num">2.50 yrs</td><td class="num">3.00 yrs</td><td class="num">6.75 yrs</td><td class="num">3.00 yrs</td></tr>
+              <tr><th scope="row">Engineering &amp; Covenant Audit</th><td class="unit">Status</td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="drawer">
+          <summary>Inspect 10-year capital sources and uses ($M) across all 5 reference deals</summary>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Ten-year capital sources and uses breakdown">
+            <table class="data-table">
+              <caption>Balanced 10-year cumulative capital sources and uses ($M, including Year-6 refresh where enabled)</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Capital Stack Line Item</th>
+                  <th scope="col" class="col-text">Units</th>
+                  <th scope="col">1: GB300 Self-Build</th><th scope="col">2: GB300 Leased-Colo</th><th scope="col">3: Rubin Token Factory</th><th scope="col">4: Turnkey PropCo</th><th scope="col">5: Air Retrofit / Custom</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">PropCo Senior Facility Debt Draws</th><td class="unit">$M</td><td class="num">$844.0M</td><td class="num">$0.0M</td><td class="num">$825.9M</td><td class="num">$812.2M</td><td class="num">$807.5M</td></tr>
+<tr><th scope="row">GPU DDTL SPV Debt Draws</th><td class="unit">$M</td><td class="num">$3,600.4M</td><td class="num">$3,557.0M</td><td class="num">$2,253.0M</td><td class="num">$0.0M</td><td class="num">$3,600.4M</td></tr>
+<tr><th scope="row">Customer Upfront Prepayments</th><td class="unit">$M</td><td class="num">$1,134.5M</td><td class="num">$1,201.2M</td><td class="num">$0.0M</td><td class="num">$0.0M</td><td class="num">$1,134.5M</td></tr>
+<tr><th scope="row">Perpetual Preferred Equity Draws</th><td class="unit">$M</td><td class="num">$129.9M</td><td class="num">$0.0M</td><td class="num">$0.0M</td><td class="num">$125.0M</td><td class="num">$124.2M</td></tr>
+<tr><th scope="row">Sponsor Common Equity Invested</th><td class="unit">$M</td><td class="num">$979.8M</td><td class="num">$793.8M</td><td class="num">$1,163.3M</td><td class="num">$266.3M</td><td class="num">$971.8M</td></tr>
+<tr><th scope="row">Operating Cash Flow Reinvested</th><td class="unit">$M</td><td class="num">$1,598.7M</td><td class="num">$1,295.0M</td><td class="num">$3,118.4M</td><td class="num">$101.7M</td><td class="num">$1,592.2M</td></tr>
+<tr><th scope="row">Total 10-Year Capital Sources (= Uses)</th><td class="unit">$M</td><td class="num strong">$8,287.3M</td><td class="num strong">$6,847.1M</td><td class="num strong">$7,360.6M</td><td class="num strong">$1,305.2M</td><td class="num strong">$8,230.6M</td></tr>
+<tr><th scope="row">Facility Land, Shell, MEP &amp; IDC CapEx</th><td class="unit">$M</td><td class="num">$1,522.1M</td><td class="num">$95.2M</td><td class="num">$1,646.9M</td><td class="num">$1,278.0M</td><td class="num">$1,465.9M</td></tr>
+<tr><th scope="row">Gen-1 Initial GPU &amp; Fabric BOM</th><td class="unit">$M</td><td class="num">$3,605.8M</td><td class="num">$3,605.8M</td><td class="num">$3,067.7M</td><td class="num">$0.0M</td><td class="num">$3,605.8M</td></tr>
+<tr><th scope="row">Gen-2 Year-6 Refresh GPU BOM</th><td class="unit">$M</td><td class="num">$3,067.7M</td><td class="num">$3,067.7M</td><td class="num">$2,564.8M</td><td class="num">$0.0M</td><td class="num">$3,067.7M</td></tr>
+<tr><th scope="row">Upfront Debt Arrangement Fees</th><td class="unit">$M</td><td class="num">$66.7M</td><td class="num">$53.4M</td><td class="num">$46.2M</td><td class="num">$12.2M</td><td class="num">$66.1M</td></tr>
+<tr><th scope="row">Minimum Cash Reserve &amp; Working Buffer</th><td class="unit">$M</td><td class="num">$25.0M</td><td class="num">$25.0M</td><td class="num">$35.0M</td><td class="num">$15.0M</td><td class="num">$25.0M</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </section>
+
+      <section id="chips" class="wrap section-tight">
+        <h2 id="chips-heading">2. Nine accelerator SKUs normalized to 100 MW utility power</h2>
+        <p>Reconciled to <code>Unit Economics</code> under default Deal 1 baselines (Reasoning SLA <code>75 tok/s/user</code>, native FP4 enabled where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling baseline).</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="chips-heading">
+          <table class="data-table">
+            <caption>Cross-architecture physics, deployed CapEx, $/chip-hour TCO, and $/1M token serving cost across 9 accelerator SKUs</caption>
+            <thead>
+              <tr>
+                <th scope="col">SKU &amp; Rack Platform</th>
+                <th scope="col" class="col-text">Vendor</th>
+                <th scope="col">Rack kW</th>
+                <th scope="col">Wet kg</th>
+                <th scope="col">Eff PUE</th>
+                <th scope="col">Crit IT MW</th>
+                <th scope="col">Racks</th>
+                <th scope="col">Billable Chips</th>
+                <th scope="col">IT + Fac CapEx</th>
+                <th scope="col">All-In $/hr</th>
+                <th scope="col">Commit $/hr</th>
+                <th scope="col">M Tok/s / 100MW</th>
+                <th scope="col">Joules / Tok</th>
+                <th scope="col">TCO $/1M Tok</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">1. NVIDIA HGX H200 (8-GPU Air)</th>
+                <td class="text">NVIDIA</td>
+                <td class="num">32.0</td>
+                <td class="num">880</td>
+                <td class="num">1.34</td>
+                <td class="num">74.6</td>
+                <td class="num">2,052.2</td>
+                <td class="num">47,776</td>
+                <td class="num">$3,293.1M</td>
+                <td class="num strong">$1.76</td>
+                <td class="num">$2.65</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:8%"></span></span><span>18.80</span></span></td>
+                <td class="num">1.838</td>
+                <td class="num strong">$1.14</td>
+              </tr>
+              <tr>
+                <th scope="row">2. NVIDIA DGX/HGX B200 (8-GPU Air/DLC)</th>
+                <td class="text">NVIDIA</td>
+                <td class="num">44.0</td>
+                <td class="num">1,050</td>
+                <td class="num">1.34</td>
+                <td class="num">74.6</td>
+                <td class="num">1,492.5</td>
+                <td class="num">34,746</td>
+                <td class="num">$3,327.0M</td>
+                <td class="num strong">$2.45</td>
+                <td class="num">$3.95</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:20%"></span></span><span>47.54</span></span></td>
+                <td class="num">0.747</td>
+                <td class="num strong">$0.46</td>
+              </tr>
+              <tr>
+                <th scope="row">3. NVIDIA GB200 NVL72 (72-GPU DLC)</th>
+                <td class="text">NVIDIA</td>
+                <td class="num">126.0</td>
+                <td class="num">1,520</td>
+                <td class="num">1.20</td>
+                <td class="num">83.3</td>
+                <td class="num">582.0</td>
+                <td class="num">40,648</td>
+                <td class="num">$3,301.9M</td>
+                <td class="num strong">$2.03</td>
+                <td class="num">$5.20</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:57%"></span></span><span>133.76</span></span></td>
+                <td class="num">0.273</td>
+                <td class="num strong">$0.16</td>
+              </tr>
+              <tr>
+                <th scope="row">4. NVIDIA GB300 NVL72 (72-GPU Warm-Water DLC)</th>
+                <td class="text">NVIDIA</td>
+                <td class="num">138.0</td>
+                <td class="num">1,590</td>
+                <td class="num">1.14</td>
+                <td class="num">87.7</td>
+                <td class="num">559.4</td>
+                <td class="num">39,066</td>
+                <td class="num">$4,257.1M</td>
+                <td class="num strong">$2.79</td>
+                <td class="num">$5.45</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:57%"></span></span><span>133.92</span></span></td>
+                <td class="num">0.269</td>
+                <td class="num strong">$0.21</td>
+              </tr>
+              <tr>
+                <th scope="row">5. NVIDIA Vera Rubin VR200 NVL72 (Fanless DLC)</th>
+                <td class="text">NVIDIA</td>
+                <td class="num">210.0</td>
+                <td class="num">1,800</td>
+                <td class="num">1.14</td>
+                <td class="num">87.7</td>
+                <td class="num">367.6</td>
+                <td class="num">25,672</td>
+                <td class="num">$3,785.0M</td>
+                <td class="num strong">$3.72</td>
+                <td class="num">$7.85</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:75%"></span></span><span>176.00</span></span></td>
+                <td class="num">0.205</td>
+                <td class="num strong">$0.14</td>
+              </tr>
+              <tr>
+                <th scope="row">6. AMD Instinct MI355X (64-GPU DLC Rack)</th>
+                <td class="text">AMD</td>
+                <td class="num">112.0</td>
+                <td class="num">1,420</td>
+                <td class="num">1.14</td>
+                <td class="num">87.7</td>
+                <td class="num">689.2</td>
+                <td class="num">42,787</td>
+                <td class="num">$3,300.2M</td>
+                <td class="num strong">$1.90</td>
+                <td class="num">$3.90</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:35%"></span></span><span>82.39</span></span></td>
+                <td class="num">0.431</td>
+                <td class="num strong">$0.25</td>
+              </tr>
+              <tr>
+                <th scope="row">7. AMD Helios MI455X (72-GPU ORW DLC)</th>
+                <td class="text">AMD</td>
+                <td class="num">220.0</td>
+                <td class="num">1,920</td>
+                <td class="num">1.14</td>
+                <td class="num">87.7</td>
+                <td class="num">350.9</td>
+                <td class="num">24,505</td>
+                <td class="num">$3,343.9M</td>
+                <td class="num strong">$3.38</td>
+                <td class="num">$7.90</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:100%"></span></span><span>233.74</span></span></td>
+                <td class="num">0.154</td>
+                <td class="num strong">$0.09</td>
+              </tr>
+              <tr>
+                <th scope="row">8. Google TPU v7 Ironwood (64-Chip DLC Rack Slice)</th>
+                <td class="text">Google</td>
+                <td class="num">68.0</td>
+                <td class="num">1,280</td>
+                <td class="num">1.20</td>
+                <td class="num">83.3</td>
+                <td class="num">1,078.4</td>
+                <td class="num">66,949</td>
+                <td class="num">$3,075.7M</td>
+                <td class="num strong">$1.13</td>
+                <td class="num">$2.45</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:56%"></span></span><span>131.66</span></span></td>
+                <td class="num">0.263</td>
+                <td class="num strong">$0.15</td>
+              </tr>
+              <tr>
+                <th scope="row">9. AWS Trainium3 UltraServer (64-Chip Air/DLC)</th>
+                <td class="text">AWS</td>
+                <td class="num">66.0</td>
+                <td class="num">1,150</td>
+                <td class="num">1.34</td>
+                <td class="num">74.6</td>
+                <td class="num">995.0</td>
+                <td class="num">61,771</td>
+                <td class="num">$2,488.1M</td>
+                <td class="num strong">$0.98</td>
+                <td class="num">$2.05</td>
+                <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:30%"></span></span><span>70.51</span></span></td>
+                <td class="num">0.483</td>
+                <td class="num strong">$0.22</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="drawer">
+          <summary>How effective token throughput and Joules per token are calculated</summary>
+          <p>Each SKU's effective throughput scales base workload tokens/sec/chip by native FP4 support, prefill/decode disaggregation, and scale-up MoE memory domain efficiency (penalizing 8-GPU node domains when 1T+ parameter MoE weights and KV caches spill across scale-out networks, while preserving full efficiency on 72-GPU rack-scale NVLink and UALink domains). Campus-burdened inference energy intensity in <code>Joules / Token</code> (<code>Unit Economics!C28</code>) divides 100 MW campus inference draw by billable chip throughput (incorporating facility PUE, non-compute IT fabric share, and RMA spare buffers) alongside fixed slot depreciation so power tariff changes flow strictly through metered electricity.</p>
+        </details>
+      </section>
+
+      <section id="cooling" class="wrap section-tight">
+        <h2 id="cooling-heading">3. Four facility cooling tiers and physical guardrails</h2>
+        <p>Reconciled to <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab ceiling automatically triggers retrofit CapEx and PUE adjustments rather than allowing physically invalid assumptions.</p>
+        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="cooling-heading">
+          <table class="data-table">
+            <caption>Facility cooling architecture tiers, native rack density limits, structural slab ratings, and MEP multipliers</caption>
+            <thead>
+              <tr>
+                <th scope="col">Cooling Tier</th>
+                <th scope="col" class="col-text">Architecture Description</th>
+                <th scope="col">Base PUE</th>
+                <th scope="col">Native Limit</th>
+                <th scope="col">Slab Rating</th>
+                <th scope="col">MEP Mult</th>
+                <th scope="col">CDU Loop / MW</th>
+                <th scope="col">Sidecar Loss</th>
+                <th scope="col">SqFt / Rack</th>
+                <th scope="col">MEP Area Ratio</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th scope="row">Tier 1: TIER_A_AIR</th>
+                <td class="text">Tier A: Standard Air-Cooled Hall (&lt;=50 kW/rack)</td>
+                <td class="num strong">1.38</td>
+                <td class="num">50 kW</td>
+                <td class="num">1,100 kg</td>
+                <td class="num">1.00x</td>
+                <td class="num">$0.00M</td>
+                <td class="num">0%</td>
+                <td class="num">38</td>
+                <td class="num">1.15x</td>
+              </tr>
+              <tr>
+                <th scope="row">Tier 2: TIER_B_L2A</th>
+                <td class="text">Tier B: Air Hall + L2A Sidecar Retrofit (&lt;=145 kW)</td>
+                <td class="num strong">1.33</td>
+                <td class="num">145 kW</td>
+                <td class="num">1,600 kg</td>
+                <td class="num">1.03x</td>
+                <td class="num">$0.38M</td>
+                <td class="num">35%</td>
+                <td class="num">42</td>
+                <td class="num">1.25x</td>
+              </tr>
+              <tr>
+                <th scope="row">Tier 3: TIER_C_DLC</th>
+                <td class="text">Tier C: Chiller-Backed Direct Liquid Cooling</td>
+                <td class="num strong">1.20</td>
+                <td class="num">260 kW</td>
+                <td class="num">2,000 kg</td>
+                <td class="num">1.08x</td>
+                <td class="num">$0.65M</td>
+                <td class="num">0%</td>
+                <td class="num">34</td>
+                <td class="num">1.40x</td>
+              </tr>
+              <tr>
+                <th scope="row">Tier 4: TIER_D_W45</th>
+                <td class="text">Tier D: Warm-Water Chillerless DLC (ASHRAE W45)</td>
+                <td class="num strong">1.14</td>
+                <td class="num">300 kW</td>
+                <td class="num">2,100 kg</td>
+                <td class="num">1.09x</td>
+                <td class="num">$0.72M</td>
+                <td class="num">0%</td>
+                <td class="num">34</td>
+                <td class="num">1.45x</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details class="drawer">
+          <summary>Physical coupling rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
+          <p>Deploying a rack whose steady-state kW exceeds the hall's native ceiling sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Deploying wet rack mass above the hall's structural rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab-on-grade construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+        </details>
+      </section>
+
+      <section id="methodology" class="wrap section-tight">
+        <h2 id="methodology-heading">4. Reconciliation provenance and custom underwriting</h2>
+        <p>All browser tables above are read-only projections of the tracked synthetic release candidate. Download the macro-free <code>.xlsx</code> workbook to model confidential customer RPO schedules, power tariffs, or lender term sheets offline.</p>
+        <div class="provenance-box">
+          <dl class="provenance-grid">
+            <div>
+              <dt>Contract &amp; Catalog Schema</dt>
+              <dd>ModelContracts/v1 · 2026.11.v1 (xlsx_15tab)</dd>
+            </div>
+            <div>
+              <dt>Workbook SHA-256 Digest</dt>
+              <dd><code>9f61d289fe1b82a107d76e869a5a35202e53634ddd2418f3b2cb5c06d1bfebb7</code></dd>
+            </div>
+            <div>
+              <dt>Formula Graph &amp; Horizon</dt>
+              <dd>10,921 non-circular formulas across 15 sheets (40 quarters, FY2027E-FY2036E)</dd>
+            </div>
+            <div>
+              <dt>Accounting Conservation</dt>
+              <dd>40-quarter Balance Sheet identity verified (&lt; $0.01M tolerance across all modes)</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="actions">
+          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
+          <a class="button secondary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md">Read Calculation Methods</a>
+          <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/input-reference.md">Browse Inputs Reference &rarr;</a>
+        </div>
+      </section>
+    </main>
+    <footer class="wrap">
+      <span>Data Center &amp; Cloud Model · Read-only synthetic explorer</span>
+      <div>
+        <a href="index.html">Home</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose">Get help</a>
+        <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
+      </div>
+    </footer>
+  </body>
+</html>
