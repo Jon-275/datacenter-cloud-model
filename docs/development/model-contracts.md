@@ -1,8 +1,8 @@
 # Model contracts, physics coupling and calculation invariants (`ModelContracts/v2`)
 
-Shared schema and invariant rules connecting the 17-tab Excel workbook (`tools/sheets_*.py`), single-campus Python engine (`tools/model_data.py`), multi-campus corporate engine (`tools/corporate_engine.py`), 4-page IC PDF (`tools/render_ic_report.py`), and static Explorer (`site/explorer.html`). Both the Excel formulas and Python engines implement one versioned parameter registry (`tools/contracts.py`).
+Shared schema and invariant rules connecting the 17-tab Excel workbook (`tools/sheets_*.py`), single-campus Python engine (`tools/model_data.py`), multi-campus corporate engine (`tools/corporate_engine.py`), 4-page summary PDF (`tools/render_ic_report.py`), and static Explorer (`site/explorer.html`). Both the Excel formulas and Python engines implement one versioned parameter registry (`tools/contracts.py`).
 
-[Documentation hub](../README.md) · [Glossary](../glossary.md) · [ADR 0005](../decisions/0005-prentp-prerequisites-and-corporate-rollup.md) · [Build and test guide](../../tests/README.md)
+[Documentation](../README.md) · [Glossary](../glossary.md) · [Build and test guide](../../tests/README.md)
 
 ## 1. Schemas and active input digest
 

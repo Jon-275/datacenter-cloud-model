@@ -243,6 +243,27 @@ class DocsAndClaimsTests(unittest.TestCase):
 
             url = urlsplit(raw_target.split()[0])
             if url.scheme or url.netloc:
+                gh_prefix = "https://github.com/Jon-275/datacenter-cloud-model/"
+                if raw_target.startswith(gh_prefix):
+                    sub_path = url.path.removeprefix("/Jon-275/datacenter-cloud-model/")
+                    self.assertFalse(
+                        sub_path.startswith("releases"),
+                        f"{rel_label}: dead GitHub Releases link {raw_target!r} (use ?raw=1 repo path)",
+                    )
+                    if sub_path.startswith("blob/main/"):
+                        repo_rel = unquote(sub_path.removeprefix("blob/main/"))
+                        gh_target = (ROOT / repo_rel).resolve()
+                        self.assertTrue(
+                            gh_target.exists(),
+                            f"{rel_label}: broken GitHub blob link {raw_target!r} -> {repo_rel}",
+                        )
+                        if url.fragment and gh_target.suffix == ".md":
+                            gh_anchors = md_anchor_cache.setdefault(gh_target, collect_markdown_anchors(gh_target))
+                            self.assertIn(
+                                url.fragment,
+                                gh_anchors,
+                                f"{rel_label}: missing #{url.fragment} in GitHub link {repo_rel}",
+                            )
                 return
 
             if url.path in ("./", "."):
@@ -1011,7 +1032,6 @@ class DocsAndClaimsTests(unittest.TestCase):
             ("docs/publishing.md", 25.5),
             ("docs/development/enterprise-operations.md", 25.5),
             ("docs/development/model-contracts.md", 25.5),
-            ("docs/development/enhancement-plan.md", 25.5),
             ("tests/README.md", 25.5),
         )
         for rel, max_avg in doc_budgets:
@@ -1098,15 +1118,31 @@ class DocsAndClaimsTests(unittest.TestCase):
             )
 
     def test_pillar7_storytelling_cognitive_and_visual_standards(self) -> None:
-        """Enforce cognitive chunking, 80/20 input discrimination, decision stories, and visual standards."""
+        """Enforce cognitive chunking, Top-10 discrimination, working GitHub downloads, and natural prose."""
         std_hint = "Remediation: see docs/publishing.md#visual-report-and-dashboard-design-standards."
 
-        # 1. 4-chunk working-memory role router on docs/README.md
-        hub_paths = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Choose your path (4 roles)")
+        # 1. Direct GitHub ?raw=1 workbook download links & 4-row Getting started table on docs/README.md
+        self.assertIn(
+            "(workbook/datacenter-neocloud-model.xlsx?raw=1)",
+            (ROOT / "README.md").read_text(encoding="utf-8"),
+            f"README.md must provide a direct ?raw=1 workbook download link for GitHub readers. {std_hint}",
+        )
+        for hub_rel in ("docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
+            self.assertIn(
+                "(../workbook/datacenter-neocloud-model.xlsx?raw=1)",
+                (ROOT / hub_rel).read_text(encoding="utf-8"),
+                f"{hub_rel} must provide a direct ?raw=1 workbook download link for GitHub readers. {std_hint}",
+            )
+        self.assertFalse(
+            (ROOT / "docs" / "development" / "enhancement-plan.md").exists(),
+            "Historical architecture record must stay removed from user documentation.",
+        )
+
+        hub_paths = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Getting started")
         self.assertEqual(
             len(hub_paths),
             4,
-            f"docs/README.md must present exactly 4 role/time routing chunks (found {len(hub_paths)}). {std_hint}",
+            f"docs/README.md must present 4 task/time onboarding rows (found {len(hub_paths)}). {std_hint}",
         )
 
         # 2. 80/20 Top-10 high-impact assumptions shortlist on docs/input-reference.md
@@ -1116,61 +1152,76 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(
             len(top10_rows),
             10,
-            f"docs/input-reference.md must surface exactly 10 high-impact inputs up front (found {len(top10_rows)}). {std_hint}",
+            f"docs/input-reference.md must surface 10 high-impact inputs up front (found {len(top10_rows)}). {std_hint}",
         )
 
-        # 3. 4-mode Business Model Canvas, 4-branch MECE Return-Driver Tree, and Decision user stories
+        # 3. 4-mode Operating Models table & 4-branch Return-Driver Tree in docs/model-guide.md
         mg_text = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
         self.assertIn(
-            "### Four operating models at a glance", mg_text, f"Missing 4-mode canvas in model-guide.md. {std_hint}"
+            "### Four operating models at a glance", mg_text, f"Missing 4-mode table in model-guide.md. {std_hint}"
         )
         self.assertIn(
             "### Four return drivers (how the 17 tabs connect)",
             mg_text,
-            f"Missing MECE tree in model-guide.md. {std_hint}",
-        )
-        self.assertGreaterEqual(
-            mg_text.count("**Decision supported:**"),
-            8,
-            f"Every working tab in docs/model-guide.md must open with '**Decision supported:**'. {std_hint}",
+            f"Missing return-driver tree in model-guide.md. {std_hint}",
         )
 
-        sched_text = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
-        self.assertGreaterEqual(
-            sched_text.count("**Decision supported:**"),
-            9,
-            f"Every schedule section in docs/workbook-schedules.md must open with '**Decision supported:**'. {std_hint}",
-        )
-
-        # 4. Data storytelling Aha takeaways in docs/getting-started.md & Intuition + Worked Checks in model-methods.md
+        # 4. Comparison insights in docs/getting-started.md & Deal-1 worked examples in docs/model-methods.md
         gs_text = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
         self.assertIn(
-            "### What these comparisons reveal", gs_text, f"Missing Aha insights in getting-started.md. {std_hint}"
-        )
-        self.assertGreaterEqual(
-            gs_text.count("**Decision takeaway:**"),
-            2,
-            f"Walkthrough probes in docs/getting-started.md must state '**Decision takeaway:**'. {std_hint}",
+            "### What these comparisons reveal",
+            gs_text,
+            f"Missing comparison insights in getting-started.md. {std_hint}",
         )
 
         mm_text = (ROOT / "docs" / "model-methods.md").read_text(encoding="utf-8")
         self.assertIn(
             "## First-principles facts versus load-bearing assumptions",
             mm_text,
-            f"Missing DARE facts/assumptions table. {std_hint}",
+            f"Missing facts/assumptions table in model-methods.md. {std_hint}",
         )
         self.assertGreaterEqual(
-            mm_text.count("**Intuition:**"),
-            8,
-            f"Each method section in docs/model-methods.md must explain '**Intuition:**' before equations. {std_hint}",
-        )
-        self.assertGreaterEqual(
-            mm_text.count("**Deal 1 worked check"),
+            mm_text.count("**Deal 1 example"),
             4,
-            f"docs/model-methods.md must anchor equations with '**Deal 1 worked check' examples. {std_hint}",
+            f"docs/model-methods.md must anchor formulas with >= 4 '**Deal 1 example' checks. {std_hint}",
         )
 
-        # 5. Visual, report, and dashboard design standards + QA checklist in docs/publishing.md
+        # 5. Zero retired buzzwords or robotic template labels across user & methodology docs
+        retired_doc_phrases = (
+            "choose your path",
+            "the ic report",
+            "ic report",
+            "underwriting",
+            "underwrite",
+            "non-circular",
+            "executive verdict",
+            "safari",
+            "executive / ic",
+            "deal desk",
+            "deal-desk",
+            "**intuition:**",
+            "**decision supported:**",
+            "**decision takeaway:**",
+            "**core thesis:**",
+        )
+        for doc_rel in (
+            "README.md",
+            "docs/README.md",
+            "docs/getting-started.md",
+            "docs/model-guide.md",
+            "docs/input-reference.md",
+            "docs/workbook-schedules.md",
+            "docs/model-methods.md",
+        ):
+            low_doc = (ROOT / doc_rel).read_text(encoding="utf-8").lower()
+            for phrase in retired_doc_phrases:
+                self.assertNotIn(
+                    phrase,
+                    low_doc,
+                    f"{doc_rel} contains retired phrase or robotic heading {phrase!r}. {std_hint}",
+                )
+
+        # 6. Visual, report, and dashboard design standards + QA checklist in docs/publishing.md
         pub_text = (ROOT / "docs" / "publishing.md").read_text(encoding="utf-8")
         self.assertIn(
             "## Visual, report and dashboard design standards",

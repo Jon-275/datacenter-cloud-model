@@ -4,13 +4,13 @@
 
 ## 1. Executive purpose
 
-**Core thesis:** Institutional digital-infrastructure underwriting no longer prices square feet; it prices **megawatts (`MW`)**, **`$/GPU-hour`**, and **`$/1M tokens`** across one coupled physical-and-financial stack[6][7][8].
+Modern data center and compute analysis prices **megawatts (`MW`)**, **`$/GPU-hour`**, and **`$/1M tokens`** together rather than evaluating real estate square footage in isolation[6][7][8].
 
 Because chip selection sets **token revenue capacity** and **rack `kW`, liquid cooling, slab load, and electrical CapEx** at the same time, GPUs and megawatts cannot be modeled independently[6][19][21]. This specification grounds the workbook's three commercial layers (**[PropCo](glossary.md#propco) Landlord**, **[OpCo](glossary.md#opco) GPU Cloud**, and **[Token Factory](glossary.md#token-factory)**) plus its pre-NTP permitting and corporate consolidation modules in primary SEC filings, grid tariffs, and silicon benchmarks[7][8].
 
 ### 1.1 Primary analysis lenses
 
-- **Internal Strategic Finance and Deal Desk:** Tracks all-in `$/GPU-hr` and `$/1M token` [TCO](glossary.md#tco) by chip, compares self-build vs. colocation vs. rental options, reconciles deposit-to-[RFS](glossary.md#rfs) cash timing, and forecasts 3-statement liquidity[12][13][14].
+- **Strategic Finance and Commercial Pricing:** Tracks all-in `$/GPU-hr` and `$/1M token` [TCO](glossary.md#tco) by chip, compares self-build vs. colocation vs. rental options, reconciles deposit-to-[RFS](glossary.md#rfs) cash timing, and forecasts 3-statement liquidity[12][13][14].
 - **Project Finance and External Lenders:** Sizes 4-constraint PropCo senior debt (`LTC`, `LTV`, `DSCR`, `Debt Yield`), [RPO](glossary.md#rpo)-gated GPU [DDTLs](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) equity, while tracking quarterly covenants and project vs. sponsor returns[1][4][10].
 
 ---
@@ -57,7 +57,7 @@ Public filings and institutional research split the stack into three layers with
 
 ### 2.3 Institutional Excel model archetypes
 
-Institutional underwriting templates fall into two families that this workbook combines:
+Published financial model templates fall into two families that this workbook combines:
 
 1. **Cluster TCO & Tokenomics Models (`SemiAnalysis` style):** Build `$/GPU-hr` cost from server/network [BOM](glossary.md#bom), rack `TDP`, `PUE`, power rates, colo rent or facility D&A, `RMA` spares, and `WACC`[8][9]. They link post-contract rate decay into token speed vs. interactivity curves and cluster IRR summaries[7][8][19].
 2. **Infrastructure Project Finance Models (`Houlihan Lokey` style):** Compare powered land, shell, and turnkey builds using construction S-curves, electrical/cooling CapEx splits, transformer delays, and capitalized `IDC`[6][10]. Debt sizes dynamically across **LTC, LTV, sculpted DSCR, and Debt Yield** with cash sweeps and exit cap rates[10][11].
@@ -129,14 +129,14 @@ Open inference benchmarks (**SemiAnalysis InferenceX**) show why peak PFLOPS can
 
 Strategic Finance, Capacity Finance, and Data Center FP&A roles at **CoreWeave, Lambda, Andromeda, OpenAI, Together AI, and Perplexity** test six core modeling skills[12][13][14]:
 
-| Competency Area | Required Underwriting Capability |
+| Competency Area | Required Modeling Capability |
 |---|---|
 | **1. Chip & Token Unit TCO** | Maintain all-in `$/GPU-hr` and `$/1M token` cost across Hopper, Blackwell, Rubin, Instinct, TPU, and Trainium generations[12][15][19]. |
 | **2. Physics-to-Finance Ramp** | Map `Utility MW -> PUE -> Critical IT MW -> Rack kW & Slab -> CDUs -> RMA Spares -> Billable Chips -> Tokens`[9][13][17]. |
 | **3. Cash vs. Accrual CapEx** | Separate vendor deposits, construction S-curves, CapEx payables, energization slips, and placed-in-service depreciation[10][12][13]. |
 | **4. Backlog & Lease Accounting** | Model take-or-pay `RPO` waterfalls, upfront customer prepayments, `ASC 842` leases, and utility pass-through tariffs[1][13][15]. |
 | **5. SPV Credit, JVs & Tax** | Size PropCo loans, `RPO`-gated GPU `DDTLs`, preferred equity, sales-tax exemptions, and bonus/`MACRS` `NOL` shields[4][12][18]. |
-| **6. IC Packages & Audit Gates** | Deliver 4-page IC summaries (`IRR`, `NPV`, `MOIC`, `YoC`, breakevens), 2D sensitivities, and automated check gates[10][11][14]. |
+| **6. Summary Reports & Checks** | Deliver 4-page financial summaries (`IRR`, `NPV`, `MOIC`, `YoC`, breakevens), 2D sensitivities, and automated check gates[10][11][14]. |
 
 ---
 

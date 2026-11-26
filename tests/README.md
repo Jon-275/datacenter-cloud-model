@@ -57,7 +57,7 @@ After changing sheet builders or formatting, run three quick checks in desktop E
 
 1. **Clean launch:** Open `workbook/datacenter-neocloud-model.xlsx` and confirm zero repair warnings, **Start Here** selected first, and working jump links to **Inputs**, **Summary**, and **Appendix**.
 2. **Deal, Pre-NTP and Corporate toggles:** Step `Inputs!C4` across Deals `1..5` and `C5` across Stress `1..4`, test `Pre-NTP & Queue Security!E23`, and toggle a cluster mode on `Corporate Roll-Up`; confirm `Checks!D18` stays `ALL CHECKS PASS`.
-3. **Four-page print preview:** Select **Summary** and open **File -> Print -> Active Sheets** (`Letter` or `A4`); confirm four clean portrait pages ending with Page 4 (**Input & Financing Decisions Record**).
+3. **Four-page print preview:** Select **Summary** and open **File -> Print -> Active Sheets** (`Letter` or `A4`); confirm four clean portrait pages ending with Page 4 (**Model Assumptions & Top 10 Drivers**).
 
 ## Pull-request workflow
 

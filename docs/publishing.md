@@ -1,34 +1,34 @@
-# Website, releases and visual design standards
+# Website, PDF rendering and visual design standards
 
-Maintainer guide for publishing the static showcase site, rendering the four-page Investment Committee PDF/PNG previews, enforcing report and visual design standards, and cutting checksum-verified GitHub Releases.
+Maintainer guide for publishing the static website, rendering the four-page summary PDF and PNG previews, enforcing visual design standards, and cutting checksum-verified releases.
 
-[Documentation hub](README.md) · [Glossary](glossary.md) · [Workbook build and test guide](../tests/README.md) · [Enterprise operations](development/enterprise-operations.md)
+[Documentation](README.md) · [Glossary](glossary.md) · [Workbook build and test guide](../tests/README.md) · [Enterprise operations](development/enterprise-operations.md)
 
 ## Visual, report and dashboard design standards
 
-Every workbook view, printed IC page, and web table follows three design standards enforced in code and CI:
+Every workbook view, printed summary page, and web table follows three design standards enforced in code and CI:
 
-### 1. Decision-first hierarchy and cognitive limits
-- **Lead with the verdict (`60-second rule`):** Page 1 of `Summary` (`Summary!B5`) and `site/index.html` state the overall reconciliation status, project/equity [IRRs](glossary.md#irr), and unit [TCO](glossary.md#tco) vs. contracted rate before showing multi-year tables.
-- **Respect working-memory limits (`<= 7` headline KPIs, `<= 4` routing chunks):** Keep executive KPI blocks to `5-7` decision metrics paired with explicit benchmarks (`TCO` vs. `Rate`, `DSCR` vs. `1.25x` covenant floor), and group navigation choices into `3-4` role/task chunks rather than ungrouped lists.
-- **Require a user story per view:** Every documented tab and schedule states **Decision supported** (what choice the reader makes and what action follows a warning).
+### 1. Clear hierarchy and cognitive limits
+- **Lead with key results (`60-second rule`):** Page 1 of `Summary` (`Summary!B5`) and `site/index.html` show check status, project and equity [IRRs](glossary.md#irr), and unit [TCO](glossary.md#tco) vs. contracted rate before presenting multi-year tables.
+- **Respect working-memory limits (`<= 7` headline KPIs, `<= 4` navigation groups):** Keep headline KPI blocks to `5-7` metrics paired with explicit benchmarks (`TCO` vs. `Rate`, `DSCR` vs. `1.25x` covenant floor), and group navigation links into `3-4` clear options.
+- **Open sections with a plain-English summary:** Start each tab and method section with a direct summary sentence rather than mechanical template labels.
 
 ### 2. Visual encoding and decluttering (`data-to-ink ratio`)
 - **Accurate visual channels:** Use position and length encodings (zero-baseline bar and column charts for comparisons; line series for 10-year trajectories). Never use 3D charts, gauges, dual-pie charts, or truncated bar baselines.
 - **Eliminate chart clutter:** Use horizontal Arial tick labels, direct unit titles (`$M`, `%`, `$/1M Tokens`), muted light gridlines, and descriptive alt text; stack native Excel charts **below** source tables so time-series columns never collide.
-- **Progressive disclosure:** Keep quarterly detail (`Cols O:BB`) inside collapsible Excel Column Group `[1]` so schedules open cleanly as 10-year annual tables while keeping all 40 quarters one click away.
+- **Progressive disclosure:** Surface the 10 primary drivers in teal (`[Top 10]`) on `Summary` Page 4 and `Inputs`, and keep quarterly detail (`Cols O:BB`) inside collapsible Excel Column Group `[1]`.
 
 ### 3. Colorblind-safe semantics and accessibility
-- **Never rely on color alone:** Roughly `9%` of men and `0.5%` of women have color-vision deficiency. Every status indicator pairs high-contrast semantic fill/text (`>= 4.5:1` WCAG 2.2 AA) with explicit words (`PASS`, `ALL CHECKS PASS`, `AUTO-RETROFIT`, `SLAB-UPGRADED`, `REVIEW`, `FAIL`).
+- **Never rely on color alone:** Roughly `9%` of men and `0.5%` of women have color-vision deficiency. Every status indicator pairs high-contrast semantic fill/text (`>= 4.5:1` WCAG 2.2 AA) with explicit words (`PASS`, `ALL CHECKS PASS`, `AUTO-RETROFIT`, `SLAB-UPGRADED`, `REVIEW`, `FAIL`, `[Top 10]`).
 - **Consistent spreadsheet conventions:** Blue text on soft blue fill marks editable inputs; black text marks same-sheet formulas; dark green text marks cross-sheet links.
 
 ### Pre-release visual & story QA checklist
-- [ ] **60-second scan:** Can an executive state Deal 1's verdict, IRR, unit margin, and covenant headroom from `Summary` Page 1 in under 60 seconds?
-- [ ] **Zero silent numbers:** Does every walkthrough probe state *why* the metric moved and the resulting *decision takeaway*?
+- [ ] **Quick scan:** Can a reader state Deal 1's check status, IRR, unit margin, and covenant headroom from `Summary` Page 1 in under 60 seconds?
+- [ ] **Top 10 clarity:** Are all 10 `[Top 10]` primary drivers immediately distinguishable in teal against white rows on Page 4 (`input-decisions.png`)?
 - [ ] **Chart hygiene:** Do all bar axes start at zero, use horizontal labels, and sit stacked below tables with zero overlapping text?
-- [ ] **Print fidelity:** Does `Summary` render cleanly across 4 portrait `Letter`/`A4` pages ending with Page 4 (*Input & Financing Decisions Record*)?
+- [ ] **Print fidelity:** Does `Summary` render cleanly across 4 portrait `Letter`/`A4` pages ending with Page 4 (*Model Assumptions & Top 10 Drivers*)?
 - [ ] **Accessibility & zero-JS:** Do `site/index.html` and `site/explorer.html` pass landmark, contrast, sticky-column, and zero-script checks?
-- [ ] **Automated CI audit:** Does `tests/test_docs_and_claims.py` pass all seven pillars with zero remediation warnings?
+- [ ] **Working links & CI audit:** Do all `.xlsx?raw=1` download links, internal anchors, and `tests/test_docs_and_claims.py` checks pass with zero errors?
 
 ## Static showcase website
 
@@ -53,7 +53,7 @@ Open `http://localhost:8000` and `http://localhost:8000/explorer.html`. `tools/b
 
 ## Report PDF and PNG previews
 
-`docs/examples/datacenter-ic-example.pdf` is the four-page portrait Investment Committee packet for Deal 1 (**100 MW GB300 Self-Build**, synthetic baseline). After rebuilding the workbook, render the four-page Tagged PDF 1.7, rasterize the four metadata-stripped `1160x1500` page preview PNGs (`summary.png`, `unit-economics.png`, `capital-covenants.png`, `input-decisions.png`), and update the `1280x640` social card (`social-preview.png`) in `docs/images/`:
+`docs/examples/datacenter-ic-example.pdf` is the four-page portrait financial summary for Deal 1 (**100 MW GB300 Self-Build**, synthetic baseline). After rebuilding the workbook, render the four-page Tagged PDF 1.7, rasterize the four metadata-stripped `1160x1500` page preview PNGs (`summary.png`, `unit-economics.png`, `capital-covenants.png`, `input-decisions.png`), and update the `1280x640` social card (`social-preview.png`) in `docs/images/`:
 
 ```sh
 .venv/bin/python tools/render_ic_report.py
