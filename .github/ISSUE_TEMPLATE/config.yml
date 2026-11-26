@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Synthetic 100 MW benchmark overview and documentation
+    url: https://github.com/Jon-275/datacenter-cloud-model/blob/main/README.md
+    about: Start with the synthetic 100 MW reference presets and review workbook guidance before opening an issue.

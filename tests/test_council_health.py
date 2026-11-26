@@ -64,7 +64,7 @@ class CouncilHealthTests(unittest.TestCase):
         self.assertEqual(decisions_on_disk, enforced_decisions)
 
     def test_devloop_doctor_and_council_check_report_zero_warnings_when_installed(self) -> None:
-        devloop_bin = shutil.which("devloop") or "/Users/jon/.local/bin/devloop"
+        devloop_bin = shutil.which("devloop") or str(Path.home() / ".local" / "bin" / "devloop")
         if not Path(devloop_bin).is_file():
             return
         doc_proc = subprocess.run(

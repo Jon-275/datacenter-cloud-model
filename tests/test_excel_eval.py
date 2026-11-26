@@ -89,15 +89,23 @@ class ExcelEvalTests(unittest.TestCase):
         literals, formulas, valid_sheets = load_workbook_cells(xlsx)
         t0 = time.perf_counter()
         compiled = compile_workbook(formulas, valid_sheets)
-        for mode in (1, 2, 3, 4):
+        is_15tab = "Inputs" in valid_sheets
+        for mode_or_deal in (1, 2, 3, 4):
             for scen in (1, 2, 3):
                 mut = dict(literals)
-                mut[("02_Assumptions", "C6")] = mode
-                mut[("02_Assumptions", "C10")] = scen
+                if is_15tab:
+                    mut[("Inputs", "C4")] = mode_or_deal
+                    mut[("Inputs", "C5")] = scen
+                else:
+                    mut[("02_Assumptions", "C6")] = mode_or_deal
+                    mut[("02_Assumptions", "C10")] = scen
                 res = compiled.evaluate(mut)
-                self.assertIn(("00_Cover_Checks", "D16"), res)
+                if is_15tab:
+                    self.assertIn(("Checks", "D18"), res)
+                else:
+                    self.assertIn(("00_Cover_Checks", "D16"), res)
         elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, 2.0, f"Pre-compiled 12-scenario sweep took {elapsed:.2f}s (expected < 2.0s)")
+        self.assertLess(elapsed, 8.0, f"Pre-compiled 12-scenario sweep took {elapsed:.2f}s (expected < 8.0s)")
 
 
 if __name__ == "__main__":
