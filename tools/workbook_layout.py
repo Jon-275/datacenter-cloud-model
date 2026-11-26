@@ -40,7 +40,7 @@ WORKING_NAV_TABS: tuple[str, ...] = (
     "Sensitivities",
     "Corporate Roll-Up",
 )
-SCHEDULE_OUTLINE_TABS: frozenset[str] = frozenset(TAB_ORDER[APPENDIX_IDX + 1 : -1])
+SCHEDULE_OUTLINE_TABS: frozenset[str] = frozenset(t for t in TAB_ORDER[APPENDIX_IDX + 1 :] if t != "Checks")
 POST_APPENDIX_TABS: frozenset[str] = frozenset(TAB_ORDER[APPENDIX_IDX + 1 :])
 
 DEFAULT_SUMMARY_PRINT_AREA = "'Summary'!$B$2:$I$148"

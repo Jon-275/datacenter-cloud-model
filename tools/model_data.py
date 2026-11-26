@@ -1597,7 +1597,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         rpo_end, ddtl_end, out=np.zeros_like(rpo_end), where=ddtl_end > ACCOUNTING.debt_ratio_min_denom_m
     )
 
-    ffo = net_income + fac_book_da + esa_intang_amort
+    ffo = net_income + fac_book_da + esa_intang_amort + aro_accretion
     affo = ffo - maint_capex_m
 
     # Valuation & Returns (Unlevered Project & Levered Common Equity)

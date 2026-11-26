@@ -619,24 +619,28 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for m_key, m_lbl, m_unit, m_fmt, m_agg in metric_specs:
         arch_blocks[m_key] = r5
 
-        # Row offset 0: Archetype 0 = Exact 1:1 link to Active Single-Campus Schedules (Cols E..N)
+        # Row offset 0: Archetype 0 = Exact 1:1 link to Active Single-Campus Schedules normalized to 100 MW (Cols E..N)
+        norm0 = f"(100/MAX(1,{a['total_campus_mw']}))"
+
         def _active_link_fn(y_i: int, cl: str, _pl: str | None, mk: str = m_key) -> str:
             if mk == "arch_act_mw":
-                return f"={q_cap}!{cl}{c['active_it_mw']}"
+                return f"=({q_cap}!{cl}{c['active_it_mw']})*{norm0}"
             if mk == "arch_rev":
-                return f"={q_rev}!{cl}{rv['tot_rev']}"
+                return f"=({q_rev}!{cl}{rv['tot_rev']})*{norm0}"
             if mk == "arch_ex_rev":
-                return f"={q_rev}!{cl}{rv['ex_pwr_rev']}"
+                return f"=({q_rev}!{cl}{rv['ex_pwr_rev']})*{norm0}"
             if mk == "arch_ebitda":
-                return f"={q_fin}!{cl}{f['adj_ebitda']}"
+                return f"=({q_fin}!{cl}{f['adj_ebitda']})*{norm0}"
             if mk == "arch_da":
-                return f"={q_capex}!{cl}{x['tot_book_da']}+{q_pr}!{cl}{p['esa_amort']}+{q_pr}!{cl}{p['aro_acc']}"
+                return (
+                    f"=({q_capex}!{cl}{x['tot_book_da']}+{q_pr}!{cl}{p['esa_amort']}+{q_pr}!{cl}{p['aro_acc']})*{norm0}"
+                )
             if mk == "arch_int":
-                return f"={q_fin}!{cl}{f['cash_int']}+{q_fin}!{cl}{f['fee_amort']}"
+                return f"=({q_fin}!{cl}{f['cash_int']}+{q_fin}!{cl}{f['fee_amort']})*{norm0}"
             if mk == "arch_capex":
-                return f"=-({q_fin}!{cl}{f['cfi']}-{q_pr}!{cl}{p['cfi_restr_cash']})"
+                return f"=-({q_fin}!{cl}{f['cfi']}-{q_pr}!{cl}{p['cfi_restr_cash']})*{norm0}"
             if mk == "arch_restr":
-                return f"={q_pr}!{cl}{p['restr_cash_end']}"
+                return f"=({q_pr}!{cl}{p['restr_cash_end']})*{norm0}"
             if mk == "arch_op_inc":
                 return f"={cl}{arch_blocks['arch_ebitda']}-{cl}{arch_blocks['arch_da']}-{cl}{arch_blocks['arch_int']}"
             if mk == "arch_fcf_pre":
@@ -648,7 +652,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 )
             if mk == "arch_exit_eq":
                 return f"=MAX(0,{cl}{arch_blocks['arch_ebitda']}*{cr['corp_mult']}-{cl}{arch_blocks['arch_debt']})"
-            return f"={q_debt}!{cl}{d['tot_debt_end']}+{q_debt}!{cl}{d['pref_end']}"
+            return f"=({q_debt}!{cl}{d['tot_debt_end']}+{q_debt}!{cl}{d['pref_end']})*{norm0}"
 
         r5 = write_corp_row(
             r5,
@@ -749,8 +753,9 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 it_mw_e = f"IF({md_s}=4,0,{racks_s}*{bom_s}*{sc_capex}*{tax_m})"
 
                 def _fn(y_i: int, cl: str, _pl: str | None) -> str:
-                    qmw = _qtr_mw_sum_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)
-                    emw = _end_mw_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)
+                    nm = f"(100/MAX(1,{tot_m}))"
+                    qmw = f"({_qtr_mw_sum_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
+                    emw = f"({_end_mw_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
                     esc_p = f"((1+{_d_in(dc_s, 'power_annual_esc_row')})^{y_i - 1})"
                     esc_l = f"((1+{_d_in(dc_s, 'propco_annual_escalator_row')})^{y_i - 1})"
 
@@ -767,11 +772,14 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                             f"+{_d_in(dc_s, 'output_token_share_row')}*{_d_in(dc_s, 'output_price_m_tok_row')})*{sc_price}"
                         )
                         tok_rev_q_mw = f"({chips_s}*{tps_s}*1.55*{i_ut}*2190*3600/1000000*{tok_p}/1000000)"
-                        pr_base_q_mw = f"((1000*{_d_in(dc_s, 'propco_lease_kw_mo_row')}*{sc_price}*{esc_l}*3+{racks_s}*{_d_in(dc_s, 'cross_connect_rack_mo_row')}*3)/1000000)"
+                        pr_base_q_mw = (
+                            f"((1000*{_d_in(dc_s, 'propco_lease_kw_mo_row')}*{sc_price}*{esc_l}*3"
+                            f"+{racks_s}*{_d_in(dc_s, 'cross_connect_rack_mo_row')}*3)/1000000)"
+                        )
                         pr_pass_q_mw = (
-                            "0"
-                            if mk == "arch_ex_rev"
-                            else f"(0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*{_d_in(dc_s, 'propco_nnn_passthrough_row')})"
+                            f"(0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*{_d_in(dc_s, 'propco_nnn_passthrough_row')})"
+                            if mk == "arch_rev"
+                            else "0"
                         )
                         return f"={qmw}*IF({md_s}=4,{pr_base_q_mw}+{pr_pass_q_mw},IF({md_s}=3,{tok_rev_q_mw},{bm_rev_q_mw}))"
 
@@ -786,7 +794,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                             f"+{it_mw_e}*{_d_in(dc_s, 'rma_maint_pct_it_row')})/4)"
                         )
                         var_pct = f"(IF({md_s}=4,0,{_d_in(dc_s, 'sre_infra_pct_rev_row')}+{_d_in(dc_s, 'rd_pct_rev_row')})+{_d_in(dc_s, 'sga_pct_rev_row')})"
-                        base_op_yr = f"IF({cl}{r_act}>0,4*(IF({md_s}=4,0,{_d_in(dc_s, 'rd_base_qtr_m_row')})+{_d_in(dc_s, 'sga_base_qtr_m_row')}),0)"
+                        base_op_yr = f"IF({cl}{r_act}>0,4*(IF({md_s}=4,0,{_d_in(dc_s, 'rd_base_qtr_m_row')})+{_d_in(dc_s, 'sga_base_qtr_m_row')})*{nm},0)"
                         pr_leak = f"IF({md_s}=4,{qmw}*0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*(1-{_d_in(dc_s, 'propco_nnn_passthrough_row')}),{qmw}*{pwr_q_mw})"
                         return f"={cl}{r_exr}*(1-{var_pct})-{pr_leak}-{qmw}*({colo_q_mw}+{fix_q_mw})-{base_op_yr}"
 
@@ -796,27 +804,40 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                         return f"=({qmw}/4)*({fac_da_mw_yr}+{it_da_mw_yr})"
 
                     if mk == "arch_capex":
-                        if y_i == 1:
-                            return f"=({tot_m}*0.60*{fac_mw_e}+{emw}*{it_mw_e})"
-                        if y_i == 2:
-                            return f"=({tot_m}*0.40*{fac_mw_e}+MAX(0,{emw}-D{r_act}*0+E{r_act}*0-{_end_mw_expr(1, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)})*{it_mw_e})"
-                        if y_i == 6:
-                            return f"=IF(AND({md_s}<>4,{_d_in(dc_s, 'enable_yr6_refresh_row')}=1),{tot_m}*0.60*{it_mw_e},{cl}{r_exr}*{_d_in(dc_s, 'maint_capex_pct_rev_row')})"
-                        if y_i == 7:
-                            return f"=IF(AND({md_s}<>4,{_d_in(dc_s, 'enable_yr6_refresh_row')}=1),{tot_m}*0.40*{it_mw_e},{cl}{r_exr}*{_d_in(dc_s, 'maint_capex_pct_rev_row')})"
-                        return f"={cl}{r_exr}*{_d_in(dc_s, 'maint_capex_pct_rev_row')}"
+                        it_add_yr = (
+                            f"({cl}{r_act}*{it_mw_e})" if y_i == 1 else f"(MAX(0,{cl}{r_act}-{_pl}{r_act})*{it_mw_e})"
+                        )
+                        fac_yr = f"(60*{fac_mw_e})" if y_i == 1 else (f"(40*{fac_mw_e})" if y_i == 2 else "0")
+                        ref_yr = (
+                            f"+IF(AND({md_s}<>4,{_d_in(dc_s, 'enable_yr6_refresh_row')}=1),60*{it_mw_e},0)"
+                            if y_i == 6
+                            else (
+                                f"+IF(AND({md_s}<>4,{_d_in(dc_s, 'enable_yr6_refresh_row')}=1),40*{it_mw_e},0)"
+                                if y_i == 7
+                                else ""
+                            )
+                        )
+                        maint_yr = f"({cl}{r_exr}*{_d_in(dc_s, 'maint_capex_pct_rev_row')})"
+                        return f"={fac_yr}+{it_add_yr}{ref_yr}+{maint_yr}"
 
                     if mk == "arch_restr":
                         qe = y_i * 4
                         rel_q = f"(MAX({p1q_s},{p2q_s},{p3q_s})+{_d_pr(dc_s, 'release_qtrs_row')})"
                         pre_s = f"(({_d_pr(dc_s, 'study_crd_mw_row')}+{_d_pr(dc_s, 'sub_upg_mw_row')})*IF({md_s}=2,0,1)+{_d_pr(dc_s, 'lease_sec_mw_row')})*{sc_capex}"
                         post_s = f"({_d_pr(dc_s, 'lease_sec_mw_row')}*{sc_capex})"
-                        gross_s = f"(MAX(0,{tot_m}-{emw})*{pre_s}+IF({qe}<{rel_q},{emw}*{post_s},0))"
+                        gross_s = f"(MAX(0,100-{cl}{r_act})*{pre_s}+IF({qe}<{rel_q},{cl}{r_act}*{post_s},0))"
                         return f"={gross_s}*(1-{_d_pr(dc_s, 'lc_share_row')})"
 
                     if mk == "arch_debt":
-                        prop_d = f"IF({md_s}=2,0,{tot_m}*{fac_mw_e}*({_d_in(dc_s, 'propco_max_ltc_row')}+IF({_d_in(dc_s, 'enable_pref_equity_row')}=1,{_d_in(dc_s, 'pref_share_of_fac_row')},0))*MAX(0,1-MAX(0,{y_i}-2)/20))"
-                        ddtl_d = f"IF({md_s}=4,0,{emw}*{it_mw_e}*{_d_in(dc_s, 'ddtl_advance_rate_row')}*MAX(0,1-MOD({y_i}-1,5)/4))"
+                        prop_d = f"IF({md_s}=2,0,100*{fac_mw_e}*({_d_in(dc_s, 'propco_max_ltc_row')}+IF({_d_in(dc_s, 'enable_pref_equity_row')}=1,{_d_in(dc_s, 'pref_share_of_fac_row')},0))*MAX(0,1-MAX(0,{y_i}-2)/20))"
+                        ddtl_sched = (
+                            f"MAX(0,1-({y_i}-1)/4)"
+                            if y_i <= 5
+                            else f"IF({_d_in(dc_s, 'enable_yr6_refresh_row')}=1,MAX(0,1-({y_i}-6)/4),0)"
+                        )
+                        ddtl_d = (
+                            f"IF({md_s}=4,0,{cl}{r_act}*{it_mw_e}*{_d_in(dc_s, 'ddtl_advance_rate_row')}*{ddtl_sched})"
+                        )
                         return f"={prop_d}+{ddtl_d}"
 
                     if mk == "arch_op_inc":
@@ -1099,10 +1120,13 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     r4 = write_corp_row(
         r4,
         "jv_eq_inc",
-        "Plus: Equity in Earnings of Unconsolidated JVs",
+        "Memo: After-Tax Equity in Earnings of Unconsolidated JVs",
         "$M",
-        "Sponsor Stake % x Unconsolidated JV Operating Profit",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='jv_stake')}",
+        "Sponsor Stake % x Unconsolidated JV Net Earnings (ASC 323)",
+        lambda y_i, cl, pl: (
+            f"=({_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='jv_stake')})"
+            f"*(1-IF(({_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='jv_stake')})>0,{a['corp_tax_rate']},0))"
+        ),
         FMT_CURR_M,
         "sum",
     )
@@ -1111,8 +1135,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "corp_ebit",
         "Consolidated Corporate GAAP Operating Income (EBIT)",
         "$M",
-        "Corporate Adj. EBITDA - D&A & SBC + JV Equity Income",
-        lambda y_i, cl, pl: f"={cl}{cr['corp_adj_ebitda']}-{cl}{cr['cons_da_sbc']}+{cl}{cr['jv_eq_inc']}",
+        "Corporate Adj. EBITDA - Consolidated D&A & HoldCo SBC",
+        lambda y_i, cl, pl: f"={cl}{cr['corp_adj_ebitda']}-{cl}{cr['cons_da_sbc']}",
         FMT_CURR_M,
         "sum",
         is_sub=True,
@@ -1243,9 +1267,9 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "corp_net_inc",
         "Consolidated Net Income Attributable to Parent",
         "$M",
-        "Net of VIE Noncontrolling Interest attribution",
+        "EBT - Cash Tax + JV Equity Income - VIE NCI Attribution",
         lambda y_i, cl, pl: (
-            f"={cl}{r_ebt}-{cl}{r_tax}"
+            f"={cl}{r_ebt}-{cl}{r_tax}+{cl}{cr['jv_eq_inc']}"
             f"-MAX(0,{_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='vie_nci')})*(1-{a['corp_tax_rate']})"
         ),
         FMT_CURR_M,

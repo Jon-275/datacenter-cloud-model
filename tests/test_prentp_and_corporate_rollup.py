@@ -159,6 +159,29 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
                 float(ev[("Corporate Roll-Up", f"D{r_eb}")]), float(py["adj_ebitda"].sum()), places=7
             )
 
+        # Verify 100 MW normalization holds (CHK-13 = PASS) even when Deal 1 MW is edited to 155 MW,
+        # Year-3 delayed RFS charges IT CapEx, and enable_yr6_refresh=0 suppresses Year-6 DDTL re-draw
+        in_rows = {
+            v: int(c[1:]) for (sh, c), v in literals.items() if sh == "Inputs" and c.startswith("A") and c[1:].isdigit()
+        }
+        r_p1mw = next(r for k, r in in_rows.items() if "Phase 1 Critical IT Load" in str(k))
+        r_p3q = next(r for k, r in in_rows.items() if "Phase 3 Base RFS Quarter" in str(k))
+        r_ref6 = next(r for k, r in in_rows.items() if "Enable Mid-Life Fleet Refresh" in str(k))
+        ov_norm = dict(literals)
+        ov_norm[("Inputs", f"E{r_p1mw}")] = 80.0
+        ov_norm[("Inputs", f"E{r_p3q}")] = 10
+        ov_norm[("Inputs", f"E{r_ref6}")] = 0
+        ev_norm = compiled.evaluate(ov_norm)
+        self.assertEqual(ev_norm[("Checks", "D18")], "ALL CHECKS PASS")
+
+        # Verify Deal 5 FFO includes non-cash ARO accretion
+        d5 = run_model(deal_id=5)
+        np.testing.assert_allclose(
+            d5["ffo"],
+            d5["net_income"] + d5["fac_book_da"] + d5["esa_intang_amort"] + d5["aro_accretion"],
+            atol=1e-12,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

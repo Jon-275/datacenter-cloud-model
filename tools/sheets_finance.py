@@ -2373,9 +2373,9 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Funds From Operations (FFO)",
         "$M",
-        "GAAP Net Income + Real Estate / Facility D&A + ESA Amort",
+        "GAAP Net Income + Facility D&A + ESA Amort + ARO Accretion",
         lambda q, cl, pl: (
-            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{q_pr}!{cl}{p['esa_amort']}"
+            f"={cl}{f['net_inc']}+{cl}{f['fac_da']}+{q_pr}!{cl}{p['esa_amort']}+{q_pr}!{cl}{p['aro_acc']}"
             if has_pr
             else f"={cl}{f['net_inc']}+{cl}{f['fac_da']}"
         ),
