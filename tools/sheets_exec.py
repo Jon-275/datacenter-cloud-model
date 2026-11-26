@@ -1,20 +1,46 @@
-"""Builders for 00_Cover_Checks, 01_Dashboard_IC, and 12_Sensitivities."""
+"""Builders for 'Checks' (Tab 15) and 'Sensitivities' (Tab 6)."""
 
 from __future__ import annotations
 
 from typing import Any
+
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.worksheet import Worksheet
 
+from contracts import TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry
+from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
+from sheets_summary import (
+    ALIGN_L_WRAP,
+    BDR_RPT_SUB,
+    FILL_RPT_BAND,
+    FILL_RPT_HEAD,
+    FONT_DTL_SUB,
+    FONT_DTL_TITLE,
+    FONT_NAV_HEAD,
+    FONT_NAV_NOTE,
+    FONT_NOTE_ARIAL,
+    FONT_P4_VAL,
+    FONT_RPT_SEC,
+    FONT_RPT_THEAD,
+    SUMMARY_PAGE_BREAKS,
+    SUMMARY_PRINT_AREA,
+    _active_deal_expressions,
+    _get_or_create_sheet,
+    _merge_write,
+    _qsh,
+    _reset_sheet_registry,
+    _set_link,
+    _sref,
+    build_dashboard_sheet,
+)
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
     BORDER_GRID,
     BORDER_HDR,
-    BORDER_SUBTOTAL,
     BORDER_TOTAL,
-    FILL_COL_HDR,
     FILL_OK,
     FILL_SUBTOTAL,
     FILL_ZEBRA,
@@ -26,28 +52,153 @@ from xl_styles import (
     FMT_MULT,
     FMT_PCT,
     FMT_PCT_2,
-    FONT_NOTE,
-    FONT_TBL_HDR,
-    add_section_row,
-    fy_col,
     q_col,
-    style_banner,
     write_cell,
 )
 
+__all__ = [
+    "SUMMARY_PAGE_BREAKS",
+    "SUMMARY_PRINT_AREA",
+    "build_cover_checks_sheet",
+    "build_dashboard_sheet",
+    "build_sensitivities_sheet",
+]
 
-def build_cover_checks_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("00_Cover_Checks", 0)
-    style_banner(
-        ws,
-        "Data Center, Neocloud & AI Compute Financial Model — Architecture & Audit Control",
-        "Primary Lens: Internal Strategic Finance, Capacity Planning & Deal Desk | Secondary Overlay: External Lender & Capital Markets Underwriting",
-        8,
+
+def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
+    """Write or refresh Section 3 paste-guard sub-checks on 'Checks' mirroring 100% of editable_ranges."""
+    if "Checks" not in wb.sheetnames:
+        return
+    reg: WorkbookRegistry | None = ref.get("reg")
+    checks_meta = ref.get("checks") or ref.get("cover")
+    if reg is None or not checks_meta:
+        return
+
+    ws = wb["Checks"]
+    if not isinstance(ws, Worksheet):
+        return
+    bounds_chk_row = int(checks_meta.get("bounds_chk_row", 16))
+    pg_sec_row = int(checks_meta.get("pg_sec_row", 41))
+    prev_last = int(checks_meta.get("pg_last_row", 0))
+
+    # Clear any prior Section 3 rows before rewriting
+    if prev_last >= pg_sec_row:
+        for rng in list(ws.merged_cells.ranges):
+            if rng.min_row >= pg_sec_row:
+                ws.unmerge_cells(str(rng))
+        for rr in range(pg_sec_row, prev_last + 1):
+            for cc in range(1, 6):
+                ws.cell(rr, cc, None)
+    for k_del in [k for k in list(reg.cells.keys()) if k[0] == "checks" and k[1].startswith("pg_")]:
+        del reg.cells[k_del]
+    if "Checks" in reg.sections:
+        reg.sections["Checks"] = [sec for sec in reg.sections["Checks"] if sec[1] < pg_sec_row]
+
+    present_sheets = tuple(sh for sh in ("Inputs", "Chip & Cooling Specs", "Sensitivities") if sh in wb.sheetnames)
+    chunks = build_checks_guard_chunks(
+        reg,
+        sheet_names=present_sheets,
+        include_inputs_active_col=True,
+        max_len=1600,
     )
-    ws.freeze_panes = "A5"
-    widths = {"A": 8, "B": 36, "C": 16, "D": 16, "E": 48, "F": 16, "G": 16, "H": 16}
-    for col_l, w in widths.items():
-        ws.column_dimensions[col_l].width = w
+    has_inputs_reg = any(sh == "Inputs" and rule is not None for sh, _sq, rule in reg.editable_ranges)
+    fallback_inp_f = checks_meta.get("fallback_paste_guard_formula")
+    if "Inputs" in present_sheets and not has_inputs_reg and isinstance(fallback_inp_f, str):
+        chunks.insert(0, ("Inputs Active Bounds Guard", fallback_inp_f))
+    if not chunks:
+        return
+
+    r = pg_sec_row
+    _merge_write(
+        ws,
+        r,
+        1,
+        r,
+        5,
+        "3. Paste-Guard Domain Validation Sub-Checks (100% WorkbookRegistry.editable_ranges -> CHK-11)",
+        font=FONT_RPT_SEC,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_SUB,
+    )
+    ws.row_dimensions[r].height = 22
+    reg.register_section("Checks", "Paste-Guard Sub-Checks", r)
+    r += 1
+
+    ws.row_dimensions[r].height = 20
+    for ci, txt in (
+        (1, "Sub-Check"),
+        (2, "Editable Sheet & Range Partition"),
+        (3, "Violations"),
+        (4, "Status"),
+        (5, "Rule Enforcement Scope"),
+    ):
+        hc = ws.cell(r, ci, txt)
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
+        hc.alignment = ALIGN_CENTER if ci in (1, 3, 4) else ALIGN_LEFT
+        hc.border = BORDER_HDR
+    r += 1
+
+    pg_start_row = r
+    for idx_pg, (pg_lbl, pg_formula) in enumerate(chunks, start=1):
+        ws.row_dimensions[r].height = 19
+        pg_code = f"PG-{idx_pg:02d}"
+        write_cell(ws, r, 1, pg_code, align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(ws, r, 2, pg_lbl, border=BORDER_GRID)
+        write_cell(ws, r, 3, pg_formula, num_fmt=FMT_INT, border=BORDER_GRID)
+        write_cell(
+            ws, r, 4, f'=IF(C{r}=0,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID
+        )
+        cn = ws.cell(r, 5, "Counts out-of-range, non-numeric, or non-integer pasted values")
+        cn.font = FONT_NOTE_ARIAL
+        cn.border = BORDER_GRID
+        reg.register_cell("checks", f"pg_{idx_pg:02d}_val", "Checks", "C", r, editable=False)
+        r += 1
+    pg_end_row = r - 1
+
+    write_cell(
+        ws,
+        bounds_chk_row,
+        3,
+        f"=SUM(C{pg_start_row}:C{pg_end_row})",
+        num_fmt=FMT_INT,
+        border=BORDER_GRID,
+    )
+    ws.cell(
+        bounds_chk_row,
+        5,
+        "0 = 100% of Inputs, Chip & Cooling Specs & Sensitivities editable cells within valid bounds",
+    )
+    checks_meta["pg_start_row"] = pg_start_row
+    checks_meta["pg_end_row"] = pg_end_row
+    checks_meta["pg_last_row"] = pg_end_row
+
+
+def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    """Build 'Checks' (Tab 15) with CHK-01..CHK-11, context signature, fail_count & master_status."""
+    ws = _get_or_create_sheet(wb, "Checks")
+    reg: WorkbookRegistry | None = ref.get("reg")
+    _reset_sheet_registry(reg, "Checks")
+    ws.sheet_properties.tabColor = TAB_COLORS["Checks"]
+    ws.views.sheetView[0].showGridLines = True
+    ws.freeze_panes = "A6"
+
+    widths = {"A": 11.0, "B": 40.0, "C": 18.0, "D": 24.0, "E": 54.0, "F": 4.0, "G": 30.0}
+    for col_l, w_val in widths.items():
+        ws.column_dimensions[col_l].width = w_val
+
+    ws.row_dimensions[1].height = 26
+    ws.row_dimensions[2].height = 18
+    ws.row_dimensions[3].height = 20
+    ws.cell(1, 1, "Checks — Master Model Reconciliation, Physics & Lender Covenant Audit").font = FONT_DTL_TITLE
+    ws.cell(
+        2,
+        1,
+        "Automated 40-quarter accounting identities, engineering compatibility flags, covenant headroom & input paste guard.",
+    ).font = FONT_DTL_SUB
+
+    _set_link(ws, "A3", "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary")
+    _set_link(ws, "C3", "← Back to Appendix", "Appendix!B3", "Return to Appendix schedule index")
 
     a = ref["assump"]
     s = ref["specs"]
@@ -57,853 +208,867 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> No
     d = ref["debt"]
     f = ref["fin"]
 
-    add_section_row(ws, 4, "1. Master Model Reconciliation, Physical Constraint & Lender Covenant Checks", 8)
-    for ci, txt in [
+    deal_sel, _ = _active_deal_expressions(wb, a)
+    ws.cell(3, 4, f'="Active Deal: "&{deal_sel}').font = FONT_NOTE_ARIAL
+
+    sh_ts = _qsh(wb, "Three Statements")
+    sh_rv = _qsh(wb, "Revenue & RPO")
+    sh_cx = _qsh(wb, "CapEx & D&A")
+    sh_cp = _qsh(wb, "Capacity & Power")
+    sh_db = _qsh(wb, "Debt & Preferred")
+    sh_sp = _qsh(wb, "Chip & Cooling Specs")
+
+    _merge_write(
+        ws,
+        4,
+        1,
+        4,
+        5,
+        "1. Master Accounting, Physical Engineering, Covenant & Input Bounds Gates (CHK-01 .. CHK-11)",
+        font=FONT_RPT_SEC,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_SUB,
+    )
+    ws.row_dimensions[4].height = 22
+
+    ws.row_dimensions[5].height = 22
+    for ci, txt in (
         (1, "Check #"),
         (2, "Audit / Integrity Control"),
         (3, "Metric / Variance"),
         (4, "Status"),
-        (5, "Verification Rule & Scope"),
-    ]:
+        (5, "Verification Rule & Institutional Scope"),
+    ):
         hc = ws.cell(5, ci, txt)
-        hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
         hc.alignment = ALIGN_CENTER if ci in (1, 3, 4) else ALIGN_LEFT
         hc.border = BORDER_HDR
 
-    q1_l, q40_l = q_col(1), q_col(40)
+    q1_l, q12_l, q40_l = q_col(1), q_col(12), q_col(40)
     q9_l, q24_l = q_col(9), q_col(24)
+
+    min_cash = _sref(wb, a, "min_cash_buffer_m", "Inputs")
+    eff_p3_q = _sref(wb, a, "eff_p3_rfs_q", "Inputs")
+    eff_p1_q = _sref(wb, a, "eff_p1_rfs_q", "Inputs", eff_p3_q)
+    eff_p2_q = _sref(wb, a, "eff_p2_rfs_q", "Inputs", eff_p3_q)
+    last_rfs_q_chk = f"MAX({eff_p1_q},{eff_p2_q},{eff_p3_q})"
+    yr6_ref = _sref(wb, a, "enable_yr6_refresh", "Inputs")
+    ct_q = _sref(wb, a, "contract_term_qtrs", "Inputs")
+    min_dscr = _sref(wb, a, "propco_min_dscr_cov", "Inputs")
+    min_dy = _sref(wb, a, "propco_min_debt_yield", "Inputs", "0.095")
+
+    eff_pue = _sref(wb, s, "eff_pue", "Chip & Cooling Specs")
+    needs_retro = _sref(wb, s, "needs_retrofit", "Chip & Cooling Specs")
+    slab_upg = _sref(wb, s, "slab_upg_m_mw", "Chip & Cooling Specs")
+
+    # Independent 40-quarter Sources-minus-Uses cash conservation expression (non-tautological)
+    indep_cash_end = (
+        f"({sh_ts}!{q1_l}{f['cash_beg']}"
+        f"+SUM({sh_ts}!{q1_l}{f['cfo']}:{q40_l}{f['cfo']})"
+        f"+SUM({sh_ts}!{q1_l}{f['cfi']}:{q40_l}{f['cfi']})"
+        f"+{sh_db}!D{d['prop_draw']}-{sh_db}!D{d['prop_repay']}"
+        f"+{sh_db}!D{d['ddtl_draw']}-{sh_db}!D{d['ddtl_repay']}"
+        f"-{sh_db}!D{d['fees_paid']}+{sh_db}!D{d['pref_draw']}-{sh_db}!D{d['pref_cash_div']}"
+        f"+{sh_ts}!D{f['eq_issued']}-{sh_ts}!D{f['eq_dist']})"
+    )
+
+    # Post-expiry horizon threshold: final active contract quarter across Gen-1 / Gen-2
+    final_contract_q = f"({last_rfs_q_chk}+IF({yr6_ref}=1,2,1)*{ct_q}-1)"
+
+    # Input paste-guard violation counter (0 when all active inputs are within valid domain bounds)
+    op_mode = _sref(wb, a, "operating_mode", "Inputs")
+    g1_id = _sref(wb, a, "primary_chip_id", "Inputs")
+    g2_id = _sref(wb, a, "refresh_chip_id", "Inputs")
+    cool_id = _sref(wb, a, "cooling_tier_id", "Inputs")
+    scen_id = _sref(wb, a, "scenario_id", "Inputs")
+    gpu_life = _sref(wb, a, "gpu_useful_life_yrs", "Inputs")
+    wl_id = _sref(wb, a, "workload_profile_id", "Inputs")
+    fp4_on = _sref(wb, a, "use_fp4_precision", "Inputs")
+    pref_on = _sref(wb, a, "enable_pref_equity", "Inputs")
+    term_m = _sref(wb, a, "terminal_method", "Inputs")
+    tot_mw = _sref(wb, a, "total_campus_mw", "Inputs")
+    p1_q = _sref(wb, a, "phase1_rfs_q", "Inputs")
+    p2_q = _sref(wb, a, "phase2_rfs_q", "Inputs")
+    p3_q = _sref(wb, a, "phase3_rfs_q", "Inputs")
+    comp_sh = _sref(wb, a, "compute_it_share", "Inputs")
+    comm_sh = _sref(wb, a, "committed_share", "Inputs")
+    prepay_sh = _sref(wb, a, "customer_prepay_pct", "Inputs")
+    wacc_ref = _sref(wb, a, "wacc", "Inputs")
+    ke_ref = _sref(wb, a, "cost_of_equity", "Inputs")
+    cap_ref = _sref(wb, a, "exit_cap_rate", "Inputs")
+
+    guard_terms = [
+        f"IF(AND({deal_sel}>=1,{deal_sel}<=5,INT({deal_sel})={deal_sel}),0,1)",
+        f"IF(AND({op_mode}>=1,{op_mode}<=4,INT({op_mode})={op_mode}),0,1)",
+        f"IF(AND({g1_id}>=1,{g1_id}<=9,INT({g1_id})={g1_id}),0,1)",
+        f"IF(AND({g2_id}>=1,{g2_id}<=9,INT({g2_id})={g2_id}),0,1)",
+        f"IF(AND({cool_id}>=1,{cool_id}<=4,INT({cool_id})={cool_id}),0,1)",
+        f"IF(AND({scen_id}>=1,{scen_id}<=4,INT({scen_id})={scen_id}),0,1)",
+        f"IF(AND({gpu_life}>=4,{gpu_life}<=6,INT({gpu_life})={gpu_life}),0,1)",
+        f"IF(AND({wl_id}>=1,{wl_id}<=4,INT({wl_id})={wl_id}),0,1)",
+        f"IF(OR({fp4_on}=0,{fp4_on}=1),0,1)",
+        f"IF(OR({yr6_ref}=0,{yr6_ref}=1),0,1)",
+        f"IF(OR({pref_on}=0,{pref_on}=1),0,1)",
+        f"IF(OR({term_m}=1,{term_m}=2),0,1)",
+        f"IF({tot_mw}>0,0,1)",
+        f"IF(AND({p1_q}>=1,{p1_q}<=32,{p2_q}>=1,{p2_q}<=32,{p3_q}>=1,{p3_q}<=32),0,1)",
+        f"IF(AND({comp_sh}>0,{comp_sh}<=1,{comm_sh}>=0,{comm_sh}<=1,{prepay_sh}>=0,{prepay_sh}<=1),0,1)",
+        f"IF(AND({wacc_ref}>=0.01,{wacc_ref}<=0.5,{ke_ref}>=0.01,{ke_ref}<=0.5,{cap_ref}>=0.01,{cap_ref}<=0.5),0,1)",
+        f"IF(AND({ct_q}>=1,{ct_q}<=120),0,1)",
+    ]
+    paste_guard_formula = "=" + "+".join(guard_terms)
+
+    stab_cfads_sum = f"SUM({sh_db}!{q9_l}{d['cfads']}:{q24_l}{d['cfads']})"
+    stab_ds_sum = f"SUM({sh_db}!{q9_l}{d['tot_debt_svc']}:{q24_l}{d['tot_debt_svc']})"
+    pue_q12_expr = f"{sh_cp}!{q12_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
+    pue_q40_expr = f"{sh_cp}!{q40_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
 
     checks = [
         (
             "CHK-01",
             "Balance Sheet Identity (40 Quarters)",
-            f"=MAX(MAX('10_Three_Statements'!{q1_l}{f['bs_check']}:{q40_l}{f['bs_check']}),-MIN('10_Three_Statements'!{q1_l}{f['bs_check']}:{q40_l}{f['bs_check']}))",
-            '=IF(C6<0.01,"PASS","FAIL")',
+            f"=MAX(MAX({sh_ts}!{q1_l}{f['bs_check']}:{q40_l}{f['bs_check']}),-MIN({sh_ts}!{q1_l}{f['bs_check']}:{q40_l}{f['bs_check']}))",
+            lambda rr: f'=IF(C{rr}<0.01,"PASS","FAIL")',
             FMT_DEC_2,
             "Max |Total Assets - (Total Liabilities + Equity)| < $0.01M across Q1..Q40",
         ),
         (
             "CHK-02",
-            "Cash Flow Statement to Balance Sheet Cash",
-            f"=MAX(ABS('10_Three_Statements'!{q40_l}{f['bs_cash']}-'10_Three_Statements'!{q40_l}{f['cash_end_cfs']}))",
-            '=IF(C7<0.001,"PASS","FAIL")',
+            "Independent 40-Qtr Cash Sources vs. Uses Conservation",
+            f"=ABS({indep_cash_end}-{sh_ts}!{q40_l}{f['bs_cash']})",
+            lambda rr: f'=IF(C{rr}<0.01,"PASS","FAIL")',
             FMT_DEC_2,
-            "Ending BS Cash reconciles identically to CFS Ending Cash",
+            "Independent 40-qtr CFO + CFI + Debt/Pref/Equity cash flows = Q40 BS Cash",
         ),
         (
             "CHK-03",
             "Minimum Operating Cash Floor Maintained",
-            f"=MIN('10_Three_Statements'!{q1_l}{f['bs_cash']}:{q40_l}{f['bs_cash']})",
-            f'=IF(C8>={a["min_cash_buffer_m"]}-0.01,"PASS","FAIL")',
+            f"=MIN({sh_ts}!{q1_l}{f['bs_cash']}:{q40_l}{f['bs_cash']})",
+            lambda rr: f'=IF(C{rr}>={min_cash}-0.01,"PASS","FAIL")',
             FMT_CURR_M,
-            "Sponsor equity auto-cures cash shortfalls without circularity",
+            "Sponsor equity auto-cures cash shortfalls below floor without circularity",
         ),
         (
             "CHK-04",
-            "RPO Backlog Roll-Forward Conservation",
-            f"=ABS('07_Revenue_RPO'!D{rv['rpo_book']}+'07_Revenue_RPO'!D{rv['rpo_rec']}-'07_Revenue_RPO'!{q40_l}{rv['rpo_end']})",
-            '=IF(C9<0.01,"PASS","FAIL")',
+            "RPO Backlog Roll-Forward & Post-Expiry Zero Check",
+            (
+                f"=ABS({sh_rv}!D{rv['rpo_book']}+{sh_rv}!D{rv['rpo_rec']}-{sh_rv}!{q40_l}{rv['rpo_end']})"
+                f"+IF(40>={final_contract_q},ABS({sh_rv}!{q40_l}{rv['rpo_end']}),0)"
+            ),
+            lambda rr: f'=IF(C{rr}<0.01,"PASS","FAIL")',
             FMT_DEC_2,
-            "Cumulative TCV Bookings - Recognized Committed Rev = Q40 Ending RPO",
+            "TCV Bookings - Recognized Rev = Ending RPO, and 0 after contract expiry",
         ),
         (
             "CHK-05",
-            "Deferred Revenue (Prepayments) Roll-Forward",
-            f"=ABS('07_Revenue_RPO'!D{rv['prepay_in']}-'07_Revenue_RPO'!D{rv['prepay_amort']}-'07_Revenue_RPO'!{q40_l}{rv['def_end']})",
-            '=IF(C10<0.01,"PASS","FAIL")',
+            "Deferred Revenue Roll-Forward & Post-Expiry Zero Check",
+            (
+                f"=ABS({sh_rv}!D{rv['prepay_in']}-{sh_rv}!D{rv['prepay_amort']}-{sh_rv}!{q40_l}{rv['def_end']})"
+                f"+IF(40>={final_contract_q},ABS({sh_rv}!{q40_l}{rv['def_end']}),0)"
+            ),
+            lambda rr: f'=IF(C{rr}<0.01,"PASS","FAIL")',
             FMT_DEC_2,
-            "Cumulative Prepay Cash Inflows - Ratable Amortization = Q40 Ending Def Rev",
+            "Prepay Inflows - Amortization = Ending DefRev, and 0 after contract expiry",
         ),
         (
             "CHK-06",
             "Net Property & Equipment Roll-Forward",
-            f"=ABS(('05_CapEx_Depreciation'!D{x['tot_fac_capex']}+'05_CapEx_Depreciation'!D{x['tot_it_add']}-'05_CapEx_Depreciation'!D{x['tot_book_da']})-'05_CapEx_Depreciation'!{q40_l}{x['tot_ppe_end']})",
-            '=IF(C11<0.01,"PASS","FAIL")',
+            f"=ABS(({sh_cx}!D{x['tot_fac_capex']}+{sh_cx}!D{x['tot_it_add']}-{sh_cx}!D{x['tot_book_da']})-{sh_cx}!{q40_l}{x['tot_ppe_end']})",
+            lambda rr: f'=IF(C{rr}<0.01,"PASS","FAIL")',
             FMT_DEC_2,
             "Total Facility & IT Additions - Cumulative Book D&A = Ending Net PP&E",
         ),
         (
             "CHK-07",
             "Physical Power & PUE Conservation",
-            f"=ABS('04_Capacity_Space_Power'!{q40_l}{c['active_it_mw']}*{s['eff_pue']}-'04_Capacity_Space_Power'!{q40_l}{c['utility_mw']})",
-            '=IF(C12<0.001,"PASS","FAIL")',
+            (
+                f"=MAX(ABS({sh_cp}!{q12_l}{c['active_it_mw']}*{pue_q12_expr}-{sh_cp}!{q12_l}{c['utility_mw']}),"
+                f"ABS({sh_cp}!{q40_l}{c['active_it_mw']}*{pue_q40_expr}-{sh_cp}!{q40_l}{c['utility_mw']}))"
+            ),
+            lambda rr: f'=IF(C{rr}<0.001,"PASS","FAIL")',
             FMT_DEC_2,
             "Active Critical IT MW x Effective PUE = Provisioned Utility MW",
         ),
         (
             "CHK-08",
-            "Cooling Tier & Chip Density Compatibility",
-            f"={s['needs_retrofit']}",
-            '=IF(C13=0,"PASS","AUTO-RETROFIT")',
+            "Cooling Tier & Rack Density Compatibility",
+            f"={needs_retro}",
+            lambda rr: f'=IF(C{rr}=0,"PASS","AUTO-RETROFIT")',
             FMT_INT,
-            "0 = Native Cooling Match; 1 = Auto-Applied Liquid Retrofit CapEx & PUE Adj",
+            "0 = Native Cooling Match (PASS); 1 = Auto-Applied Liquid Retrofit CapEx & PUE",
         ),
         (
             "CHK-09",
             "Structural Slab Floor-Loading Adequacy",
-            f"={s['slab_upg_m_mw']}",
-            '=IF(C14=0,"PASS","SLAB-UPGRADED")',
+            f"={slab_upg}",
+            lambda rr: f'=IF(C{rr}=0,"PASS","SLAB-UPGRADED")',
             FMT_CURR_2,
-            "$0 = Native Slab Sufficient; >$0 = Reinforced Slab CapEx Added",
+            "$0 = Native Slab Sufficient (PASS); >$0 = Reinforced Slab CapEx Applied",
         ),
         (
             "CHK-10",
             "Post-Stabilization Lender DSCR Covenant",
-            f"=AVERAGE('09_Debt_Preferred'!{q9_l}{d['dscr']}:{q24_l}{d['dscr']})",
-            f'=IF(C15>={a["propco_min_dscr_cov"]},"PASS","REVIEW")',
+            f"=IF({stab_ds_sum}>0.05,{stab_cfads_sum}/{stab_ds_sum},0)",
+            lambda rr: f'=IF(OR({stab_ds_sum}<=0.05,C{rr}>={min_dscr}),"PASS","REVIEW")',
             FMT_MULT,
-            "Average stabilized Years 3-6 DSCR vs. Lender Minimum Covenant",
+            "Stabilized Years 3-6 CFADS / Debt Service vs. Lender Minimum DSCR Covenant",
+        ),
+        (
+            "CHK-11",
+            "Input Validation & Domain Paste Guard",
+            paste_guard_formula,
+            lambda rr: f'=IF(C{rr}=0,"PASS","FAIL")',
+            FMT_INT,
+            "0 = All active Inputs within valid integer/rate/quarter bounds (paste-safe)",
         ),
     ]
 
     r = 6
-    for code, name, f_val, f_stat, fmt, desc in checks:
-        ws.row_dimensions[r].height = 19
+    chk_start_row = r
+    chk_rows_by_code: dict[str, int] = {}
+    for code, name, f_val, f_stat_fn, fmt, desc in checks:
+        ws.row_dimensions[r].height = 20
         write_cell(ws, r, 1, code, align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 2, name, bold=True, border=BORDER_GRID)
         write_cell(ws, r, 3, f_val, num_fmt=fmt, border=BORDER_GRID)
-        write_cell(ws, r, 4, f_stat, bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID)
+        write_cell(ws, r, 4, f_stat_fn(r), bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID)
         cn = ws.cell(r, 5, desc)
-        cn.font = FONT_NOTE
+        cn.font = FONT_NOTE_ARIAL
         cn.border = BORDER_GRID
+        chk_rows_by_code[code] = r
+        if reg is not None:
+            slug = code.lower().replace("-", "_")
+            reg.register_cell("checks", f"{slug}_val", "Checks", "C", r, editable=False)
+            reg.register_cell("checks", f"{slug}_status", "Checks", "D", r, editable=False)
         r += 1
+    chk_end_row = r - 1  # Row 16
+    bs_chk_row = chk_rows_by_code["CHK-01"]
+    retro_chk_row = chk_rows_by_code["CHK-08"]
+    slab_chk_row = chk_rows_by_code["CHK-09"]
+    dscr_chk_row = chk_rows_by_code["CHK-10"]
+    bounds_chk_row = chk_rows_by_code["CHK-11"]
 
-    # Master Status Row
-    ws.row_dimensions[r].height = 21
-    write_cell(ws, r, 1, "MASTER", bold=True, align=ALIGN_CENTER, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
-    write_cell(
-        ws, r, 2, "Overall Workbook Financial Integrity Status", bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL
-    )
-    write_cell(ws, r, 3, '=COUNTIF(D6:D12,"FAIL")', num_fmt=FMT_INT, bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
+    # Row 17: Covenant Advisory Memo — Stabilized Year-3 Debt Yield
+    dy_row = r
+    ws.row_dimensions[dy_row].height = 20
+    write_cell(ws, dy_row, 1, "ADV-01", align=ALIGN_CENTER, border=BORDER_GRID)
+    write_cell(ws, dy_row, 2, "Stabilized Year-3 Lender Debt Yield Headroom", bold=True, border=BORDER_GRID)
+    write_cell(ws, dy_row, 3, f"={sh_db}!{q12_l}{d['debt_yield']}", num_fmt=FMT_PCT, border=BORDER_GRID)
     write_cell(
         ws,
-        r,
+        dy_row,
         4,
-        '=IF(C16=0,"ALL CHECKS PASS","ERROR")',
+        f'=IF(OR({sh_db}!{q12_l}{d["tot_debt_end"]}<=0.1,C{dy_row}>={min_dy}),"PASS","REVIEW")',
+        bold=True,
+        align=ALIGN_CENTER,
+        fill=FILL_OK,
+        border=BORDER_GRID,
+    )
+    cn_dy = ws.cell(dy_row, 5, "Annualized Year-3 Q4 EBITDA / Ending Debt vs. Minimum Debt Yield Target")
+    cn_dy.font = FONT_NOTE_ARIAL
+    cn_dy.border = BORDER_GRID
+    r += 1
+
+    # Row 18: MASTER Verdict Row (fail_count in C18, master_status in D18)
+    master_row = r
+    ws.row_dimensions[master_row].height = 22
+    write_cell(ws, master_row, 1, "MASTER", bold=True, align=ALIGN_CENTER, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
+    write_cell(
+        ws,
+        master_row,
+        2,
+        "Overall Workbook Financial Integrity & Covenant Verdict",
+        bold=True,
+        fill=FILL_SUBTOTAL,
+        border=BORDER_TOTAL,
+    )
+    write_cell(
+        ws,
+        master_row,
+        3,
+        f'=COUNTIF(D{chk_start_row}:D{chk_end_row},"FAIL")',
+        num_fmt=FMT_INT,
+        bold=True,
+        fill=FILL_SUBTOTAL,
+        border=BORDER_TOTAL,
+    )
+    write_cell(
+        ws,
+        master_row,
+        4,
+        f'=IF(C{master_row}>0,"AUDIT FAIL",IF(D{dscr_chk_row}="REVIEW","REVIEW — COVENANT WARNING","ALL CHECKS PASS"))',
         bold=True,
         align=ALIGN_CENTER,
         fill=FILL_OK,
         border=BORDER_TOTAL,
     )
-    write_cell(
-        ws,
-        r,
+    cn_m = ws.cell(
+        master_row,
         5,
-        "0 accounting/reconciliation failures across all 13 linked tabs",
-        fill=FILL_SUBTOTAL,
-        border=BORDER_TOTAL,
-    ).font = FONT_NOTE
-    ref["cover"] = {"master_status": f"'00_Cover_Checks'!$D${r}"}
+        "ALL CHECKS PASS when fail_count = 0 and DSCR passes (including valid auto-retrofit deals)",
+    )
+    cn_m.font = FONT_NOTE_ARIAL
+    cn_m.fill = FILL_SUBTOTAL
+    cn_m.border = BORDER_TOTAL
+    r += 1
+
+    # Row 19: Canonical ModelContracts/v1 Active Context Signature
+    sig_row = r
+    cs, ce = int(s["chip_start_r"]), int(s["chip_end_r"])
+    ts, te = int(s["cool_start_r"]), int(s["cool_end_r"])
+    has_op = _sref(wb, a, "has_opco", "Inputs")
+    ctx_sig_formula = (
+        f'="ModelContracts/v1|Deal="&{deal_sel}'
+        f'&"|Mode="&{op_mode}'
+        f'&"|Scen="&{scen_id}'
+        f'&"|G1="&IFERROR(INDEX({sh_sp}!$B${cs}:$B${ce},IF({g1_id}>=1,{g1_id},99)),"INVALID")'
+        f'&"|G2="&IF(AND({has_op}=1,{yr6_ref}=1),IFERROR(INDEX({sh_sp}!$B${cs}:$B${ce},IF({g2_id}>=1,{g2_id},99)),"INVALID"),"NONE")'
+        f'&"|Cool="&IFERROR(INDEX({sh_sp}!$B${ts}:$B${te},IF({cool_id}>=1,{cool_id},99)),"INVALID")'
+        f'&"|Life="&{gpu_life}&"y|MW="&TEXT({tot_mw},"0.0")'
+    )
+    ws.row_dimensions[sig_row].height = 20
+    write_cell(ws, sig_row, 1, "CTX-SIG", bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
+    write_cell(ws, sig_row, 2, "Active ModelContracts/v1 Context Signature", bold=True, border=BORDER_GRID)
+    _merge_write(
+        ws,
+        sig_row,
+        3,
+        sig_row,
+        5,
+        ctx_sig_formula,
+        font=FONT_P4_VAL,
+        align=ALIGN_LEFT,
+        fill=FILL_ZEBRA,
+        border=BORDER_GRID,
+    )
     r += 2
 
-    # Section 2: Formatting & Architecture Legend
-    add_section_row(ws, r, "2. Color Coding Conventions & 13-Tab Modular Architecture Map", 8)
+    # Section 2: 15-Tab Architecture Legend
+    _merge_write(
+        ws,
+        r,
+        1,
+        r,
+        5,
+        "2. Color Coding Conventions & Canonical 15-Tab Workbook Map",
+        font=FONT_RPT_SEC,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_SUB,
+    )
+    ws.row_dimensions[r].height = 22
     r += 1
-    legend = [
-        (
-            "Blue Font (#0000FF)",
-            "Hardcoded user assumptions & catalog parameters (concentrated in 02_Assumptions & 03_Chip_Cooling_Specs)",
-        ),
-        ("Black Font (#000000)", "Same-sheet dynamic formulas (strictly non-circular)"),
-        ("Green Font (#008000)", "Cross-sheet formula links pulling from upstream schedules"),
-        ("00_Cover_Checks", "Master reconciliation checks, physical compatibility flags & workbook map"),
-        (
-            "01_Dashboard_IC",
-            "Executive Strategic Finance & External Lender summary, Sources & Uses, and 10-Yr P&L/Cash table",
-        ),
-        (
-            "02_Assumptions",
-            "Centralized mode/chip/cooling/scenario controls, phased MW ramp, pricing, OpEx, debt & valuation inputs",
-        ),
-        (
-            "03_Chip_Cooling_Specs",
-            "9-platform chip catalog (H200..Vera Rubin, MI355X, Helios, TPUv7, Trainium3) & 4 cooling tiers",
-        ),
-        (
-            "04_Capacity_Space_Power",
-            "40-qtr Utility MW -> PUE -> Critical IT MW -> Racks, CDUs, SqFt, Billable Chips, MWh & Tokens",
-        ),
-        (
-            "05_CapEx_Depreciation",
-            "Construction S-curves, OEM deposits, CapEx AP, Book D&A (4/5/6-yr GPU toggle) & Tax MACRS/Bonus",
-        ),
-        (
-            "06_Unit_Economics_Tokens",
-            "100 MW cross-architecture benchmark matrix ($/Chip-hr TCO, Tok/s/MW, $/1M Tokens) & own-vs-rent",
-        ),
-        (
-            "07_Revenue_RPO",
-            "PropCo NNN rent, Neocloud committed/spot GPU-hr, Token API revenue, RPO backlog & Prepay waterfalls",
-        ),
-        ("08_OpEx_Leases", "Direct site COGS, SRE/R&D/SG&A, and ASC 842 uncommenced-to-active ROU lease schedule"),
-        (
-            "09_Debt_Preferred",
-            "PropCo loan + IDC, RPO-backed GPU DDTL SPV, Perpetual Preferred PIK/cash & Lender DSCR/Debt Yield",
-        ),
-        (
-            "10_Three_Statements",
-            "Integrated GAAP & Burdened Compute P&L, Cash Flow Statement, Balance Sheet & REIT FFO/AFFO",
-        ),
-        (
-            "11_Valuation_Returns",
-            "Unlevered Project & Levered Sponsor IRR, NPV, MOIC, Yield on Cost, Dev Spread & Payback",
-        ),
-        (
-            "12_Sensitivities",
-            "6 dynamic formula-driven sensitivity matrices across chip SKUs, SLAs, GPU life, build cost & power",
-        ),
+
+    tab_descriptions: dict[str, str] = {
+        "Start Here": "Workbook scope, synthetic 100 MW campus notice, macro-free guarantee & quick-start links.",
+        "Inputs": "5-column Reference Deal presets, Global Stress selector, and centralized blue assumptions.",
+        "Summary": "4-page Letter/A4 portrait IC report with mode-aware KPIs, bridges, covenants & Decisions Record.",
+        "Unit Economics": "100 MW 9-SKU benchmark matrix ($/Chip-hr TCO, M Tok/s, $/1M Tok) & stacked charts.",
+        "Chip & Cooling Specs": "9 accelerator platforms, 4 cooling tiers, and Gen-1/Gen-2 physical/MEP resolver.",
+        "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
+        "Appendix": "Question-indexed guide and jump map to the 8 quarterly/annual supporting schedules.",
+        "Capacity & Power": "40-quarter Utility MW, PUE, Critical IT MW, racks, CDUs, SqFt, chips, MWh & tokens.",
+        "CapEx & D&A": "Facility S-curves, capitalized IDC, vendor deposits, CapEx AP, book D&A & tax MACRS.",
+        "Revenue & RPO": "PropCo NNN rent, committed/spot GPU-hr, token API revenue, RPO & prepay roll-forwards.",
+        "OpEx & Leases": "Metered power, water/glycol, site ops, RMA spares, SRE/R&D/SG&A & ASC 842 ROU leases.",
+        "Debt & Preferred": "PropCo construction/term loan, RPO-backed GPU DDTL SPV, preferred equity & covenants.",
+        "Three Statements": "Integrated 40-qtr / 10-FY GAAP & Burdened P&L, Cash Flow Statement, BS & FFO/AFFO.",
+        "Valuation & Returns": "Unlevered project & levered common equity DCF waterfalls, IRR, NPV, MOIC & YoC.",
+        "Checks": "Master 11-gate reconciliation, physical/covenant status & ModelContracts/v1 signature.",
+    }
+    legend_rows = [
+        ("Blue (#0000FF)", "Editable user assumptions, catalog specs & sensitivity axis headers"),
+        ("Black (#000000)", "Same-sheet dynamic formulas (strictly non-circular DAG)"),
+        ("Green (#006B3C)", "Cross-sheet formula links pulling from upstream schedules"),
+        *((t_name, tab_descriptions[t_name]) for t_name in TAB_ORDER),
     ]
-    for k_txt, v_txt in legend:
-        ws.row_dimensions[r].height = 18
-        write_cell(ws, r, 1, "•", align=ALIGN_CENTER, border=BORDER_GRID)
+    for idx_l, (k_txt, v_txt) in enumerate(legend_rows, start=1):
+        ws.row_dimensions[r].height = 19
+        write_cell(ws, r, 1, f"{idx_l:02d}" if idx_l > 3 else "•", align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 2, k_txt, bold=True, border=BORDER_GRID)
-        ws.merge_cells(start_row=r, start_column=3, end_row=r, end_column=5)
-        c_desc = ws.cell(r, 3, v_txt)
-        c_desc.font = FONT_NOTE
-        c_desc.alignment = ALIGN_LEFT
-        for cc in range(3, 6):
-            ws.cell(r, cc).border = BORDER_GRID
+        _merge_write(ws, r, 3, r, 5, v_txt, font=FONT_NOTE_ARIAL, align=ALIGN_LEFT, border=BORDER_GRID)
         r += 1
 
+    if reg is not None:
+        reg.register_section("Checks", "Master Audit Gates", 4)
+        reg.register_section("Checks", "Architecture Legend", sig_row + 2)
+        reg.register_cell("checks", "debt_yield_val", "Checks", "C", dy_row, editable=False)
+        reg.register_cell("checks", "debt_yield_status", "Checks", "D", dy_row, editable=False)
+        reg.register_cell("checks", "fail_count", "Checks", "C", master_row, editable=False)
+        reg.register_cell("checks", "master_status", "Checks", "D", master_row, editable=False)
+        reg.register_cell("checks", "context_sig", "Checks", "C", sig_row, editable=False)
 
-def build_dashboard_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("01_Dashboard_IC", 1)
-    style_banner(
-        ws,
-        "01. Executive Dashboard — Internal Strategic Finance & External Lender Underwriting",
-        "Live summary of active deployment configuration, $/GPU-hr & $/Token unit economics, capital stack, covenants & 10-year financials",
-        14,
-    )
-    ws.freeze_panes = "E6"
-    ws.column_dimensions["A"].width = 36
-    ws.column_dimensions["B"].width = 13
-    ws.column_dimensions["C"].width = 16
-    ws.column_dimensions["D"].width = 16
-    for ci in range(5, 15):
-        ws.column_dimensions[get_column_letter(ci)].width = 13
+    ws.row_dimensions[r].height = 8
+    pg_sec_row = r + 1
 
-    a = ref["assump"]
-    s = ref["specs"]
-    c = ref["cap"]
-    x = ref["capex"]
-    u = ref["unit"]
-    rv = ref["rev"]
-    d = ref["debt"]
-    f = ref["fin"]
-    v = ref["val"]
-    cov = ref["cover"]
-
-    # Section 1: Active Configuration & Audit Banner (Rows 4..11, Left Cols A..D; Right Cols F..I = Sources & Uses)
-    add_section_row(
-        ws, 4, "1. Active Configuration Controls (Edit in 02_Assumptions) & Capital Stack Sources / Uses", 14
-    )
-
-    cs, ce = s["chip_start_r"], s["chip_end_r"]
-    ts, te = s["cool_start_r"], s["cool_end_r"]
-
-    cfg_rows = [
-        (
-            "Active Operating Mode",
-            "Mode",
-            f'=CHOOSE({a["operating_mode"]},"1: Self-Build AI Factory","2: Leased-Colo Neocloud","3: Full-Stack Token Factory","4: Pure PropCo Landlord")',
-            None,
-        ),
-        (
-            "Gen-1 Primary Accelerator",
-            "Platform",
-            f"=INDEX('03_Chip_Cooling_Specs'!C{cs}:C{ce},{a['primary_chip_id']})",
-            None,
-        ),
-        (
-            "Gen-2 Year-6 Refresh Accelerator",
-            "Platform",
-            f"=IF({a['enable_yr6_refresh']}=1,INDEX('03_Chip_Cooling_Specs'!C{cs}:C{ce},{a['refresh_chip_id']}),\"Disabled (Secondary Run-Off)\")",
-            None,
-        ),
-        (
-            "Facility Cooling Architecture",
-            "Tier",
-            f"=INDEX('03_Chip_Cooling_Specs'!C{ts}:C{te},{a['cooling_tier_id']})",
-            None,
-        ),
-        (
-            "Active Financial Scenario",
-            "Scenario",
-            f'=CHOOSE({a["scenario_id"]},"1: Base Case","2: Upside Case","3: Downside Case","4: 6-Mo Energization Delay")',
-            None,
-        ),
-        ("GPU Accounting Useful Life", "Years", f"={a['gpu_useful_life_yrs']}", FMT_INT),
-        ("Master Integrity Check Status", "Audit", f"={cov['master_status']}", None),
-    ]
-    for idx_r, (lbl, unit, f_str, fmt) in enumerate(cfg_rows, start=5):
-        ws.row_dimensions[idx_r].height = 19
-        write_cell(ws, idx_r, 1, lbl, bold=True, border=BORDER_GRID)
-        write_cell(ws, idx_r, 2, unit, align=ALIGN_CENTER, border=BORDER_GRID)
-        ws.merge_cells(start_row=idx_r, start_column=3, end_row=idx_r, end_column=4)
-        write_cell(
-            ws,
-            idx_r,
-            3,
-            f_str,
-            num_fmt=fmt,
-            bold=True,
-            align=ALIGN_CENTER,
-            fill=FILL_OK if idx_r == 11 else FILL_SUBTOTAL,
-            border=BORDER_GRID,
-        )
-        ws.cell(idx_r, 4).border = BORDER_GRID
-
-    # Right block (Cols F..J, rows 5..11): 10-Year Cumulative Capital Sources & Uses ($M)
-    su_hdrs = [
-        (6, "Capital Stack (10-Yr Build + Refresh)"),
-        (7, "$M"),
-        (8, "% Stack"),
-        (9, "Uses of Capital (10-Yr)"),
-        (10, "$M"),
-    ]
-    for ci, htxt in su_hdrs:
-        hc = ws.cell(5, ci, htxt)
-        hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.alignment = ALIGN_LEFT if ci in (6, 9) else ALIGN_CENTER
-        hc.border = BORDER_HDR
-
-    tot_sources_ref = "$G$12"
-    su_rows = [
-        (
-            "PropCo Senior Facility Debt Draws",
-            f"='09_Debt_Preferred'!D{d['prop_draw']}",
-            "Facility Land, Shell, MEP & IDC",
-            f"='05_CapEx_Depreciation'!D{x['tot_fac_capex']}",
-        ),
-        (
-            "GPU DDTL SPV Debt Draws",
-            f"='09_Debt_Preferred'!D{d['ddtl_draw']}",
-            "Gen-1 Initial GPU & Fabric BOM",
-            f"='05_CapEx_Depreciation'!D{x['it_g1_add']}",
-        ),
-        (
-            "Customer Upfront Prepayments",
-            f"='07_Revenue_RPO'!D{rv['prepay_in']}",
-            "Gen-2 Year-6 Refresh GPU BOM",
-            f"='05_CapEx_Depreciation'!D{x['it_g2_add']}",
-        ),
-        (
-            "Perpetual Preferred Equity Draws",
-            f"='09_Debt_Preferred'!D{d['pref_draw']}",
-            "Upfront Debt Issuance Fees",
-            f"='09_Debt_Preferred'!D{d['fees_paid']}",
-        ),
-        (
-            "Sponsor Common Equity Invested",
-            f"='10_Three_Statements'!D{f['eq_issued']}",
-            "Minimum Operating Cash Reserve",
-            f"={a['min_cash_buffer_m']}",
-        ),
-        (
-            "Operating Cash Flow Reinvested",
-            "=MAX(0,SUM(J6:J10)-SUM(G6:G10))",
-            "Surplus Working Capital / Buffer",
-            "=MAX(0,SUM(G6:G10)-SUM(J6:J10))",
-        ),
-    ]
-    for off, (s_lbl, s_f, u_lbl, u_f) in enumerate(su_rows, start=6):
-        ws.row_dimensions[off].height = 19
-        write_cell(ws, off, 6, s_lbl, border=BORDER_GRID)
-        write_cell(ws, off, 7, s_f, num_fmt=FMT_CURR_M, border=BORDER_GRID)
-        write_cell(ws, off, 8, f"=IFERROR(G{off}/{tot_sources_ref},0)", num_fmt=FMT_PCT, border=BORDER_GRID)
-        write_cell(ws, off, 9, u_lbl, border=BORDER_GRID)
-        write_cell(ws, off, 10, u_f, num_fmt=FMT_CURR_M, border=BORDER_GRID)
-
-    ws.row_dimensions[12].height = 19
-    write_cell(ws, 12, 6, "Total Capital Sources", bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
-    write_cell(ws, 12, 7, "=SUM(G6:G11)", num_fmt=FMT_CURR_M, bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
-    write_cell(ws, 12, 8, "=SUM(H6:H11)", num_fmt=FMT_PCT, bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
-    write_cell(ws, 12, 9, "Total Capital Uses", bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
-    write_cell(ws, 12, 10, "=SUM(J6:J11)", num_fmt=FMT_CURR_M, bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
-
-    # Section 2: Side-by-Side KPI Cards — Left: Internal Strategic Finance | Right: External Lender & Returns
-    add_section_row(ws, 13, "2. Internal Strategic Finance Unit Economics vs. External Lender Underwriting KPIs", 14)
-    for ci, txt in [
-        (1, "Internal Strategic Finance & Physics KPI"),
-        (2, "Units"),
-        (3, "Active Output"),
-        (6, "External Lender, Credit & Return KPI"),
-        (7, "Units"),
-        (8, "Active Output"),
-    ]:
-        hc = ws.cell(14, ci, txt)
-        hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.alignment = ALIGN_LEFT if ci in (1, 6) else ALIGN_CENTER
-        hc.border = BORDER_HDR
-
-    q12 = q_col(12)  # Stabilized Year 3 Q4
-    fy3 = fy_col(3)
-    q9, q24 = q_col(9), q_col(24)
-
-    kpi_pairs = [
-        (
-            "Stabilized Critical IT / Utility Power",
-            "MW (IT / Util)",
-            f"='04_Capacity_Space_Power'!{q12}{c['active_it_mw']}",
-            FMT_DEC_1,
-            "Unlevered Project IRR (10-Yr)",
-            "%",
-            f"={v['unlev_irr']}",
-            FMT_PCT,
-        ),
-        (
-            "Effective Facility PUE",
-            "PUE",
-            f"={s['eff_pue']}",
-            FMT_DEC_2,
-            "Unlevered Project NPV (@ WACC)",
-            "$M",
-            f"={v['unlev_npv']}",
-            FMT_CURR_M,
-        ),
-        (
-            "Stabilized Compute Racks",
-            "Racks",
-            f"='04_Capacity_Space_Power'!{q12}{c['compute_racks']}",
-            FMT_INT,
-            "Unlevered Project MOIC",
-            "x",
-            f"={v['unlev_moic']}",
-            FMT_MULT,
-        ),
-        (
-            "Gross Facility Area (incl. MEP)",
-            "SqFt",
-            f"='04_Capacity_Space_Power'!{q12}{c['gross_sqft']}",
-            FMT_INT,
-            "Levered Sponsor Equity IRR",
-            "%",
-            f"={v['lev_irr']}",
-            FMT_PCT,
-        ),
-        (
-            "Stabilized Billable Accelerators",
-            "Chips",
-            f"='04_Capacity_Space_Power'!{q12}{c['billable_chips']}",
-            FMT_INT,
-            "Levered Sponsor Equity NPV (@ Ke)",
-            "$M",
-            f"={v['lev_npv']}",
-            FMT_CURR_M,
-        ),
-        (
-            "All-In Burdened Unit Cost",
-            "$/Chip-hr",
-            f"={u['active_tco_hr']}",
-            FMT_CURR_2,
-            "Levered Sponsor Common MOIC",
-            "x",
-            f"={v['lev_moic']}",
-            FMT_MULT,
-        ),
-        (
-            "Committed Deal-Desk Contract Rate",
-            "$/Chip-hr",
-            f"={u['active_price_hr']}",
-            FMT_CURR_2,
-            "Levered Equity Payback Period",
-            "Years",
-            f"={v['lev_payback_yrs']}",
-            FMT_DEC_2,
-        ),
-        (
-            "All-In Serving Cost per 1M Tokens",
-            "$/1M Tok",
-            f"={u['active_tco_mtok']}",
-            FMT_CURR_2,
-            "Peak Consolidated Senior + SPV Debt",
-            "$M",
-            f"=MAX('09_Debt_Preferred'!{q_col(1)}{d['tot_debt_end']}:{q_col(40)}{d['tot_debt_end']})",
-            FMT_CURR_M,
-        ),
-        (
-            "Year-3 Revenue per Critical IT MW",
-            "$M / MW-yr",
-            f"='10_Three_Statements'!{fy3}{f['rev']}/MAX(1,'04_Capacity_Space_Power'!{q12}{c['active_it_mw']})",
-            FMT_CURR_2,
-            "Average Stabilized DSCR (Years 3-6)",
-            "x",
-            f"=AVERAGE('09_Debt_Preferred'!{q9}{d['dscr']}:{q24}{d['dscr']})",
-            FMT_MULT,
-        ),
-        (
-            "Year-3 GAAP Gross Margin (Unburdened)",
-            "%",
-            f"=IFERROR('10_Three_Statements'!{fy3}{f['gaap_gp']}/'10_Three_Statements'!{fy3}{f['rev']},0)",
-            FMT_PCT,
-            "Year-3 Annualized Debt Yield",
-            "%",
-            f"='09_Debt_Preferred'!{q12}{d['debt_yield']}",
-            FMT_PCT,
-        ),
-        (
-            "Year-3 True Burdened Compute GM %",
-            "%",
-            f"=IFERROR('10_Three_Statements'!{fy3}{f['burd_gp']}/'10_Three_Statements'!{fy3}{f['rev']},0)",
-            FMT_PCT,
-            "Stabilized Year-3 Site NOI Yield on Cost",
-            "%",
-            f"={v['yield_on_cost']}",
-            FMT_PCT_2,
-        ),
-        (
-            "Year-3 Adjusted EBITDA Margin %",
-            "%",
-            f"=IFERROR('10_Three_Statements'!{fy3}{f['adj_ebitda']}/'10_Three_Statements'!{fy3}{f['rev']},0)",
-            FMT_PCT,
-            "Peak Unsatisfied RPO Backlog",
-            "$M",
-            f"=MAX('07_Revenue_RPO'!{q_col(1)}{rv['rpo_end']}:{q_col(40)}{rv['rpo_end']})",
-            FMT_CURR_M,
-        ),
-    ]
-
-    for idx_k, (l_lbl, l_u, l_f, l_fmt, r_lbl, r_u, r_f, r_fmt) in enumerate(kpi_pairs, start=15):
-        ws.row_dimensions[idx_k].height = 19
-        write_cell(ws, idx_k, 1, l_lbl, border=BORDER_GRID)
-        write_cell(ws, idx_k, 2, l_u, align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, idx_k, 3, l_f, num_fmt=l_fmt, bold=True, fill=FILL_ZEBRA, border=BORDER_GRID)
-        write_cell(ws, idx_k, 6, r_lbl, border=BORDER_GRID)
-        write_cell(ws, idx_k, 7, r_u, align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, idx_k, 8, r_f, num_fmt=r_fmt, bold=True, fill=FILL_ZEBRA, border=BORDER_GRID)
-
-    # Section 3: 10-Year Executive Financial & Operational Summary Table (Rows 29+)
-    add_section_row(ws, 28, "3. 10-Year Annual Financial, Capacity & Credit Summary (FY2027E – FY2036E)", 14)
-    ws.row_dimensions[29].height = 20
-    for ci, txt in [(1, "Executive Summary Metric"), (2, "Units"), (3, "Basis"), (4, "10-Yr / End")]:
-        hc = ws.cell(29, ci, txt)
-        hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.alignment = ALIGN_LEFT if ci in (1, 3) else ALIGN_CENTER
-        hc.border = BORDER_HDR
-    for y in range(1, 11):
-        hc = ws.cell(29, 4 + y, f"FY{2026 + y}E")
-        hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.alignment = ALIGN_CENTER
-        hc.border = BORDER_HDR
-
-    dash_ts = [
-        (
-            "Energized Critical IT Capacity",
-            "MW",
-            "Period-End",
-            "04_Capacity_Space_Power",
-            c["active_it_mw"],
-            FMT_DEC_1,
-            False,
-        ),
-        (
-            "Billable Fleet Accelerators",
-            "Chips",
-            "Period-End",
-            "04_Capacity_Space_Power",
-            c["billable_chips"],
-            FMT_INT,
-            False,
-        ),
-        ("Ending Unsatisfied RPO Backlog", "$M", "Period-End", "07_Revenue_RPO", rv["rpo_end"], FMT_CURR_M, False),
-        ("Total GAAP Revenue", "$M", "Annual Sum", "10_Three_Statements", f["rev"], FMT_CURR_M, True),
-        (
-            "GAAP Gross Profit (Excl. GPU D&A)",
-            "$M",
-            "Annual Sum",
-            "10_Three_Statements",
-            f["gaap_gp"],
-            FMT_CURR_M,
-            False,
-        ),
-        (
-            "True Burdened Compute Gross Profit",
-            "$M",
-            "Annual Sum",
-            "10_Three_Statements",
-            f["burd_gp"],
-            FMT_CURR_M,
-            True,
-        ),
-        (
-            "Site Net Operating Income (NOI)",
-            "$M",
-            "Annual Sum",
-            "10_Three_Statements",
-            f["site_noi"],
-            FMT_CURR_M,
-            False,
-        ),
-        ("Adjusted EBITDA", "$M", "Annual Sum", "10_Three_Statements", f["adj_ebitda"], FMT_CURR_M, True),
-        ("Operating Income (GAAP EBIT)", "$M", "Annual Sum", "10_Three_Statements", f["ebit"], FMT_CURR_M, False),
-        ("GAAP Net Income", "$M", "Annual Sum", "10_Three_Statements", f["net_inc"], FMT_CURR_M, False),
-        ("REIT / PropCo AFFO", "$M", "Annual Sum", "10_Three_Statements", f["affo"], FMT_CURR_M, False),
-        ("Operating Cash Flow (incl. Prepays)", "$M", "Annual Sum", "10_Three_Statements", f["cfo"], FMT_CURR_M, False),
-        (
-            "Total Cash CapEx (Facility + IT)",
-            "$M",
-            "Annual Outflow",
-            "10_Three_Statements",
-            f["cfi"],
-            FMT_CURR_M,
-            False,
-        ),
-        (
-            "Ending Total Senior + SPV Debt",
-            "$M",
-            "Period-End",
-            "09_Debt_Preferred",
-            d["tot_debt_end"],
-            FMT_CURR_M,
-            True,
-        ),
-        ("Consolidated DSCR (Annual Avg)", "x", "Coverage", "09_Debt_Preferred", d["dscr"], FMT_MULT, False),
-        (
-            "Unlevered Project Cash Flow (incl. Exit)",
-            "$M",
-            "Annual + Exit",
-            "11_Valuation_Returns",
-            v["unlev_tot_cf"],
-            FMT_CURR_M,
-            False,
-        ),
-        (
-            "Levered Sponsor Common Cash Flow",
-            "$M",
-            "Annual + Exit",
-            "11_Valuation_Returns",
-            v["lev_tot_cf"],
-            FMT_CURR_M,
-            True,
-        ),
-    ]
-
-    dr = 30
-    for lbl, unit, basis, src_sh, src_r, fmt, bold in dash_ts:
-        ws.row_dimensions[dr].height = 18.5
-        fill = FILL_SUBTOTAL if bold else None
-        bdr = BORDER_SUBTOTAL if bold else BORDER_GRID
-        write_cell(ws, dr, 1, lbl, bold=bold, fill=fill, border=bdr)
-        write_cell(ws, dr, 2, unit, align=ALIGN_CENTER, fill=fill, border=bdr)
-        write_cell(ws, dr, 3, basis, fill=fill, border=bdr).font = FONT_NOTE
-        write_cell(ws, dr, 4, f"='{src_sh}'!D{src_r}", num_fmt=fmt, bold=True, fill=fill or FILL_ZEBRA, border=bdr)
-        for y in range(1, 11):
-            fcol = fy_col(y)
-            write_cell(ws, dr, 4 + y, f"='{src_sh}'!{fcol}{src_r}", num_fmt=fmt, bold=bold, fill=fill, border=bdr)
-        dr += 1
+    checks_meta: dict[str, Any] = {
+        "master_status": f"D{master_row}",
+        "fail_count": f"C{master_row}",
+        "chk_start_row": chk_start_row,
+        "chk_end_row": chk_end_row,
+        "bs_val_cell": f"C{bs_chk_row}",
+        "bs_status_cell": f"D{bs_chk_row}",
+        "dscr_val_cell": f"C{dscr_chk_row}",
+        "dscr_status_cell": f"D{dscr_chk_row}",
+        "retrofit_status_cell": f"D{retro_chk_row}",
+        "slab_status_cell": f"D{slab_chk_row}",
+        "bounds_chk_row": bounds_chk_row,
+        "input_bounds_val_cell": f"C{bounds_chk_row}",
+        "input_bounds_status_cell": f"D{bounds_chk_row}",
+        "debt_yield_status_cell": f"D{dy_row}",
+        "context_sig_cell": f"C{sig_row}",
+        "pg_sec_row": pg_sec_row,
+        "fallback_paste_guard_formula": paste_guard_formula,
+    }
+    ref["cover"] = checks_meta
+    ref["checks"] = checks_meta
+    _refresh_checks_paste_guard(wb, ref)
 
 
-def build_sensitivities_sheet(wb: Workbook, ref: dict[str, dict[str, Any]]) -> None:
-    ws = wb.create_sheet("12_Sensitivities")
-    style_banner(
-        ws,
-        "12. Dynamic Multi-Variable Sensitivity Matrices (100% Formula-Driven)",
-        "Stress-tests $/1M Tokens, $/GPU-hr TCO, Burdened EBIT Margin, Yield on Cost & Payback across Chip SKUs, SLAs, Useful Life, Power & Build Cost",
-        10,
-    )
-    ws.freeze_panes = "C5"
-    ws.column_dimensions["A"].width = 34
-    ws.column_dimensions["B"].width = 14
-    for ci in range(3, 11):
-        ws.column_dimensions[get_column_letter(ci)].width = 16
+def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    """Build 'Sensitivities' (Tab 6) with 5 live 2D matrices (incl. MEP/CDU D&A delta) & registry entries."""
+    ws = _get_or_create_sheet(wb, "Sensitivities")
+    reg: WorkbookRegistry | None = ref.get("reg")
+    _reset_sheet_registry(reg, "Sensitivities")
+    ws.sheet_properties.tabColor = TAB_COLORS["Sensitivities"]
+    ws.views.sheetView[0].showGridLines = False
+    ws.freeze_panes = "A4"
+
+    ws.column_dimensions["A"].width = 34.0
+    ws.column_dimensions["B"].width = 15.5
+    for ci in range(3, 8):
+        ws.column_dimensions[get_column_letter(ci)].width = 15.5
+    ws.column_dimensions["H"].width = 4.0
+    ws.column_dimensions["I"].width = 33.0
+
+    ws.row_dimensions[1].height = 26
+    ws.row_dimensions[2].height = 18
+    ws.row_dimensions[3].height = 8
+    ws.cell(1, 1, "Sensitivities — Dynamic Multi-Variable Underwriting Matrices").font = FONT_DTL_TITLE
+    ws.cell(
+        2,
+        1,
+        "100% formula-driven stress tables across silicon SKUs, SLAs, rental rates, useful lives, build cost, cooling MEP & power.",
+    ).font = FONT_DTL_SUB
 
     a = ref["assump"]
     s = ref["specs"]
     u = ref["unit"]
 
-    cs = s["chip_start_r"]
+    sh_sp = _qsh(wb, "Chip & Cooling Specs")
+    sh_ue = _qsh(wb, "Unit Economics")
+    deal_sel, deal_lbl = _active_deal_expressions(wb, a)
+
+    cs = int(s["chip_start_r"])
     us = int(u["tbl_start_r"])
-    ts, _te = s["cool_start_r"], s["cool_end_r"]
-    inf_u = f"MIN(0.90,MAX(0.25,{a['inference_fleet_util']}+{a['scen_util_delta']}))"
-    bl_u = f"({a['committed_share']}+(1-{a['committed_share']})*{a['spot_base_util']})"
+    ts = int(s["cool_start_r"])
 
-    # Matrix 1: Chip Architecture (9 SKUs) x Workload/Interactivity SLA (4 Profiles) -> All-In Serving Cost ($/1M Tokens)
+    inf_util = _sref(wb, a, "inference_fleet_util", "Inputs")
+    sc_util = _sref(wb, a, "scen_util_delta", "Inputs")
+    comm_sh = _sref(wb, a, "committed_share", "Inputs")
+    spot_u = _sref(wb, a, "spot_base_util", "Inputs")
+    fp4_on = _sref(wb, a, "use_fp4_precision", "Inputs")
+    fp4_m = _sref(wb, a, "fp4_throughput_mult", "Inputs")
+    pd_m = _sref(wb, a, "pd_disagg_mult", "Inputs")
+    rma_buf = _sref(wb, a, "rma_spare_buffer", "Inputs")
+    gpu_life = _sref(wb, a, "gpu_useful_life_yrs", "Inputs")
+    sofr = _sref(wb, a, "base_sofr", "Inputs")
+    ddtl_sp = _sref(wb, a, "ddtl_spread_bps", "Inputs")
+    sc_spread = _sref(wb, a, "scen_spread_bps", "Inputs", "0")
+    sre_pct = _sref(wb, a, "sre_infra_pct_rev", "Inputs")
+    rd_pct = _sref(wb, a, "rd_pct_rev", "Inputs")
+    sga_pct = _sref(wb, a, "sga_pct_rev", "Inputs")
+    dc_staff = _sref(wb, a, "dc_ops_staff_mw_yr", "Inputs")
+    ptax = _sref(wb, a, "prop_tax_ins_mw_yr", "Inputs")
+    bl_mwh = _sref(wb, a, "blended_base_mwh", "Inputs")
+    water_mwh = _sref(wb, a, "water_chem_mwh", "Inputs", "0")
+    has_prop = _sref(wb, a, "has_propco", "Inputs")
+    has_op = _sref(wb, a, "has_opco", "Inputs", "1")
+    is_tok = _sref(wb, a, "is_token_mode", "Inputs", "0")
+    base_mep = _sref(wb, a, "base_mep_m_mw", "Inputs")
+    sc_capex = _sref(wb, a, "scen_capex_mult", "Inputs")
+    tax_mult = _sref(wb, a, "eff_sales_tax_mult", "Inputs")
+    mep_life = _sref(wb, a, "mep_life_yrs", "Inputs")
+
+    racks_mw = _sref(wb, s, "racks_per_mw", "Chip & Cooling Specs")
+    chips_rk = _sref(wb, s, "chips_per_rack", "Chip & Cooling Specs")
+    rack_kw = _sref(wb, s, "rack_it_kw", "Chip & Cooling Specs")
+    infer_lf = _sref(wb, s, "infer_lf", "Chip & Cooling Specs")
+    train_lf = _sref(wb, s, "train_lf", "Chip & Cooling Specs", infer_lf)
+    eff_tps = _sref(wb, s, "eff_tps", "Chip & Cooling Specs", "1000")
+    liq_pct = _sref(wb, s, "liquid_heat_pct", "Chip & Cooling Specs", "1")
+    max_inlet = _sref(wb, s, "max_inlet_c", "Chip & Cooling Specs", "45")
+    eff_pue = _sref(wb, s, "eff_pue", "Chip & Cooling Specs")
+    mep_mw_active = _sref(wb, s, "mep_m_mw", "Chip & Cooling Specs", "0")
+
+    u_tco_hr = _sref(wb, u, "active_tco_hr", "Unit Economics")
+    u_hw_da = _sref(wb, u, "active_hw_da_hr", "Unit Economics")
+    u_fac_pwr = _sref(wb, u, "active_fac_pwr_hr", "Unit Economics")
+    u_int_hr = _sref(wb, u, "active_int_hr", "Unit Economics")
+    u_price_hr = _sref(wb, u, "active_price_hr", "Unit Economics")
+    spot_u_eff = f"MIN(0.98,MAX(0.25,{spot_u}+{sc_util}))"
+    inf_u = f"MIN(0.90,MAX(0.25,{inf_util}+{sc_util}))"
+    u_mode_s = f"IF({is_tok}=1,{inf_u},MIN(0.98,{comm_sh}+(1-{comm_sh})*{spot_u_eff}))"
+    lf_mode_s = f"IF({is_tok}=1,{infer_lf},0.65*{train_lf}+0.35*{infer_lf})"
+    u_fslot = _sref(wb, u, "active_fixed_slot_hr", "Unit Economics", f"(({u_hw_da}+{u_fac_pwr}+{u_int_hr})*{u_mode_s})")
+    u_pwr_inf = _sref(wb, u, "active_pwr_active_hr", "Unit Economics", "0")
+    u_rev_mtok = _sref(wb, u, "active_rev_mtok", "Unit Economics", "0.50")
+
+    def _sec_band(row_i: int, title: str, max_c: int = 7) -> None:
+        ws.row_dimensions[row_i].height = 22
+        _merge_write(ws, row_i, 1, row_i, max_c, title, font=FONT_RPT_SEC, fill=FILL_RPT_BAND, border=BDR_RPT_SUB)
+        if reg is not None:
+            reg.register_section("Sensitivities", title, row_i)
+
+    # ------------------------------------------------------------------
+    # Matrix 1: Chip Architecture (9 SKUs) x Interactivity SLA (4 Profiles)
+    # ------------------------------------------------------------------
     r = 4
-    add_section_row(ws, r, "1. Chip Architecture x Interactivity SLA -> All-In Serving TCO ($ / 1M Blended Tokens)", 6)
+    m1_sec_r = r
+    _sec_band(r, "1. Chip Architecture x Interactivity SLA -> All-In Serving TCO ($ / 1M Blended Tokens)", 6)
     r += 1
-    m1_hdrs = [
+    ws.row_dimensions[r].height = 21
+    m1_hdrs = (
         "Accelerator Platform",
         "All-In $/hr",
         "1: Chat (60 tok/s/u)",
         "2: Reason (75 tok/s/u)",
         "3: Agentic (100 tok/s/u)",
         "4: Batch (20 tok/s/u)",
-    ]
+    )
     for ci, ht in enumerate(m1_hdrs, start=1):
         hc = ws.cell(r, ci, ht)
-        hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
         hc.alignment = ALIGN_LEFT if ci == 1 else ALIGN_CENTER
         hc.border = BORDER_HDR
     r += 1
 
+    m1_start_r = r
+    has_pareto = "pareto_start_r" in u
+    pareto_s = int(u.get("pareto_start_r", 37))
     for idx in range(len(CHIP_CATALOG)):
         cr = cs + idx
         ur = us + idx
-        ws.row_dimensions[r].height = 18.5
-        write_cell(ws, r, 1, f"='03_Chip_Cooling_Specs'!C{cr}", bold=True, border=BORDER_GRID)
-        write_cell(
-            ws, r, 2, f"='06_Unit_Economics_Tokens'!M{ur}", num_fmt=FMT_CURR_2, fill=FILL_ZEBRA, border=BORDER_GRID
-        )
-        for wl_i, tps_col in enumerate(("AC", "AD", "AE", "AF"), start=1):
-            dom_f = (
-                f"'03_Chip_Cooling_Specs'!AB{cr}" if wl_i in (2, 3) else f"(0.85+0.15*'03_Chip_Cooling_Specs'!AB{cr})"
-            )
-            tps_f = f"('03_Chip_Cooling_Specs'!{tps_col}{cr}*IF(AND({a['use_fp4_precision']}=1,'03_Chip_Cooling_Specs'!L{cr}=1),{a['fp4_throughput_mult']},1)*{a['pd_disagg_mult']}*{dom_f})"
-            cost_tok_f = f"=('06_Unit_Economics_Tokens'!M{ur}*{bl_u})/({tps_f}*{inf_u}*3600/1000000)"
-            write_cell(ws, r, 2 + wl_i, cost_tok_f, num_fmt=FMT_CURR_2, border=BORDER_GRID)
-        r += 1
-    r += 1
-
-    # Matrix 2: Committed Rental Rate ($/Chip-hr) x Fleet Utilization (%) -> Active Cluster Burdened Margin % & Simple CapEx Payback (Yrs)
-    add_section_row(ws, r, "2. Rental Pricing ($/Chip-hr) x Fleet Utilization -> Burdened Unit Operating Margin (%)", 7)
-    r += 1
-    rates = [3.50, 4.50, 5.45, 6.50, 7.50]
-    utils = [0.65, 0.75, 0.85, 0.90, 0.95]
-    ws.cell(r, 1, "Committed Rate \\ Fleet Util ->").font = FONT_TBL_HDR
-    ws.cell(r, 1).fill = FILL_COL_HDR
-    ws.cell(r, 1).border = BORDER_HDR
-    ws.cell(r, 2, "Implied $/MW-yr @ 90%").font = FONT_TBL_HDR
-    ws.cell(r, 2).fill = FILL_COL_HDR
-    ws.cell(r, 2).border = BORDER_HDR
-    u_hdr_r = r
-    for ui, uv in enumerate(utils, start=3):
-        write_cell(ws, r, ui, uv, num_fmt=FMT_PCT, is_input=True, bold=True, align=ALIGN_CENTER, border=BORDER_HDR)
-    r += 1
-
-    chips_per_mw_g1 = f"({s['racks_per_mw']}*{s['chips_per_rack']}*(1-{a['rma_spare_buffer']}))"
-    f"({u['active_tco_hr']}*0.90)"  # fixed $/installed-slot-hr numerator
-    for rv_p in rates:
-        ws.row_dimensions[r].height = 18.5
-        write_cell(ws, r, 1, rv_p, num_fmt=FMT_CURR_2, is_input=True, bold=True, border=BORDER_GRID)
+        pr = pareto_s + idx
+        ws.row_dimensions[r].height = 19
+        write_cell(ws, r, 1, f"={sh_sp}!C{cr}", bold=True, border=BORDER_GRID)
         write_cell(
             ws,
             r,
             2,
-            f"=A{r}*{chips_per_mw_g1}*8760*0.90/1000000",
+            f'=IF({has_op}=0,"N/A",{sh_ue}!M{ur})',
+            num_fmt=FMT_CURR_2,
+            fill=FILL_ZEBRA,
+            border=BORDER_GRID,
+        )
+        for wl_i, tps_col in enumerate(("AC", "AD", "AE", "AF"), start=1):
+            if has_pareto:
+                pareto_col = get_column_letter(6 + wl_i)
+                cost_tok_f = f'=IF({has_op}=0,"N/A",{sh_ue}!{pareto_col}{pr})'
+            else:
+                dom_f = f"{sh_sp}!AB{cr}" if wl_i in (2, 3) else f"(0.85+0.15*{sh_sp}!AB{cr})"
+                tps_f = f"({sh_sp}!{tps_col}{cr}*IF(AND({fp4_on}=1,{sh_sp}!L{cr}=1),{fp4_m},1)*{pd_m}*{dom_f})"
+                cost_tok_f = f'=IF({has_op}=0,"N/A",({sh_ue}!M{ur}*{u_mode_s})/MAX(0.001,{tps_f}*{inf_u}*3600/1000000))'
+            write_cell(ws, r, 2 + wl_i, cost_tok_f, num_fmt=FMT_CURR_2, border=BORDER_GRID)
+        r += 1
+    m1_end_r = r - 1
+    ws.row_dimensions[r].height = 8
+    r += 1
+
+    # ------------------------------------------------------------------
+    # Matrix 2: Rental Pricing ($/Chip-hr) x Fleet Utilization (%)
+    # ------------------------------------------------------------------
+    m2_sec_r = r
+    _sec_band(r, "2. Rental Pricing ($/Chip-hr) x Fleet Utilization -> Burdened Unit Operating Margin (%)", 7)
+    r += 1
+    ws.row_dimensions[r].height = 21
+    rates = (3.50, 4.50, 5.45, 6.50, 7.50)
+    utils = (0.65, 0.75, 0.85, 0.90, 0.95)
+    for ci, htxt in ((1, "Committed Rate \\ Fleet Util ->"), (2, "Implied $/MW-yr @ 90%")):
+        hc = ws.cell(r, ci, htxt)
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
+        hc.alignment = ALIGN_LEFT if ci == 1 else ALIGN_CENTER
+        hc.border = BORDER_HDR
+    u_hdr_r = r
+    for ui, uv in enumerate(utils, start=3):
+        write_cell(ws, r, ui, uv, num_fmt=FMT_PCT, is_input=True, bold=True, align=ALIGN_CENTER, border=BORDER_HDR)
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"C{u_hdr_r}:G{u_hdr_r}",
+            ValidationRule("decimal", "between", "0.10", "1.00", "Enter fleet utilization between 10% and 100%."),
+        )
+    r += 1
+
+    m2_start_r = r
+    m2_mid_r = m2_start_r + 2
+    chips_per_mw_g1 = f"({racks_mw}*{chips_rk}*(1-{rma_buf}))"
+    pwr_mode_s = f"({u_pwr_inf}*({lf_mode_s}/MAX(0.01,{infer_lf})))"
+    for rv_p in rates:
+        ws.row_dimensions[r].height = 19
+        write_cell(ws, r, 1, rv_p, num_fmt=FMT_CURR_2, is_input=True, bold=True, border=BORDER_GRID)
+        tok_rev_r = f"({u_rev_mtok}*($A{r}/MAX(0.01,$A${m2_mid_r})))"
+        mw_rev_f = (
+            f'=IF({has_op}=0,"N/A",'
+            f"IF({is_tok}=1,{tok_rev_r}*{chips_per_mw_g1}*{eff_tps}*{inf_u}*8760*3600/1000000000000,"
+            f"$A{r}*{chips_per_mw_g1}*8760*0.90/1000000))"
+        )
+        write_cell(
+            ws,
+            r,
+            2,
+            mw_rev_f,
             num_fmt=FMT_CURR_M,
             fill=FILL_ZEBRA,
             border=BORDER_GRID,
         )
         for ui in range(3, 3 + len(utils)):
             ul = get_column_letter(ui)
-            # Unit cost scales inversely with utilization for fixed D&A/Colo/Debt + variable power
-            eff_cost = (
-                f"(({u['active_hw_da_hr']}+{u['active_int_hr']})*({bl_u}/{ul}${u_hdr_r})+{u['active_fac_pwr_hr']})"
+            cost_hr_ul = f"({u_fslot}/MAX(0.01,{ul}${u_hdr_r})+{pwr_mode_s})"
+            marg_m12 = f"(($A{r}-{cost_hr_ul})/MAX(0.01,$A{r}))"
+            tok_cost_ul = f"(({u_fslot}/MAX(0.01,{ul}${u_hdr_r})+{u_pwr_inf})/MAX(0.0001,{eff_tps}*3600/1000000))"
+            marg_m3 = f"(({tok_rev_r}-{tok_cost_ul})/MAX(0.0001,{tok_rev_r}))"
+            write_cell(
+                ws,
+                r,
+                ui,
+                f'=IF({has_op}=0,"N/A",IF({is_tok}=1,{marg_m3},{marg_m12}))',
+                num_fmt=FMT_PCT,
+                border=BORDER_GRID,
             )
-            write_cell(ws, r, ui, f"=($A{r}-{eff_cost})/$A{r}", num_fmt=FMT_PCT, border=BORDER_GRID)
         r += 1
+    m2_end_r = r - 1
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"A{m2_start_r}:A{m2_end_r}",
+            ValidationRule("decimal", "greaterThan", "0", None, "Enter a positive $/Chip-hr rental rate."),
+        )
+    ws.row_dimensions[r].height = 8
     r += 1
 
-    # Matrix 3: GPU Accounting Useful Life (4 / 5 / 6 Yrs) x Debt Credit Spread (bps) -> Burdened Compute Pre-Tax Margin (%)
-    add_section_row(
-        ws,
-        r,
-        "3. GPU Useful Life (Nebius 4y / Lambda 5y / CoreWeave 6y) x Debt Spread -> Burdened Pre-Tax Margin (%)",
-        7,
-    )
+    # ------------------------------------------------------------------
+    # Matrix 3: GPU Useful Life (4/5/6 Yrs) x Debt Credit Spread (bps)
+    # ------------------------------------------------------------------
+    m3_sec_r = r
+    _sec_band(r, "3. GPU Useful Life (4y / 5y / 6y) x Debt Spread (bps) -> Burdened Pre-Tax Margin (%)", 7)
     r += 1
-    spreads_bps = [175.0, 225.0, 275.0, 375.0, 475.0]
-    ws.cell(r, 1, "GPU GAAP Useful Life (Yrs)").font = FONT_TBL_HDR
-    ws.cell(r, 1).fill = FILL_COL_HDR
-    ws.cell(r, 1).border = BORDER_HDR
-    ws.cell(r, 2, "HW D&A ($/hr)").font = FONT_TBL_HDR
-    ws.cell(r, 2).fill = FILL_COL_HDR
-    ws.cell(r, 2).border = BORDER_HDR
+    ws.row_dimensions[r].height = 21
+    spreads_bps = (175.0, 225.0, 275.0, 375.0, 475.0)
+    for ci, htxt in ((1, "GPU GAAP Useful Life (Yrs)"), (2, "HW D&A ($/hr)")):
+        hc = ws.cell(r, ci, htxt)
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
+        hc.alignment = ALIGN_LEFT if ci == 1 else ALIGN_CENTER
+        hc.border = BORDER_HDR
     sp_hdr_r = r
     for si, spv in enumerate(spreads_bps, start=3):
         write_cell(ws, r, si, spv, num_fmt=FMT_DEC_1, is_input=True, bold=True, align=ALIGN_CENTER, border=BORDER_HDR)
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"C{sp_hdr_r}:G{sp_hdr_r}",
+            ValidationRule("decimal", "between", "0", "2000", "Enter credit spread in bps between 0 and 2,000."),
+        )
     r += 1
 
+    m3_start_r = r
+    eff_rev_hr = f"IF({is_tok}=1,{u_rev_mtok}*({eff_tps}*3600/1000000),{u_price_hr})"
     for life_y in (4, 5, 6):
-        ws.row_dimensions[r].height = 18.5
+        ws.row_dimensions[r].height = 19
         write_cell(ws, r, 1, life_y, num_fmt=FMT_INT, is_input=True, bold=True, border=BORDER_GRID)
         write_cell(
             ws,
             r,
             2,
-            f"={u['active_hw_da_hr']}*({a['gpu_useful_life_yrs']}/$A{r})",
+            f'=IF({has_op}=0,"N/A",{u_hw_da}*({gpu_life}/MAX(1,$A{r})))',
             num_fmt=FMT_CURR_2,
             fill=FILL_ZEBRA,
             border=BORDER_GRID,
         )
         for si in range(3, 3 + len(spreads_bps)):
             sl = get_column_letter(si)
-            int_adj = f"({u['active_int_hr']}*(({a['base_sofr']}+{sl}${sp_hdr_r}/10000)/({a['base_sofr']}+{a['ddtl_spread_bps']}/10000)))"
-            tot_c = f"($B{r}+{u['active_fac_pwr_hr']}+{int_adj}+{u['active_price_hr']}*({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']}))"
+            int_adj = f"({u_int_hr}*(({sofr}+({sl}${sp_hdr_r}+{sc_spread})/10000)/MAX(0.001,{sofr}+({ddtl_sp}+{sc_spread})/10000)))"
+            tot_c = f"($B{r}+{u_fac_pwr}+{int_adj}+{eff_rev_hr}*({sre_pct}+{rd_pct}+{sga_pct}))"
             write_cell(
                 ws,
                 r,
                 si,
-                f"=({u['active_price_hr']}-{tot_c})/{u['active_price_hr']}",
+                f'=IF({has_op}=0,"N/A",({eff_rev_hr}-{tot_c})/MAX(0.01,{eff_rev_hr}))',
                 num_fmt=FMT_PCT,
                 border=BORDER_GRID,
             )
         r += 1
+    m3_end_r = r - 1
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"A{m3_start_r}:A{m3_end_r}",
+            ValidationRule("whole", "between", "2", "10", "Enter a whole GPU useful life between 2 and 10 years."),
+        )
+    ws.row_dimensions[r].height = 8
     r += 1
 
-    # Matrix 4: Turnkey Facility Build Cost ($M/MW) x Base NNN Lease Rate ($/kW-mo) -> PropCo Stabilized Site NOI Yield on Cost (%)
-    add_section_row(
-        ws, r, "4. PropCo Build Cost ($M/MW) x Base NNN Lease Rate ($/kW-mo) -> Stabilized NOI Yield on Cost (%)", 7
-    )
+    # ------------------------------------------------------------------
+    # Matrix 4: PropCo Build Cost ($M/MW) x Base NNN Lease Rate ($/kW-mo)
+    # ------------------------------------------------------------------
+    m4_sec_r = r
+    _sec_band(r, "4. PropCo Build Cost ($M/MW) x Base NNN Lease Rate ($/kW-mo) -> Stabilized NOI Yield on Cost (%)", 7)
     r += 1
-    lease_rates = [125.0, 140.0, 152.0, 170.0, 190.0]
-    build_costs = [9.5, 10.5, 11.8, 12.8, 14.0]
-    ws.cell(r, 1, "Turnkey Cost ($M/MW) \\ Rent ->").font = FONT_TBL_HDR
-    ws.cell(r, 1).fill = FILL_COL_HDR
-    ws.cell(r, 1).border = BORDER_HDR
-    ws.cell(r, 2, "100MW CapEx ($M)").font = FONT_TBL_HDR
-    ws.cell(r, 2).fill = FILL_COL_HDR
-    ws.cell(r, 2).border = BORDER_HDR
+    ws.row_dimensions[r].height = 21
+    lease_rates = (125.0, 140.0, 152.0, 170.0, 190.0)
+    build_costs = (9.5, 10.5, 11.8, 12.8, 14.0)
+    for ci, htxt in ((1, "Turnkey Cost ($M/MW) \\ Rent ->"), (2, "100MW CapEx ($M)")):
+        hc = ws.cell(r, ci, htxt)
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
+        hc.alignment = ALIGN_LEFT if ci == 1 else ALIGN_CENTER
+        hc.border = BORDER_HDR
     lr_hdr_r = r
     for li, lrv in enumerate(lease_rates, start=3):
         write_cell(ws, r, li, lrv, num_fmt=FMT_CURR_2, is_input=True, bold=True, align=ALIGN_CENTER, border=BORDER_HDR)
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"C{lr_hdr_r}:G{lr_hdr_r}",
+            ValidationRule("decimal", "greaterThan", "0", None, "Enter a positive $/kW-mo lease rate."),
+        )
     r += 1
 
+    m4_start_r = r
     for bc in build_costs:
-        ws.row_dimensions[r].height = 18.5
+        ws.row_dimensions[r].height = 19
         write_cell(ws, r, 1, bc, num_fmt=FMT_CURR_2, is_input=True, bold=True, border=BORDER_GRID)
         write_cell(ws, r, 2, f"=A{r}*100", num_fmt=FMT_CURR_M, fill=FILL_ZEBRA, border=BORDER_GRID)
         for li in range(3, 3 + len(lease_rates)):
             ll = get_column_letter(li)
             ann_rent_mw = f"({ll}${lr_hdr_r}*1000*12/1000000)"
-            ann_noi_mw = f"({ann_rent_mw}-{a['dc_ops_staff_mw_yr']}-{a['prop_tax_ins_mw_yr']})"
-            write_cell(ws, r, li, f"={ann_noi_mw}/$A{r}", num_fmt=FMT_PCT_2, border=BORDER_GRID)
+            ann_noi_mw = f"({ann_rent_mw}-{dc_staff}-{ptax})"
+            write_cell(ws, r, li, f"={ann_noi_mw}/MAX(0.01,$A{r})", num_fmt=FMT_PCT_2, border=BORDER_GRID)
         r += 1
+    m4_end_r = r - 1
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"A{m4_start_r}:A{m4_end_r}",
+            ValidationRule("decimal", "greaterThan", "0", None, "Enter a positive $M/MW build cost."),
+        )
+    ws.row_dimensions[r].height = 8
     r += 1
 
-    # Matrix 5: Facility Cooling Tier (1-4) x Blended Power Price ($/MWh) -> Active Chip All-In $/GPU-hr TCO
-    add_section_row(
-        ws, r, "5. Cooling Tier (PUE & MEP CapEx) x Power Price ($/MWh) -> Active Chip All-In TCO ($/Chip-hr)", 7
-    )
+    # ------------------------------------------------------------------
+    # Matrix 5: Facility Cooling Tier (1-4) x Power Price ($/MWh) -> All-In $/Chip-hr TCO
+    # Includes BOTH full thermodynamic PUE resolution AND cooling-tier MEP/CDU/Retrofit book D&A delta!
+    # ------------------------------------------------------------------
+    m5_sec_r = r
+    _sec_band(r, "5. Cooling Tier (PUE & MEP/CDU D&A) x Power Price ($/MWh) -> Active Chip All-In TCO ($/hr)", 7)
     r += 1
-    pwr_prices = [45.0, 62.0, 75.0, 90.0, 110.0]
-    ws.cell(r, 1, "Facility Cooling Architecture").font = FONT_TBL_HDR
-    ws.cell(r, 1).fill = FILL_COL_HDR
-    ws.cell(r, 1).border = BORDER_HDR
-    ws.cell(r, 2, "Tier Base PUE").font = FONT_TBL_HDR
-    ws.cell(r, 2).fill = FILL_COL_HDR
-    ws.cell(r, 2).border = BORDER_HDR
+    ws.row_dimensions[r].height = 21
+    pwr_prices = (45.0, 62.0, 75.0, 90.0, 110.0)
+    for ci, htxt in ((1, "Facility Cooling Architecture"), (2, "Eff. Tier PUE")):
+        hc = ws.cell(r, ci, htxt)
+        hc.font = FONT_RPT_THEAD
+        hc.fill = FILL_RPT_HEAD
+        hc.alignment = ALIGN_LEFT if ci == 1 else ALIGN_CENTER
+        hc.border = BORDER_HDR
     pp_hdr_r = r
     for pi, ppv in enumerate(pwr_prices, start=3):
         write_cell(ws, r, pi, ppv, num_fmt=FMT_CURR_2, is_input=True, bold=True, align=ALIGN_CENTER, border=BORDER_HDR)
+    if reg is not None:
+        reg.add_editable_range(
+            "Sensitivities",
+            f"C{pp_hdr_r}:G{pp_hdr_r}",
+            ValidationRule("decimal", "greaterThanOrEqual", "0", None, "Enter zero or a positive $/MWh power price."),
+        )
     r += 1
 
-    kw_per_chip = f"({s['rack_it_kw']}/{s['chips_per_rack']})"
+    m5_start_r = r
+    ann_bill_hrs_mw = f"MAX(1,{chips_per_mw_g1}*8760*{u_mode_s})"
     for idx_t in range(len(COOLING_TIERS)):
         tr = ts + idx_t
-        ws.row_dimensions[r].height = 18.5
-        write_cell(ws, r, 1, f"='03_Chip_Cooling_Specs'!C{tr}", bold=True, border=BORDER_GRID)
-        write_cell(ws, r, 2, f"='03_Chip_Cooling_Specs'!D{tr}", num_fmt=FMT_DEC_2, fill=FILL_ZEBRA, border=BORDER_GRID)
+        ws.row_dimensions[r].height = 19
+        write_cell(ws, r, 1, f"={sh_sp}!C{tr}", bold=True, border=BORDER_GRID)
+        ret_t = f"({rack_kw}>{sh_sp}!H{tr})"
+        tier_eff_pue_f = (
+            f"=IF({liq_pct}=0,"
+            f"IF({sh_sp}!A{tr}<=2,1.38-IF(AND({ret_t},{sh_sp}!A{tr}=1),0.08,0),1.34),"
+            f"{sh_sp}!D{tr}-IF(AND({ret_t},{sh_sp}!A{tr}=1),0.08,0)+IF(AND({sh_sp}!A{tr}=4,{max_inlet}<43),0.06,0))"
+        )
+        write_cell(ws, r, 2, tier_eff_pue_f, num_fmt=FMT_DEC_2, fill=FILL_ZEBRA, border=BORDER_GRID)
+
+        tier_retro_m = f"IF({ret_t},IF({sh_sp}!A{tr}=1,0.75,0.35),0)"
+        tier_mep_mw = f"(({base_mep}*{sh_sp}!E{tr}+{sh_sp}!F{tr}+{tier_retro_m})*{sc_capex}*{tax_mult})"
+        mep_da_delta_hr = (
+            f"IF({has_prop}=1,(({tier_mep_mw}-{mep_mw_active})*1000000)/(MAX(1,{mep_life})*{ann_bill_hrs_mw}),0)"
+        )
+
         for pi in range(3, 3 + len(pwr_prices)):
             pl = get_column_letter(pi)
-            pwr_delta_hr = (
-                f"({kw_per_chip}*{s['infer_lf']}*($B{r}*{pl}${pp_hdr_r}-{s['eff_pue']}*{a['blended_base_mwh']})/1000)"
+            pwr_delta_hr = f"({lf_mode_s}*($B{r}*({pl}${pp_hdr_r}+{water_mwh})-{eff_pue}*({bl_mwh}+{water_mwh}))/MAX(1,{chips_per_mw_g1}))"
+            write_cell(
+                ws,
+                r,
+                pi,
+                f'=IF({has_op}=0,"N/A",{u_tco_hr}+{pwr_delta_hr}+{mep_da_delta_hr})',
+                num_fmt=FMT_CURR_2,
+                border=BORDER_GRID,
             )
-            write_cell(ws, r, pi, f"={u['active_tco_hr']}+{pwr_delta_hr}", num_fmt=FMT_CURR_2, border=BORDER_GRID)
         r += 1
+    m5_end_r = r - 1
+    chart_start_row = m5_end_r + 2
+
+    if reg is not None:
+        reg.register_cell("sensitivities", "m1_top_left", "Sensitivities", "C", m1_start_r, editable=False)
+        reg.register_cell("sensitivities", "m2_mid_rate", "Sensitivities", "A", m2_mid_r, editable=False)
+        reg.register_cell("sensitivities", "m2_top_left", "Sensitivities", "C", m2_start_r, editable=False)
+        reg.register_cell("sensitivities", "m3_top_left", "Sensitivities", "C", m3_start_r, editable=False)
+        reg.register_cell("sensitivities", "m4_top_left", "Sensitivities", "C", m4_start_r, editable=False)
+        reg.register_cell("sensitivities", "m5_top_left", "Sensitivities", "C", m5_start_r, editable=False)
+
+    # Right-hand navigation block in Col I (Cols A..G hold matrices; Col H is gutter)
+    ws.cell(1, 9, "On this sheet").font = FONT_NAV_HEAD
+    ws.cell(1, 9).alignment = ALIGN_LEFT
+    _set_link(ws, "I2", "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary")
+    c_sctx = ws.cell(3, 9, f'="Deal "&{deal_sel}&": "&{deal_lbl}')
+    c_sctx.font = FONT_NAV_NOTE
+    c_sctx.alignment = ALIGN_L_WRAP
+
+    mat_jumps = [
+        (4, "1. Chip SKU x Workload SLA", f"Sensitivities!A{m1_sec_r}"),
+        (5, "2. Rate x Fleet Utilization", f"Sensitivities!A{m2_sec_r}"),
+        (6, "3. GPU Life x Debt Spread", f"Sensitivities!A{m3_sec_r}"),
+        (7, "4. Build Cost x NNN Rent", f"Sensitivities!A{m4_sec_r}"),
+        (8, "5. Cooling Tier x Power Tariff", f"Sensitivities!A{m5_sec_r}"),
+        (9, "Margin Sensitivity Chart", f"Sensitivities!A{chart_start_row}"),
+    ]
+    for mr, mlbl, mloc in mat_jumps:
+        _set_link(ws, f"I{mr}", mlbl, mloc, f"Jump to {mlbl}")
+    c_edit = ws.cell(11, 9, "Blue axis headers on Matrices 2–5 are editable.")
+    c_edit.font = FONT_NAV_NOTE
+    c_edit.alignment = ALIGN_L_WRAP
+
+    ref["sensitivities"] = {
+        "m1_sec_r": m1_sec_r,
+        "m1_start_r": m1_start_r,
+        "m1_end_r": m1_end_r,
+        "m2_sec_r": m2_sec_r,
+        "m2_hdr_r": u_hdr_r,
+        "m2_start_r": m2_start_r,
+        "m2_end_r": m2_end_r,
+        "m3_sec_r": m3_sec_r,
+        "m3_hdr_r": sp_hdr_r,
+        "m3_start_r": m3_start_r,
+        "m3_end_r": m3_end_r,
+        "m4_sec_r": m4_sec_r,
+        "m4_hdr_r": lr_hdr_r,
+        "m4_start_r": m4_start_r,
+        "m4_end_r": m4_end_r,
+        "m5_sec_r": m5_sec_r,
+        "m5_hdr_r": pp_hdr_r,
+        "m5_start_r": m5_start_r,
+        "m5_end_r": m5_end_r,
+        "chart_start_row": chart_start_row,
+    }
+    _refresh_checks_paste_guard(wb, ref)
