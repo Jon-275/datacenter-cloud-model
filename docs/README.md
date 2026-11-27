@@ -1,6 +1,6 @@
 # Documentation
 
-This Excel model links grid power, hardware specs, cooling design, and financing in one file across `1` to `N` modular data centers of any megawatt size so you can see what unit price and debt structure meet your target return. Open it in desktop Excel or LibreOffice Calc with **Automatic** calculation enabled (no macros required), and save a private copy before entering your own numbers.
+This Excel model links grid power, hardware specs, cooling design, and financing in one file across `1` to `N` modular data centers of any megawatt size so you can see what unit price and debt structure meet your target return. Open it in desktop Excel with **Automatic** calculation enabled and save a private copy before entering your numbers. See the [desktop verification results](development/desktop-verification.md) for application and print limitations.
 
 **[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
 

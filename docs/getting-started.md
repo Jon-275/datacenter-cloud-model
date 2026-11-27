@@ -6,7 +6,7 @@ Run five quick tests on the preloaded reference cases to see how modular data ce
 
 ## 1. Save a local working copy (`Start Here`)
 
-Open `datacenter-neocloud-model.xlsx` in desktop Excel (macOS or Windows) or LibreOffice Calc, and confirm calculation is set to **Automatic** (`Formulas -> Calculation Options -> Automatic`). No macros required: the file uses standard Excel formulas without VBA, so no security overrides are needed.
+Open `datacenter-neocloud-model.xlsx` in desktop Excel and set calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). The workbook uses standard formulas and requires no macros. The [desktop verification results](development/desktop-verification.md) cover Mac Excel and Calc limitations. Windows remains unverified.
 
 Save a separate local copy before changing cells. Click **Open Inputs** on **Start Here**, or select the **Inputs** tab at the bottom.
 

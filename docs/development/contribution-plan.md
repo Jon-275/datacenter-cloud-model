@@ -24,7 +24,7 @@ Each draft showed the same sequence. A deliberate edit to a generated skill fail
 | Audit other required checks that can skip on label changes | Complete. The audit below matches observed GitHub job names to active requirements. |
 | Separate size checks from required validation | Complete. The two rollouts preserve the existing required contexts and leave failed validation results in place when labels change. See the hosted results below. |
 | Bind the datacenter release to reviewed source and published files | Complete for release integrity. A versioned manifest pins the workbook, report, previews, and guide revision. The publication verifier compared the live downloads with the manifest. [Manifest #28](https://github.com/Jon-275/datacenter-cloud-model/pull/28) · [Verifier #29](https://github.com/Jon-275/datacenter-cloud-model/pull/29) |
-| Qualify datacenter desktop claims | Open. Record the application version, date, exact workbook digest, and result for an investment decision from input through Summary, covenant result, and PDF. Mac Excel, Windows Excel, and Calc desktop compatibility remain unverified in the release record. |
+| Qualify datacenter desktop claims | Mac Excel and Calc checks recorded for the active workbook. Both matched the covenant verdict. Calc masked a downside IRR error, and both native prints clipped the audit signature. Full desktop qualification remains open, and Windows remains unverified. [Desktop evidence](desktop-verification.md#november-27-2026) |
 | Bind GTM acceptance to the installed artifacts and saved run | Complete for the synthetic renewal-risk report. The two wheel build paths verified the source revision, artifact digests, run lineage, report integrity, and rating language. Real outcome and shadow evidence remain separate promotion inputs. [GTM #356](https://github.com/Jon-275/gtm_toolkit/pull/356) |
 
 ## Required-check audit
@@ -53,4 +53,4 @@ The repaired commits passed size and validation. Both rehearsal drafts closed wi
 
 ## Follow-up
 
-Qualify the datacenter workbook on the available desktop applications. Record unsupported or unavailable platforms as unverified. Use matched scenarios and an independent calculation when a change affects model outputs. Keep the release manifest aligned with the artifacts users actually download.
+Fix the downside IRR handling and native audit-signature layout, then repeat the matched desktop cases on the rebuilt release candidate. Include a Calc regression that rejects a zero return caused by a failed IRR solve. Keep Windows unverified until that build is exercised, and tie any platform status to the digest of the artifact users download.

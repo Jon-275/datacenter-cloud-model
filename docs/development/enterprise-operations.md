@@ -23,7 +23,7 @@ Every tagged release records four sign-offs on the release pull request:
 
 ## 3. Desktop IT compatibility and rollback
 
-- **Supported spreadsheet apps:** Microsoft 365 Desktop Excel on macOS and 64-bit Windows, plus LibreOffice Calc. Excel for the web supports viewing and light edits because no macros are used.
+- **Desktop qualification.** Mac Excel matched the tested calculations. Calc's downside IRRs did not match, and both native exports clipped the audit signature. Windows remains unverified. [Builds and evidence](desktop-verification.md)
 - **Protected View and sheet protection:** Downloaded files open in Excel Protected View until trusted. Once enabled, passwordless `<sheetProtection>` prevents accidental formula edits while keeping formulas visible (`hidden="0"`) and allowing `Review -> Unprotect Sheet` with no password in private copies.
 - **Print layout:** `Summary` prints across 4 portrait pages (`Cols B:I` at 100% scale on `Letter` and `fitToWidth=1` on `A4`), keeping jump links in non-printing `Col K`.
 - **Rollback steps:** If a calculation defect surfaces after release, halt distribution of the affected tag and point links to the prior verified tag. Reproduce the issue on synthetic inputs, add a failing regression test, and cut a patch release after council review.
