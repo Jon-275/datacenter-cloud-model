@@ -378,7 +378,9 @@ def format_input_value(val: Any, unit: str, num_fmt: str | None = None) -> str:
         or unit_l
         in {
             "deal 1-5",
+            "deal id",
             "scen 1-4",
+            "scenario id",
             "code 1-4",
             "sku 1-9",
             "tier 1-4",
@@ -1554,8 +1556,10 @@ def _match_label_to_key(label: str) -> str:
     low = label.lower()
     patterns: list[tuple[tuple[str, ...], str]] = [
         (("active reference deal",), "active_deal_id"),
+        (("active deal",), "active_deal_id"),
         (("global stress",), "scenario_id"),
         (("active financial scenario",), "scenario_id"),
+        (("active scenario",), "scenario_id"),
         (("operating mode",), "operating_mode"),
         (("primary chip",), "primary_chip_id"),
         (("refresh chip",), "refresh_chip_id"),
@@ -1752,8 +1756,14 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
 
         pkey = _match_label_to_key(lbl)
         meta_bounds, meta_note = INPUT_METADATA.get(pkey, ("Validated", ""))
-        sheet_note = str(ws_f.cell(r, 10).value or ws_f.cell(r, 4).value or "").strip()
-        note = meta_note or sheet_note or "Model parameter."
+        note = meta_note
+        if not note and pkey.startswith("scen_"):
+            note = "Uses the scenario selected in C5."
+        if not note:
+            sheet_note = ws_f.cell(r, 10).value or ws_f.cell(r, 4).value
+            note = str(sheet_note or "").strip()
+            if not note or note.startswith("="):
+                note = "Model parameter."
 
         if row_kind == "CALC":
             bounds_str = "Calculated"

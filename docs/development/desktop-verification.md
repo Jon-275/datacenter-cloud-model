@@ -120,3 +120,36 @@ Mac Excel matched 486 captured values and Calc matched 288 against the independe
 | Both lender reviews | `64e396cd852e78818adcc61c43d8d3337f8e60a6979f9da05c7efcc58adb21c5` | `dad4322a3812fea15ffabc7f2ccc43842ec06d081a56b197e49388ee242a356d` |
 | Equal when rounded | `707c4ba9641699228b81fa25c3b792e6b387cedbab8426a3222c4cea10e286b7` | `d1403dcc4bd3f5a03af89f27f95dbc311421f1c28f31c4284b75d3df5325158e` |
 | Invalid input | `5c61b3369152af9229952357e521f9b6cd9f981391e3e243ba1be034de6ca318` | `e1059987d97739217ad535ca999c55d5606a02528b780e77e8973b8f5f49f254` |
+
+## Workbook first-use candidate
+
+November 27, 2026. We exercised the rebuilt workbook with synthetic data on the same Apple Silicon Mac and app builds listed above. The prior workbook (`5808aeb71a0e0d2ab8e086932c17f86956fa054c8760d3d7c5ed9952a3292f9e`) is the comparison baseline.
+
+| Rebuilt artifact | SHA-256 |
+| --- | --- |
+| Workbook | `584c3b413861ebafa27079246aaf5b5fc72cf266fb0dcbb743ca0af24baeffcf` |
+| Tagged example PDF | `f973f85cb08d8f85dcbcd820424c2e0aae7f574cea831ba61d0de5ee8106d920` |
+
+**Visual hierarchy.** Start Here reduced its literal copy from 267 words to 75. In Inputs `A1:J126`, occupied cells with solid base fills fell from 708 to 113, and cells with borders on all four sides fell from 1,064 to 2. These counts exclude conditional highlighting. The names beside `C4` and `C5` identify the active deal and scenario and show which columns to edit. All 52 validation rules matched the baseline. So did the editable values and coordinates and the financial formulas. The only formula changes were the two display labels and their positions. Row groups remain expanded during first use.
+
+**Mac Excel.** The workbook opened on Start Here. We followed **Review the sample**, **Edit assumptions**, **Scenario drivers**, and **Review Summary** using the workbook's links. The frozen Inputs controls and section links were visible without horizontal scrolling at 100% and 125% zoom in a 1366 × 768-point window. Deal 2 and Downside named columns F and G, and Excel rendered the selected source fills. Changing `F12` preserved the same row in the other deals and changing `G120` updated Summary. Direct input that simulated a paste triggered `CHK-11`. Fractional selector values displayed explicit invalid labels and cleared the affected source fill. Restoring the selectors and edited values recovered 29.8% project IRR, 54.1% equity IRR and the original DSCR. The Excel scripting interface followed the links, but the desktop did not respond to the injected navigation keys. Keyboard-only operation remains unverified.
+
+**Mac Calc.** All three main Start Here links and six Inputs links fit at 100% and 125% zoom in a 1366 × 768-pixel window. The optional Start Here links require vertical scrolling at 125%. Calc imported and resolved all 13 tested internal links to their expected cells through its controller. Deal 2 and Downside rendered shading in `F12` and `G120`. Editing only `F22` and `G120` changed project IRR from 24.4% to −17.7%. A direct invalid entry triggered an audit failure. Invalid selector values removed their source fills and showed invalid labels. Resetting the edited cells and selectors restored the audit pass and 29.8% project IRR. The disposable workbook saved in Calc. The isolated desktop run verified imported links and their destinations through the Calc controller. Click and keyboard activation remain unverified.
+
+| Native Letter Summary export | SHA-256 |
+| --- | --- |
+| Mac Excel | `da2f1ac1188358d7af89ea6f657b16dae2ffb05f02d59513c09db28225dfe7ea` |
+| Mac Calc | `9d3039a05b52cfefa793d5327315379a43fac3a02ee4e581d7ca5cd0f5cd834f` |
+
+Both native exports contained four portrait Letter pages. The generated PDF and five report previews matched the comparison baseline.
+
+| Mac desktop timing | Prior workbook | First-use candidate |
+| --- | ---: | ---: |
+| Calc fresh-profile open, median of 10 | 1,491 ms | 1,531 ms |
+| Calc warm selector edit and full recalculation, median | 24.05 ms | 23.62 ms |
+| Calc warm edit and full recalculation, p95 | 30.83 ms | 29.98 ms |
+| Calc save, median of six | 337 ms | 345 ms |
+| Calc four-page Letter export, median of six | 67.61 ms | 64.54 ms |
+| Excel 30 warm selector edits and Summary reads | 8.13 s | 8.27 s |
+
+The paired Calc runs alternated exact workbook copies and captured 180 warm edits per workbook. The Excel batch measures automation calls and live Summary reads with automatic calculation enabled. Excel was already open with other workbooks. The measurements do not include separate Excel process starts or save timings. The measurements are engineering timings. The five-participant first-use study is still pending, and Excel for Windows remains unverified. The GitHub Pages release continues to serve its pinned downloads.

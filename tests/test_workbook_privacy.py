@@ -145,6 +145,18 @@ class WorkbookPrivacyTests(unittest.TestCase):
         self.assertEqual(rel_summary["sheets"], len(TAB_ORDER))
         self.assertEqual(check_workbook_privacy.main([str(rel)]), 0)
 
+    def test_inputs_navigation_labels_do_not_allow_arbitrary_literals(self) -> None:
+        rel = integrated_release_workbook()
+        assert rel is not None
+        with TemporaryDirectory() as tmpdir:
+            bad = self._mutate_zip(
+                tmpdir,
+                self._inject_cell_text("Inputs", "E3", "Private campus pricing", src_xlsx=rel),
+                src_xlsx=rel,
+            )
+            with self.assertRaisesRegex(PrivacyAuditError, "Unexpected custom literal value on Inputs!E3"):
+                audit_workbook_privacy(bad, enforce_synthetic_inputs=True)
+
     def test_adversarial_nonsynthetic_inputs_strings_numbers_and_selectors_rejected(self) -> None:
         rel = integrated_release_workbook()
         self.assertIsNotNone(rel)
@@ -406,6 +418,8 @@ class WorkbookPrivacyTests(unittest.TestCase):
         # 1. External hyperlink relationship in sheet rels
         part, sroot = self._sheet_part("Inputs")
         hl_container = sroot.find(MAIN_NS + "hyperlinks")
+        if hl_container is None:
+            hl_container = ET.SubElement(sroot, MAIN_NS + "hyperlinks")
         ET.SubElement(hl_container, MAIN_NS + "hyperlink", ref="A1", attrib={REL_NS + "id": "rId99"})
         rels_xml = (
             b'<?xml version="1.0" encoding="UTF-8"?>'

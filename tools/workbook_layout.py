@@ -381,8 +381,8 @@ def _apply_working_navigation(
     if sheet_data is None:
         return
 
-    if sheet_name == "Summary":
-        # The report builder owns the rail, including plain-text print instructions.
+    if sheet_name in ("Inputs", "Summary"):
+        # The sheet builders own the labels, links and column widths.
         _upsert_hyperlinks(sroot, {}, valid_sheets)
         return
 
@@ -460,7 +460,6 @@ def _apply_working_navigation(
             break
 
     default_min_col = {
-        "Inputs": 12,
         "Unit Economics": 18,
         "Chip & Cooling Specs": 34,
         "Sensitivities": 12,
@@ -509,7 +508,7 @@ def _apply_working_navigation(
         _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Back to Summary", nav_styles["link"])
         explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Summary'!B3"
         cur_r += 1
-    if sheet_name != "Inputs" and "Inputs" in valid_sheets:
+    if "Inputs" in valid_sheets:
         _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Edit Assumptions (Inputs)", nav_styles["link"])
         explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Inputs'!C4"
         cur_r += 1

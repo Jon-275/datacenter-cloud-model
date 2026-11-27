@@ -8,7 +8,7 @@ Run five quick tests on the preloaded reference cases to see how modular data ce
 
 Open `datacenter-neocloud-model.xlsx` in desktop Excel and set calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). The workbook uses standard formulas and requires no macros. The [desktop verification results](development/desktop-verification.md) cover Mac Excel and Calc limitations. Windows remains unverified.
 
-Save a separate local copy before changing cells. Click **Open Inputs** on **Start Here**, or select the **Inputs** tab at the bottom.
+Save a separate local copy before changing cells. On **Start Here**, choose **Edit assumptions** in the rebuilt repository workbook or **Open Inputs** in the Pages download. The **Inputs** tab works in either version. The rebuilt workbook also offers **Review the sample**, which opens Summary before you make any edits.
 
 ## 2. Check the baseline summary and modular sizing (`Inputs` -> `Summary`)
 
@@ -17,6 +17,8 @@ Two blue cells at the top of **Inputs** control all single-campus tabs, while **
 - **Active Reference Deal (`C4`, `1` to `5`):** copies one of five reference columns (`Cols E:I`) into **Column C (`Active Value`)**.
 - **Global Stress Overlay (`C5`, `1` to `4`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to the active case.
 - **Modular scale (`Row 22` & `Rows 23-28`):** set **Data Centers in Campus (`1..N`)** (`E22`, default `1`) and per-data-center Phase `1-3` megawatts (`25 / 35 / 40 MW` preloaded baseline, or any custom MW including `0` on unused phases).
+
+In the rebuilt workbook, the names next to `C4` and `C5` identify the active deal and scenario and point to their editable columns. Change blue numbers in the named source columns. The **Active value** column is read-only. Select **Review Summary** to see the result. To reset an edited assumption, use Undo or reopen the original sample.
 
 Leave `C4 = 1` (**GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. The Pages download uses a combined banner. Open **Checks** to read required DSCR and the debt-yield advisory separately. The rebuilt repository workbook shows these results on Summary as well. Compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
 

@@ -2,6 +2,8 @@
 
 This dictionary documents every parameter row on **Inputs** in exact top-to-bottom row order. Select an active reference deal (`1` to `5`) in **C4** and a global stress overlay (`1` to `4`) in **C5**. Column `C` displays the resolved **Active Value** used across all downstream sheets, Column `D` flags whether each assumption is `SHARED` or `VARIES` across preloaded deals, and Columns `E:I` hold the editable blue inputs for Deals 1 through 5.
 
+In the rebuilt workbook, use the name next to each selector to find its editable column. **Scenario drivers** takes you to the scenario table in Columns `E:H`. **Review Summary** shows the result of your edits.
+
 - **Mode scope codes:** `All` = active in Operating Modes `1-4`; `M1` = Self-Build Neocloud; `M2` = Leased-Colo Neocloud; `M3` = Full-Stack Token Factory; `M4` = Turnkey PropCo Landlord.
 - **Dollar and unit basis:** enter amounts in nominal dollars for the units shown (`$M`, `$M / MW`, `$/kW-mo`, `$/Chip-hr`, `$ / MWh`, `$ / 1M Tok`). Percentages are stored as decimals (`0.00` to `1.00`, formatted as `%`).
 
@@ -50,8 +52,8 @@ Use whole-number codes in selector rows:
 
 | Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
-| 4 | Active Reference Deal (1-5) | Deal 1-5 | 1 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
-| 5 | Global Stress Overlay (1-4) | Scen 1-4 | 1 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
+| 4 | Active deal (1-5) | Deal ID | 1 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
+| 5 | Active scenario (1-4) | Scenario ID | 1 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
 
 <a id="architecture-operating-mode-and-accounting-selectors"></a>
 
@@ -228,13 +230,13 @@ Use whole-number codes in selector rows:
 
 | Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
-| 120 | Commercial Pricing Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
-| 121 | Spot / Inference Utilization Delta | % | 0.0% | -50%..50% | All | Indexed via Global Stress Overlay $C$5 |
-| 122 | Facility & Hardware CapEx Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
-| 123 | Energization / RFS Schedule Slip | Quarters | 0 | 0..8 | All | Indexed via Global Stress Overlay $C$5 |
-| 124 | Electricity Tariff Multiplier | x | 1.00x | > 0 | All | Indexed via Global Stress Overlay $C$5 |
-| 125 | Debt Credit Spread Delta | bps | 0.0 | -500..1000 | All | Indexed via Global Stress Overlay $C$5 |
-| 126 | Post-Contract Secondary Rate Delta | % | 0.0% | -50%..50% | All | Indexed via Global Stress Overlay $C$5 |
+| 120 | Commercial Pricing Multiplier | x | 1.00x | > 0 | All | Uses the scenario selected in C5. |
+| 121 | Spot / Inference Utilization Delta | % | 0.0% | -50%..50% | All | Uses the scenario selected in C5. |
+| 122 | Facility & Hardware CapEx Multiplier | x | 1.00x | > 0 | All | Uses the scenario selected in C5. |
+| 123 | Energization / RFS Schedule Slip | Quarters | 0 | 0..8 | All | Uses the scenario selected in C5. |
+| 124 | Electricity Tariff Multiplier | x | 1.00x | > 0 | All | Uses the scenario selected in C5. |
+| 125 | Debt Credit Spread Delta | bps | 0.0 | -500..1000 | All | Uses the scenario selected in C5. |
+| 126 | Post-Contract Secondary Rate Delta | % | 0.0% | -50%..50% | All | Uses the scenario selected in C5. |
 <!-- END SYNC:INPUTS_DICTIONARY -->
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)

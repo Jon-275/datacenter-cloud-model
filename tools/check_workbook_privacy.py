@@ -386,11 +386,12 @@ def _audit_synthetic_inputs_sheet(sroot: ET._Element, shared_strings: list[str])
         if has_f_i or val_i not in (None, ""):
             raise PrivacyAuditError(f"Unexpected non-empty cell at Inputs!I{r_num}: {val_i!r}")
 
+    navigation_labels = {"E3": "Deal pricing", "F3": "Lender targets"}
     allowed_ei_rows = {6, scen_hdr_r, *inp_rows, *scen_rows}
     for coord, (has_f, _, val) in cells.items():
         col_s, row_i = coordinate_from_string(coord)
         if col_s in ("E", "F", "G", "H", "I") and not has_f and val not in (None, ""):
-            if row_i not in allowed_ei_rows:
+            if row_i not in allowed_ei_rows and val != navigation_labels.get(coord):
                 raise PrivacyAuditError(f"Unexpected custom literal value on Inputs!{coord}: {val!r}")
 
 

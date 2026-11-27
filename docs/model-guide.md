@@ -2,7 +2,7 @@
 
 The workbook is organized across 17 tabs from left to right. Set your assumptions on **Inputs**, review the four-page summary on **Summary**, compare chips, sensitivities, and multi-site portfolios on Tabs `4-7`, and inspect the 40-quarter financial schedules to the right of **Appendix**.
 
-- **Blue font on light blue fill:** editable inputs and catalog assumptions.
+- **Blue numbers** identify editable inputs and catalog assumptions. On the rebuilt Inputs sheet, shading highlights the selected deal and scenario sources. The **Active value** column is read-only.
 - **Black font:** same-sheet formulas.
 - **Dark green font:** cross-sheet formula links pulling from upstream tabs.
 
@@ -44,7 +44,7 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 - **Deal selector (`C4`):** chooses `1` through `5` across five reference case columns (`Cols E:I`) and copies that column into **Column C (`Active Value`)**.
 - **Modular scale (`Section 2`):** sets `1` to `N` modular data centers (`Row 22`) and variable Phase `1-3` Critical IT megawatts per data center (`Rows 23-27`; set unused phases to `0` for single-hall sites).
 - **Global stress overlay (`C5`):** layers `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` across pricing, utilization, CapEx, [RFS](glossary.md#rfs) timing, power rates, and debt spreads.
-- **Cross-case marker (`Col D`):** shows whether each row is `SHARED` or `VARIES` across the five preloaded cases, with primary drivers shaded in blue.
+- **Cross-case marker (`Col D`):** shows whether each row is `SHARED` or `VARIES` across the five preloaded cases. The rebuilt workbook shows the selected deal and scenario names next to `C4` and `C5`. It also identifies the source columns to edit.
 - **Where to begin:** test the [key assumptions](input-reference.md#key-assumptions-start-here) before adjusting detailed working-capital or overhead rows.
 
 ## Summary
