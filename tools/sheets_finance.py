@@ -108,7 +108,8 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Escalated ASC 842 straight-line GAAP lease expense over exact lease term (EC-08)
     p1q, p2q, p3q = a["eff_p1_rfs_q"], a["eff_p2_rfs_q"], a["eff_p3_rfs_q"]
-    p1m, p2m, p3m = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
+    dcc = a["campus_dc_count"]
+    p1m, p2m, p3m = f"({dcc}*{a['phase1_mw']})", f"({dcc}*{a['phase2_mw']})", f"({dcc}*{a['phase3_mw']})"
     lt_q = f"MAX(1,{a['colo_lease_term_qtrs']})"
     qd = f"({a['asc842_discount_rate']}/4)"
     gq = f"((1+{a['propco_annual_escalator']})^0.25-1)"

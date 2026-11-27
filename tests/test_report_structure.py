@@ -1122,9 +1122,10 @@ class ReportStructureTests(unittest.TestCase):
             for cell in row
             if cell.value is not None
         ).lower()
-        self.assertIn("100 mw", all_text)
+        self.assertIn("1 to n", all_text)
         self.assertIn("synthetic", all_text)
-        self.assertIn("macro-free", all_text)
+        self.assertIn("no macros required", all_text)
+        self.assertNotIn("zero macros", all_text)
         self.assertIn("scope", all_text)
         self.assertIn("q4'36 (40 quarters)", all_text)
         self.assertNotIn("q40'36", all_text)

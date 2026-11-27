@@ -84,6 +84,9 @@ RULE_GPU_LIFE = ValidationRule("whole", "between", "4", "6", "Enter a whole GPU 
 RULE_WORKLOAD = ValidationRule("whole", "between", "1", "4", "Choose Workload Profile 1, 2, 3, or 4.")
 RULE_BIN = ValidationRule("whole", "between", "0", "1", "Enter 1 to enable this option or 0 to turn it off.")
 RULE_TERM_METH = ValidationRule("whole", "between", "1", "2", "Choose Terminal Method 1 (Multiple/Cap) or 2 (Salvage).")
+RULE_DC_COUNT = ValidationRule(
+    "whole", "between", "1", "200", "Enter 1 to 200 modular data centers scaled across this campus or cluster."
+)
 RULE_RFS_Q = ValidationRule(
     "whole", "between", "1", "32", "Enter a base energization quarter from 1 to 32 (within the 40-quarter horizon)."
 )
@@ -411,8 +414,23 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active in Mode 4",
     )
 
-    sec("2. Phased Campus Critical IT Capacity & Base Energization (RFS) Schedule")
-    add_inp("phase1_mw", "Phase 1 Critical IT Load", "MW", FMT_DEC_1, "Initial anchor data hall", RULE_NONNEG)
+    sec("2. Modular Data Center Count, Variable IT Capacity & Energization (RFS) Schedule")
+    add_inp(
+        "campus_dc_count",
+        "Data Centers in Campus (1..N)",
+        "Count",
+        FMT_INT,
+        "Modular data centers scaled across this campus (1 to N)",
+        RULE_DC_COUNT,
+    )
+    add_inp(
+        "phase1_mw",
+        "Phase 1 Critical IT Load (per Data Center)",
+        "MW",
+        FMT_DEC_1,
+        "Variable anchor hall MW per data center",
+        RULE_NONNEG,
+    )
     add_inp(
         "phase1_rfs_q",
         "Phase 1 Base RFS Quarter (1-32)",
@@ -421,7 +439,14 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Base energization quarter before delay stress",
         RULE_RFS_Q,
     )
-    add_inp("phase2_mw", "Phase 2 Critical IT Load", "MW", FMT_DEC_1, "Expansion hall 2", RULE_NONNEG)
+    add_inp(
+        "phase2_mw",
+        "Phase 2 Critical IT Load (per Data Center)",
+        "MW",
+        FMT_DEC_1,
+        "Expansion hall 2 MW per data center (0 for single-hall)",
+        RULE_NONNEG,
+    )
     add_inp(
         "phase2_rfs_q",
         "Phase 2 Base RFS Quarter (1-32)",
@@ -430,7 +455,14 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Base energization quarter before delay stress",
         RULE_RFS_Q,
     )
-    add_inp("phase3_mw", "Phase 3 Critical IT Load", "MW", FMT_DEC_1, "Expansion hall 3", RULE_NONNEG)
+    add_inp(
+        "phase3_mw",
+        "Phase 3 Critical IT Load (per Data Center)",
+        "MW",
+        FMT_DEC_1,
+        "Expansion hall 3 MW per data center (0 for 1- or 2-phase)",
+        RULE_NONNEG,
+    )
     add_inp(
         "phase3_rfs_q",
         "Phase 3 Base RFS Quarter (1-32)",
@@ -443,9 +475,9 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "total_campus_mw",
         "Total Planned Critical IT Capacity",
         "MW",
-        f"=C{a_map['phase1_mw_row']}+C{a_map['phase2_mw_row']}+C{a_map['phase3_mw_row']}",
+        f"=C{a_map['campus_dc_count_row']}*(C{a_map['phase1_mw_row']}+C{a_map['phase2_mw_row']}+C{a_map['phase3_mw_row']})",
         FMT_DEC_1,
-        "Sum of Phases 1-3",
+        "Data Centers (1..N) x Sum of Phases 1-3",
         bold=True,
     )
     # Placeholders backfilled once bottom Stress Matrix rows exist

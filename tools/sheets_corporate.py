@@ -670,6 +670,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             md = _d_in(dc, "operating_mode_row")
             sku1 = _d_in(dc, "primary_chip_id_row")
             ct_id = _d_in(dc, "cooling_tier_id_row")
+            dcc_d = _d_in(dc, "campus_dc_count_row")
             p1m_d = _d_in(dc, "phase1_mw_row")
             p2m_d = _d_in(dc, "phase2_mw_row")
             p3m_d = _d_in(dc, "phase3_mw_row")
@@ -740,11 +741,12 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 p1q_s: str = p1q_d,
                 p2q_s: str = p2q_d,
                 p3q_s: str = p3q_d,
+                dcc_s: str = dcc_d,
                 m1_s: str = p1m_d,
                 m2_s: str = p2m_d,
                 m3_s: str = p3m_d,
             ) -> Any:
-                tot_m = f"({m1_s}+{m2_s}+{m3_s})"
+                tot_m = f"({dcc_s}*({m1_s}+{m2_s}+{m3_s}))"
                 tax_m = f"(1+{_d_in(dc_s, 'sales_tax_rate_row')}*(1-{_d_in(dc_s, 'dc_tax_exemption_pct_row')}))"
                 fac_mw_e = (
                     f"IF({md_s}=2,0,({_d_in(dc_s, 'land_interconnect_m_mw_row')}+{_d_in(dc_s, 'core_shell_m_mw_row')}"
@@ -754,8 +756,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
                 def _fn(y_i: int, cl: str, _pl: str | None) -> str:
                     nm = f"(100/MAX(1,{tot_m}))"
-                    qmw = f"({_qtr_mw_sum_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
-                    emw = f"({_end_mw_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
+                    qmw = f"({dcc_s}*{_qtr_mw_sum_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
+                    emw = f"({dcc_s}*{_end_mw_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
                     esc_p = f"((1+{_d_in(dc_s, 'power_annual_esc_row')})^{y_i - 1})"
                     esc_l = f"((1+{_d_in(dc_s, 'propco_annual_escalator_row')})^{y_i - 1})"
 
@@ -795,8 +797,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                         )
                         var_pct = f"(IF({md_s}=4,0,{_d_in(dc_s, 'sre_infra_pct_rev_row')}+{_d_in(dc_s, 'rd_pct_rev_row')})+{_d_in(dc_s, 'sga_pct_rev_row')})"
                         base_op_yr = f"IF({cl}{r_act}>0,4*(IF({md_s}=4,0,{_d_in(dc_s, 'rd_base_qtr_m_row')})+{_d_in(dc_s, 'sga_base_qtr_m_row')})*{nm},0)"
-                        pr_leak = f"IF({md_s}=4,{qmw}*0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*(1-{_d_in(dc_s, 'propco_nnn_passthrough_row')}),{qmw}*{pwr_q_mw})"
-                        return f"={cl}{r_exr}*(1-{var_pct})-{pr_leak}-{qmw}*({colo_q_mw}+{fix_q_mw})-{base_op_yr}"
+                        pr_leak_mw = f"IF({md_s}=4,0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*(1-{_d_in(dc_s, 'propco_nnn_passthrough_row')}),{pwr_q_mw})"
+                        return f"={cl}{r_exr}*(1-{var_pct})-{qmw}*({pr_leak_mw}+{colo_q_mw}+{fix_q_mw})-{base_op_yr}"
 
                     if mk == "arch_da":
                         fac_da_mw_yr = f"IF({md_s}=2,0,{fac_mw_e}/20)"

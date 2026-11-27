@@ -226,11 +226,12 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "workload_profile_id": ("1..4", "1=Chat 60 tok/s, 2=Reasoning 75 tok/s, 3=Agentic 100 tok/s, 4=Batch 20 tok/s."),
     "use_fp4_precision": ("0, 1", "Enables native FP4/MXFP4 throughput multiplier on supported silicon."),
     "enable_yr6_refresh": ("0, 1", "Replaces Gen-1 racks with Gen-2 SKU after initial contract term."),
-    "phase1_mw": (">= 0", "Anchor hall Critical IT power capacity energized at Phase 1 RFS."),
+    "campus_dc_count": ("1..200", "Number of modular data centers (1 to N) scaled across the campus."),
+    "phase1_mw": (">= 0", "Anchor hall Critical IT power capacity per data center energized at Phase 1 RFS."),
     "phase1_rfs_q": ("1..32", "Base Ready-for-Service quarter for Phase 1 before schedule delay."),
-    "phase2_mw": (">= 0", "Second hall Critical IT power capacity energized at Phase 2 RFS."),
+    "phase2_mw": (">= 0", "Second hall Critical IT power capacity per data center energized at Phase 2 RFS."),
     "phase2_rfs_q": ("1..32", "Base Ready-for-Service quarter for Phase 2 before schedule delay."),
-    "phase3_mw": (">= 0", "Third hall Critical IT power capacity completing the 100 MW campus."),
+    "phase3_mw": (">= 0", "Third hall Critical IT power capacity per data center energized at Phase 3 RFS."),
     "phase3_rfs_q": ("1..32", "Base Ready-for-Service quarter for Phase 3 before schedule delay."),
     "land_interconnect_m_mw": (">= 0", "Non-depreciable powered land and utility substation basis per IT MW."),
     "core_shell_m_mw": (">= 0", "Powered shell civil and structural cost per Critical IT MW."),
@@ -427,11 +428,15 @@ def _compute_unit_econ_chips_python(inp: dict[str, Any]) -> tuple[ChipFixture, .
         1.0 if abs(g_q_lease) < 1e-6 else (((1.0 + g_q_lease) ** lease_term_q - 1.0) / g_q_lease) / lease_term_q
     )
     override_rate = float(inp_r.get("commit_rate_override_hr", 0.0))
+    tot_c_mw = float(inp_r.get("campus_dc_count", 1)) * float(
+        inp_r["phase1_mw"] + inp_r["phase2_mw"] + inp_r["phase3_mw"]
+    )
+    ue_util_mw = max(1.0, tot_c_mw * ct.base_pue)
 
     out: list[ChipFixture] = []
     for ch in CHIP_CATALOG:
         eff_pue, needs_ret, _ = resolve_pue(ch, ct)
-        crit_it_mw = PHYSICS.unit_econ_utility_mw_norm / eff_pue
+        crit_it_mw = ue_util_mw / eff_pue
         racks = (crit_it_mw * 1000.0 * inp_r["compute_it_share"]) / ch.rack_it_kw
         eff_sidecar = ct.sidecar_slot_penalty if ch.liquid_heat_share > 0.0 else 0.0
         cdus = float(cdu_count_for_racks(racks, ch, ct))
@@ -484,9 +489,7 @@ def _compute_unit_econ_chips_python(inp: dict[str, Any]) -> tuple[ChipFixture, .
             if has_opco
             else PHYSICS.propco_default_thermal_lf
         )
-        pwr_mode_hr = (
-            PHYSICS.unit_econ_utility_mw_norm * lf_mode * (blended_base_mwh + inp_r["water_chem_mwh"]) / billable_f
-        )
+        pwr_mode_hr = ue_util_mw * lf_mode * (blended_base_mwh + inp_r["water_chem_mwh"]) / billable_f
         fac_pwr_ops_hr = ((fac_ann + ops_ann) * 1e6) / (billable_f * 8760.0 * bl_u) + pwr_mode_hr
         int_yr = (fac_capex * float(rm_base["eff_propco_ltc"]) * 0.5 * prop_ann_rate if has_propco else 0.0) + (
             it_tot * unprep_frac * inp_r["ddtl_advance_rate"] * 0.5 * ddtl_ann_rate if has_opco else 0.0
@@ -504,12 +507,7 @@ def _compute_unit_econ_chips_python(inp: dict[str, Any]) -> tuple[ChipFixture, .
         )
         mtoks_100mw = (billable_f * tps_chip * inf_u) / 1e6
         fixed_slot_hr = (tco_hr - pwr_mode_hr) * bl_u
-        pwr_inf_hr = (
-            PHYSICS.unit_econ_utility_mw_norm
-            * ch.infer_load_factor
-            * (blended_base_mwh + inp_r["water_chem_mwh"])
-            / billable_f
-        )
+        pwr_inf_hr = ue_util_mw * ch.infer_load_factor * (blended_base_mwh + inp_r["water_chem_mwh"]) / billable_f
         tco_mtok = (fixed_slot_hr / inf_u + pwr_inf_hr) / (tps_chip * 3600.0 / 1e6)
         chip_watts = (ch.rack_it_kw * 1000.0 / ch.chips_per_rack) * ch.infer_load_factor * eff_pue
         joules_tok = chip_watts / (inp_r["compute_it_share"] * (1.0 - inp_r["rma_spare_buffer"]) * tps_chip)
@@ -796,15 +794,17 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
     add_item(s1, "CALC", "is_token_mode", "Active Flag: Monetizes via Token API (Layer 3)", "Flag", 0)
     add_item(s1, "CALC", "is_pure_propco", "Active Flag: Pure Turnkey Landlord (Layer 1)", "Flag", 0)
 
-    s2 = "2. Phased campus capacity and energization schedule"
+    s2 = "2. Modular Data Center Count, Variable IT Capacity & Energization (RFS) Schedule"
     r += 1
-    add_item(s2, "INPUT", "phase1_mw", "Phase 1 Critical IT Load", "MW", inp["phase1_mw"], "0.0")
+    add_item(s2, "INPUT", "campus_dc_count", "Data Centers in Campus (1..N)", "Count", inp.get("campus_dc_count", 1))
+    add_item(s2, "INPUT", "phase1_mw", "Phase 1 Critical IT Load (per Data Center)", "MW", inp["phase1_mw"], "0.0")
     add_item(s2, "INPUT", "phase1_rfs_q", "Phase 1 Base RFS Quarter (1-40)", "Qtr #", inp["phase1_rfs_q"])
-    add_item(s2, "INPUT", "phase2_mw", "Phase 2 Critical IT Load", "MW", inp["phase2_mw"], "0.0")
+    add_item(s2, "INPUT", "phase2_mw", "Phase 2 Critical IT Load (per Data Center)", "MW", inp["phase2_mw"], "0.0")
     add_item(s2, "INPUT", "phase2_rfs_q", "Phase 2 Base RFS Quarter (1-40)", "Qtr #", inp["phase2_rfs_q"])
-    add_item(s2, "INPUT", "phase3_mw", "Phase 3 Critical IT Load", "MW", inp["phase3_mw"], "0.0")
+    add_item(s2, "INPUT", "phase3_mw", "Phase 3 Critical IT Load (per Data Center)", "MW", inp["phase3_mw"], "0.0")
     add_item(s2, "INPUT", "phase3_rfs_q", "Phase 3 Base RFS Quarter (1-40)", "Qtr #", inp["phase3_rfs_q"])
-    add_item(s2, "CALC", "total_campus_mw", "Total Planned Critical IT Capacity", "MW", 100.0, "0.0")
+    tot_c_mw = float(inp.get("campus_dc_count", 1)) * float(inp["phase1_mw"] + inp["phase2_mw"] + inp["phase3_mw"])
+    add_item(s2, "CALC", "total_campus_mw", "Total Planned Critical IT Capacity", "MW", tot_c_mw, "0.0")
     add_item(s2, "CALC", "eff_p1_rfs_q", "Effective Phase 1 RFS Quarter (incl. Delay)", "Qtr #", 3)
     add_item(s2, "CALC", "eff_p2_rfs_q", "Effective Phase 2 RFS Quarter (incl. Delay)", "Qtr #", 5)
     add_item(s2, "CALC", "eff_p3_rfs_q", "Effective Phase 3 RFS Quarter (incl. Delay)", "Qtr #", 8)
@@ -1569,6 +1569,7 @@ def _match_label_to_key(label: str) -> str:
         (("leases turnkey colocation",), "is_leased_colo"),
         (("monetizes via token",), "is_token_mode"),
         (("pure turnkey landlord",), "is_pure_propco"),
+        (("data centers in campus",), "campus_dc_count"),
         (("phase 1", "load"), "phase1_mw"),
         (("phase 1", "base rfs"), "phase1_rfs_q"),
         (("phase 2", "load"), "phase2_mw"),

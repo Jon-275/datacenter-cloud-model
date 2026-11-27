@@ -252,19 +252,19 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Scope: Model phased 100 MW data center campuses, Pre-NTP utility queue & permitting prerequisites, "
-            "ASC 842 leases, $/Chip-hr & $/1M-token costs, senior PropCo + DDTL debt, and multi-site portfolios."
+            "Scope: Model 1 to N modular data centers across variable megawatt capacities, Pre-NTP utility queue & "
+            "permitting prerequisites, ASC 842 leases, $/Chip-hr & $/1M-token costs, PropCo + DDTL debt, and portfolios."
         ),
         font=FONT_BODY,
     )
 
-    # Step 1: Synthetic 100 MW notice & macro-free note
+    # Step 1: Modular sizing notice & no-macros note
     _merge_band(
         ws,
         7,
         2,
         9,
-        "1. Save a private copy — synthetic 100 MW campus & macro-free workbook",
+        "1. Save a private copy — modular 1 to N data centers & no macros required",
         font=FONT_SECTION,
         align=ALIGN_LEFT,
     )
@@ -274,9 +274,9 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Synthetic benchmark notice: All default numbers represent an illustrative 100 MW campus calibrated "
-            "to public filings and engineering specs—save a local copy before entering private deal terms. "
-            "Macro-free guarantee: Zero VBA or macros are used; every formula runs natively in Excel and LibreOffice."
+            "Synthetic baseline notice: Preloaded cases illustrate a sample campus calibrated to public filings, "
+            "and scale to 1 to N data centers of any MW size—save a local copy before entering private terms. "
+            "No macros required: Every formula runs natively in Excel and LibreOffice without VBA."
         ),
         font=FONT_CAPTION,
     )
@@ -287,7 +287,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         10,
         2,
         9,
-        "2. Scenario & Grid Setup — Select a reference case, key inputs & queue security",
+        "2. Scenario & Grid Setup — Select a reference case, size 1..N data centers & queue security",
         font=FONT_SECTION,
         align=ALIGN_LEFT,
     )
@@ -297,8 +297,8 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Switch across 5 reference 100 MW cases (GB300 Self-Build, Leased-Colo, Rubin Token Factory, PropCo "
-            "Landlord, Air Retrofit) and key inputs on Inputs, or size queue collateral on Pre-NTP."
+            "Switch across 5 reference cases (GB300 Self-Build, Leased-Colo, Rubin Token Factory, PropCo Landlord, "
+            "Air Retrofit), set 1..N data centers and variable phase MW on Inputs, or size queue collateral on Pre-NTP."
         ),
         font=FONT_CAPTION,
     )

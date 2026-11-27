@@ -159,6 +159,24 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
                 float(ev[("Corporate Roll-Up", f"D{r_eb}")]), float(py["adj_ebitda"].sum()), places=7
             )
 
+        # Verify modular 1..N data center count + variable MW scaling (e.g., 3 DCs x 45 MW = 135 MW)
+        in_rows_mod = {
+            v: int(c[1:]) for (sh, c), v in literals.items() if sh == "Inputs" and c.startswith("A") and c[1:].isdigit()
+        }
+        r_dcc = next(r for k, r in in_rows_mod.items() if "Data Centers in Campus" in str(k))
+        r_p1 = next(r for k, r in in_rows_mod.items() if "Phase 1 Critical IT Load" in str(k))
+        r_p2 = next(r for k, r in in_rows_mod.items() if "Phase 2 Critical IT Load" in str(k))
+        r_p3 = next(r for k, r in in_rows_mod.items() if "Phase 3 Critical IT Load" in str(k))
+        ov_mod = dict(literals)
+        ov_mod[("Inputs", f"E{r_dcc}")] = 3
+        ov_mod[("Inputs", f"E{r_p1}")] = 20.0
+        ov_mod[("Inputs", f"E{r_p2}")] = 25.0
+        ov_mod[("Inputs", f"E{r_p3}")] = 0.0
+        ev_mod = compiled.evaluate(ov_mod)
+        self.assertEqual(ev_mod[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertAlmostEqual(float(ev_mod[("Summary", "E8")]), 135.0, places=6)
+        self.assertAlmostEqual(float(ev_mod[("Unit Economics", "E9")]), 135.0, places=6)
+
         # Verify 100 MW normalization holds (CHK-13 = PASS) even when Deal 1 MW is edited to 155 MW,
         # Year-3 delayed RFS charges IT CapEx, and enable_yr6_refresh=0 suppresses Year-6 DDTL re-draw
         in_rows = {
