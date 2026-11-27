@@ -4,28 +4,27 @@ name: CI
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, labeled, unlabeled]
+    types: [opened, synchronize, reopened]
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}${{ (github.event.action == 'labeled' || github.event.action == 'unlabeled') && '-label' || '' }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   hygiene:
-    uses: Jon-275/dev-loop/.github/workflows/pr-hygiene.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    uses: Jon-275/dev-loop/.github/workflows/pr-validation.yml@d2ce893024ceea28931357fc2187b1e3f22ff94c
     permissions:
       contents: read
-      pull-requests: read
     with:
-      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+      devloop: git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79
 
   checks:
     name: Model & Formula Checks
     needs: [hygiene]
-    if: ${{ always() && github.event.action != 'labeled' && github.event.action != 'unlabeled' }}
+    if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
