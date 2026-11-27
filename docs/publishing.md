@@ -69,12 +69,13 @@ Run `.venv/bin/python -m unittest tests.test_example_pdf -v` to reconcile every 
 mkdir -p scratch
 python tools/release_manifest.py --source REVIEWED_COMMIT --tag vMAJOR.MINOR.PATCH > scratch/candidate.json
 python tools/build_site.py --manifest scratch/candidate.json --reviewed-ref origin/main --output scratch/release-site
+python tools/check_public_release.py --site scratch/release-site
 ```
 
 3. For each verified platform, record the build, date, HTTPS evidence link, and exact workbook digest under its `platforms` entry. Rebuild the candidate site after any manifest update. Retain the unverified state where evidence is missing.
 4. Attach the contents of `scratch/release-site/downloads/` and the report PNGs from `scratch/release-site/assets/` to the release at the reviewed source commit. The release uses flat filenames. The supplied `SHA256SUMS.txt` covers the workbook, PDF, license, and all five previews in that flat layout.
-5. After publishing, resolve the tag through the GitHub CLI and confirm it points to the reviewed source commit. Redownload the release assets into an empty directory with `gh release download TAG --dir scratch/github-release`. Compare the downloaded manifest and checksum list with the staged copies, then run `shasum -a 256 -c SHA256SUMS.txt` from the download directory. Keep the previous site active until the comparison succeeds.
-6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. After Pages deploys, rebuild with the active manifest and compare the deployed HTML, manifest, and each downloaded file with the staged copy.
+5. Run `python tools/check_public_release.py --site scratch/release-site --github` after publishing. The check uses the authenticated GitHub CLI to resolve the tag, confirm the exact attachment list, and redownload each asset. Keep the previous site active until this succeeds.
+6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. After Pages deploys, rebuild with the active manifest and run `python tools/check_public_release.py --github --pages` to check the deployed pages, metadata, and assets against that build.
 
 To roll back, restore the prior active manifest through a PR and verify Pages against that build. The prior artifact and guide commits remain available in Git. Leave published tags and release assets intact.
 
