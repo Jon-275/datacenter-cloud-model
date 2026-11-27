@@ -5,15 +5,20 @@ from __future__ import annotations
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.formatting.rule import FormulaRule
+from openpyxl.styles import Border, PatternFill
+from openpyxl.utils import get_column_letter
 
 from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
 from model_data import CHIP_CATALOG, DEFAULT_INPUTS, SCENARIOS
+from start_here import _set_internal_link
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_CENTER,
+    ALIGN_WRAP_LEFT,
     BORDER_GRID,
-    BORDER_HDR,
-    FILL_COL_HDR,
+    FILL_ACTIVE_DEAL,
     FILL_INPUT,
     FILL_SELECTED,
     FILL_SUBTOTAL,
@@ -26,14 +31,15 @@ from xl_styles import (
     FMT_MULT,
     FMT_PCT,
     FMT_PCT_2,
+    FONT_DETAIL_TITLE,
     FONT_INPUT_SELECTED,
     FONT_NOTE,
+    FONT_REPORT_SECTION,
     FONT_TBL_HDR,
     HT_INPUT_ROW,
-    HT_TBL_HDR,
-    add_section_row,
+    THIN_GRAY,
+    conditional_status_fill,
     set_row_height,
-    style_banner,
     write_cell,
 )
 
@@ -105,27 +111,47 @@ RULE_DELTA_BPS = ValidationRule(
 )
 
 
+def _valid_selection(selector: str, last_id: int) -> str:
+    """Guard display and formatting against invalid pasted selector IDs."""
+    return f"IF(ISNUMBER({selector}),AND({selector}=INT({selector}),{selector}>=1,{selector}<={last_id}),FALSE)"
+
+
 def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
+    """Build the editable deal and scenario source tables and their first-use controls."""
     ws = wb.create_sheet(SH_INPUTS)
     reg: WorkbookRegistry | None = ref.get("reg")
 
-    style_banner(
+    ws.sheet_view.showGridLines = False
+    ws.freeze_panes = "D7"
+    ws.cell(1, 1, "Deal assumptions").font = FONT_DETAIL_TITLE
+    ws.merge_cells("B1:C1")
+    ws.merge_cells("D1:E1")
+    _set_internal_link(ws, "B1", "Review Summary", "'Summary'!B3", "Read the updated report")
+    _set_internal_link(ws, "D1", "Back to Start Here", "'Start Here'!B3", "Open the workbook task list")
+    ws.merge_cells("A2:C2")
+    write_cell(
         ws,
-        "Global Model Assumptions, 5-Deal Comparison & Stress Controls",
-        "Select Active Deal (C4) and Global Stress Overlay (C5); edit deal columns (E:I) or stress drivers (E:H) in blue.",
-        10,
+        2,
+        1,
+        "Edit blue values in the selected source column. Active value is read-only. Edits stay in this copy.",
+        align=ALIGN_WRAP_LEFT,
     )
-    ws.freeze_panes = "E7"
+    ws.merge_cells("D2:F2")
+    write_cell(ws, 2, 4, "Scenarios: 1 Base · 2 Upside · 3 Downside · 4 Delay", align=ALIGN_WRAP_LEFT)
+    write_cell(ws, 3, 1, "On this sheet", font=FONT_TBL_HDR)
+    for row, height in ((1, 29), (2, 32), (3, 23), (4, 22), (5, 22), (6, 32)):
+        set_row_height(ws, row, height)
+
     widths = {
         "A": 42,
-        "B": 13,
+        "B": 11,
         "C": 15,
         "D": 12,
-        "E": 16,
-        "F": 16,
-        "G": 16,
-        "H": 16,
-        "I": 16,
+        "E": 14,
+        "F": 14,
+        "G": 14,
+        "H": 14,
+        "I": 14,
         "J": 44,
     }
     for col_l, w in widths.items():
@@ -134,59 +160,37 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     a_map: dict[str, Any] = {}
     ref["assump"] = a_map
     q_in = qsheet(SH_INPUTS)
+    deal_valid = _valid_selection("$C$4", len(DEAL_PRESETS))
+    scenario_valid = _valid_selection("$C$5", len(SCENARIOS))
+    deal_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(DEAL_PRESETS)))
+    scenario_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(SCENARIOS)))
+    no_fill = PatternFill()
+    table_rule = Border(bottom=THIN_GRAY)
+    deal_edit_ranges = ["E6:I6"]
+    section_links: dict[str, str] = {}
 
-    # Row 4: Active Reference Deal (1-5)
-    set_row_height(ws, 4, HT_INPUT_ROW)
-    write_cell(ws, 4, 1, "Active Reference Deal (1-5)", bold=True, border=BORDER_GRID)
-    write_cell(ws, 4, 2, "Deal 1-5", align=ALIGN_CENTER, border=BORDER_GRID)
-    write_cell(ws, 4, 3, 1, num_fmt=FMT_INT, is_input=True, bold=True, fill=FILL_INPUT, border=BORDER_GRID)
-    write_cell(ws, 4, 4, "SELECTOR", align=ALIGN_CENTER, border=BORDER_GRID).font = FONT_NOTE
-    ws.merge_cells("E4:I4")
+    write_cell(ws, 4, 1, "Active deal (1-5)", bold=True)
+    write_cell(ws, 4, 2, "Deal ID", align=ALIGN_CENTER)
+    write_cell(ws, 4, 3, 1, is_input=True, bold=True, fill=FILL_INPUT)
+    ws.merge_cells("D4:F4")
     write_cell(
         ws,
         4,
-        5,
-        '="Active Deal: "&IFERROR(INDEX(E6:I6,1,IF($C$4>=1,$C$4,99)),"INVALID")',
-        bold=True,
-        align=ALIGN_LEFT,
-        fill=FILL_SELECTED,
-        border=BORDER_GRID,
+        4,
+        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$C$4)&" · Edit column "&CHOOSE($C$4,{deal_columns}),"Invalid deal ID")',
+        font=FONT_INPUT_SELECTED,
+        align=ALIGN_WRAP_LEFT,
     )
-    for cc in range(6, 10):
-        ws.cell(4, cc).fill = FILL_SELECTED
-        ws.cell(4, cc).border = BORDER_GRID
-    c_n4 = ws.cell(4, 10, "Switches Col C across the 5 side-by-side reference deals in Cols E:I")
-    c_n4.font = FONT_NOTE
-    c_n4.border = BORDER_GRID
 
     a_map["active_deal_id"] = f"{q_in}!$C$4"
     a_map["active_deal_id_row"] = 4
     if reg is not None:
         reg.register_cell("inputs", "active_deal_id", SH_INPUTS, "C", 4, editable=True, rule=RULE_DEAL_ID)
 
-    # Row 5: Global Stress Overlay (1-4)
-    set_row_height(ws, 5, HT_INPUT_ROW)
-    write_cell(ws, 5, 1, "Global Stress Overlay (1-4)", bold=True, border=BORDER_GRID)
-    write_cell(ws, 5, 2, "Scen 1-4", align=ALIGN_CENTER, border=BORDER_GRID)
-    write_cell(ws, 5, 3, 1, num_fmt=FMT_INT, is_input=True, bold=True, fill=FILL_INPUT, border=BORDER_GRID)
-    write_cell(ws, 5, 4, "STRESS", align=ALIGN_CENTER, border=BORDER_GRID).font = FONT_NOTE
-    ws.merge_cells("E5:I5")
-    write_cell(
-        ws,
-        5,
-        5,
-        '="Active Stress: "&IFERROR(CHOOSE($C$5,"1: Base Case","2: Upside Case","3: Downside Case","4: 6-Mo Energization Delay"),"INVALID")',
-        bold=True,
-        align=ALIGN_LEFT,
-        fill=FILL_SELECTED,
-        border=BORDER_GRID,
-    )
-    for cc in range(6, 10):
-        ws.cell(5, cc).fill = FILL_SELECTED
-        ws.cell(5, cc).border = BORDER_GRID
-    c_n5 = ws.cell(5, 10, "Orthogonal stress overlay preserved when switching deals 1-5")
-    c_n5.font = FONT_NOTE
-    c_n5.border = BORDER_GRID
+    write_cell(ws, 5, 1, "Active scenario (1-4)", bold=True)
+    write_cell(ws, 5, 2, "Scenario ID", align=ALIGN_CENTER)
+    write_cell(ws, 5, 3, 1, is_input=True, bold=True, fill=FILL_INPUT)
+    ws.merge_cells("D5:F5")
 
     a_map["scenario_id"] = f"{q_in}!$C$5"
     a_map["scenario_id_row"] = 5
@@ -194,12 +198,11 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("inputs", "scenario_id", SH_INPUTS, "C", 5, editable=True, rule=RULE_SCEN_ID)
 
     # Row 6: Table Column Headers
-    set_row_height(ws, 6, HT_TBL_HDR)
     a_map["deal_header_row"] = 6
     col_headers = [
         (1, "Parameter / Assumption"),
         (2, "Units"),
-        (3, "Active Value"),
+        (3, "Active value\nRead-only"),
         (4, "Comparison"),
         (5, DEAL_PRESETS[0].short_label),
         (6, DEAL_PRESETS[1].short_label),
@@ -211,9 +214,8 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for c_i, h_txt in col_headers:
         hc = ws.cell(6, c_i, h_txt)
         hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.border = BORDER_HDR
-        hc.alignment = ALIGN_LEFT if c_i in (1, 10) else ALIGN_CENTER
+        hc.border = table_rule
+        hc.alignment = ALIGN_LEFT if c_i in (1, 10) else ALIGN_WRAP_CENTER
 
     # Pre-merge deal input dictionaries for Deals 1..5
     deal_dicts: list[dict[str, Any]] = []
@@ -224,9 +226,15 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     r = 7
 
-    def sec(title: str) -> None:
+    def sec(title: str, jump_label: str | None = None) -> None:
+        """Create a section and retain its generated anchor for an optional jump."""
         nonlocal r
-        add_section_row(ws, r, title, 10, reg=reg)
+        set_row_height(ws, r, 24)
+        write_cell(ws, r, 1, title, font=FONT_REPORT_SECTION)
+        if reg is not None:
+            reg.register_section(ws.title, title, r)
+        if jump_label is not None:
+            section_links[jump_label] = f"{q_in}!A{r}"
         r += 1
 
     def add_inp(
@@ -239,10 +247,9 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ) -> str:
         nonlocal r
         is_top10 = key in TOP_10_DRIVER_KEYS
-        row_hl = FILL_SELECTED if is_top10 else None
         set_row_height(ws, r, HT_INPUT_ROW)
-        write_cell(ws, r, 1, label, bold=is_top10, fill=row_hl, border=BORDER_GRID)
-        write_cell(ws, r, 2, unit, align=ALIGN_CENTER, fill=row_hl, border=BORDER_GRID)
+        write_cell(ws, r, 1, label, bold=is_top10)
+        write_cell(ws, r, 2, unit, align=ALIGN_CENTER)
         write_cell(
             ws,
             r,
@@ -251,7 +258,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             num_fmt=fmt,
             bold=True,
             fill=FILL_SELECTED,
-            border=BORDER_GRID,
             font=FONT_INPUT_SELECTED,
         )
         comp_f = f'=IF(COUNTA(E{r}:I{r})=0,"",IF(MIN(E{r}:I{r})=MAX(E{r}:I{r}),"SHARED","VARIES"))'
@@ -262,41 +268,34 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             comp_f,
             bold=is_top10,
             align=ALIGN_CENTER,
-            fill=row_hl,
-            border=BORDER_GRID,
         )
         if not is_top10:
             c_comp.font = FONT_NOTE
         for d_idx, dd in enumerate(deal_dicts):
-            write_cell(ws, r, 5 + d_idx, dd[key], num_fmt=fmt, is_input=True, fill=FILL_INPUT, border=BORDER_GRID)
+            write_cell(ws, r, 5 + d_idx, dd[key], num_fmt=fmt, is_input=True, fill=no_fill)
         c_n = ws.cell(r, 10, note)
         c_n.font = FONT_NOTE
-        c_n.border = BORDER_GRID
 
         coord = f"{q_in}!$C${r}"
         a_map[key] = coord
         a_map[f"{key}_row"] = r
+        deal_range = f"E{r}:I{r}"
+        deal_edit_ranges.append(deal_range)
         if reg is not None:
             reg.register_cell("inputs", key, SH_INPUTS, "C", r, editable=False)
-            reg.add_editable_range(SH_INPUTS, f"E{r}:I{r}", rule)
+            reg.add_editable_range(SH_INPUTS, deal_range, rule)
         r += 1
         return coord
 
     def add_calc(key: str, label: str, unit: str, formula: str, fmt: str, note: str, bold: bool = False) -> str:
         nonlocal r
         set_row_height(ws, r, HT_INPUT_ROW)
-        row_fill = FILL_SUBTOTAL if bold else FILL_ZEBRA
-        write_cell(ws, r, 1, label, bold=bold, fill=row_fill, border=BORDER_GRID)
-        write_cell(ws, r, 2, unit, align=ALIGN_CENTER, fill=row_fill, border=BORDER_GRID)
-        write_cell(ws, r, 3, formula, num_fmt=fmt, bold=bold, fill=row_fill, border=BORDER_GRID)
-        write_cell(ws, r, 4, "CALC", align=ALIGN_CENTER, fill=row_fill, border=BORDER_GRID).font = FONT_NOTE
-        for cc in range(5, 10):
-            ws.cell(r, cc).fill = row_fill
-            ws.cell(r, cc).border = BORDER_GRID
+        write_cell(ws, r, 1, label, bold=bold)
+        write_cell(ws, r, 2, unit, align=ALIGN_CENTER)
+        write_cell(ws, r, 3, formula, num_fmt=fmt, bold=bold, fill=FILL_SELECTED)
+        write_cell(ws, r, 4, "CALC", align=ALIGN_CENTER).font = FONT_NOTE
         c_n = ws.cell(r, 10, note)
         c_n.font = FONT_NOTE
-        c_n.fill = row_fill
-        c_n.border = BORDER_GRID
 
         coord = f"{q_in}!$C${r}"
         a_map[key] = coord
@@ -414,7 +413,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active in Mode 4",
     )
 
-    sec("2. Modular Data Center Count, Variable IT Capacity & Energization (RFS) Schedule")
+    sec("2. Modular Data Center Count, Variable IT Capacity & Energization (RFS) Schedule", "Sizing")
     add_inp(
         "campus_dc_count",
         "Data Centers in Campus (1..N)",
@@ -602,7 +601,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp1_start, r - 1)
 
-    sec("4. Compute Fleet, Contract Pricing Override, RPO & ASC 842 Colocation")
+    sec("4. Compute Fleet, Contract Pricing Override, RPO & ASC 842 Colocation", "Deal pricing")
     add_inp(
         "compute_it_share",
         "Compute Racks Share of Critical IT Power",
@@ -937,7 +936,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp3_start, r - 1)
 
-    sec("7. Capital Markets, 4-Way Lender Covenants, Tax & Valuation Parameters")
+    sec("7. Capital Markets, 4-Way Lender Covenants, Tax & Valuation Parameters", "Lender targets")
     add_inp(
         "base_sofr",
         "Benchmark Reference Rate (SOFR)",
@@ -1152,31 +1151,37 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
     # Bottom Section 8: Global Stress Matrix (Cols E..H indexed by $C$5)
-    sec("8. Global Stress Overlay Matrix (Indexed via $C$5 Across Cols E:H)")
+    sec("8. Global Stress Overlay Matrix (Indexed via $C$5 Across Cols E:H)", "Scenario drivers")
     grp5_start = r
-    set_row_height(ws, r, HT_TBL_HDR)
+    set_row_height(ws, r, 32)
     for c_i, h_txt in [
         (1, "Global Stress Driver"),
         (2, "Units"),
-        (3, "Active Stress"),
+        (3, "Active value\nRead-only"),
         (4, "Basis"),
     ]:
         hc = ws.cell(r, c_i, h_txt)
         hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.border = BORDER_HDR
-        hc.alignment = ALIGN_LEFT if c_i == 1 else ALIGN_CENTER
+        hc.border = table_rule
+        hc.alignment = ALIGN_LEFT if c_i == 1 else ALIGN_WRAP_CENTER
     for idx_s, sc in enumerate(SCENARIOS):
         hc = ws.cell(r, 5 + idx_s, f"{sc.scen_id}: {sc.name}")
         hc.font = FONT_TBL_HDR
-        hc.fill = FILL_COL_HDR
-        hc.alignment = ALIGN_CENTER
-        hc.border = BORDER_HDR
+        hc.alignment = ALIGN_WRAP_CENTER
+        hc.border = table_rule
     for cc in (9, 10):
         hc = ws.cell(r, cc, "" if cc == 9 else "Applied orthogonally across Deals 1-5")
         hc.font = FONT_NOTE
-        hc.fill = FILL_COL_HDR
-        hc.border = BORDER_HDR
+        hc.border = table_rule
+    write_cell(
+        ws,
+        5,
+        4,
+        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$C$5)&" · Scenario column "&CHOOSE($C$5,{scenario_columns}),"Invalid scenario ID")',
+        font=FONT_INPUT_SELECTED,
+        align=ALIGN_WRAP_LEFT,
+    )
+    scenario_header_row = r
     r += 1
 
     scen_rows = [
@@ -1239,8 +1244,8 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ]
     for skey, slbl, sunit, sfmt, svals, srule in scen_rows:
         set_row_height(ws, r, HT_INPUT_ROW)
-        write_cell(ws, r, 1, slbl, border=BORDER_GRID)
-        write_cell(ws, r, 2, sunit, align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(ws, r, 1, slbl)
+        write_cell(ws, r, 2, sunit, align=ALIGN_CENTER)
         write_cell(
             ws,
             r,
@@ -1249,17 +1254,11 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             num_fmt=sfmt,
             bold=True,
             fill=FILL_SELECTED,
-            border=BORDER_GRID,
             font=FONT_INPUT_SELECTED,
         )
-        write_cell(ws, r, 4, "STRESS", align=ALIGN_CENTER, border=BORDER_GRID).font = FONT_NOTE
+        write_cell(ws, r, 4, "STRESS", align=ALIGN_CENTER).font = FONT_NOTE
         for idx_s, sv in enumerate(svals):
-            write_cell(ws, r, 5 + idx_s, sv, num_fmt=sfmt, is_input=True, fill=FILL_INPUT, border=BORDER_GRID)
-        ws.cell(r, 9).fill = FILL_ZEBRA
-        ws.cell(r, 9).border = BORDER_GRID
-        cn = ws.cell(r, 10, "Indexed via Global Stress Overlay $C$5")
-        cn.font = FONT_NOTE
-        cn.border = BORDER_GRID
+            write_cell(ws, r, 5 + idx_s, sv, num_fmt=sfmt, is_input=True, fill=no_fill)
 
         a_map[skey] = f"{q_in}!$C${r}"
         a_map[f"{skey}_row"] = r
@@ -1270,6 +1269,23 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp5_start, r - 1)
+
+    ws.merge_cells("B3:C3")
+    for address, label in (
+        ("B3", "Scenario drivers"),
+        ("D3", "Sizing"),
+        ("E3", "Deal pricing"),
+        ("F3", "Lender targets"),
+    ):
+        _set_internal_link(ws, address, label, section_links[label], f"Move to {label.lower()}")
+
+    source_fill = conditional_status_fill(FILL_ACTIVE_DEAL)
+    for ranges, valid, selector in (
+        (" ".join(deal_edit_ranges), deal_valid, "$C$4"),
+        (f"E{scenario_header_row}:H{r - 1}", scenario_valid, "$C$5"),
+    ):
+        formula = f"IF({valid},COLUMN()-COLUMN($D$6)={selector},FALSE)"
+        ws.conditional_formatting.add(ranges, FormulaRule(formula=[formula], fill=source_fill))
 
     # Backfill stress-dependent calculated cells on Inputs
     delay_local = f"$C${a_map['scen_delay_qtrs_row']}"

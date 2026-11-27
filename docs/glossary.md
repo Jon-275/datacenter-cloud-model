@@ -244,6 +244,8 @@ Plain-English definitions for the commercial, permitting, engineering, silicon, 
 
 ## Workbook audit and provenance codes
 
+On **Inputs**, an **ID** is the whole number that identifies a deal or scenario. The first two input controls use these numbers.
+
 | Code | Meaning in plain English | Sheet & cell |
 | --- | --- | --- |
 | <a id="chk-01-13"></a>**`CHK-01` .. `CHK-13`** | Model integrity, required DSCR and engineering checks. | `Checks!A6:E16`, `Checks!A42:E43` |

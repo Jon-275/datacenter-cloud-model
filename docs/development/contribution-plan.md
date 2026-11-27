@@ -56,7 +56,7 @@ The repaired commits passed size and validation. Both rehearsal drafts closed wi
 | Phase | Status |
 | --- | --- |
 | 1. Correct warnings, titles and links | Implemented. The rebuilt candidate shows independent lender results and engineering adjustments. Chart titles describe their series, and Summary print instructions are plain text. [Verification](desktop-verification.md#workbook-ux-candidate) |
-| 2. Improve Start Here and Inputs | Planned. Put the main actions and named case settings near the inputs, and measure the first-use flow. |
+| 2. Improve Start Here and Inputs | Implemented. Start Here leads with the first tasks. Inputs names both selections, highlights their editable sources, and keeps common links near the frozen controls. [Mac Excel and Calc verification](desktop-verification.md#workbook-first-use-candidate) |
 | 3. Redesign Summary and the tagged report | Planned. Align chart series and time periods and improve the four-page layout. |
 | 4. Improve supporting sheets | Planned. Make schedule links predictable and test whether protected sheets can progressively disclose quarterly detail. |
 | 5. Qualify and publish the matching bundle | Planned. Advance the release manifest after verification on the exact workbook, PDF, and previews. Windows remains unverified. |

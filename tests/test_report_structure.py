@@ -1108,7 +1108,7 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_start_here_trimmed_bounds_notices_and_internal_links(self) -> None:
         ws = self.wb["Start Here"]
-        self.assertIn(ws.calculate_dimension(), ("A1:I22", "B2:I22"))
+        self.assertIn(ws.calculate_dimension(), ("A1:I22", "B3:I22"))
         with ZipFile(self.xlsx_path, "r") as zf:
             s1_root = _safe_xml_fromstring(zf.read("xl/worksheets/sheet1.xml"))
             dim_el = s1_root.find("{http://schemas.openxmlformats.org/spreadsheetml/2006/main}dimension")
@@ -1127,9 +1127,12 @@ class ReportStructureTests(unittest.TestCase):
         self.assertIn("synthetic", all_text)
         self.assertIn("no macros required", all_text)
         self.assertNotIn("zero macros", all_text)
-        self.assertIn("scope", all_text)
-        self.assertIn("q4'36 (40 quarters)", all_text)
-        self.assertNotIn("q40'36", all_text)
+        self.assertIn("save a local copy", all_text)
+        self.assertLess(len(all_text.split()), 100)
+        self.assertFalse(any(cell.data_type == "f" for row in ws.iter_rows() for cell in row))
+        self.assertEqual(ws["B6"].value, "Review the sample")
+        self.assertEqual(ws["B9"].value, "Edit assumptions")
+        self.assertEqual(ws["B12"].value, "Inspect calculations")
 
         for coord, expected_loc in START_HERE_LINKS.items():
             col_l, row_i = coordinate_from_string(coord)
@@ -1140,6 +1143,91 @@ class ReportStructureTests(unittest.TestCase):
             quoted_exp = f"{qsheet(exp_sh.strip(chr(39)))}!{exp_cell}"
             self.assertIn(hl.location, (expected_loc, quoted_exp))
             self.assertIsNone(hl.target)
+
+    def test_inputs_first_use_routes_and_source_context(self) -> None:
+        """The frozen controls identify each editable source and provide the main task routes."""
+        inputs = self.wb["Inputs"]
+        self.assertEqual(inputs.freeze_panes, "D7")
+        self.assertEqual(inputs["A3"].value, "On this sheet")
+        expected_routes = {
+            "B1": ("Review Summary", "'Summary'!B3"),
+            "D1": ("Back to Start Here", "'Start Here'!B3"),
+            "B3": ("Scenario drivers", "'Inputs'!A118"),
+            "D3": ("Sizing", "'Inputs'!A21"),
+            "E3": ("Deal pricing", "'Inputs'!A48"),
+            "F3": ("Lender targets", "'Inputs'!A91"),
+        }
+        for address, expected in expected_routes.items():
+            cell = inputs[address]
+            self.assertIsNotNone(cell.hyperlink)
+            self.assertEqual((cell.value, cell.hyperlink.location), expected)
+            self.assertIsNone(cell.hyperlink.target)
+        self.assertEqual(inputs["C6"].value, "Active value\nRead-only")
+        self.assertEqual(inputs["C119"].value, "Active value\nRead-only")
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+        deal_cell, scenario_cell = (reg.cell("inputs", key).coord for key in ("active_deal_id", "scenario_id"))
+        for deal in DEAL_PRESETS:
+            for scenario in SCENARIOS:
+                with self.subTest(deal=deal.deal_id, scenario=scenario.scen_id):
+                    values = self.compiled.evaluate(
+                        {
+                            **self.literals,
+                            ("Inputs", deal_cell): deal.deal_id,
+                            ("Inputs", scenario_cell): scenario.scen_id,
+                        }
+                    )
+                    self.assertEqual(
+                        values[("Inputs", "D4")],
+                        f"{deal.short_label} · Edit column {get_column_letter(4 + deal.deal_id)}",
+                    )
+                    self.assertEqual(
+                        values[("Inputs", "D5")],
+                        f"{scenario.scen_id}: {scenario.name} · Scenario column {get_column_letter(4 + scenario.scen_id)}",
+                    )
+        labels = {("Inputs", coord): self.formulas[("Inputs", coord)] for coord in ("D4", "D5")}
+        display = compile_workbook(labels, self.valid_sheets)
+        for invalid in (0, 2.5, 6, "2", "bad"):
+            values = display.evaluate(
+                {**self.literals, ("Inputs", deal_cell): invalid, ("Inputs", scenario_cell): invalid}
+            )
+            self.assertEqual(values[("Inputs", "D4")], "Invalid deal ID")
+            self.assertEqual(values[("Inputs", "D5")], "Invalid scenario ID")
+        values = display.evaluate({**self.literals, ("Inputs", deal_cell): 2, ("Inputs", scenario_cell): 3.5})
+        self.assertIn("Edit column F", values[("Inputs", "D4")])
+        self.assertEqual(values[("Inputs", "D5")], "Invalid scenario ID")
+
+    def test_inputs_editing_styles_prioritize_selected_source_over_grid(self) -> None:
+        """Keep the edit cues without painting a fully boxed table."""
+        inputs = self.wb["Inputs"]
+        for cell in ("C4", "C5", "F12", "G120"):
+            self.assertFalse(inputs[cell].protection.locked)
+        for cell in ("C6", "D4", "D5", "C12", "C120"):
+            self.assertTrue(inputs[cell].protection.locked)
+        body = [cell for row in inputs["A8:J20"] for cell in row]
+        self.assertLessEqual(sum(cell.fill.patternType is not None for cell in body), 15)
+        self.assertFalse(
+            any(all(getattr(cell.border, side).style for side in ("left", "right", "top", "bottom")) for cell in body)
+        )
+        source_rules = list(inputs.conditional_formatting)
+        self.assertEqual(len(source_rules), 2)
+        deal_range, scenario_range = source_rules
+        self.assertIn("F12", deal_range.sqref)
+        self.assertNotIn("F16", deal_range.sqref)
+        self.assertNotIn("G120", deal_range.sqref)
+        self.assertIn("G120", scenario_range.sqref)
+        for source_range, selector, max_id in ((deal_range, "$C$4", 5), (scenario_range, "$C$5", 4)):
+            with self.subTest(selector=selector):
+                (rule,) = inputs.conditional_formatting[source_range]
+                self.assertEqual(rule.type, "expression")
+                expected_guard = (
+                    f"IF(ISNUMBER({selector}),AND({selector}=INT({selector}),{selector}>=1,{selector}<={max_id}),FALSE)"
+                )
+                self.assertEqual(rule.formula, [f"IF({expected_guard},COLUMN()-COLUMN($D$6)={selector},FALSE)"])
+                fill = rule.dxf.fill
+                self.assertEqual(fill.patternType, "solid")
+                self.assertEqual(fill.fgColor.rgb, "FFDCEAF5")
+                self.assertEqual(fill.bgColor.rgb, "FFDCEAF5")
 
     def test_appendix_groups_all_post_appendix_schedules_and_live_checks_status(self) -> None:
         ws = self.wb["Appendix"]

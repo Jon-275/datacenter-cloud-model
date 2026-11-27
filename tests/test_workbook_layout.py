@@ -830,10 +830,9 @@ class WorkbookLayoutTests(unittest.TestCase):
                 _, sheets_by_name, ordered_names = sheet_xml_map(zin)
                 valid_set = set(ordered_names)
 
-                # The layout pass owns these working rails. Summary's builder is tested with the real report.
+                # Inputs and Summary own their links and are tested on the real workbook.
                 app_idx = TAB_ORDER.index("Appendix")
                 for wt in (
-                    "Inputs",
                     "Unit Economics",
                     "Chip & Cooling Specs",
                     "Sensitivities",

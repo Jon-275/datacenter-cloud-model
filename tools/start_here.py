@@ -48,12 +48,12 @@ ALIGN_LEFT = Alignment(horizontal="left", vertical="center")
 ALIGN_CENTER = Alignment(horizontal="center", vertical="center")
 
 START_HERE_LINKS: dict[str, str] = {
-    "B12": "Inputs!A1",
-    "F12": "'Pre-NTP & Queue Security'!A1",
-    "B16": "Summary!B3",
-    "F16": "'Unit Economics'!A1",
-    "B20": "Appendix!B3",
-    "F20": "'Corporate Roll-Up'!A1",
+    "B6": "Summary!B3",
+    "B9": "Inputs!C4",
+    "B12": "Appendix!B3",
+    "B16": "'Unit Economics'!A1",
+    "F16": "'Pre-NTP & Queue Security'!A1",
+    "B18": "'Corporate Roll-Up'!A1",
 }
 
 # Canonical 9 post-Appendix schedules (Tabs 9..17) grouped by underwriting question
@@ -199,184 +199,41 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for col_idx in range(2, 10):
         ws.column_dimensions[get_column_letter(col_idx)].width = 11.5
 
-    # Anchor A1 without content spill so worksheet dimension starts cleanly at A1
+    # A small reading area groups the three main tasks without colored panels.
     ws.cell(1, 1, None)
-    row_heights = {
-        1: 10,
-        2: 18,
-        3: 34,
-        4: 8,
-        5: 38,
-        6: 10,
-        7: 24,
-        8: 40,
-        9: 8,
-        10: 24,
-        11: 38,
-        12: 22,
-        13: 8,
-        14: 24,
-        15: 38,
-        16: 22,
-        17: 8,
-        18: 24,
-        19: 36,
-        20: 22,
-        21: 8,
-        22: 24,
-    }
-    for r_idx, ht in row_heights.items():
-        ws.row_dimensions[r_idx].height = ht
+    row_heights = {3: 34, 4: 20, 5: 12, 6: 23, 7: 21, 9: 23, 10: 21, 12: 23, 13: 21, 15: 17, 16: 20, 18: 20, 22: 24}
+    for row, height in row_heights.items():
+        ws.row_dimensions[row].height = height
 
-    _merge_band(
-        ws,
-        2,
-        2,
-        9,
-        "DATA CENTER, CLOUD & COMPUTE FINANCIAL MODEL",
-        font=FONT_KICKER,
-        align=ALIGN_LEFT,
-    )
-    _merge_band(
-        ws,
-        3,
-        2,
-        9,
-        "Data Center, Cloud & Compute Financial Model",
-        font=FONT_TITLE,
-        align=ALIGN_LEFT,
-    )
-    _merge_band(
-        ws,
-        5,
-        2,
-        9,
-        (
-            "Scope: Model 1 to N modular data centers across variable megawatt capacities, Pre-NTP utility queue & "
-            "permitting prerequisites, ASC 842 leases, $/Chip-hr & $/1M-token costs, PropCo + DDTL debt, and portfolios."
-        ),
-        font=FONT_BODY,
-    )
+    _merge_band(ws, 3, 2, 9, "Data center financial model", font=FONT_TITLE, align=ALIGN_LEFT)
+    _merge_band(ws, 4, 2, 9, "Compare five reference deals for 1 to N data centers.", font=FONT_BODY)
+    for row, label, description in (
+        (6, "Review the sample", "See the project's returns, costs and lender checks on Summary."),
+        (9, "Edit assumptions", "Choose a deal and scenario, then change values on Inputs."),
+        (12, "Inspect calculations", "Use Appendix to trace results to the underlying schedules."),
+    ):
+        ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=9)
+        coord = f"B{row}"
+        _set_internal_link(ws, coord, label, START_HERE_LINKS[coord], description)
+        _merge_band(ws, row + 1, 2, 9, description, font=FONT_CAPTION)
+    ws["B6"].font = Font(name="Arial", size=14, bold=True, underline="single", color=BLUE)
 
-    # Step 1: Modular sizing notice & no-macros note
-    _merge_band(
-        ws,
-        7,
-        2,
-        9,
-        "1. Save a private copy — modular 1 to N data centers & no macros required",
-        font=FONT_SECTION,
-        align=ALIGN_LEFT,
-    )
-    _merge_band(
-        ws,
-        8,
-        2,
-        9,
-        (
-            "Synthetic baseline notice: Preloaded cases illustrate a sample campus calibrated to public filings, "
-            "and scale to 1 to N data centers of any MW size—save a local copy before entering private terms. "
-            "No macros required."
-        ),
-        font=FONT_CAPTION,
-    )
+    _merge_band(ws, 15, 2, 9, "More views", font=FONT_BAND)
+    for area, coord, label in (
+        ("B16:E16", "B16", "Compare accelerators"),
+        ("F16:I16", "F16", "Inspect pre-construction requirements"),
+        ("B18:E18", "B18", "Review a portfolio"),
+    ):
+        ws.merge_cells(area)
+        _set_internal_link(ws, coord, label, START_HERE_LINKS[coord], label)
 
-    # Step 2: Scenario & Grid Setup
-    _merge_band(
-        ws,
-        10,
-        2,
-        9,
-        "2. Scenario & Grid Setup — Select a reference case, size 1..N data centers & queue security",
-        font=FONT_SECTION,
-        align=ALIGN_LEFT,
-    )
-    _merge_band(
-        ws,
-        11,
-        2,
-        9,
-        (
-            "Switch across 5 reference cases (GB300 Self-Build, Leased-Colo, Rubin Token Factory, PropCo Landlord, "
-            "Air Retrofit), set 1..N data centers and variable phase MW on Inputs, or size queue collateral on Pre-NTP."
-        ),
-        font=FONT_CAPTION,
-    )
-    ws.merge_cells("B12:D12")
-    _set_internal_link(ws, "B12", "Open Inputs →", START_HERE_LINKS["B12"], "Jump to Inputs!A1")
-    ws.merge_cells("F12:I12")
-    _set_internal_link(
-        ws, "F12", "Open Pre-NTP & Queue →", START_HERE_LINKS["F12"], "Jump to Pre-NTP & Queue Security!A1"
-    )
-
-    # Step 3: Financial Summary & Unit Economics
-    _merge_band(
-        ws,
-        14,
-        2,
-        9,
-        "3. Financial Summary & Unit Costs — Review the 4-page summary & 9-chip comparison",
-        font=FONT_SECTION,
-        align=ALIGN_LEFT,
-    )
-    _merge_band(
-        ws,
-        15,
-        2,
-        9,
-        (
-            "Review check status, project and sponsor IRRs, $/Chip-hr & $/1M-token cost floors, GAAP vs. burdened "
-            "margins, balanced Sources & Uses, and the Page-4 Active Model Assumptions summary."
-        ),
-        font=FONT_CAPTION,
-    )
-    ws.merge_cells("B16:D16")
-    _set_internal_link(ws, "B16", "Open Summary (4 Pages) →", START_HERE_LINKS["B16"], "Jump to Summary!B3")
-    ws.merge_cells("F16:I16")
-    _set_internal_link(
-        ws, "F16", "Open Unit Economics (9 Chips) →", START_HERE_LINKS["F16"], "Jump to Unit Economics!A1"
-    )
-
-    # Step 4: Portfolio & Detailed Schedules
-    _merge_band(
-        ws,
-        18,
-        2,
-        9,
-        "4. Portfolio & Detailed Schedules — Consolidate sites or inspect 40-quarter schedules",
-        font=FONT_SECTION,
-        align=ALIGN_LEFT,
-    )
-    _merge_band(
-        ws,
-        19,
-        2,
-        9,
-        (
-            "Combine Wholly-Owned, VIE, and Equity-Method JV campuses on Corporate Roll-Up, or use Appendix to "
-            "review all 9 schedules across Q1'27–Q4'36 (40 quarters) and FY2027E–FY2036E."
-        ),
-        font=FONT_CAPTION,
-    )
-    ws.merge_cells("B20:D20")
-    _set_internal_link(ws, "B20", "Open Appendix (9 Schedules) →", START_HERE_LINKS["B20"], "Jump to Appendix!B3")
-    ws.merge_cells("F20:I20")
-    _set_internal_link(ws, "F20", "Open Corporate Roll-Up →", START_HERE_LINKS["F20"], "Jump to Corporate Roll-Up!A1")
-
-    # Row 22 footer completing exact A1:I22 bounding box
     _merge_band(
         ws,
         22,
         2,
         9,
-        (
-            "Conventions: Blue (#0000FF) = Editable input  •  Black (#000000) = Same-sheet formula  •  "
-            "Green (#006B3C) = Cross-sheet link"
-        ),
+        "The cases are synthetic. Save a local copy before entering private terms. No macros required.",
         font=FONT_FOOTNOTE,
-        align=ALIGN_LEFT,
-        fill=FILL_BAND,
-        border=BORDER_BANNER,
     )
 
     reg = ref.get("reg")
