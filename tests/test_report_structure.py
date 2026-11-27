@@ -1216,8 +1216,18 @@ class ReportStructureTests(unittest.TestCase):
         self.assertNotIn("F16", deal_range.sqref)
         self.assertNotIn("G120", deal_range.sqref)
         self.assertIn("G120", scenario_range.sqref)
-        for rule, selector in ((deal_range, "$C$4"), (scenario_range, "$C$5")):
-            self.assertIn(selector, inputs.conditional_formatting[rule][0].formula[0])
+        for source_range, selector, max_id in ((deal_range, "$C$4", 5), (scenario_range, "$C$5", 4)):
+            with self.subTest(selector=selector):
+                (rule,) = inputs.conditional_formatting[source_range]
+                self.assertEqual(rule.type, "expression")
+                expected_guard = (
+                    f"IF(ISNUMBER({selector}),AND({selector}=INT({selector}),{selector}>=1,{selector}<={max_id}),FALSE)"
+                )
+                self.assertEqual(rule.formula, [f"IF({expected_guard},COLUMN()-COLUMN($D$6)={selector},FALSE)"])
+                fill = rule.dxf.fill
+                self.assertEqual(fill.patternType, "solid")
+                self.assertEqual(fill.fgColor.rgb, "FFDCEAF5")
+                self.assertEqual(fill.bgColor.rgb, "FFDCEAF5")
 
     def test_appendix_groups_all_post_appendix_schedules_and_live_checks_status(self) -> None:
         ws = self.wb["Appendix"]
