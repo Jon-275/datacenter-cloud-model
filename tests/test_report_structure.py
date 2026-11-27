@@ -1161,7 +1161,7 @@ class ReportStructureTests(unittest.TestCase):
             self.assertIn(hl.location, (f"{qsheet(tab_name)}!A1", f"{tab_name}!A1"))
 
         banner_val = str(self.base_vals[("Appendix", "B5")])
-        self.assertIn("ALL CHECKS PASS", banner_val)
+        self.assertIn("Model integrity: PASS", banner_val)
         self.assertIn("Failed Gates: 0", banner_val)
 
     def test_summary_four_page_print_bounds_and_manual_row_breaks(self) -> None:
@@ -1251,13 +1251,129 @@ class ReportStructureTests(unittest.TestCase):
         reg = self.ref["reg"]
         assert isinstance(reg, WorkbookRegistry)
         signature = reg.cell("checks", "context_sig")
-        self.assertEqual(self.base_vals[("Summary", "B147")], self.base_vals[(signature.sheet, signature.coord)])
-        self.assertIn("ALL CHECKS PASS", self.base_vals[("Summary", "B148")])
+        self.assertEqual(
+            self.base_vals[("Summary", "B147")],
+            f"Scenario context: {self.base_vals[(signature.sheet, signature.coord)]}",
+        )
+        self.assertIn("Model integrity: PASS", self.base_vals[("Summary", "B148")])
         self.assertNotIn("ModelContracts/v2", self.base_vals[("Summary", "B148")])
         self.assertTrue(summary["B147"].alignment.wrap_text)
         self.assertTrue(summary["B148"].alignment.wrap_text)
         self.assertEqual(summary.row_dimensions[147].height, 22)
         self.assertEqual(summary.row_dimensions[148].height, 22)
+
+    def test_summary_preserves_independent_warning_and_adjustment_states(self) -> None:
+        """Workbook report pages show every applicable warning without changing the checks."""
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+        deal = reg.cell("inputs", "active_deal_id").coord
+        stress = reg.cell("inputs", "scenario_id").coord
+        price = f"G{reg.cell('inputs', 'scen_price_mult').row}"
+        floor = f"E{reg.cell('inputs', 'propco_min_dscr_cov').row}"
+        target = f"E{reg.cell('inputs', 'propco_min_debt_yield').row}"
+        downside = {stress: 3, price: 0.40}
+        cases = (
+            ("base", {}, "PASS", "PASS", "ALL CHECKS PASS", ("Model integrity: PASS",)),
+            ("dscr", downside, "REVIEW", "PASS", "REVIEW — COVENANT WARNING", ("0.97x vs 1.25x",)),
+            (
+                "advisory",
+                {**downside, floor: 0.90, target: 0.50},
+                "PASS",
+                "REVIEW",
+                "ALL CHECKS PASS",
+                ("0.97x vs 0.90x", "41.31% vs 50.00%"),
+            ),
+            (
+                "both",
+                {**downside, target: 0.50},
+                "REVIEW",
+                "REVIEW",
+                "REVIEW — COVENANT WARNING",
+                ("0.97x vs 1.25x", "41.31% vs 50.00%"),
+            ),
+            (
+                "equal when rounded",
+                {**downside, floor: 0.97, target: 0.41308},
+                "REVIEW",
+                "REVIEW",
+                "REVIEW — COVENANT WARNING",
+                ("0.97x vs 0.97x, rounded", "41.31% vs 41.31%, rounded"),
+            ),
+            ("engineering", {deal: 5}, "PASS", "PASS", "ALL CHECKS PASS", ("AUTO-RETROFIT", "SLAB-UPGRADED")),
+            ("invalid paste", {target: 0.501}, "PASS", "PASS", "AUDIT FAIL", ("Model integrity: AUDIT FAIL",)),
+            ("no IRR", {**downside, price: 0.05}, "REVIEW", "REVIEW", "REVIEW — COVENANT WARNING", ()),
+        )
+        check_cells = [reg.cell("checks", key) for key in ("chk_10_status", "debt_yield_status", "master_status")]
+        for case, inputs, dscr, advisory, master, text in cases:
+            with self.subTest(case=case):
+                values = self.compiled.evaluate({**self.literals, **{("Inputs", c): v for c, v in inputs.items()}})
+                self.assertEqual([values[(cell.sheet, cell.coord)] for cell in check_cells], [dscr, advisory, master])
+                for address in ("B5", "B75", "B148"):
+                    banner = values[("Summary", address)]
+                    for expected in (f"DSCR: {dscr}", f"Debt yield advisory: {advisory}", *text):
+                        self.assertIn(expected, banner)
+                    self.assertNotIn("ALL 11", banner)
+                self.assertIn(f"Debt yield advisory: {advisory}", values[("Appendix", "B5")])
+
+        no_debt_inputs = {
+            ("Inputs", f"E{reg.cell('inputs', key).row}"): 0 for key in ("propco_max_ltc", "ddtl_advance_rate")
+        }
+        no_debt = self.compiled.evaluate({**self.literals, **no_debt_inputs})
+        self.assertEqual(no_debt[(check_cells[2].sheet, check_cells[2].coord)], "ALL CHECKS PASS")
+        for address in ("B5", "B75", "B148"):
+            self.assertIn("DSCR: N/A (no material debt service)", no_debt[("Summary", address)])
+            self.assertIn("Debt yield advisory: N/A (no material debt balance)", no_debt[("Summary", address)])
+
+        for row in (5, 75, 148):
+            rules = self.wb["Summary"].conditional_formatting[f"B{row}:I{row}"]
+            self.assertIn("AUDIT FAIL", rules[0].formula[0])
+            self.assertIn(": REVIEW", rules[1].formula[0])
+            self.assertEqual(rules[0].dxf.fill.bgColor.rgb, "FFFAE7E3")
+            self.assertEqual(rules[1].dxf.fill.bgColor.rgb, "FFFFF3CD")
+        checks = self.wb["Checks"]
+        self.assertIsNone(checks["D17"].fill.patternType)
+        advisory_rule = checks.conditional_formatting["D6:D18"][1]
+        self.assertIn("REVIEW", advisory_rule.formula[0])
+        self.assertEqual(advisory_rule.dxf.fill.bgColor.rgb, "FFFFF3CD")
+
+    def test_summary_navigation_labels_resolve_to_their_own_targets(self) -> None:
+        """Validate the final workbook, including the layout pass after the sheet builder."""
+        self.assertEqual(self.wb["Summary"]["K2"].value, "On this sheet")
+        links = {cell.value: cell.hyperlink.location for cell in self.wb["Summary"]["K"] if cell.hyperlink is not None}
+        self.assertEqual(
+            links,
+            {
+                "Edit deal inputs": "'Inputs'!C4",
+                "Page 1 · Financial summary": "'Summary'!B2",
+                "Page 2 · Unit economics": "'Summary'!B37",
+                "Page 3 · Capital and covenants": "'Summary'!B73",
+                "Page 4 · Key assumptions": "'Summary'!B109",
+                "Open Unit Economics": "'Unit Economics'!A1",
+                "Open Pre-NTP & Queue Security": "'Pre-NTP & Queue Security'!A1",
+                "Open Corporate Roll-Up": "'Corporate Roll-Up'!A1",
+                "Open Sensitivities": "'Sensitivities'!A1",
+                "Open Appendix": "'Appendix'!B3",
+                "Open Checks": "'Checks'!A1",
+            },
+        )
+        for address in ("K18", "K19"):
+            self.assertIn("Print", self.wb["Summary"][address].value)
+            self.assertIsNone(self.wb["Summary"][address].hyperlink)
+
+    def test_summary_chart_titles_describe_the_series_without_static_conclusions(self) -> None:
+        """A chart title should remain true for all scenario inputs."""
+        titles = []
+        for chart in self.wb["Summary"]._charts:
+            titles.append("".join(run.t for paragraph in chart.title.tx.rich.p for run in paragraph.r))
+        self.assertEqual(
+            titles,
+            [
+                "Annual revenue, adjusted EBITDA and cumulative sponsor cash flow ($M)",
+                "Accelerator benchmark: cost and committed rate per chip-hour",
+                "Year-end debt balances and annual DSCR",
+            ],
+        )
+        self.assertNotIn("GB300 lowers", self.base_vals[("Summary", "B58")])
 
     def test_page4_decisions_record_covers_all_inputs_with_live_formulas(self) -> None:
         ws_sum = self.wb["Summary"]
@@ -1393,7 +1509,7 @@ class ReportStructureTests(unittest.TestCase):
         self.assertEqual(vals_cov[("Checks", fail_c)], 0.0)
         self.assertEqual(vals_cov[("Checks", "D15")], "REVIEW")
         self.assertEqual(vals_cov[("Checks", master_c)], "REVIEW — COVENANT WARNING")
-        self.assertIn("LENDER COVENANT WARNING", str(vals_cov[("Summary", "B5")]))
+        self.assertIn("DSCR: REVIEW", str(vals_cov[("Summary", "B5")]))
 
         # 2. Input paste guard (CHK-11) triggers AUDIT FAIL when invalid integer pasted
         mode_r = int(a_map["operating_mode_row"])  # type: ignore[arg-type]

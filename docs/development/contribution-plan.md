@@ -51,6 +51,12 @@ Each repo now has one publisher for `hygiene / PR size`. The size workflow runs 
 
 The repaired commits passed size and validation. Both rehearsal drafts closed without merging.
 
-## Follow-up
+## Datacenter workbook UX
 
-Promote the reviewed workbook, PDF, and previews together through the release manifest. Use the Mac Excel and Calc evidence only if the published workbook digest matches the tested candidate. Keep Windows unverified until that exact workbook is tested there.
+| Phase | Status |
+| --- | --- |
+| 1. Correct warnings, titles and links | Implemented. The rebuilt candidate shows independent lender results and engineering adjustments. Chart titles describe their series, and Summary print instructions are plain text. [Verification](desktop-verification.md#workbook-ux-candidate) |
+| 2. Improve Start Here and Inputs | Planned. Put the main actions and named case settings near the inputs, and measure the first-use flow. |
+| 3. Redesign Summary and the tagged report | Planned. Align chart series and time periods and improve the four-page layout. |
+| 4. Improve supporting sheets | Planned. Make schedule links predictable and test whether protected sheets can progressively disclose quarterly detail. |
+| 5. Qualify and publish the matching bundle | Planned. Advance the release manifest after verification on the exact workbook, PDF, and previews. Windows remains unverified. |

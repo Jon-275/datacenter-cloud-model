@@ -86,3 +86,37 @@ We extracted the text and inspected the rendered pages of the base and downside 
 | Calc downside | `32b7ca64d7805ba2a0f4d0c8835f406d53227aa65054ac1574bfa120bd588e9a` |
 
 We also changed only the Summary paper size to A4 on a disposable copy. Calc produced four portrait A4 pages for both cases and showed the full signature and verdict on page 4. Excel's automation timed out at opening the A4 copy, so Mac Excel print evidence covers Letter.
+
+## Workbook UX candidate
+
+November 27, 2026. We tested the rebuilt synthetic workbook on the same Apple Silicon Mac and app builds listed above. The changes separate model integrity, required DSCR, the debt-yield advisory, and engineering adjustments. The public download remains pinned to the earlier workbook. Windows remains unverified, and this run covers Letter paper.
+
+| Rebuilt artifact | SHA-256 |
+| --- | --- |
+| Workbook | `5808aeb71a0e0d2ab8e086932c17f86956fa054c8760d3d7c5ed9952a3292f9e` |
+| Tagged example PDF | `f973f85cb08d8f85dcbcd820424c2e0aae7f574cea831ba61d0de5ee8106d920` |
+
+| Case | Result |
+| --- | --- |
+| Base and restored base | Model integrity passes, DSCR is 2.55x against 1.25x, and debt yield is 82.95% against 9.50%. |
+| DSCR warning only | DSCR shows `REVIEW` at 0.97x against 1.25x. Debt yield passes at 41.31% against 9.50%. |
+| Debt-yield advisory only | DSCR passes at 0.97x against 0.90x. Debt yield shows `REVIEW` at 41.31% against 50.00%. The master result in Checks stays `ALL CHECKS PASS`. |
+| Both lender reviews | DSCR shows `REVIEW` at 0.97x against 1.25x, and debt yield shows `REVIEW` at 41.31% against 50.00%. |
+| Equal when rounded | Both ratios are below their thresholds at full precision. The report marks both displayed comparisons as rounded: 0.97x against 0.97x and 41.31% against 41.31%. |
+| Deal 5 engineering case | Both lender checks pass. The report shows `AUTO-RETROFIT` and `SLAB-UPGRADED` separately. |
+| All-equity case | The report shows `N/A` for both ratios under the existing materiality rules. Required checks retain their passing result. |
+| Invalid input | A direct cell entry of 50.10% for the debt-yield target triggers `CHK-11` and an audit failure. Both lender checks still pass in this case. |
+
+The warning fixtures kept the 0.40 downside pricing multiplier fixed and varied the two active lender thresholds independently. We compared the model results before and after the rebuild across the base and warning fixtures. Numerical values and the underlying check formulas were unchanged.
+
+The final workbook contains 11 Summary links with matching labels and destinations. The Corporate Roll-Up link resolves to its worksheet. Both print instructions have no hyperlink and sit outside the print area. The four-page tagged report uses titles that describe its plotted series. We also built disposable tagged reports for both standalone warnings, the combined and rounded warnings, the engineering flags, all-equity and audit failure.
+
+Mac Excel matched 486 captured values and Calc matched 288 against the independent evaluator. Both restored the base values. Eight Excel exports and nine Calc exports each produced four portrait Letter pages. On pages 1, 3 and 4 we verified yellow fill and explicit text for either lender review, red fill and explicit text for audit failure, and the full scenario context and audit text on page 4. Mac Excel's deepest downside also displayed both IRRs as `N/A`.
+
+| Representative native Letter export | Mac Excel SHA-256 | Calc SHA-256 |
+| --- | --- | --- |
+| Base | `18c3e16cff12e2b6a709468700a70826b73b762ee23ea3d83d03842ee64d1bf6` | `9a1920b4a5a39af5293fdb477139853060d2f847e457bcfe7a39816bcb7144b9` |
+| Advisory only | `b5686e7f0a1365397f0663f805deedb8de8011ac064a1919ffd9c97057cd0f00` | `ec96acb52f85843beb554a5e4f3b79bd8112077e02c84a54f601d61b1f966f75` |
+| Both lender reviews | `64e396cd852e78818adcc61c43d8d3337f8e60a6979f9da05c7efcc58adb21c5` | `dad4322a3812fea15ffabc7f2ccc43842ec06d081a56b197e49388ee242a356d` |
+| Equal when rounded | `707c4ba9641699228b81fa25c3b792e6b387cedbab8426a3222c4cea10e286b7` | `d1403dcc4bd3f5a03af89f27f95dbc311421f1c28f31c4284b75d3df5325158e` |
+| Invalid input | `5c61b3369152af9229952357e521f9b6cd9f981391e3e243ba1be034de6ca318` | `e1059987d97739217ad535ca999c55d5606a02528b780e77e8973b8f5f49f254` |

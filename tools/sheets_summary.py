@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.pagebreak import Break
@@ -15,6 +16,8 @@ from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
     ALIGN_RIGHT,
+    FILL_ALERT,
+    FILL_WARN,
     FMT_CURR_2,
     FMT_CURR_M,
     FMT_DEC_1,
@@ -23,6 +26,7 @@ from xl_styles import (
     FMT_MULT,
     FMT_PCT,
     FMT_PCT_2,
+    conditional_status_fill,
     fy_col,
     q_col,
 )
@@ -79,6 +83,7 @@ ALIGN_L_WRAP = Alignment(horizontal="left", vertical="center", wrap_text=True)
 
 SUMMARY_PAGE_BREAKS: tuple[int, int, int] = (36, 72, 108)
 SUMMARY_PRINT_AREA = "B2:I148"
+SUMMARY_STATUS_ROWS = (5, 75, 148)
 
 LEGACY_TO_CANONICAL: dict[str, str] = {
     "00_Cover_Checks": "Checks",
@@ -166,6 +171,16 @@ def _set_link(ws: Worksheet, coord: str, text: str, location: str, tooltip: str)
     c.font = FONT_NAV_LINK
     c.alignment = ALIGN_LEFT
     c.hyperlink = Hyperlink(ref=coord, location=location, tooltip=tooltip)
+
+
+def _lender_result_text(
+    status: str, actual: str, floor: str, number_format: str, exempt: str, exempt_reason: str
+) -> str:
+    """Show the check outcome, comparison, and any apparent equality due to rounding."""
+    actual_text = f'TEXT({actual},"{number_format}")'
+    floor_text = f'TEXT({floor},"{number_format}")'
+    rounded = f'IF(AND({status}="REVIEW",{actual_text}={floor_text}),", rounded","")'
+    return f'IF({exempt},"N/A ({exempt_reason})",{status}&" ("&{actual_text}&" vs "&{floor_text}&{rounded}&")")'
 
 
 def _merge_write(
@@ -307,9 +322,10 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ts, te = int(s["cool_start_r"]), int(s["cool_end_r"])
 
     chk_fail_ref = _sref(wb, cov, "fail_count", "Checks", f"{_qsh(wb, 'Checks')}!$C$18")
-    chk_master_ref = _sref(wb, cov, "master_status", "Checks", f"{_qsh(wb, 'Checks')}!$D$18")
     chk_dscr_stat = _sref(wb, cov, "dscr_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$15")
     chk_dscr_val = _sref(wb, cov, "dscr_val_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$15")
+    chk_dy_stat = _sref(wb, cov, "debt_yield_status_cell", "Checks")
+    chk_dy_val = _sref(wb, cov, "debt_yield_val_cell", "Checks")
     chk_retro_stat = _sref(wb, cov, "retrofit_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$13")
     chk_slab_stat = _sref(wb, cov, "slab_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$14")
     chk_sig_ref = _sref(wb, cov, "context_sig_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$19")
@@ -351,31 +367,31 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Non-Printing Navigation Rail in Column K (outside Print_Area B2:I148)
     # ------------------------------------------------------------------
-    ws.cell(2, 11, "Report navigation").font = FONT_NAV_HEAD
+    ws.cell(2, 11, "On this sheet").font = FONT_NAV_HEAD
     ws.cell(2, 11).alignment = ALIGN_LEFT
     c_nav_ctx = ws.cell(3, 11, f'="Deal "&{deal_sel}&": "&{deal_lbl}')
     c_nav_ctx.font = FONT_NAV_NOTE
     c_nav_ctx.alignment = ALIGN_L_WRAP
 
     nav_links = [
-        (5, "Edit Deal Inputs →", "Inputs!A1", "Jump to Inputs assumptions & deal presets"),
-        (6, "Page 1 · Financial Summary", "Summary!B2", "Jump to Page 1 Financial Summary"),
-        (7, "Page 2 · Unit Economics", "Summary!B37", "Jump to Page 2 Unit Economics & Margin Bridge"),
-        (8, "Page 3 · Capital & Covenants", "Summary!B73", "Jump to Page 3 Sources & Uses & Covenants"),
-        (9, "Page 4 · Key Assumptions", "Summary!B109", "Jump to Page 4 Active Model Assumptions"),
-        (11, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
-        (12, "Open Pre-NTP & Queue →", "'Pre-NTP & Queue Security'!A1", "Inspect queue escrows & L/Cs"),
-        (13, "Open Corporate Roll-Up →", "'Corporate Roll-Up'!A1", "Inspect multi-campus JV consolidation"),
-        (14, "Open Sensitivities →", "Sensitivities!A1", "Inspect 2D stress matrices"),
-        (15, "Open Appendix & Schedules →", "Appendix!B3", "Inspect 40-quarter schedules"),
-        (16, "Open Master Checks →", "Checks!A1", "Inspect 13 audit & covenant gates"),
+        (5, "Edit deal inputs", "Inputs", "C4"),
+        (6, "Page 1 · Financial summary", "Summary", "B2"),
+        (7, "Page 2 · Unit economics", "Summary", f"B{SUMMARY_PAGE_BREAKS[0] + 1}"),
+        (8, "Page 3 · Capital and covenants", "Summary", f"B{SUMMARY_PAGE_BREAKS[1] + 1}"),
+        (9, "Page 4 · Key assumptions", "Summary", f"B{SUMMARY_PAGE_BREAKS[2] + 1}"),
+        (11, "Open Unit Economics", "Unit Economics", "A1"),
+        (12, "Open Pre-NTP & Queue Security", "Pre-NTP & Queue Security", "A1"),
+        (13, "Open Corporate Roll-Up", "Corporate Roll-Up", "A1"),
+        (14, "Open Sensitivities", "Sensitivities", "A1"),
+        (15, "Open Appendix", "Appendix", "B3"),
+        (16, "Open Checks", "Checks", "A1"),
     ]
-    for nr, ntxt, nloc, ntip in nav_links:
-        _set_link(ws, f"K{nr}", ntxt, nloc, ntip)
+    for row, label, target_sheet, address in nav_links:
+        _set_link(ws, f"K{row}", label, f"{qsheet(target_sheet)}!{address}", label)
 
-    ws.cell(18, 11, "Print / Export PDF").font = FONT_RPT_LABEL_B
+    ws.cell(18, 11, "Print Summary only").font = FONT_RPT_LABEL_B
     ws.cell(18, 11).alignment = ALIGN_LEFT
-    c_pnote = ws.cell(19, 11, "File → Print → Active Sheets (4 Portrait Pages, Letter/A4).")
+    c_pnote = ws.cell(19, 11, "Print Preview: four portrait pages.")
     c_pnote.font = FONT_NAV_NOTE
     c_pnote.alignment = ALIGN_L_WRAP
 
@@ -386,8 +402,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 28
     ws.row_dimensions[4].height = 20
-    ws.row_dimensions[5].height = 26
+    verdict_row = SUMMARY_STATUS_ROWS[0]
+    ws.row_dimensions[verdict_row].height = 30
     ws.row_dimensions[6].height = 6
+    reg = ref.get("reg")
+    verdict_cell = f"B{verdict_row}"
+    if reg is not None:
+        verdict_cell = reg.register_cell("summary", "verdict_banner", "Summary", "B", verdict_row).coord
 
     _merge_write(
         ws,
@@ -420,18 +441,24 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     _merge_write(ws, 4, 2, 4, 9, ribbon_formula, font=FONT_RPT_RIBBON)
 
+    dscr_text = _lender_result_text(
+        chk_dscr_stat, chk_dscr_val, min_dscr, "0.00x", cov["dscr_exempt"], "no material debt service"
+    )
+    debt_yield_text = _lender_result_text(
+        chk_dy_stat, chk_dy_val, min_dy, "0.00%", cov["debt_yield_exempt"], "no material debt balance"
+    )
     verdict_formula = (
-        f'=IF({chk_fail_ref}>0,"AUDIT FAIL ("&{chk_fail_ref}&" Check Failures) — Review Checks tab before relying on outputs.",'
-        f'IF({chk_dscr_stat}="REVIEW","RECONCILED (A = L+E)  •  LENDER COVENANT WARNING: Stabilized DSCR ("&TEXT({chk_dscr_val},"0.00x")&") below "&TEXT({min_dscr},"0.00x")&" target",'
-        f'IF(OR({chk_retro_stat}="AUTO-RETROFIT",{chk_slab_stat}="SLAB-UPGRADED"),'
-        f'"ALL 11 GATES PASS  •  ENGINEERING RETROFIT: "&{chk_retro_stat}&" / "&{chk_slab_stat}&" Applied  •  DSCR "&TEXT({chk_dscr_val},"0.00x"),'
-        f'"ALL 11 ACCOUNTING, PHYSICAL & COVENANT GATES PASS  •  Stabilized DSCR "&TEXT({chk_dscr_val},"0.00x")&"  •  Max B/S Diff < $0.01M")))'
+        f'="Model integrity: "&IF({chk_fail_ref}>0,"AUDIT FAIL ("&{chk_fail_ref}&")","PASS")'
+        f'&"  •  DSCR: "&{dscr_text}'
+        f'&"  •  Debt yield advisory: "&{debt_yield_text}'
+        f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
+        f'&IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED","")'
     )
     _merge_write(
         ws,
-        5,
+        verdict_row,
         2,
-        5,
+        verdict_row,
         9,
         verdict_formula,
         font=FONT_RPT_BANNER,
@@ -883,7 +910,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p2_takeaway_formula = (
         f"=IF({is_prop_only}=1,"
         '"Summary: Tenant funds & depreciates IT servers directly; Landlord retains "&TEXT(I44,"0.0%")&" NNN Site NOI margin.",'
-        '"Summary: Server & fabric D&A ("&TEXT(-I47,"0.0%")&" of revenue) accounts for the GAAP-to-Burdened GM gap; GB300 lowers token cost vs. H200.")'
+        '"Summary: Server & fabric depreciation is "&TEXT(-I47,"0.0%")&" of revenue in the active case.")'
     )
     _merge_write(
         ws,
@@ -906,7 +933,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ==================================================================
     ws.row_dimensions[73].height = 18
     ws.row_dimensions[74].height = 26
-    ws.row_dimensions[75].height = 18
+    ws.row_dimensions[75].height = 28
     ws.row_dimensions[76].height = 5
 
     _merge_write(
@@ -918,10 +945,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="3 / Capital Markets, Debt Sizing & Lender Covenants   •   "&{deal_lbl}',
         font=FONT_RPT_KICKER,
     )
-    p3_title_formula = (
-        '="Balanced "&TEXT(D84,"$#,##0")&"M Capital Stack  •  Stabilized DSCR "&TEXT(E88,"0.00x")'
-        f'&" vs. "&TEXT({min_dscr},"0.00x")&" Lender Floor"'
-    )
+    p3_title_formula = '="Capital Stack: "&TEXT(D84,"$#,##0")&"M"'
     _merge_write(ws, 74, 2, 74, 9, p3_title_formula, font=FONT_RPT_PAGE_TITLE)
     _merge_write(
         ws,
@@ -929,8 +953,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         75,
         9,
-        "Senior PropCo project debt, RPO-backed GPU DDTL facility debt, preferred equity & REIT AFFO.",
-        font=FONT_RPT_RIBBON,
+        f"={verdict_cell}",
+        font=FONT_RPT_LABEL_B,
+        align=ALIGN_L_WRAP,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_BANNER,
     )
 
     # Balanced 10-Yr Sources & Uses (Rows 77–84)
@@ -1661,18 +1688,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         147,
         9,
-        f"={chk_sig_ref}",
+        f'="Scenario context: "&{chk_sig_ref}',
         font=FONT_P4_SIGN,
         align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
-    )
-    signoff_formula = (
-        f'="Audit Sign-Off: "&{chk_master_ref}'
-        f'&"  •  B/S Diff: $"&TEXT({chk_bs_val},"0.00")&"M"'
-        f'&"  •  Cooling: "&{chk_retro_stat}'
-        f'&"  •  Slab: "&{chk_slab_stat}'
-        f'&"  •  DSCR: "&{chk_dscr_stat}'
     )
     _merge_write(
         ws,
@@ -1680,20 +1700,26 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         148,
         9,
-        signoff_formula,
+        f'="Audit Sign-Off: "&{verdict_cell}&"  •  B/S difference: $"&TEXT({chk_bs_val},"0.00")&"M"',
         font=FONT_P4_SIGN,
         align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
     )
+    for row in SUMMARY_STATUS_ROWS:
+        for text, fill in (("AUDIT FAIL", FILL_ALERT), (": REVIEW", FILL_WARN)):
+            rule = FormulaRule(
+                formula=[f'ISNUMBER(SEARCH("{text}",$B{row}))'],
+                fill=conditional_status_fill(fill),
+                stopIfTrue=True,
+            )
+            ws.conditional_formatting.add(f"B{row}:I{row}", rule)
 
-    reg = ref.get("reg")
     if reg is not None:
         reg.register_section("Summary", "Page 1 · Executive Verdict", 2)
         reg.register_section("Summary", "Page 2 · Unit Economics & Margin Bridge", 37)
         reg.register_section("Summary", "Page 3 · Capital Stack & Covenants", 73)
         reg.register_section("Summary", "Page 4 · Input & Financing Decisions Record", 109)
-        reg.register_cell("summary", "verdict_banner", "Summary", "B", 5, editable=False)
         reg.register_cell("summary", "unlev_irr", "Summary", "I", 8, editable=False)
         reg.register_cell("summary", "lev_irr", "Summary", "I", 10, editable=False)
         reg.register_cell("summary", "avg_dscr", "Summary", "I", 13, editable=False)
@@ -1714,7 +1740,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "unlev_irr_cell": "I8",
         "lev_irr_cell": "I10",
         "avg_dscr_cell": "I13",
-        "verdict_banner_cell": "B5",
+        "verdict_banner_cell": verdict_cell,
         "tco_hr_cell": f"E{p2_start_r + 3}",
         "unit_price_cell": f"E{p2_start_r + 4}",
         "unit_margin_pct_cell": f"E{p2_start_r + 5}",

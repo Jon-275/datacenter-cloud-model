@@ -20,6 +20,7 @@ from PIL.PngImagePlugin import PngInfo
 import pypdfium2 as pdfium
 
 from excel_eval import evaluate_workbook_dict, load_workbook_cells
+from sheets_summary import SUMMARY_STATUS_ROWS
 
 
 PAGE_W = 612.0
@@ -70,6 +71,8 @@ C_BAND = (0xED / 255.0, 0xF4 / 255.0, 0xF7 / 255.0)
 C_SUBTOTAL = (0xEB / 255.0, 0xF1 / 255.0, 0xF6 / 255.0)
 C_ZEBRA = (0xF8 / 255.0, 0xFA / 255.0, 0xFC / 255.0)
 C_OK_BG = (0xD4 / 255.0, 0xED / 255.0, 0xDA / 255.0)
+C_REVIEW_BG = (1.0, 0xF3 / 255.0, 0xCD / 255.0)
+C_FAIL_BG = (0xFA / 255.0, 0xE7 / 255.0, 0xE3 / 255.0)
 C_TOP10_BG = (0xCB / 255.0, 0xEA / 255.0, 0xE4 / 255.0)
 C_TOP10_FG = (0x0B / 255.0, 0x3D / 255.0, 0x39 / 255.0)
 C_GRID = (0xCB / 255.0, 0xD5 / 255.0, 0xE1 / 255.0)
@@ -806,6 +809,12 @@ def _parse_summary_pages(
                 elif cell_bg_hex == "EDF4F7":
                     bg_rgb = C_BAND
 
+                if r_idx in SUMMARY_STATUS_ROWS and row_kind == "section":
+                    if "AUDIT FAIL" in disp:
+                        bg_rgb = C_FAIL_BG
+                    elif ": REVIEW" in disp:
+                        bg_rgb = C_REVIEW_BG
+
                 spans.append(
                     SummaryCellSpan(
                         col_start=c_start_eff,
@@ -895,35 +904,28 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
     ebitda_vals = tuple(_num_val(ws_fin, fin_name, r_ebitda, 5 + i, fallback) for i in range(10))
     bgp_vals = tuple(_num_val(ws_fin, fin_name, r_bgp, 5 + i, fallback) for i in range(10))
 
-    # Optional active chip SKU & covenant floor from Inputs (if present)
+    # Active chip SKU and the same editable floor used by the lender check.
+    ws_in = _require_sheet(wb, "Inputs")
+    r_dscr_in = _require_row_by_keywords(ws_in, "Inputs", fallback, ("minimum", "dscr"))
+    min_dscr_floor = _num_val(ws_in, "Inputs", r_dscr_in, 3, fallback)
+    if min_dscr_floor <= 0:
+        raise ValueError("The lender DSCR floor must be positive")
     focal_sku_idx: int | None = 3
-    min_dscr_floor: float = 1.25
-    if "Inputs" in wb.sheetnames:
-        ws_in = wb["Inputs"]
-        r_sku_in = _find_row_by_keywords(ws_in, "Inputs", fallback, ("primary", "chip")) or _find_row_by_keywords(
-            ws_in, "Inputs", fallback, ("accelerator", "sku")
-        )
-        if r_sku_in is not None:
-            try:
-                sku_raw = int(round(_num_val(ws_in, "Inputs", r_sku_in, 3, fallback)))
-                if 1 <= sku_raw <= 9:
-                    focal_sku_idx = sku_raw - 1
-            except ValueError:
-                pass
-        r_dscr_in = _find_row_by_keywords(ws_in, "Inputs", fallback, ("min", "dscr"))
-        if r_dscr_in is not None:
-            try:
-                cand_floor = _num_val(ws_in, "Inputs", r_dscr_in, 3, fallback)
-                if 0.5 <= cand_floor <= 5.0:
-                    min_dscr_floor = cand_floor
-            except ValueError:
-                pass
+    r_sku_in = _find_row_by_keywords(ws_in, "Inputs", fallback, ("primary", "chip")) or _find_row_by_keywords(
+        ws_in, "Inputs", fallback, ("accelerator", "sku")
+    )
+    if r_sku_in is not None:
+        try:
+            sku_raw = int(round(_num_val(ws_in, "Inputs", r_sku_in, 3, fallback)))
+            if 1 <= sku_raw <= 9:
+                focal_sku_idx = sku_raw - 1
+        except ValueError:
+            pass
 
     y3_ebitda = ebitda_vals[2] if len(ebitda_vals) >= 3 else max(ebitda_vals, default=0.0)
     y3_rev = rev_vals[2] if len(rev_vals) >= 3 else max(rev_vals, default=1.0)
-    y3_eb_pct = (100.0 * y3_ebitda / y3_rev) if y3_rev > 0 else 0.0
     chart1 = ChartSpec(
-        title=f"Stabilized ${y3_ebitda:,.0f}M Adj. EBITDA ({y3_eb_pct:.0f}% Margin) Scales by FY29",
+        title="Annual revenue, adjusted EBITDA and burdened gross profit ($M)",
         subtitle="Annual GAAP Revenue, Adjusted EBITDA, and Burdened Gross Profit ($M)",
         alt_text="Page 1 combo chart of 10-year annual GAAP revenue, adjusted EBITDA, and burdened gross profit in millions of dollars.",
         categories=fy_cats,
@@ -996,9 +998,8 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
 
     f_idx = focal_sku_idx if (focal_sku_idx is not None and 0 <= focal_sku_idx < len(sku_labels)) else 3
     act_tco = hw_list[f_idx] + fp_list[f_idx] + in_list[f_idx]
-    hw_share = (100.0 * hw_list[f_idx] / act_tco) if act_tco > 0 else 0.0
     chart2 = ChartSpec(
-        title=f"Active {sku_labels[f_idx]} (${act_tco:.2f}/hr TCO vs. ${rate_list[f_idx]:.2f} Rate) — HW D&A is {hw_share:.0f}% of Cost",
+        title="Accelerator benchmark: cost and committed rate per chip-hour",
         subtitle="Stacked $/Chip-hr Cost vs. Market Committed Rate (Active Deal SKU Highlighted vs. Muted Peers)",
         alt_text="Page 2 stacked bar and line chart comparing hardware depreciation, facility and power cost, and allocated debt interest per chip-hour against committed contract rates across nine accelerator architectures.",
         categories=tuple(sku_labels),
@@ -1034,10 +1035,9 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
     stack_totals = [prop_vals[i] + ddtl_vals[i] + pref_vals[i] for i in range(10)]
     peak_idx = max(range(10), key=lambda i: stack_totals[i])
     peak_cap = stack_totals[peak_idx]
-    min_stab_dscr = min((v for v in dscr_vals[2:6] if v > 0), default=max(dscr_vals, default=0.0))
     chart3 = ChartSpec(
-        title=f"Stack De-Levers from ${peak_cap:,.0f}M Peak; Stabilized DSCR >={min_stab_dscr:.2f}x vs. {min_dscr_floor:.2f}x Floor",
-        subtitle="Stacked Ending PropCo Debt, GPU DDTL & Preferred ($M) with Consolidated DSCR & Lender Floor",
+        title="Year-end debt and preferred equity balances with annual DSCR",
+        subtitle="Ending PropCo Debt, GPU DDTL & Preferred ($M), with Annual DSCR and Floor Reference",
         alt_text="Page 3 stacked bar and line chart showing ending PropCo senior debt, GPU DDTL SPV debt, and preferred equity balances alongside consolidated debt service coverage ratios and minimum covenant floor across ten fiscal years.",
         categories=fy_cats,
         bar_series=(
@@ -1150,7 +1150,7 @@ def _draw_chart_panel(
 
     raw_r_min = min(0.0, min(spec.line_values, default=0.0)) if spec.line_right_axis else 0.0
     if spec.line_right_axis:
-        raw_r_max = max(0.0, max(spec.line_values, default=1.0))
+        raw_r_max = max(0.0, max(spec.line_values, default=1.0), spec.ref_line_val or 0.0)
         r_pos_max, _ = _nice_axis_max(max(raw_r_max, abs(raw_r_min), 1.0))
         if raw_r_min < -1e-9:
             r_unit = r_pos_max / max(1, base_steps)
@@ -1389,7 +1389,7 @@ def _render_page_stream(
             if r_obj.kind == "title":
                 cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, C_NAVY)
             elif r_obj.kind == "section":
-                cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, C_BAND)
+                cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, r_obj.spans[0].bg_rgb or C_BAND)
                 cs.line(X_LEFT, row_bottom, X_RIGHT, row_bottom, C_NAVY, width=0.6)
             elif r_obj.kind == "callout":
                 cs.rect_fill(X_LEFT, row_bottom, CONTENT_W, rh, (0xE8 / 255.0, 0xF3 / 255.0, 0xF0 / 255.0))

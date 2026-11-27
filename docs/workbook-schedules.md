@@ -16,7 +16,7 @@ Tabs `9` through `16` sit to the right of **Appendix** and use the same 54-colum
 | How are PropCo loans, GPU DDTL draws, and Preferred Equity sized and tested? | [Debt & Preferred](#debt-and-preferred) | Construction [IDC](glossary.md#idc), PropCo loan, GPU [DDTL](glossary.md#ddtl), Preferred [PIK](glossary.md#pik)/cash, [CFADS](glossary.md#cfads), [DSCR](glossary.md#dscr), [Debt Yield](glossary.md#debt-yield) |
 | How do GAAP vs. burdened margins, taxes, equity cures, and AFFO tie together? | [Three Statements](#three-statements) | Dual-margin P&L, [NOL](glossary.md#nol)/[DTL](glossary.md#dtl) taxes, Restricted Cash & MPT assets, balanced Balance Sheet, [FFO](glossary.md#ffo)/[AFFO](glossary.md#affo) |
 | How are Unlevered Project and Levered Sponsor IRR, NPV, MOIC, and YoC calculated? | [Valuation & Returns](#valuation-and-returns) | Unlevered [FCFF](glossary.md#fcff), Terminal Value, escrow/ARO settlement, Levered [FCFE](glossary.md#fcfe) net of Preferred `1.80x` floor |
-| Why did an engineering limit or lender covenant check change status? | [Checks](#checks) | `CHK-01` to `CHK-13` pass/fail checks, `ADV-01` Debt Yield monitor, `MASTER` status, and `CTX-SIG` input digest |
+| Why did an engineering limit or lender check change status? | [Checks](#checks) | Model integrity, engineering adjustments, required DSCR, the debt-yield advisory and scenario context |
 
 <a id="pre-ntp-and-queue-security"></a>
 
@@ -103,15 +103,18 @@ This schedule builds the unlevered project and levered common equity cash-flow w
 
 ## Checks: how to audit a status flag
 
-**Checks** (`Tab 17`) rolls all automated checks into `MASTER` (`Checks!D18`, echoed on `Appendix!B5` and `Summary!B148`) so you can spot any physical, covenant, or input-range issue before sharing numbers:
+**Checks** (`Tab 17`) records model integrity and the required DSCR result in `MASTER` (`Checks!D18`). Review `ADV-01` separately. **Summary** and **Appendix** display both lender results and any engineering adjustments.
+
+Checks use the full precision of each ratio and threshold. Summary marks values as rounded when a ratio below its threshold displays as equal.
 
 | Check code | What it verifies | Action if flagged (`REVIEW`, `AUTO-*`, or `FAIL`) |
 | --- | --- | --- |
 | `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Check custom formula edits on `Three Statements` (always `PASS` on protected sheets). |
 | `CHK-04` .. `CHK-07` | `RPO`, `Deferred Revenue`, Net `PP&E` + `ARO` roll-forwards, and `Utility MW = IT MW x PUE` | Verify contract term (`1..40` qtrs) and RFS quarter (`1..32`) bounds on `Inputs`. |
 | `CHK-08` & `CHK-09` | Rack `kW` vs. cooling limit (`AUTO-RETROFIT`) and rack weight vs. slab rating (`SLAB-UPGRADED`) | Informational flags: upgrade Cooling Tier on `Inputs!C11` or keep the automatic retrofit CapEx. |
-| `CHK-10` & `ADV-01` | Stabilized `DSCR` (`CHK-10`) and Year-3 `Debt Yield` (`ADV-01`) vs. lender minimums | Lower `Max LTC` / `DDTL` advance rate, tighten spreads, or raise lease/GPU rates on `Inputs`. |
+| `CHK-10` | Required DSCR compares total Years 3–6 cash available for debt service with total debt service for those years. | Check the actual ratio against the active floor in `Inputs!C96`. |
+| `ADV-01` | Separate debt-yield advisory compares annualized Year 3 Q4 EBITDA divided by ending debt with its target. | Review the achieved yield against the active target in `Inputs!C97`. An advisory review leaves the master verdict intact. |
 | `CHK-11` | Paste guard checking all editable blue cells against valid domain bounds across input tabs | Fix any pasted out-of-range value on `Inputs`, `Tab 9`, `Tab 7`, `Chip & Cooling Specs`, or `Sensitivities`. |
 | `CHK-12` | Backup generator `NOx` emissions vs. statutory cap (`100` or `250 tpy`) and `MPT`/`ESA` roll-forward | On `Pre-NTP & Queue Security`, set `D12 = 1` (`Tier-4 SCR`) or `3` (`HV Grid`), or cut test hours (`E14:I14`). |
 | `CHK-13` | Corporate 5-stage MW funnel conservation, HoldCo L/C limit, and `80%` Federal `NOL` cap | Check enabled cluster MW, stake percentages (`0%-100%`), and HoldCo L/C / `NOL` inputs on `Corporate Roll-Up`. |
-| `CTX-SIG` | Short `SHA-256` fingerprint of active assumptions (`Checks!D21`) | Confirms that a printed summary PDF or web table came from the exact same input settings. |
+| `CTX-SIG` | Scenario context in `Checks!C19` and Summary page 4. It lists the schema, deal, mode, stress, hardware, cooling, useful life and capacity. | Use the page-four assumptions to check the values used in the report. Release checksums identify the published files. |

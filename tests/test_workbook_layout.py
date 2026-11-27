@@ -292,6 +292,13 @@ def build_synthetic_15tab_workbook(
             ValidationRule("decimal", "between", "0", "0.90", "Enter LTC between 0% and 90%."),
         ),
         (
+            "propco_min_dscr_cov",
+            "Lender Minimum DSCR Covenant & Sizing Target",
+            "x",
+            FMT_MULT,
+            ValidationRule("decimal", "greaterThan", "0", None, "Enter a positive DSCR floor."),
+        ),
+        (
             "ddtl_advance_rate",
             "GPU DDTL Advance Rate",
             "%",
@@ -823,11 +830,10 @@ class WorkbookLayoutTests(unittest.TestCase):
                 _, sheets_by_name, ordered_names = sheet_xml_map(zin)
                 valid_set = set(ordered_names)
 
-                # Working tabs must carry 'On this sheet' + internal hyperlinks; Summary in Col K
+                # The layout pass owns these working rails. Summary's builder is tested with the real report.
                 app_idx = TAB_ORDER.index("Appendix")
                 for wt in (
                     "Inputs",
-                    "Summary",
                     "Unit Economics",
                     "Chip & Cooling Specs",
                     "Sensitivities",
@@ -840,8 +846,6 @@ class WorkbookLayoutTests(unittest.TestCase):
                         if "".join(c.itertext()).strip().lower() == "on this sheet"
                     ]
                     self.assertTrue(nav_cells, f"Missing 'On this sheet' block on {wt}")
-                    if wt == "Summary":
-                        self.assertTrue(all(coord.startswith("K") for coord in nav_cells), nav_cells)
 
                 # Post-Appendix schedules (Tabs 9..17) must have Row 3 back-links to Summary and Appendix
                 for sched in TAB_ORDER[app_idx + 1 :]:

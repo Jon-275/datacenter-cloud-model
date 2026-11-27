@@ -84,6 +84,13 @@ FILL_OK = PatternFill("solid", fgColor="D4EDDA")
 FILL_WARN = PatternFill("solid", fgColor="FFF3CD")
 FILL_ALERT = PatternFill("solid", fgColor="FAE7E3")
 
+
+def conditional_status_fill(fill: PatternFill) -> PatternFill:
+    """Encode the same solid status color for Excel and Calc conditional formatting."""
+    color = f"FF{fill.fgColor.rgb[-6:]}"
+    return PatternFill("solid", fgColor=color, bgColor=color)
+
+
 # Borders
 THIN_GRAY = Side(border_style="thin", color="CBD5E1")
 MED_NAVY = Side(border_style="medium", color=COLOR_INK)
