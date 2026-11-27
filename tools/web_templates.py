@@ -33,7 +33,7 @@ def render_index_html(fx: Any) -> str:
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Data Center, Cloud &amp; Compute Financial Model | Excel</title>
-    <meta name="description" content="Model 100 MW data center campuses, colocation leases, GPU cluster costs, token margins, and project debt covenants in one macro-free Excel workbook.">
+    <meta name="description" content="Model 1 to N modular data centers across variable megawatt capacities, colocation leases, GPU cluster costs, token margins, and project debt covenants in Excel with no macros required.">
     <meta property="og:title" content="Model power, GPU clusters, and token economics in Excel">
     <meta property="og:description" content="Compare self-build campuses, ASC 842 colocation, token APIs, and wholesale PropCo leases across 9 accelerator SKUs and 4 cooling tiers.">
     <meta property="og:type" content="website">
@@ -61,21 +61,21 @@ def render_index_html(fx: Any) -> str:
         <div class="hero-copy">
           <p class="eyebrow">Data Center, Cloud &amp; Compute Finance</p>
           <h1>Model power, GPU clusters, and token economics in Excel.</h1>
-          <p class="lead">Evaluate {d1.stabilized_it_mw:.0f} MW phased campuses, ASC 842 colocation leases, GPU cluster TCO, token margins, and project debt covenants in one {fx.tab_count}-tab workbook.</p>
+          <p class="lead">Scale from a single variable-size data center to 1&ndash;N multi-campus portfolios across colocation leases, GPU cluster TCO, token margins, and project debt covenants in one {fx.tab_count}-tab workbook.</p>
           <div class="actions">
             <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
             <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Preview 4-Page Summary</a>
           </div>
-          <p class="requirements">Desktop Excel for Mac &amp; Windows · LibreOffice Calc · Zero macros required<br>Synthetic 100 MW benchmarks · {fx.formula_count:,} live formulas · Apache 2.0</p>
+          <p class="requirements">Desktop Excel for Mac &amp; Windows · LibreOffice Calc · No macros required<br>Modular 1 to N data centers · {fx.formula_count:,} live formulas · Apache 2.0</p>
           <p><a class="text-link" href="explorer.html">Compare all 5 reference cases &amp; 9 accelerator SKUs in your browser &rarr;</a></p>
         </div>
         <figure class="hero-report">
           <div class="report-label">
             <span>4-Page Summary Report</span>
-            <span>Page 1 of 4 · 100 MW GB300 ({d1.unlev_irr_pct:.1%} Unlev / {d1.lev_irr_pct:.1%} Lev IRR)</span>
+            <span>Page 1 of 4 · GB300 Self-Build ({d1.unlev_irr_pct:.1%} Unlev / {d1.lev_irr_pct:.1%} Lev IRR)</span>
           </div>
           <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
-            <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page 100 MW financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
+            <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
           </a>
           <figcaption>Key results: {tco_hr_s}/chip-hr TCO vs. {rate_hr_s}/hr committed rate ({mtok_s}/1M tokens) and {d1.avg_dscr:.2f}x average DSCR.</figcaption>
         </figure>
@@ -96,7 +96,7 @@ def render_index_html(fx: Any) -> str:
             <span class="guide-time">15 min · Pricing &amp; Scenarios</span>
             <h3>Compare 5 cases &amp; 9 chips in browser</h3>
             <p>Compare Self-Build, Leased-Colo, Token Factory, and PropCo cases alongside $/chip-hr and $/1M-token costs across 9 GPUs and ASICs.</p>
-            <a class="text-link" href="explorer.html">Open Benchmark Explorer &rarr;</a>
+            <a class="text-link" href="explorer.html">Open Deal &amp; Chip Explorer &rarr;</a>
           </article>
           <article class="guide-card">
             <span class="guide-time">30 min · Debt, Power &amp; Schedules</span>
@@ -236,8 +236,8 @@ def render_index_html(fx: Any) -> str:
         <div class="wrap start-layout">
           <div>
             <p class="eyebrow">Five-Minute Walkthrough</p>
-            <h2>Test the five synthetic 100 MW cases first.</h2>
-            <p class="lead">You do not need Python or source code. Explore the preloaded synthetic cases first, then save a separate local copy before entering private numbers.</p>
+            <h2>Test the five reference cases first.</h2>
+            <p class="lead">You do not need Python or source code. Explore the preloaded synthetic cases first, then save a separate local copy before entering your own data center count, MW capacity, and contract terms.</p>
             <div class="actions">
               <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Follow the 5-minute guide</a>
               <a class="button secondary" href="explorer.html">Open Web Explorer</a>
@@ -274,7 +274,7 @@ def render_index_html(fx: Any) -> str:
         <div class="faq">
           <details open>
             <summary>Which spreadsheet applications are supported?</summary>
-            <p>Desktop Microsoft Excel on macOS and 64-bit Windows and LibreOffice Calc are supported. Because the workbook uses standard OOXML <code>.xlsx</code> formulas with zero VBA macros, corporate laptops do not require macro security exceptions, and Excel for the web can open saved copies.</p>
+            <p>Desktop Microsoft Excel on macOS and 64-bit Windows and LibreOffice Calc are supported. No macros required: the workbook uses standard OOXML <code>.xlsx</code> formulas without VBA, so corporate laptops do not require macro security exceptions and Excel for the web can open saved copies.</p>
           </details>
           <details>
             <summary>How does the workbook avoid circular references?</summary>
@@ -292,8 +292,8 @@ def render_index_html(fx: Any) -> str:
       </section>
 
       <section class="wrap final-cta">
-        <h2>Explore the synthetic 100 MW campus.</h2>
-        <p>Download the Excel workbook or compare all five reference cases and nine chips in your browser.</p>
+        <h2>Explore the model across 1 to N data centers.</h2>
+        <p>Download the Excel workbook to size 1 to N data centers at any megawatt scale, or compare all five reference cases and nine chips in your browser.</p>
         <div class="actions">
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
           <a class="button secondary" href="explorer.html">Explore 5 Cases &amp; 9 Chips</a>
@@ -302,7 +302,7 @@ def render_index_html(fx: Any) -> str:
       </section>
     </main>
     <footer class="wrap">
-      <span>Data Center &amp; Cloud Model · Synthetic 100 MW benchmarks</span>
+      <span>Data Center &amp; Cloud Model · Modular 1 to N data centers</span>
       <div>
         <a href="explorer.html">Explorer</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
@@ -430,9 +430,9 @@ def render_explorer_html(fx: Any) -> str:
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Deal &amp; Chip Benchmark Explorer | Data Center &amp; Cloud Model</title>
-    <meta name="description" content="Benchmark comparison across 5 synthetic 100 MW data center cases, 9 AI accelerator SKUs, and 4 cooling tiers exported from the Excel model.">
-    <meta property="og:title" content="5 Reference Cases &amp; 9 Accelerator SKUs | Benchmark Explorer">
+    <title>Deal &amp; Chip Explorer | Data Center &amp; Cloud Model</title>
+    <meta name="description" content="Side-by-side comparison across 5 reference data center cases, 9 AI accelerator SKUs, and 4 cooling tiers exported from the Excel model.">
+    <meta property="og:title" content="5 Reference Cases &amp; 9 Accelerator SKUs | Data Center &amp; Cloud Model">
     <meta property="og:description" content="Compare $/chip-hr TCO, $/1M token costs, GAAP vs. burdened margins, debt coverage, and IRR/MOIC across operating modes.">
     <meta property="og:type" content="website">
     <meta property="og:image" content="https://jon-275.github.io/datacenter-cloud-model/assets/social-preview.png">
@@ -495,14 +495,14 @@ def render_explorer_html(fx: Any) -> str:
       </section>
 
       <section id="deals" class="wrap section-tight">
-        <h2 id="deals-heading">1. Five synthetic 100 MW reference cases</h2>
-        <p>Matches selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Default baseline <strong>Deal 1 (GB300 Self-Build)</strong> is shaded for comparison.</p>
+        <h2 id="deals-heading">1. Five preloaded reference cases</h2>
+        <p>Matches selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Each reference case preloads a sample 100 MW baseline (1 data center across 25 / 35 / 40 MW phases) and scales dynamically to 1&ndash;N data centers of any MW capacity in Excel. Default <strong>Deal 1 (GB300 Self-Build)</strong> is shaded.</p>
         <div class="story-callout">
           <strong>Own vs. Lease:</strong> Leasing colocation in <strong>Deal 2</strong> lowers 10-year capital uses from <strong>${d1.sources_uses.total_m:,.1f}M</strong> to <strong>${d2.sources_uses.total_m:,.1f}M</strong> and raises Levered Equity IRR from <strong>{d1.lev_irr_pct:.1%}</strong> to <strong>{d2.lev_irr_pct:.1%}</strong>, while <strong>Deal 4 (Pure PropCo)</strong> earns a <strong>{d4.y3_ebitda_margin_pct:.1%}</strong> triple-net facility EBITDA margin with no GPU refresh exposure.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
           <table class="data-table">
-            <caption>Side-by-side financial comparison across all 5 preloaded 100 MW reference cases (40-quarter horizon, FY2027E to FY2036E)</caption>
+            <caption>Side-by-side financial comparison across all 5 preloaded reference cases (40-quarter horizon, FY2027E to FY2036E)</caption>
             <thead>
               <tr>
                 <th scope="col">Financial &amp; Operating Metric</th>
@@ -569,8 +569,8 @@ def render_explorer_html(fx: Any) -> str:
       </section>
 
       <section id="chips" class="wrap section-tight">
-        <h2 id="chips-heading">2. Nine accelerator SKUs normalized to 100 MW utility power</h2>
-        <p>Matches <code>Unit Economics</code> under Deal 1 defaults (Reasoning SLA <code>75 tok/s/user</code>, native FP4 where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling).</p>
+        <h2 id="chips-heading">2. Nine accelerator SKUs compared on equal utility power</h2>
+        <p>Matches <code>Unit Economics</code> under Deal 1 defaults (Reasoning SLA <code>75 tok/s/user</code>, native FP4 where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling, scaled to the active campus utility envelope).</p>
         <div class="story-callout">
           <strong>Hardware &amp; Token Cost:</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) lowers token cost by <strong>{tok_drop_pct:.0f}%</strong> relative to air-cooled <strong>H200</strong> (<strong>${c_gb300.tco_per_mtok:.2f}</strong> vs. <strong>${c_h200.tco_per_mtok:.2f} / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 increase token output per megawatt.
         </div>
@@ -590,7 +590,7 @@ def render_explorer_html(fx: Any) -> str:
                 <th scope="col">IT + Fac CapEx</th>
                 <th scope="col">All-In $/hr</th>
                 <th scope="col">Commit $/hr</th>
-                <th scope="col">M Tok/s / 100MW</th>
+                <th scope="col">Campus M Tok/s</th>
                 <th scope="col">Joules / Tok</th>
                 <th scope="col">TCO $/1M Tok</th>
               </tr>
@@ -602,7 +602,7 @@ def render_explorer_html(fx: Any) -> str:
         </div>
         <details class="drawer">
           <summary>How token throughput and Joules per token are calculated</summary>
-          <p>Each SKU's throughput scales base tokens/sec/chip by native FP4 support, prefill/decode disaggregation, and scale-up MoE memory domain efficiency (penalizing 8-GPU node domains when 1T+ parameter MoE weights and KV caches cross scale-out networks, while keeping full efficiency on 72-GPU rack-scale NVLink and UALink domains). Campus inference energy in <code>Joules / Token</code> (<code>Unit Economics!C28</code>) divides 100 MW campus inference draw by billable chip throughput (including facility PUE, network share, and spare buffers).</p>
+          <p>Each SKU's throughput scales base tokens/sec/chip by native FP4 support, prefill/decode disaggregation, and scale-up MoE memory domain efficiency (penalizing 8-GPU node domains when 1T+ parameter MoE weights and KV caches cross scale-out networks, while keeping full efficiency on 72-GPU rack-scale NVLink and UALink domains). Campus inference energy in <code>Joules / Token</code> (<code>Unit Economics!C28</code>) divides active campus inference draw by billable chip throughput (including facility PUE, network share, and spare buffers).</p>
         </details>
       </section>
 
@@ -671,7 +671,7 @@ def render_explorer_html(fx: Any) -> str:
       </section>
     </main>
     <footer class="wrap">
-      <span>Data Center &amp; Cloud Model · Synthetic 100 MW benchmarks</span>
+      <span>Data Center &amp; Cloud Model · Modular 1 to N data centers</span>
       <div>
         <a href="index.html">Home</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>

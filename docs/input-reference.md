@@ -5,7 +5,7 @@ This dictionary documents every parameter row on **Inputs** in exact top-to-bott
 - **Mode scope codes:** `All` = active in Operating Modes `1-4`; `M1` = Self-Build Neocloud; `M2` = Leased-Colo Neocloud; `M3` = Full-Stack Token Factory; `M4` = Turnkey PropCo Landlord.
 - **Dollar and unit basis:** enter amounts in nominal dollars for the units shown (`$M`, `$M / MW`, `$/kW-mo`, `$/Chip-hr`, `$ / MWh`, `$ / 1M Tok`). Percentages are stored as decimals (`0.00` to `1.00`, formatted as `%`).
 
-[Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Try the synthetic 100 MW example](getting-started.md)
+[Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Five-minute walkthrough](getting-started.md)
 
 <a id="key-assumptions-start-here"></a>
 
@@ -24,7 +24,7 @@ Most variation in returns, unit costs, and covenant headroom comes from the prim
 | `Inputs!E56:I56` | Upfront Customer Prepayment (`%`) | `20.0%` | Net unprepaid GPU [DDTL](glossary.md#ddtl) loan size and upfront sponsor equity |
 | `Inputs!E75:I75` | Utility Grid Power Tariff (`$/MWh`) | `$62.00` | Metered site power COGS, `Joules / Token` energy cost, and unit margin |
 | `Tab 9!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | Off-balance-sheet L/Cs vs. trapped Balance Sheet `Restricted Cash` |
-| `Tab 7!G6:G10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
+| `Tab 7!I6:I10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
 
 ## Selector code tables
 
@@ -271,19 +271,20 @@ Use whole-number codes in selector rows:
 
 ## Corporate Roll-Up portfolio and HoldCo assumptions (Tab 7)
 
-**Corporate Roll-Up** (`Tab 7`) configures up to five regional campus slots (`Rows 6-10`) plus 16 parent [HoldCo](glossary.md#holdco) overhead, treasury, and tax inputs (`Rows 14-21`).
+**Corporate Roll-Up** (`Tab 7`) scales `1` to `N` modular data centers across regional cluster slots (`Rows 6-10`) plus 16 parent [HoldCo](glossary.md#holdco) overhead, treasury, and tax inputs (`Rows 14-21`).
 
-### Regional campus portfolio columns (`Rows 6-10`)
+### Regional cluster & modular data center columns (`Rows 6-10`)
 
 | Column | Header | Units | Bounds | Preloaded Slots 1-5 (`Rows 6-10`) | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `B` | Enabled | Binary | 0, 1 | `1, 1, 1, 1, 1` | `1` includes the regional cluster in the roll-up; `0` turns it off. |
 | `D` | Archetype (0-5) | Code 0-5 | 0..5 | `1, 2, 3, 4, 5` | `0` links directly to the active single campus; `1..5` select Deals `1..5`. |
-| `E` | Critical IT MW | MW | 0..10,000 | `300, 150, 100, 400, 250` | Target stabilized Critical IT MW for the regional cluster (`1,200 MW` total). |
-| `F` | NTP Start Yr | Year 1-8 | 1..8 | `1, 1, 2, 1, 2` | Fiscal year (`1 = FY27` .. `8 = FY34`) when campus construction begins. |
-| `G` | Consol. Mode | Code 1-3 | 1..3 | `1, 1, 1, 3, 2` | `1` = Wholly-Owned, `2` = Consolidated VIE w/ NCI, `3` = Equity-Method JV. |
-| `H` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Parent equity ownership share in the cluster (`100%` in Mode `1`). |
-| `I` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | Pre-NTP queue and early pipeline multiple above active cluster MW. |
+| `E` | Data Centers (N) | Count | 1..500 | `3, 2, 2, 4, 2` | Modular data centers in the cluster (`13` active data centers by default). |
+| `F` | MW / Data Center | MW | 0..5,000 | `100, 75, 50, 100, 125` | Variable Critical IT megawatts per data center (`Col G = Enabled * E * F`). |
+| `H` | NTP Start Yr | Year 1-8 | 1..8 | `1, 1, 2, 1, 2` | Fiscal year (`1 = FY27` .. `8 = FY34`) when cluster construction begins. |
+| `I` | Consol. Mode | Code 1-3 | 1..3 | `1, 1, 1, 3, 2` | `1` = Wholly-Owned, `2` = Consolidated VIE w/ NCI, `3` = Equity-Method JV. |
+| `J` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Parent equity ownership share in the cluster (`100%` in Mode `1`). |
+| `K` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | Pre-NTP queue and early pipeline multiple above active cluster MW. |
 
 ### Parent HoldCo overhead, L/C line, convertible notes & NOL inputs (`Rows 14-21`)
 

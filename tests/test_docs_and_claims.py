@@ -586,12 +586,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             {**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Pre-NTP & Queue Security", "E23"): 1.0}
         )
         ev_uc4_m1 = self.compiled.evaluate(
-            {**self.literals, ("Corporate Roll-Up", "G9"): 1, ("Corporate Roll-Up", "H9"): 1.0}
+            {**self.literals, ("Corporate Roll-Up", "I9"): 1, ("Corporate Roll-Up", "J9"): 1.0}
         )
 
         contracts: list[ClaimContract] = [
             # README & Structural counts
-            ClaimContract("README.md", "intro", "100 MW"),
+            ClaimContract("README.md", "intro", "no macros required"),
+            ClaimContract("README.md", "intro", "`1` to `N`"),
             ClaimContract("README.md", "intro", "40 quarters (10 years)"),
             ClaimContract("docs/model-guide.md", "intro", "17 tabs"),
             ClaimContract("docs/model-guide.md", "sensitivities", "five live formula-driven 2D matrices"),
@@ -1208,6 +1209,8 @@ class DocsAndClaimsTests(unittest.TestCase):
             "[top 10]",
             "top 10",
             "top-10",
+            "benchmark website",
+            "zero macros",
             "**intuition:**",
             "**decision supported:**",
             "**decision takeaway:**",

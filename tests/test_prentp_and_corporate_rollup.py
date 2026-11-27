@@ -115,11 +115,11 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         r_npv = next(r for k, r in corp_rows.items() if "Total Corporate Equity Cash Flow" in str(k))
 
         ov_own = dict(literals)
-        ov_own[("Corporate Roll-Up", "G6")] = 1
-        ov_own[("Corporate Roll-Up", "H6")] = 1.0
+        ov_own[("Corporate Roll-Up", "I6")] = 1
+        ov_own[("Corporate Roll-Up", "J6")] = 1.0
         ov_vie = dict(literals)
-        ov_vie[("Corporate Roll-Up", "G6")] = 2
-        ov_vie[("Corporate Roll-Up", "H6")] = 0.60
+        ov_vie[("Corporate Roll-Up", "I6")] = 2
+        ov_vie[("Corporate Roll-Up", "J6")] = 0.60
         ev_own = compiled.evaluate(ov_own)
         ev_vie = compiled.evaluate(ov_vie)
         self.assertLess(
@@ -131,21 +131,22 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
             float(ev_own[("Corporate Roll-Up", f"D{r_npv}")]),
         )
 
-        # Verify single-campus collapse on Deal 1 & Deal 4
+        # Verify single-campus collapse AND variable 1..N data center scaling on Deal 1 & Deal 4
         for deal_idx in (1, 4):
             ov = dict(literals)
             ov[("Inputs", "C4")] = deal_idx
             ov[("Corporate Roll-Up", "D6")] = 0
-            ov[("Corporate Roll-Up", "E6")] = 100.0
-            ov[("Corporate Roll-Up", "G6")] = 1
+            ov[("Corporate Roll-Up", "E6")] = 1
+            ov[("Corporate Roll-Up", "F6")] = 100.0
+            ov[("Corporate Roll-Up", "I6")] = 1
             for sr in (7, 8, 9, 10):
                 ov[("Corporate Roll-Up", f"B{sr}")] = 0
-            for col_l in ("D", "I"):
+            for col_l in ("D", "J"):
                 for hr in range(13, 25):
                     if ("Corporate Roll-Up", f"{col_l}{hr}") in ov and isinstance(
                         ov[("Corporate Roll-Up", f"{col_l}{hr}")], (int, float)
                     ):
-                        lbl_c = "A" if col_l == "D" else "F"
+                        lbl_c = "A" if col_l == "D" else "E"
                         lbl_v = str(literals.get(("Corporate Roll-Up", f"{lbl_c}{hr}"), ""))
                         if any(w in lbl_v for w in ("Cost of Equity", "Exit", "80%", "Statutory")):
                             continue
@@ -176,6 +177,17 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         self.assertEqual(ev_mod[("Checks", "D18")], "ALL CHECKS PASS")
         self.assertAlmostEqual(float(ev_mod[("Summary", "E8")]), 135.0, places=6)
         self.assertAlmostEqual(float(ev_mod[("Unit Economics", "E9")]), 135.0, places=6)
+
+        # Verify Corporate Roll-Up scales 1..N data centers x variable MW/DC (e.g., 4 DCs x 60 MW = 240 MW)
+        ov_corp_dc = dict(literals)
+        ov_corp_dc[("Corporate Roll-Up", "E6")] = 4
+        ov_corp_dc[("Corporate Roll-Up", "F6")] = 60.0
+        for sr_off in (7, 8, 9, 10):
+            ov_corp_dc[("Corporate Roll-Up", f"B{sr_off}")] = 0
+        ev_corp_dc = compiled.evaluate(ov_corp_dc)
+        self.assertEqual(ev_corp_dc[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertAlmostEqual(float(ev_corp_dc[("Corporate Roll-Up", "G6")]), 240.0, places=6)
+        self.assertEqual(int(round(float(ev_corp_dc[("Corporate Roll-Up", "E11")]))), 4)
 
         # Verify 100 MW normalization holds (CHK-13 = PASS) even when Deal 1 MW is edited to 155 MW,
         # Year-3 delayed RFS charges IT CapEx, and enable_yr6_refresh=0 suppresses Year-6 DDTL re-draw

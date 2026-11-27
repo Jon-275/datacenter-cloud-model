@@ -356,6 +356,10 @@ class SiteAndExplorerTests(unittest.TestCase):
                 "[top 10]",
                 "top 10",
                 "top-10",
+                "benchmark website",
+                "benchmark explorer",
+                "zero macros",
+                "zero vba",
                 "/releases",
             ):
                 self.assertNotIn(

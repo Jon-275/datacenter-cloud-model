@@ -37,25 +37,39 @@ CONSOLIDATION_EQUITY_METHOD_JV = 3
 
 @dataclass(frozen=True, slots=True)
 class CampusSlotSpec:
-    """Configuration for one regional campus or cluster in a 1..N corporate portfolio."""
+    """Configuration for one regional cluster (1..N data centers of variable MW) in a 1..N corporate portfolio."""
 
     slot_id: int
     name: str
     enabled: int = 1
     archetype_id: int = 1  # 0 = Active Deal, 1..5 = Reference Deals 1..5
-    target_it_mw: float = 100.0
+    target_it_mw: float = 100.0  # Total cluster MW (or per-DC MW when mw_per_dc is omitted and dc_count > 1)
     ntp_start_year: int = 1  # 1..10 (maps to ntp_start_qtr = (year - 1) * 4 + 1 unless overridden)
     ntp_start_qtr: int | None = None  # Optional 1..40 quarter-granular start override
     consolidation_mode: int = CONSOLIDATION_WHOLLY_OWNED  # 1=Consolidated, 2=VIE w/ NCI, 3=Equity-Method JV
     sponsor_stake_pct: float = 1.00  # 0.0..1.0 sponsor economic ownership
     pipeline_mult: float = 1.50  # Pre-NTP load-study & early pipeline MW per contracted MW
     overrides: dict[str, Any] = field(default_factory=dict)
+    dc_count: int = 1  # 1..N modular data centers in this regional cluster
+    mw_per_dc: float | None = None  # Optional variable Critical IT MW per data center
 
     @property
     def effective_start_qtr(self) -> int:
         if self.ntp_start_qtr is not None:
             return int(self.ntp_start_qtr)
         return (int(self.ntp_start_year) - 1) * 4 + 1
+
+    @property
+    def effective_mw_per_dc(self) -> float:
+        if self.mw_per_dc is not None:
+            return float(self.mw_per_dc)
+        return float(self.target_it_mw) / max(1, int(self.dc_count))
+
+    @property
+    def effective_it_mw(self) -> float:
+        if self.mw_per_dc is not None:
+            return float(self.dc_count) * float(self.mw_per_dc)
+        return float(self.target_it_mw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,11 +96,11 @@ class HoldCoConfig:
     corp_exit_ebitda_mult: float = 6.50  # Terminal EV / Year-10 Consolidated Corporate Adjusted EBITDA multiple
 
 
-# Default 5-Cluster Heterogeneous Corporate Fleet (1,200 MW Contracted/Build + 1,800 MW Pre-NTP Pipeline = 3.00 GW Runway)
+# Default Modular Multi-Campus Corporate Fleet (5 Regional Clusters / 13 Variable-Size Data Centers = 1,200 MW; pass any 1..N sequence)
 DEFAULT_CORPORATE_SLOTS: tuple[CampusSlotSpec, ...] = (
     CampusSlotSpec(
         slot_id=1,
-        name="Campus 1 — Northern Plains Cool-Climate AI Factory",
+        name="Cluster 1 — Northern Plains Cool-Climate AI Factory",
         enabled=1,
         archetype_id=1,
         target_it_mw=300.0,
@@ -94,10 +108,12 @@ DEFAULT_CORPORATE_SLOTS: tuple[CampusSlotSpec, ...] = (
         consolidation_mode=CONSOLIDATION_WHOLLY_OWNED,
         sponsor_stake_pct=1.00,
         pipeline_mult=1.50,
+        dc_count=3,
+        mw_per_dc=100.0,
     ),
     CampusSlotSpec(
         slot_id=2,
-        name="Campus 2 — Tier-1 Metro Leased-Colo Cluster",
+        name="Cluster 2 — Tier-1 Metro Leased-Colo Cluster",
         enabled=1,
         archetype_id=2,
         target_it_mw=150.0,
@@ -105,10 +121,12 @@ DEFAULT_CORPORATE_SLOTS: tuple[CampusSlotSpec, ...] = (
         consolidation_mode=CONSOLIDATION_WHOLLY_OWNED,
         sponsor_stake_pct=1.00,
         pipeline_mult=1.00,
+        dc_count=2,
+        mw_per_dc=75.0,
     ),
     CampusSlotSpec(
         slot_id=3,
-        name="Campus 3 — Hydro Basin Managed Token Factory",
+        name="Cluster 3 — Hydro Basin Managed Token Factory",
         enabled=1,
         archetype_id=3,
         target_it_mw=100.0,
@@ -116,10 +134,12 @@ DEFAULT_CORPORATE_SLOTS: tuple[CampusSlotSpec, ...] = (
         consolidation_mode=CONSOLIDATION_WHOLLY_OWNED,
         sponsor_stake_pct=1.00,
         pipeline_mult=2.00,
+        dc_count=2,
+        mw_per_dc=50.0,
     ),
     CampusSlotSpec(
         slot_id=4,
-        name="Campus 4 — Hyperscale Turnkey PropCo JV (xScale Style)",
+        name="Cluster 4 — Hyperscale Turnkey PropCo JV (xScale Style)",
         enabled=1,
         archetype_id=4,
         target_it_mw=400.0,
@@ -127,10 +147,12 @@ DEFAULT_CORPORATE_SLOTS: tuple[CampusSlotSpec, ...] = (
         consolidation_mode=CONSOLIDATION_EQUITY_METHOD_JV,
         sponsor_stake_pct=0.25,
         pipeline_mult=1.50,
+        dc_count=4,
+        mw_per_dc=100.0,
     ),
     CampusSlotSpec(
         slot_id=5,
-        name="Campus 5 — Industrial Brownfield Smelter Yard (VIE)",
+        name="Cluster 5 — Industrial Brownfield Smelter Yard (VIE)",
         enabled=1,
         archetype_id=5,
         target_it_mw=250.0,
@@ -138,6 +160,8 @@ DEFAULT_CORPORATE_SLOTS: tuple[CampusSlotSpec, ...] = (
         consolidation_mode=CONSOLIDATION_VIE_WITH_NCI,
         sponsor_stake_pct=0.85,
         pipeline_mult=1.50,
+        dc_count=2,
+        mw_per_dc=125.0,
     ),
 )
 
@@ -160,8 +184,10 @@ def validate_slot(slot: CampusSlotSpec) -> None:
         raise ContractValidationError(f"slot.enabled must be 0 or 1, got {slot.enabled!r}")
     if not 0 <= int(slot.archetype_id) <= len(DEAL_PRESETS):
         raise ContractValidationError(f"slot.archetype_id must be 0..{len(DEAL_PRESETS)}, got {slot.archetype_id!r}")
-    if slot.target_it_mw < 0.0:
-        raise ContractValidationError(f"slot.target_it_mw must be >= 0, got {slot.target_it_mw!r}")
+    if int(slot.dc_count) < 1:
+        raise ContractValidationError(f"slot.dc_count must be >= 1, got {slot.dc_count!r}")
+    if slot.effective_it_mw < 0.0:
+        raise ContractValidationError(f"slot.effective_it_mw must be >= 0, got {slot.effective_it_mw!r}")
     if slot.consolidation_mode not in (1, 2, 3):
         raise ContractValidationError(f"slot.consolidation_mode must be 1..3, got {slot.consolidation_mode!r}")
     if not 0.0 <= float(slot.sponsor_stake_pct) <= 1.0:
@@ -227,7 +253,8 @@ def run_corporate_portfolio(
 
     for slot in campuses:
         validate_slot(slot)
-        if slot.enabled == 0 or slot.target_it_mw <= 0.0:
+        tot_slot_mw = slot.effective_it_mw
+        if slot.enabled == 0 or tot_slot_mw <= 0.0:
             continue
 
         deal_id = int(active_deal_id) if int(slot.archetype_id) == 0 else int(slot.archetype_id)
@@ -243,13 +270,12 @@ def run_corporate_portfolio(
         base_mw = base_dc_n * float(
             m_base["inp"]["phase1_mw"] + m_base["inp"]["phase2_mw"] + m_base["inp"]["phase3_mw"]
         )
-        scale = float(slot.target_it_mw) / max(0.001, base_mw)
+        scale = tot_slot_mw / max(0.001, base_mw)
         sq = slot.effective_start_qtr
         stake = float(slot.sponsor_stake_pct)
         cmode = int(slot.consolidation_mode)
 
         act_mw = _shift_40q(m_base["active_it_mw"], sq, scale)
-        tot_slot_mw = float(slot.target_it_mw)
         pipe_mw = tot_slot_mw * float(slot.pipeline_mult)
 
         # Before sq: campus is in Stage 3 (Contracted Pre-Build); from sq onward: un-energized MW is Stage 4 (CIP)

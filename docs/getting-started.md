@@ -1,23 +1,24 @@
-# Try the synthetic 100 MW example
+# Five-minute walkthrough
 
-Run five quick tests on the preloaded synthetic cases to see how power, chip choice, permits, and financing change project returns. You do not need Python or a copy of the source code.
+Run five quick tests on the preloaded reference cases to see how modular data center sizing, chip choice, permits, and financing change project returns. You do not need Python or source code.
 
 **[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx?raw=1)** · [View the four-page summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
 
 ## 1. Save a local working copy (`Start Here`)
 
-Open `datacenter-neocloud-model.xlsx` in desktop Excel (macOS or Windows) or LibreOffice Calc, and confirm calculation is set to **Automatic** (`Formulas -> Calculation Options -> Automatic`). The file uses standard Excel formulas with zero macros, so no security overrides are needed.
+Open `datacenter-neocloud-model.xlsx` in desktop Excel (macOS or Windows) or LibreOffice Calc, and confirm calculation is set to **Automatic** (`Formulas -> Calculation Options -> Automatic`). No macros required: the file uses standard Excel formulas without VBA, so no security overrides are needed.
 
 Save a separate local copy before changing cells. Click **Open Inputs** on **Start Here**, or select the **Inputs** tab at the bottom.
 
-## 2. Check the baseline summary (`Inputs` -> `Summary`)
+## 2. Check the baseline summary and modular sizing (`Inputs` -> `Summary`)
 
-Two blue cells at the top of **Inputs** control all single-campus tabs:
+Two blue cells at the top of **Inputs** control all single-campus tabs, while **Section 2** scales `1` to `N` modular data centers across any variable megawatt size:
 
-- **Active Reference Deal (`C4`, `1` to `5`):** copies one of five 100 MW reference columns (`Cols E:I`) into **Column C (`Active Value`)**.
+- **Active Reference Deal (`C4`, `1` to `5`):** copies one of five reference columns (`Cols E:I`) into **Column C (`Active Value`)**.
 - **Global Stress Overlay (`C5`, `1` to `4`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to the active case.
+- **Modular scale (`Row 22` & `Rows 23-28`):** set **Data Centers in Campus (`1..N`)** (`E22`, default `1`) and per-data-center Phase `1-3` megawatts (`25 / 35 / 40 MW` preloaded baseline, or any custom MW including `0` on unused phases).
 
-Leave `C4 = 1` (**100 MW GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
+Leave `C4 = 1` (**GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
 
 ## 3. Compare operating models, delays and useful lives
 
@@ -58,10 +59,10 @@ Replacing cash utility deposits with a `175 bps` Standby L/C facility frees `$27
 
 ## 5. Roll up a multi-campus portfolio (`Tab 7`)
 
-Open **Corporate Roll-Up** (`Tab 7`) to combine five regional clusters under one parent [HoldCo](glossary.md#holdco):
+Open **Corporate Roll-Up** (`Tab 7`) to scale `1` to `N` variable-size data centers across regional clusters under one parent [HoldCo](glossary.md#holdco):
 
-1. **Managed vs. consolidated megawatts (`Rows 6-11`, `25-31`):** Five active clusters total `1,200 MW` of managed IT capacity (`D29`) inside a `2,975 MW` development pipeline (`D31`). Because Campus 4 (`400 MW` PropCo) is an unconsolidated `25%` [Equity-Method JV](glossary.md#asc-323) (`G9 = 3`, `H9 = 25%`), GAAP consolidated capacity (`D30`) is `800 MW`.
-2. **Switch JV consolidation (`G9` and `H9`):** Change Campus 4 from `G9 = 3`, `H9 = 25%` to `G9 = 1`, `H9 = 100%` (Wholly-Owned). Consolidated active capacity (`D30`) rises to `1,200 MW` and 10-year Consolidated Revenue (`D38`) increases from `$153,464.3M` to `$162,802.0M`. Restore `G9 = 3` and `H9 = 25%`.
+1. **Managed vs. consolidated megawatts (`Rows 6-11`, `25-31`):** Five active clusters (`13` modular data centers from `50 MW` to `125 MW` each) total `1,200 MW` of managed IT capacity (`D29`) inside a `2,975 MW` development pipeline (`D31`). Because Cluster 4 (`4` data centers x `100 MW` = `400 MW` PropCo) is an unconsolidated `25%` [Equity-Method JV](glossary.md#asc-323) (`I9 = 3`, `J9 = 25%`), GAAP consolidated capacity (`D30`) is `800 MW`.
+2. **Switch JV consolidation (`I9` and `J9`):** Change Cluster 4 from `I9 = 3`, `J9 = 25%` to `I9 = 1`, `J9 = 100%` (Wholly-Owned). Consolidated active capacity (`D30`) rises to `1,200 MW` and 10-year Consolidated Revenue (`D38`) increases from `$153,464.3M` to `$162,802.0M`. Restore `I9 = 3` and `J9 = 25%`.
 
 Equity-method JVs (`Mode 3`) keep non-recourse site debt off the parent Balance Sheet while contributing HoldCo management fees (`D18`) and after-tax net earnings (`Row 44`).
 
