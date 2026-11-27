@@ -7,6 +7,7 @@ import re
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from lxml import etree as ET
@@ -1208,6 +1209,38 @@ class ReportStructureTests(unittest.TestCase):
                                 (None, ""),
                                 f"Merge {sname}!{area} discards non-empty cell {addr}={ws.cell(rr, cc).value!r}",
                             )
+
+    def test_native_irr_formulas_retry_negative_and_distinguish_no_solution_from_zero(self) -> None:
+        """A stalled default solve must retry, while a genuine zero stays numeric."""
+        sheet = "Valuation & Returns"
+        for result, cash_row in (("D19", 10), ("D22", 15)):
+            with self.subTest(result=result):
+                formula = self.formulas[(sheet, result)]
+                evaluate = compile_workbook({(sheet, result): formula}, self.valid_sheets)
+                self.assertIn(f"IRR(O{cash_row}:BB{cash_row},-0.05)", formula)
+                cash = {(sheet, f"O{cash_row}"): -100, (sheet, f"P{cash_row}"): 100}
+                with patch("excel_eval.npf.irr", side_effect=[float("nan"), -0.05]) as irr:
+                    self.assertAlmostEqual(evaluate.evaluate(cash)[(sheet, result)], 0.95**4 - 1)
+                    self.assertEqual(irr.call_count, 2)
+                self.assertEqual(evaluate.evaluate(cash)[(sheet, result)], 0.0)
+                cash[(sheet, f"P{cash_row}")] = -100
+                self.assertEqual(evaluate.evaluate(cash)[(sheet, result)], "N/A")
+
+        headline = compile_workbook({("Summary", "B3"): self.formulas[("Summary", "B3")]}, self.valid_sheets)
+        shown = headline.evaluate({("Summary", "I8"): 0.0, ("Summary", "I10"): "N/A"})
+        self.assertIn("N/A Equity IRR (0.0% Project)", shown[("Summary", "B3")])
+
+    def test_page4_signature_has_its_own_wrapped_print_row(self) -> None:
+        """Keep the full signature and the verdict visible within the existing print area."""
+        summary = self.wb["Summary"]
+        merges = {str(area) for area in summary.merged_cells.ranges}
+        self.assertIn("B147:I147", merges)
+        self.assertIn("B148:I148", merges)
+        self.assertEqual(self.base_vals[("Summary", "B147")], self.base_vals[("Checks", "C19")])
+        self.assertIn("ALL CHECKS PASS", self.base_vals[("Summary", "B148")])
+        self.assertNotIn("ModelContracts/v2", self.base_vals[("Summary", "B148")])
+        self.assertTrue(summary["B147"].alignment.wrap_text)
+        self.assertTrue(summary["B148"].alignment.wrap_text)
 
     def test_page4_decisions_record_covers_all_inputs_with_live_formulas(self) -> None:
         ws_sum = self.wb["Summary"]

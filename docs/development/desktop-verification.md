@@ -50,3 +50,39 @@ For the native exports we activated Summary and hid the other tabs in disposable
 | Calc downside | `8e8af9214a33d283bcb93f81e6b5d66656a1af8e9124c2a7ce1541c19140eca4` |
 
 The release manifest stays unverified for all three platforms. Qualification requires correcting the Calc return calculation and making the full audit signature visible on native prints, then rerunning the tests against the rebuilt artifact. This run covered Letter only.
+
+## Rebuilt candidate · November 27, 2026
+
+We repeated the desktop checks on the rebuilt synthetic workbook on the same Apple Silicon Mac and application builds listed above. Each app opened on **Start Here**. This evidence applies to the workbook below. The public download still points to the earlier snapshot, whose platform statuses in the release manifest remain unverified. Excel for Windows was unverified for both artifacts.
+
+| Rebuilt artifact | SHA-256 |
+| --- | --- |
+| Workbook | `571e0e470e063a2fbe897478e390d6369a32691c7e30e7c4e8fce1bf9420ae98` |
+| Tagged example PDF | `cda88ba3f362685b0c6272e1f921f2911942ada3e9edcc862479e9a32def31c2` |
+
+### Calculation and covenant
+
+Both project and equity IRR formulas try the original solve first and retry with a quarterly guess of `-0.05` if it fails. If both solves fail, Valuation and Summary display `N/A`. A solved zero still displays as 0.0% on Summary.
+
+| State | Project IRR | Equity IRR | Stabilized DSCR | Covenant |
+| --- | ---: | ---: | ---: | --- |
+| Deal 1, self-build base | 29.77% | 54.07% | 2.548578x | PASS |
+| Deal 2, leased colocation base | 39.27% | 69.73% | 2.819852x | PASS |
+| Deal 1, downside pricing at 0.40 | −6.91% | −16.35% | 0.968139x | REVIEW |
+| Deal 1, downside pricing at 0.05 | N/A | N/A | −0.217405x | REVIEW |
+| Restored Deal 1 base | 29.77% | 54.07% | 2.548578x | PASS |
+
+Mac Excel and Calc matched the independent evaluator on 413 fields per app across the five states and two Letter print snapshots. The largest absolute numeric differences were `2.43e-11` in Excel and `3.64e-12` in Calc. In the 0.40 downside, summing the 16 stabilized quarters gave $1,993.433M of CFADS and $2,059.036M of cash debt service. Both apps showed `0.968139x` against the `1.25x` floor and returned `REVIEW — COVENANT WARNING`.
+
+### PDF and page 4
+
+We extracted the text and inspected the rendered pages of the base and downside Summary PDFs. Both apps produced four portrait Letter pages. Page 1 showed the base returns or both negative downside returns. Pages 1 and 3 showed the downside covenant warning or its ratio and floor. Page 4 showed the assumptions, the complete scenario signature through `|Life=5y|MW=100.0`, and the matching audit verdict on its own row. The regenerated tagged example PDF also showed the full signature and base verdict on page 4.
+
+| Native Letter export | SHA-256 |
+| --- | --- |
+| Excel base | `d7255cec20bc4685dc0d88c9976692e3c219bf14053a5b3374873c3be2be1ff4` |
+| Excel downside | `ed5d2f31d12582ae22f8866ed67341d32b06960cd6c4acf8dc0743beaad75377` |
+| Calc base | `a9472b60ce57ebb5012e606fd957c5de24f288589852f68b723ecd740de7ebf4` |
+| Calc downside | `32b7ca64d7805ba2a0f4d0c8835f406d53227aa65054ac1574bfa120bd588e9a` |
+
+We also changed only the Summary paper size to A4 on a disposable copy. Calc produced four portrait A4 pages for both cases and showed the full signature and verdict on page 4. Excel's automation timed out at opening the A4 copy, so Mac Excel print evidence covers Letter.

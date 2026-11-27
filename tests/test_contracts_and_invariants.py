@@ -269,15 +269,22 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             (strip_ref_coord(u["active_tco_hr"]), py["active_tco_hr"], "active_tco_hr"),
             (strip_ref_coord(u["active_tco_mtok"]), py["active_tco_mtok"], "active_tco_mtok"),
             (strip_ref_coord(u["joules_per_tok"]), py["joules_per_tok"], "joules_per_tok"),
-            (strip_ref_coord(v["unlev_irr"]), py["unlev_irr"], "unlev_irr"),
             (strip_ref_coord(v["unlev_npv"]), py["unlev_npv"], "unlev_npv"),
             (strip_ref_coord(v["unlev_moic"]), py["unlev_moic"], "unlev_moic"),
-            (strip_ref_coord(v["lev_irr"]), py["lev_irr"], "lev_irr"),
             (strip_ref_coord(v["lev_npv"]), py["lev_npv"], "lev_npv"),
             (strip_ref_coord(v["lev_moic"]), py["lev_moic"], "lev_moic"),
             (strip_ref_coord(v["lev_payback_yrs"]), py["lev_payback_yrs"], "lev_payback_yrs"),
             (strip_ref_coord(v["yield_on_cost"]), py["yield_on_cost"], "yield_on_cost"),
         ]
+        for label in ("unlev_irr", "lev_irr"):
+            xl_irr = vals[strip_ref_coord(v[label])]
+            py_irr = py[label]
+            if py_irr is None:
+                self.assertEqual(xl_irr, "N/A", f"Unavailable {label} ({ctx})")
+            else:
+                self.assertIsInstance(xl_irr, (int, float), f"Expected numeric {label} ({ctx})")
+                self.assertLess(abs(float(xl_irr) - py_irr), tol, f"IRR parity mismatch on {label} ({ctx})")
+
         for cell_key, py_val, label in scalar_checks:
             xl_val = float(vals[cell_key])
             diff = abs(xl_val - float(py_val))

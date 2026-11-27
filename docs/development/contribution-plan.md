@@ -24,7 +24,7 @@ Each draft showed the same sequence. A deliberate edit to a generated skill fail
 | Audit other required checks that can skip on label changes | Complete. The audit below matches observed GitHub job names to active requirements. |
 | Separate size checks from required validation | Complete. The two rollouts preserve the existing required contexts and leave failed validation results in place when labels change. See the hosted results below. |
 | Bind the datacenter release to reviewed source and published files | Complete for release integrity. A versioned manifest pins the workbook, report, previews, and guide revision. The publication verifier compared the live downloads with the manifest. [Manifest #28](https://github.com/Jon-275/datacenter-cloud-model/pull/28) · [Verifier #29](https://github.com/Jon-275/datacenter-cloud-model/pull/29) |
-| Qualify datacenter desktop claims | Mac Excel and Calc checks recorded for the active workbook. Both matched the covenant verdict. Calc masked a downside IRR error, and both native prints clipped the audit signature. Full desktop qualification remains open, and Windows remains unverified. [Desktop evidence](desktop-verification.md#november-27-2026) |
+| Qualify datacenter desktop claims | The rebuilt candidate passed the Mac Excel and Calc calculation, covenant, and Letter PDF checks. The Calc downside IRRs reconcile, and both native prints show the complete audit signature. The live download still points to the earlier build, and Windows remains unverified. [Candidate evidence](desktop-verification.md#rebuilt-candidate--november-27-2026) |
 | Bind GTM acceptance to the installed artifacts and saved run | Complete for the synthetic renewal-risk report. The two wheel build paths verified the source revision, artifact digests, run lineage, report integrity, and rating language. Real outcome and shadow evidence remain separate promotion inputs. [GTM #356](https://github.com/Jon-275/gtm_toolkit/pull/356) |
 
 ## Required-check audit
@@ -53,4 +53,4 @@ The repaired commits passed size and validation. Both rehearsal drafts closed wi
 
 ## Follow-up
 
-Fix the downside IRR handling and native audit-signature layout, then repeat the matched desktop cases on the rebuilt release candidate. Include a Calc regression that rejects a zero return caused by a failed IRR solve. Keep Windows unverified until that build is exercised, and tie any platform status to the digest of the artifact users download.
+Promote the reviewed workbook, PDF, and previews together through the release manifest. Use the Mac Excel and Calc evidence only if the published workbook digest matches the tested candidate. Keep Windows unverified until that exact workbook is tested there.

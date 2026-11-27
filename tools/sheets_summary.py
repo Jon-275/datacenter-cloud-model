@@ -399,7 +399,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         font=FONT_RPT_KICKER,
     )
     p1_title_formula = (
-        '=TEXT(I10,"0.0%")&" Equity IRR ("&TEXT(I8,"0.0%")&" Project)  •  "'
+        '=IF(ISNUMBER(I10),TEXT(I10,"0.0%"),I10)&" Equity IRR ("&IF(ISNUMBER(I8),TEXT(I8,"0.0%"),I8)&" Project)  •  "'
         f'&IF({is_prop_only}=1,TEXT(E10,"$0")&"/kW-mo NNN Lease ("&TEXT(E12,"0.0%")&" YoC)",'
         f'IF({is_tok}=1,TEXT({u_tco_mtok},"$0.00")&"/1M Tok Cost vs. "&TEXT(E11,"$0.00")&" API Price",'
         'TEXT(E10,"$0.00")&"/hr TCO vs. "&TEXT(E11,"$0.00")&"/hr Rate"))'
@@ -1652,16 +1652,27 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ]
     _write_p4_rows(136, block_c_pairs)
 
-    ws.row_dimensions[147].height = 4
-    ws.row_dimensions[148].height = 19
+    ws.row_dimensions[147].height = 22
+    ws.row_dimensions[148].height = 22
     p4_last_row = 148
+    _merge_write(
+        ws,
+        147,
+        2,
+        147,
+        9,
+        f"={chk_sig_ref}",
+        font=FONT_P4_SIGN,
+        align=ALIGN_L_WRAP,
+        fill=FILL_RPT_BAND,
+        border=BDR_RPT_BANNER,
+    )
     signoff_formula = (
         f'="Audit Sign-Off: "&{chk_master_ref}'
         f'&"  •  B/S Diff: $"&TEXT({chk_bs_val},"0.00")&"M"'
         f'&"  •  Cooling: "&{chk_retro_stat}'
         f'&"  •  Slab: "&{chk_slab_stat}'
         f'&"  •  DSCR: "&{chk_dscr_stat}'
-        f'&"  •  "&{chk_sig_ref}'
     )
     _merge_write(
         ws,
@@ -1671,7 +1682,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         9,
         signoff_formula,
         font=FONT_P4_SIGN,
-        align=ALIGN_LEFT,
+        align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
     )
