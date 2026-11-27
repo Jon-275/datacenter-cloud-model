@@ -1,0 +1,21 @@
+name: Repository PR size
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repository-pr-size-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hygiene:
+    uses: Jon-275/dev-loop/.github/workflows/pr-size.yml@d2ce893024ceea28931357fc2187b1e3f22ff94c
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      devloop: git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79
