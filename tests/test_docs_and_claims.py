@@ -375,15 +375,21 @@ class DocsAndClaimsTests(unittest.TestCase):
             for legacy in LEGACY_V1_SHEETS:
                 self.assertNotIn(legacy, txt, f"{doc_p.relative_to(ROOT)} references legacy V1 tab {legacy!r}")
 
-        # Verify all 37 [1]..[37] inline citations and ## Sources entries remain intact in requirements-and-benchmarks.md
+        # Verify all 37 [1]..[37] inline citations and numbered-list ## Sources entries remain intact in requirements-and-benchmarks.md
         req_text = (ROOT / "docs" / "requirements-and-benchmarks.md").read_text(encoding="utf-8")
         self.assertIn("## Sources", req_text)
         req_body, req_sources = req_text.split("## Sources", 1)
         expected_cites = list(range(1, 38))
         inline_cites = sorted({int(m) for m in re.findall(r"\[(\d+)\]", req_body)})
-        source_cites = sorted({int(m) for m in re.findall(r"^\[(\d+)\]\s+https?://", req_sources, flags=re.MULTILINE)})
+        source_cites = [
+            int(m) for m in re.findall(r"^(\d+)\.\s+\[.+?\]\(https?://[^)\s]+\)\s*$", req_sources, flags=re.MULTILINE)
+        ]
         self.assertEqual(inline_cites, expected_cites, "Broken or missing inline [1]..[37] citations")
-        self.assertEqual(source_cites, expected_cites, "Broken or missing [1]..[37] source definitions")
+        self.assertEqual(
+            source_cites,
+            expected_cites,
+            "## Sources in requirements-and-benchmarks.md must be a 1..37 Markdown numbered list with one [Title](url) per line",
+        )
         self.assertNotIn("Unless you want any adjustments", req_text)
 
     def test_pillar3_input_reference_matches_inputs_sheet_cells(self) -> None:

@@ -154,40 +154,40 @@ Rather than repeating tab-by-tab instructions here, use the dedicated guides bel
 
 ## Sources
 
-[1] https://www.sec.gov/Archives/edgar/data/1769628/000176962826000104/crwv-20251231.htm — CoreWeave, Inc. — FY2025 Form 10-K (SEC EDGAR)
-[2] https://drops.mts.now/ai-capex/wiki/documents/coreweave-filings — CoreWeave SEC Filings, Annotated — AI Capex
-[3] https://www.sec.gov/Archives/edgar/data/1513845/000110465926126008/tm2629571d1_ex99-2.htm — Nebius Group N.V. — Q3 2026 Shareholder Letter, Form 6-K Ex. 99.2 (SEC EDGAR)
-[4] https://www.sec.gov/Archives/edgar/data/1144879/000114487926000036/apld_invxinvestorpresent.htm — Applied Digital Corp. — April 2026 Investor Presentation, Ex. 99.2 (SEC EDGAR)
-[5] https://investor.equinix.com/sec-filings/annual-reports/content/0001101239-26-000075/0001101239-26-000075.pdf — Equinix, Inc. — FY2025 Annual Report & Form 10-K
-[6] https://cdn.hl.com/pdf/2026/real-estate-data-center-update-october-2026.pdf — Houlihan Lokey — Data Center Update: Power, Politics, and Capital (Oct 2026)
-[7] https://panteracapital.com/megawatts-to-margins — Pantera Capital — From Megawatts to Margins: AI Compute Supply Chain Unit Economics (Oct 2026)
-[8] https://semianalysis.com/ai-cloud-tco-model — SemiAnalysis — AI Cloud & TCO Model: GPU Rental Economics & Cost of Ownership
-[9] https://www.amcompute.com/blog/neocloud-business-model — American Compute — Neocloud Business Model and Unit Economics (Mar 2026)
-[10] https://julianrsterling.com/templates/data-center-financial-model — Julian R. Sterling — Data Center Development Underwriting Model (Turnkey, Powered Shell, Powered Land)
-[11] https://allfinancialmodels.com/data-centre-financial-model — AllFinancialModels — 15-Year Data Centre Project Finance Model Template
-[12] https://job-boards.greenhouse.io/togetherai/jobs/5212018007?gh_src=033xxyju7us — Together AI — Strategic Finance Senior Associate, Compute (Job Description)
-[13] https://jobs.ashbyhq.com/lambda/c9b27265-ffb4-482a-b778-2c572796b325 — Lambda — Senior FP&A Analyst, Data Center Finance (Job Description)
-[14] https://builtin.com/job/finance-analyst-capacity-finance/9973713 — CoreWeave — Finance Analyst, Capacity Finance & Strategic Finance (Job Descriptions)
-[15] https://jobs.ashbyhq.com/perplexity/39250c5d-1670-4a63-8a66-bfd495c85e6f — Perplexity — Strategic Finance Lead, Compute (Job Description)
-[16] https://drops.mts.now/ai-capex/wiki/operators/neoclouds — Neoclouds Operator Comparison — AI Capex Wiki
-[17] https://jobs.khoslaventures.com/companies/openai-3-3b1ed8d5-5b3a-45b4-af49-e30a27910b3b/jobs/59886848-strategic-finance-compute — OpenAI — Strategic Finance, Compute (Job Description)
-[18] https://www.builtinsf.com/job/strategic-compute-finance-lead/9162568 — Andromeda — Strategic Compute Finance Lead (Job Description)
-[19] https://inferencex.semianalysis.com/blog/inferencemax-open-source-inference-benchmarking — SemiAnalysis — InferenceMAX / InferenceX: Open Source Inference Benchmarking & Tokens per MW
-[20] https://inferencex.semianalysis.com/blog/tpu-inferencex-full-steam — SemiAnalysis — TPUv7 Ironwood vs. Blackwell B200/B300 InferenceX Benchmarks (Sep 2026)
-[21] https://enzu.com/nvidia-gb300-nvl72.php — NVIDIA GB300 NVL72 Price, Power, Cooling & Facility Specs (Sep 2026)
-[22] https://enzu.com/nvidia-vera-rubin.php — NVIDIA Vera Rubin NVL72 Cost, Power, Liquid Cooling & Rack Specs (2026)
-[23] https://safeguard.sh/resources/blog/ai-chips-compared-2026-nvidia-b200-h200-amd-mi355x-intel-gaudi-3-google-tpu-aws-trainium-every-metric — 2026 AI Accelerators Compared: H200, B200, GB300, MI355X, TPUv7, Trainium2/3 Specs
-[24] https://docs.cloud.google.com/tpu/docs/tpu7x — Google Cloud Documentation — TPU7x (Ironwood) & Trillium Architecture Specs
-[25] https://fsm.global/sg/article/rcms388860 — AWS Trainium3 vs. Nvidia GB300 vs. Google TPUv7 Power, Cooling & TCO Comparison
-[26] https://www.amd.com/en/blogs/2025/amd-instinct-mi350-series-and-beyond-accelerating-the-future-of-ai-and-hpc.html — AMD Instinct MI350 Series (MI350X/MI355X) & MI400 Helios Rack-Scale Specifications
-[27] https://www.amd.com/content/dam/amd/en/documents/solutions/ai/amd-helios-bro.pdf — AMD Helios AI Rack-Scale Solution (72x MI455X, HBM4, ORW Liquid Cooling) Datasheet
-[28] https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm — CoreWeave, Inc. - Q3 2026 Form 10-Q (SEC EDGAR)
-[29] https://www.sec.gov/Archives/edgar/data/1144879/000114487926000048/apld-20260531.htm — Applied Digital Corp. - FY2026 Form 10-K (SEC EDGAR)
-[30] https://www.sec.gov/Archives/edgar/data/1083301/000162828026071671/wulf-20260930.htm — TeraWulf Inc. - Q3 2026 Form 10-Q (SEC EDGAR)
-[31] https://www.sec.gov/Archives/edgar/data/1839341/000183934126000030/core-20260930.htm — Core Scientific, Inc. - Q3 2026 Form 10-Q (SEC EDGAR)
-[32] https://www.sec.gov/Archives/edgar/data/1878848/000187884826000052/iren-20260630.htm — IREN Limited - FY2026 Form 10-K (SEC EDGAR)
-[33] https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm — Digital Realty Trust, Inc. - FY2025 Form 10-K (SEC EDGAR)
-[34] https://www.federalregister.gov/documents/2024/04/16/2024-06563/improvements-to-generator-interconnection-procedures-and-agreements — FERC Order No. 2023-A - Improvements to Generator Interconnection Procedures and Agreements (89 FR 27006)
-[35] https://www.pjm.com/-/media/DotCom/documents/manuals/archive/m14h/m14hv06-new-service-requests-cycle-process-08-19-2026.pdf — PJM Manual 14H: New Service Requests Cycle Process (Rev. 06, Aug 2026)
-[36] https://www.pjm.com/-/media/DotCom/documents/ferc/filings/2026/20260910-er26-3380-000.pdf — PJM Large Load & Retail ESA Credit Support Filing (Docket ER26-3380-000, Sep 2026)
-[37] https://www.ercot.com/files/docs/2025/12/24/Large-Load-Interconnection-Process-Q-A.pdf — ERCOT Large Load Interconnection Process (Planning Guide Sec. 9 / PGRR115 & Texas SB 6)
+1. [CoreWeave, Inc. — FY2025 Form 10-K (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000104/crwv-20251231.htm)
+2. [CoreWeave SEC Filings, Annotated — AI Capex](https://drops.mts.now/ai-capex/wiki/documents/coreweave-filings)
+3. [Nebius Group N.V. — Q3 2026 Shareholder Letter, Form 6-K Ex. 99.2 (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1513845/000110465926126008/tm2629571d1_ex99-2.htm)
+4. [Applied Digital Corp. — April 2026 Investor Presentation, Ex. 99.2 (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1144879/000114487926000036/apld_invxinvestorpresent.htm)
+5. [Equinix, Inc. — FY2025 Annual Report & Form 10-K](https://investor.equinix.com/sec-filings/annual-reports/content/0001101239-26-000075/0001101239-26-000075.pdf)
+6. [Houlihan Lokey — Data Center Update: Power, Politics, and Capital (Oct 2026)](https://cdn.hl.com/pdf/2026/real-estate-data-center-update-october-2026.pdf)
+7. [Pantera Capital — From Megawatts to Margins: AI Compute Supply Chain Unit Economics (Oct 2026)](https://panteracapital.com/megawatts-to-margins)
+8. [SemiAnalysis — AI Cloud & TCO Model: GPU Rental Economics & Cost of Ownership](https://semianalysis.com/ai-cloud-tco-model)
+9. [American Compute — Neocloud Business Model and Unit Economics (Mar 2026)](https://www.amcompute.com/blog/neocloud-business-model)
+10. [Julian R. Sterling — Data Center Development Underwriting Model (Turnkey, Powered Shell, Powered Land)](https://julianrsterling.com/templates/data-center-financial-model)
+11. [AllFinancialModels — 15-Year Data Centre Project Finance Model Template](https://allfinancialmodels.com/data-centre-financial-model)
+12. [Together AI — Strategic Finance Senior Associate, Compute (Job Description)](https://job-boards.greenhouse.io/togetherai/jobs/5212018007?gh_src=033xxyju7us)
+13. [Lambda — Senior FP&A Analyst, Data Center Finance (Job Description)](https://jobs.ashbyhq.com/lambda/c9b27265-ffb4-482a-b778-2c572796b325)
+14. [CoreWeave — Finance Analyst, Capacity Finance & Strategic Finance (Job Descriptions)](https://builtin.com/job/finance-analyst-capacity-finance/9973713)
+15. [Perplexity — Strategic Finance Lead, Compute (Job Description)](https://jobs.ashbyhq.com/perplexity/39250c5d-1670-4a63-8a66-bfd495c85e6f)
+16. [Neoclouds Operator Comparison — AI Capex Wiki](https://drops.mts.now/ai-capex/wiki/operators/neoclouds)
+17. [OpenAI — Strategic Finance, Compute (Job Description)](https://jobs.khoslaventures.com/companies/openai-3-3b1ed8d5-5b3a-45b4-af49-e30a27910b3b/jobs/59886848-strategic-finance-compute)
+18. [Andromeda — Strategic Compute Finance Lead (Job Description)](https://www.builtinsf.com/job/strategic-compute-finance-lead/9162568)
+19. [SemiAnalysis — InferenceMAX / InferenceX: Open Source Inference Benchmarking & Tokens per MW](https://inferencex.semianalysis.com/blog/inferencemax-open-source-inference-benchmarking)
+20. [SemiAnalysis — TPUv7 Ironwood vs. Blackwell B200/B300 InferenceX Benchmarks (Sep 2026)](https://inferencex.semianalysis.com/blog/tpu-inferencex-full-steam)
+21. [NVIDIA GB300 NVL72 Price, Power, Cooling & Facility Specs (Sep 2026)](https://enzu.com/nvidia-gb300-nvl72.php)
+22. [NVIDIA Vera Rubin NVL72 Cost, Power, Liquid Cooling & Rack Specs (2026)](https://enzu.com/nvidia-vera-rubin.php)
+23. [2026 AI Accelerators Compared: H200, B200, GB300, MI355X, TPUv7, Trainium2/3 Specs](https://safeguard.sh/resources/blog/ai-chips-compared-2026-nvidia-b200-h200-amd-mi355x-intel-gaudi-3-google-tpu-aws-trainium-every-metric)
+24. [Google Cloud Documentation — TPU7x (Ironwood) & Trillium Architecture Specs](https://docs.cloud.google.com/tpu/docs/tpu7x)
+25. [AWS Trainium3 vs. Nvidia GB300 vs. Google TPUv7 Power, Cooling & TCO Comparison](https://fsm.global/sg/article/rcms388860)
+26. [AMD Instinct MI350 Series (MI350X/MI355X) & MI400 Helios Rack-Scale Specifications](https://www.amd.com/en/blogs/2025/amd-instinct-mi350-series-and-beyond-accelerating-the-future-of-ai-and-hpc.html)
+27. [AMD Helios AI Rack-Scale Solution (72x MI455X, HBM4, ORW Liquid Cooling) Datasheet](https://www.amd.com/content/dam/amd/en/documents/solutions/ai/amd-helios-bro.pdf)
+28. [CoreWeave, Inc. — Q3 2026 Form 10-Q (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm)
+29. [Applied Digital Corp. — FY2026 Form 10-K (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1144879/000114487926000048/apld-20260531.htm)
+30. [TeraWulf Inc. — Q3 2026 Form 10-Q (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1083301/000162828026071671/wulf-20260930.htm)
+31. [Core Scientific, Inc. — Q3 2026 Form 10-Q (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1839341/000183934126000030/core-20260930.htm)
+32. [IREN Limited — FY2026 Form 10-K (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1878848/000187884826000052/iren-20260630.htm)
+33. [Digital Realty Trust, Inc. — FY2025 Form 10-K (SEC EDGAR)](https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm)
+34. [FERC Order No. 2023-A — Improvements to Generator Interconnection Procedures and Agreements (89 FR 27006)](https://www.federalregister.gov/documents/2024/04/16/2024-06563/improvements-to-generator-interconnection-procedures-and-agreements)
+35. [PJM Manual 14H: New Service Requests Cycle Process (Rev. 06, Aug 2026)](https://www.pjm.com/-/media/DotCom/documents/manuals/archive/m14h/m14hv06-new-service-requests-cycle-process-08-19-2026.pdf)
+36. [PJM Large Load & Retail ESA Credit Support Filing (Docket ER26-3380-000, Sep 2026)](https://www.pjm.com/-/media/DotCom/documents/ferc/filings/2026/20260910-er26-3380-000.pdf)
+37. [ERCOT Large Load Interconnection Process (Planning Guide Sec. 9 / PGRR115 & Texas SB 6)](https://www.ercot.com/files/docs/2025/12/24/Large-Load-Interconnection-Process-Q-A.pdf)
