@@ -1,0 +1,1 @@
+Disposable invalid changelog fragment.
