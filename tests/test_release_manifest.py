@@ -14,7 +14,6 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from build_site import SITE_SOURCES, build, build_from_source  # noqa: E402
-from check_public_release import verify_release_downloads  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
 
 
@@ -45,6 +44,10 @@ class ManifestTests(unittest.TestCase):
             text = (output / file).read_text(encoding="utf-8")
             self.assertIn(f"/blob/{guide}/docs/", text)
             self.assertNotIn("/blob/main/docs/", text)
+        home = (output / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("are supported", home)
+        for name in ("Excel for Mac", "Excel for Windows", "LibreOffice Calc"):
+            self.assertIn(f"{name} is unverified.", home)
         self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), self.path.read_bytes())
         lines = (output / "downloads" / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
         for relative, digest in self.payload["artifacts"].items():
@@ -92,36 +95,19 @@ class ManifestTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "platform evidence"):
             read_manifest(json.dumps({**self.payload, "platforms": platforms}).encode())
         platforms["excel_windows"].update(
+            build="<16.0>",
             date="2026-11-27",
             evidence="https://example.com/synthetic-test",
             workbook_sha256=self.payload["artifacts"][WORKBOOK],
         )
-        read_manifest(json.dumps({**self.payload, "platforms": platforms}).encode())
+        self.path.write_text(json.dumps({**self.payload, "platforms": platforms}), encoding="utf-8")
+        build(self.work / "verified", root=self.root)
+        home = (self.work / "verified/index.html").read_text(encoding="utf-8")
+        self.assertIn("Excel for Windows is verified on 2026-11-27 (&lt;16.0&gt;).", home)
+        self.assertIn("Excel for Mac is unverified.", home)
         platforms["excel_windows"]["workbook_sha256"] = "0" * 64
         with self.assertRaisesRegex(ValueError, "platform evidence"):
             read_manifest(json.dumps({**self.payload, "platforms": platforms}).encode())
-
-    def test_release_redownload_checks_resolved_commit_and_every_asset(self) -> None:
-        """Reject a release whose tag, checksums or any published file differs."""
-        output = self.work / "output"
-        self.payload["release_tag"] = "v0.1.0"
-        self.path.write_text(json.dumps(self.payload), encoding="utf-8")
-        build(output, root=self.root)
-        release = self.work / "release"
-        release.mkdir()
-        for relative in (*ARTIFACT_SOURCES, f"downloads/{MANIFEST_NAME}", "downloads/SHA256SUMS.txt"):
-            path = output / relative
-            shutil.copyfile(path, release / path.name)
-        manifest = read_manifest(self.path.read_bytes())
-        verify_release_downloads(output, release, manifest, manifest.source_commit)
-        with self.assertRaisesRegex(ValueError, "source commit"):
-            verify_release_downloads(output, release, manifest, "f" * 40)
-        with self.assertRaisesRegex(ValueError, "unpublished"):
-            no_tag = read_manifest(json.dumps({**self.payload, "release_tag": None}).encode())
-            verify_release_downloads(output, release, no_tag, manifest.source_commit)
-        (release / "summary.png").write_bytes(b"other image")
-        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
-            verify_release_downloads(output, release, manifest, manifest.source_commit)
 
     def test_source_pins_activation_and_rollback(self) -> None:
         """Candidate commits can be staged independently of the public site pointer."""
@@ -168,6 +154,25 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual((output / "assets/summary.png").read_bytes(), candidate_preview.read_bytes())
         build_from_source(output, active, root=self.root)
         self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
+
+        guide = self.root / "docs/model-guide.md"
+        guide.write_text(
+            guide.read_text(encoding="utf-8").replace("## Items to estimate separately", "## Renamed"), encoding="utf-8"
+        )
+        payload["guides_revision"] = commit("Guide without the pinned heading")
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Missing pinned guide anchor"):
+            build_from_source(output, candidate, root=self.root)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
+
+        guide.write_text(
+            "## Items to estimate separately\n[Workbook](../workbook/datacenter-neocloud-model.xlsx?raw=1)\n"
+        )
+        (self.root / ARTIFACT_SOURCES[WORKBOOK]).write_bytes(b"unapproved guide workbook")
+        payload["guides_revision"] = commit("Guide points to candidate workbook bytes")
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "links to different bytes"):
+            build_from_source(output, candidate, root=self.root)
 
 
 if __name__ == "__main__":

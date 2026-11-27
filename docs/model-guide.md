@@ -6,7 +6,7 @@ The workbook is organized across 17 tabs from left to right. Set your assumption
 - **Black font:** same-sheet formulas.
 - **Dark green font:** cross-sheet formula links pulling from upstream tabs.
 
-**[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx?raw=1)** · [5-minute walkthrough](getting-started.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md) · [All documentation](README.md)
+**[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · [5-minute walkthrough](getting-started.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md) · [All documentation](README.md)
 
 ### Four operating models at a glance
 

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import argparse
+from hashlib import sha256
+from html import escape
 from html.parser import HTMLParser
 import os
 from pathlib import Path
+from posixpath import dirname, join, normpath
 import re
 import shutil
 import subprocess
@@ -18,7 +21,9 @@ from release_manifest import (
     EXPECTED_REPORT_PNGS,
     GUIDE_PREFIX,
     MANIFEST_NAME,
+    ReleaseManifest,
     git_blob,
+    markdown_anchors,
     pin_guides,
     read_manifest,
     release_checksums,
@@ -31,7 +36,6 @@ SITE_MARKER = ".datacenter-model-site"
 SITE_HTML_FILES: tuple[str, ...] = ("index.html", "explorer.html")
 SITE_STATIC_FILES: tuple[str, ...] = ("index.html", "explorer.html", "styles.css")
 SITE_SOURCES = tuple(f"site/{name}" for name in (*SITE_STATIC_FILES, "favicon.svg"))
-_GUIDE_LINK = re.compile(re.escape(f"{GUIDE_PREFIX}main/docs/") + r"([A-Za-z0-9_./-]+\.md)")
 FORBIDDEN_HTML_TAGS: frozenset[str] = frozenset(
     {"script", "style", "base", "form", "input", "textarea", "select", "iframe", "object", "embed"}
 )
@@ -202,6 +206,37 @@ def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) 
                     )
 
 
+def _render_compatibility(html: str, manifest: ReleaseManifest) -> str:
+    """Render the compatibility section from the evidence for the selected workbook."""
+    platforms = {
+        "excel_macos": "Excel for Mac",
+        "excel_windows": "Excel for Windows",
+        "libreoffice_calc": "LibreOffice Calc",
+    }
+    lines = []
+    for key, label in platforms.items():
+        evidence = manifest.verified_builds.get(key)
+        status = f"verified on {evidence[1]} ({escape(evidence[0])})" if evidence else "unverified"
+        lines.append(f"<li>{label} is {status}.</li>")
+    for before, after in (
+        ("Desktop Excel for Mac &amp; Windows · LibreOffice Calc · No macros required", "Macro-free Excel workbook"),
+        ("Supported spreadsheets and model boundaries.", "Spreadsheet verification and model scope."),
+        (
+            "Check supported Excel and LibreOffice versions, accounting rules, and project-specific items left for separate analysis.",
+            "See verified spreadsheet builds, accounting rules, and items that need separate analysis.",
+        ),
+        ("Which spreadsheet applications are supported?", "Which spreadsheet applications were verified?"),
+    ):
+        html = html.replace(before, after)
+    evidence_html = f'<p>No macros are required. <a href="downloads/{MANIFEST_NAME}">See release evidence</a>.</p><ul>{"".join(lines)}</ul>'
+    html, count = re.subn(
+        r"<p>Desktop Microsoft Excel on macOS and 64-bit Windows[^\n]*</p>", lambda _: evidence_html, html
+    )
+    if count != 1:
+        raise ValueError("Expected one spreadsheet verification block in the site source")
+    return html
+
+
 def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -> dict[str, str]:
     """Stage static site into a sibling temp dir, verify HTML/CSS/SVG & hashes, and atomically swap into `output`."""
     root = root.resolve()
@@ -239,6 +274,8 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
                 raise FileNotFoundError(f"Missing site source file: {src_file}")
             if manifest is not None and name in SITE_HTML_FILES:
                 html = pin_guides(src_file.read_text(encoding="utf-8"), manifest.guides_revision)
+                if name == "index.html":
+                    html = _render_compatibility(html, manifest)
                 (stage_dir / name).write_text(html, encoding="utf-8")
             else:
                 shutil.copy2(src_file, stage_dir / name)
@@ -344,16 +381,37 @@ def build_from_source(
                 raise ValueError(f"Release revision {revision} is outside reviewed history")
     with TemporaryDirectory() as temporary:
         snapshot = Path(temporary)
-        guides: set[str] = set()
+        guides: set[tuple[str, str]] = set()
         for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
             destination = snapshot / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             blob = git_blob(root, manifest.source_commit, relative)
             destination.write_bytes(blob)
             if relative in ("site/index.html", "site/explorer.html"):
-                guides.update(_GUIDE_LINK.findall(blob.decode("utf-8")))
-        for guide in sorted(guides):
-            git_blob(root, manifest.guides_revision, f"docs/{guide}")
+                parser = _SiteAuditParser(relative)
+                parser.feed(blob.decode("utf-8"))
+                prefix = f"{GUIDE_PREFIX}main/docs/"
+                for _, attribute, href, _ in parser.references:
+                    if attribute == "href" and href.startswith(prefix):
+                        target = urlsplit(href.removeprefix(prefix))
+                        guides.add((unquote(target.path), unquote(target.fragment)))
+        for guide, fragment in sorted(guides):
+            path = f"docs/{guide}"
+            markdown = git_blob(root, manifest.guides_revision, path).decode("utf-8")
+            if fragment and fragment not in markdown_anchors(markdown):
+                raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
+            for link in re.findall(r"\]\(([^\s)]+)", markdown):
+                url = urlsplit(link)
+                if url.scheme or url.netloc:
+                    continue
+                linked_path = normpath(join(dirname(path), unquote(url.path)))
+                for name, source in ARTIFACT_SOURCES.items():
+                    if (
+                        linked_path == source
+                        and sha256(git_blob(root, manifest.guides_revision, source)).hexdigest()
+                        != manifest.artifacts[name]
+                    ):
+                        raise ValueError(f"Pinned guide {guide} links to different bytes for {source}")
         (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
         return build(output, root=snapshot)
 

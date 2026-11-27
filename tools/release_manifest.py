@@ -6,6 +6,7 @@ import argparse
 from dataclasses import dataclass
 from datetime import date
 import hashlib
+from html import unescape
 import json
 from pathlib import Path
 import re
@@ -40,6 +41,7 @@ class ReleaseManifest:
     guides_revision: str
     release_tag: str | None
     artifacts: dict[str, str]
+    verified_builds: dict[str, tuple[str, str]]
 
 
 def sha256_file(path: Path) -> str:
@@ -64,10 +66,11 @@ def _reject_duplicates(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
-def _check_platforms(value: object, workbook_sha: str) -> None:
+def _check_platforms(value: object, workbook_sha: str) -> dict[str, tuple[str, str]]:
     """Allow an unverified state or dated evidence for the same workbook bytes."""
     if not isinstance(value, dict) or value.keys() != PLATFORMS:
         raise ValueError("Invalid release manifest platforms")
+    verified = {}
     for platform, item in value.items():
         if item == {"status": "unverified"}:
             continue
@@ -84,6 +87,8 @@ def _check_platforms(value: object, workbook_sha: str) -> None:
         source = urlsplit(item["evidence"])
         if source.scheme != "https" or not source.hostname or source.username is not None:
             raise ValueError(f"Invalid release manifest platform evidence URL for {platform}")
+        verified[platform] = (item["build"], item["date"])
+    return verified
 
 
 def read_manifest(raw: bytes) -> ReleaseManifest:
@@ -111,8 +116,25 @@ def read_manifest(raw: bytes) -> ReleaseManifest:
         raise ValueError("Invalid release manifest artifact paths")
     if not all(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) for digest in artifacts.values()):
         raise ValueError("Invalid release manifest artifact digest")
-    _check_platforms(data["platforms"], artifacts[WORKBOOK])
-    return ReleaseManifest(data["source_commit"], data["guides_revision"], tag, artifacts)
+    platforms = _check_platforms(data["platforms"], artifacts[WORKBOOK])
+    return ReleaseManifest(data["source_commit"], data["guides_revision"], tag, artifacts, platforms)
+
+
+def markdown_anchors(raw: str) -> set[str]:
+    """Collect explicit anchors and GitHub ATX heading slugs outside code and comments."""
+    raw = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
+    raw = re.sub(r"^(?:```|~~~).*?^(?:```|~~~)\s*$", "", raw, flags=re.MULTILINE | re.DOTALL)
+    anchors = set(re.findall(r'<a\s+[^>]*?(?:id|name)=["\']([^"\']+)["\']', raw, flags=re.IGNORECASE))
+    counts: dict[str, int] = {}
+    for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*$", raw, flags=re.MULTILINE):
+        text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading)
+        text = unescape(re.sub(r"[*_`~]", "", text)).strip().lower()
+        base = re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text))
+        if base:
+            count = counts.get(base, 0)
+            anchors.add(f"{base}-{count}" if count else base)
+            counts[base] = count + 1
+    return anchors
 
 
 def release_checksums(manifest: ReleaseManifest) -> bytes:
@@ -128,6 +150,12 @@ def pin_guides(html: str, revision: str) -> str:
 
 def git_blob(root: Path, revision: str, relative: str) -> bytes:
     """Read an approved source file without executing code from that revision."""
+    entry = subprocess.check_output(
+        ["git", "-C", str(root), "ls-tree", "-z", revision, "--", f":(literal){relative}"],
+        timeout=10,
+    )
+    if entry.count(b"\0") != 1 or not entry.startswith((b"100644 blob ", b"100755 blob ")):
+        raise ValueError(f"Expected a regular source file at {revision}:{relative}")
     return subprocess.check_output(
         ["git", "-C", str(root), "cat-file", "blob", f"{revision}:{relative}"],
         timeout=10,
