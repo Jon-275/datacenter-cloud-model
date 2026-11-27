@@ -45,7 +45,7 @@ Run lint, privacy, workbook DAG, and unit test suites before opening or updating
 | --- | --- |
 | `tests/verify_workbook.py` & `test_contracts_and_invariants.py` | Zero circularity, zero Excel error tokens, 100% cached `<v>` values, and `< 1e-6 $M` Python/Excel parity across `144` `(chip, cooling, mode)` and `20` `(deal, stress)` states. |
 | `test_prentp_and_corporate_rollup.py` & `test_corporate_engine.py` | Pre-NTP `NOx` permit physics (`CHK-12`), queue/ESA collateral, `MPT` deposits, `ARO` accretion, `1..N` Owned/VIE/JV consolidation, and `80%` `IRC Sec. 172` NOL shields (`CHK-13`). |
-| `test_contracts.py` & `test_excel_eval.py` | `ModelContracts/v2` 17-tab sequence (`Start Here`..`Checks`), active `CTX-SIG` input digests, and lazy AST formula evaluation. |
+| `test_contracts.py` & `test_excel_eval.py` | `ModelContracts/v2` 17-tab sequence (`Start Here`..`Checks`), Python active-input digests, and lazy AST formula evaluation. |
 | `test_workbook_layout.py`, `test_report_structure.py` & `test_workbook_protection.py` | Non-overlapping merges, explicit row heights, 4-page `Summary` breaks and Page-4 assumption record, stacked charts, `<dataValidations>`, and passwordless `<sheetProtection>`. |
 | `test_workbook_privacy.py` & `test_example_pdf.py` | Zero VBA, external links, personal metadata, or non-synthetic values; cell-for-cell reconciliation between the 4-page PDF/PNGs and `Summary`. |
 | `test_docs_and_claims.py` | 100% Markdown/HTML links and `#anchors`, tab-order headings, Tab 2/7/9 input dictionaries, glossary acronym coverage, sentence clarity, prose hygiene, and live numerical claims. |

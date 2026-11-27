@@ -53,12 +53,12 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 | --- | --- | --- |
 | 1. Financial summary | Does the project meet return targets? | Check banner (`Summary!B5`), Unlevered & Levered [IRR](glossary.md#irr), [NPV](glossary.md#npv), [MOIC](glossary.md#moic), payback, unit [TCO](glossary.md#tco), 10-yr cash chart. |
 | 2. Unit economics | Do contracted prices cover full hardware-burdened cost? | `$/Chip-hr` TCO breakdown, `$/1M` token margin, GAAP vs. [Burdened Compute GM](glossary.md#burdened-gm), breakeven utilization, 9-chip table. |
-| 3. Capital & covenants | Does cash flow cover debt service above lender floors? | Balanced 10-yr Sources & Uses (`$M`), peak debt, [DSCR](glossary.md#dscr), [Debt Yield](glossary.md#debt-yield), [RPO](glossary.md#rpo)-to-DDTL coverage. |
-| 4. Key assumptions | Which inputs produced these numbers? | Active settings across capacity, RFS dates, hardware, pricing, and debt, with primary drivers highlighted in teal. |
+| 3. Capital & covenants | Does the project meet the required debt coverage floor? | Sources and uses, [DSCR](glossary.md#dscr) for Years 3–6, the separate Year 3 Q4 [Debt Yield](glossary.md#debt-yield) advisory, and [RPO](glossary.md#rpo)-to-DDTL coverage. |
+| 4. Key assumptions | Which inputs produced these numbers? | Active capacity, schedule, hardware, pricing and debt settings, plus the scenario context and check results. |
 
 ### Print the four-page report
 
-Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 status banner first. Select **Summary** alone and choose **File -> Print -> Active Sheets**. Built-in page breaks keep all four portrait `Letter` (`A4`-compatible) pages aligned while excluding `Col K`. Export a PDF before editing inputs so you can compare scenarios side by side.
+Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 status banner first. Select **Summary** alone and choose **File -> Print -> Active Sheets** in portrait. Confirm four pages in Print Preview. The print area excludes the navigation in column K. Export a PDF before editing inputs so you can compare scenarios side by side. [Tested paper sizes and app builds](development/desktop-verification.md)
 
 ## Unit Economics
 
@@ -100,7 +100,7 @@ Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 s
 
 ## Appendix
 
-**Appendix** displays the live `Appendix!B5` check banner (`ALL CHECKS PASS`) and links directly to **Pre-NTP & Queue Security** plus the eight quarterly financial schedules (`Tabs 9-16`) and **Checks** (`Tab 17`). See the [calculation schedules guide](workbook-schedules.md) for row details and check diagnostics.
+**Appendix** shows model integrity, engineering adjustments, DSCR and the debt-yield advisory in its banner. It links to the detailed schedules and **Checks**. See the [calculation schedules guide](workbook-schedules.md) for row details and check diagnostics.
 
 ## Items to estimate separately
 

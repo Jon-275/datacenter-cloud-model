@@ -122,7 +122,7 @@ APPENDIX_SCHEDULE_GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, str], ...]
         (
             (
                 "Checks",
-                "Master 11-Gate Integrity & Engineering Audit",
+                "Model Integrity, Engineering & Lender Checks",
                 "Balance sheet identity, independent cash conservation, roll-forwards, retrofit/slab tags, DSCR & paste guard.",
             ),
         ),
@@ -276,7 +276,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "Synthetic baseline notice: Preloaded cases illustrate a sample campus calibrated to public filings, "
             "and scale to 1 to N data centers of any MW size—save a local copy before entering private terms. "
-            "No macros required: Every formula runs natively in Excel and LibreOffice without VBA."
+            "No macros required."
         ),
         font=FONT_CAPTION,
     )
@@ -451,18 +451,19 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         align=ALIGN_LEFT,
     )
 
-    master_ref = _checks_cell_ref(ref, "master_status", "D18")
     fail_ref = _checks_cell_ref(ref, "fail_count", "C18")
     retro_ref = _checks_cell_ref(ref, "retrofit_status_cell", "D13")
     slab_ref = _checks_cell_ref(ref, "slab_status_cell", "D14")
     dscr_ref = _checks_cell_ref(ref, "dscr_status_cell", "D15")
+    debt_yield_ref = _checks_cell_ref(ref, "debt_yield_status_cell", "D17")
 
     status_formula = (
-        f'="Live Checks Readout: "&{master_ref}'
+        f'="Model integrity: "&IF({fail_ref}=0,"PASS","AUDIT FAIL")'
         f'&"   •   Failed Gates: "&{fail_ref}'
         f'&"   •   Cooling: "&{retro_ref}'
         f'&"   •   Slab: "&{slab_ref}'
         f'&"   •   DSCR: "&{dscr_ref}'
+        f'&"   •   Debt yield advisory: "&{debt_yield_ref}'
     )
     _merge_band(
         ws,
@@ -471,7 +472,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         9,
         status_formula,
         font=FONT_STATUS,
-        align=ALIGN_LEFT,
+        align=ALIGN_LEFT_WRAP,
         fill=FILL_BAND,
         border=BORDER_BANNER,
     )

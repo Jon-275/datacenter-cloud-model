@@ -86,3 +86,35 @@ We extracted the text and inspected the rendered pages of the base and downside 
 | Calc downside | `32b7ca64d7805ba2a0f4d0c8835f406d53227aa65054ac1574bfa120bd588e9a` |
 
 We also changed only the Summary paper size to A4 on a disposable copy. Calc produced four portrait A4 pages for both cases and showed the full signature and verdict on page 4. Excel's automation timed out at opening the A4 copy, so Mac Excel print evidence covers Letter.
+
+## Workbook UX candidate
+
+November 27, 2026. We tested the rebuilt synthetic workbook on the same Apple Silicon Mac and app builds listed above. The changes separate model integrity, required DSCR, the debt-yield advisory, and engineering adjustments. The public download remains pinned to the earlier workbook. Windows remains unverified, and this run covers Letter paper.
+
+| Rebuilt artifact | SHA-256 |
+| --- | --- |
+| Workbook | `2eb15a9bdef9c622b42ea9c7231a663321a9524a3c34e1aad722a0350244fe7f` |
+| Tagged example PDF | `f973f85cb08d8f85dcbcd820424c2e0aae7f574cea831ba61d0de5ee8106d920` |
+
+| Case | Result |
+| --- | --- |
+| Base and restored base | Model integrity passes, DSCR is 2.55x against 1.25x, and debt yield is 82.95% against 9.50%. |
+| DSCR warning only | DSCR shows `REVIEW` at 0.97x against 1.25x. Debt yield passes at 41.31% against 9.50%. |
+| Debt-yield advisory only | DSCR passes at 0.97x against 0.90x. Debt yield shows `REVIEW` at 41.31% against 50.00%. The master result in Checks stays `ALL CHECKS PASS`. |
+| Both lender reviews | DSCR shows `REVIEW` at 0.97x against 1.25x, and debt yield shows `REVIEW` at 41.31% against 50.00%. |
+| Deal 5 engineering case | Both lender checks pass. The report shows `AUTO-RETROFIT` and `SLAB-UPGRADED` separately. |
+| All-equity case | The report shows `N/A` for both ratios under the existing materiality rules. Required checks retain their passing result. |
+| Invalid input | A direct cell entry of 50.10% for the debt-yield target triggers `CHK-11` and an audit failure. Both lender checks still pass in this case. |
+
+The warning fixtures kept the 0.40 downside pricing multiplier fixed and varied the two active lender thresholds independently. We compared the model results before and after the rebuild across the base and warning fixtures. Numerical values and the underlying check formulas were unchanged.
+
+The final workbook contains 11 Summary links with matching labels and destinations. The Corporate Roll-Up link resolves to its worksheet. Both print instructions have no hyperlink and sit outside the print area. The four-page tagged report uses titles that describe its plotted series. We also built disposable tagged reports for both standalone warnings, the combined warning, the engineering flags, all-equity and audit failure.
+
+Mac Excel matched 432 captured values and Calc matched 256 against the independent evaluator. Both restored the base values. Seven Excel exports and eight Calc exports each produced four portrait Letter pages. On pages 1, 3 and 4 we verified yellow fill and explicit text for either lender review, red fill and explicit text for audit failure, and the full scenario context and audit text on page 4. Mac Excel's deepest downside also displayed both IRRs as `N/A`.
+
+| Representative native Letter export | Mac Excel SHA-256 | Calc SHA-256 |
+| --- | --- | --- |
+| Base | `d3a592114b3ed340f2e73a30d7ea59cd6fd8c13ab264ae221591b515a59172ac` | `4d5f093d3ab786da56893d1e7a3569fa9d375e6c09a359abd222563a824f3181` |
+| Advisory only | `0469efe031adf322936536bae04413e1c91c548a8b130f72dd3b5e5b804507c6` | `b2e667607d9a0ea20c4c29ce7f738cae94fb788fec2849c36703c3e93e9c2218` |
+| Both lender reviews | `21e45f943f4b34ccc3f66441efda3d51a75a7ccb4bf1cdfe9215e60f9474cc19` | `5530593226875b09bb1d63300a359c8f57482e8bd8dd0f1b01362ad12657354b` |
+| Invalid input | `ce893b599efd1f340c15cdad7307f457ceecd11410072e5db970ae2712489d27` | `12eec0b10729b1e7438e65bb583fc889b65456d2a20e958f8c679751a0955493` |

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.formatting.rule import FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -41,8 +42,10 @@ from xl_styles import (
     BORDER_GRID,
     BORDER_HDR,
     BORDER_TOTAL,
+    FILL_ALERT,
     FILL_OK,
     FILL_SUBTOTAL,
+    FILL_WARN,
     FILL_ZEBRA,
     FMT_CURR_2,
     FMT_CURR_M,
@@ -52,6 +55,7 @@ from xl_styles import (
     FMT_MULT,
     FMT_PCT,
     FMT_PCT_2,
+    conditional_status_fill,
     q_col,
     write_cell,
 )
@@ -63,6 +67,19 @@ __all__ = [
     "build_dashboard_sheet",
     "build_sensitivities_sheet",
 ]
+
+
+def _format_check_results(ws: Worksheet, first: int, last: int) -> None:
+    """Color the result cells from their current status, leaving adjustments neutral."""
+    cell = f"D{first}"
+    area = f"{cell}:D{last}"
+    for formula, fill in (
+        (f'OR({cell}="FAIL",{cell}="AUDIT FAIL")', FILL_ALERT),
+        (f'LEFT({cell},6)="REVIEW"', FILL_WARN),
+        (f'OR({cell}="PASS",{cell}="ALL CHECKS PASS")', FILL_OK),
+    ):
+        rule = FormulaRule(formula=[formula], fill=conditional_status_fill(fill), stopIfTrue=True)
+        ws.conditional_formatting.add(area, rule)
 
 
 def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
@@ -150,9 +167,7 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 1, pg_code, align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 2, pg_lbl, border=BORDER_GRID)
         write_cell(ws, r, 3, pg_formula, num_fmt=FMT_INT, border=BORDER_GRID)
-        write_cell(
-            ws, r, 4, f'=IF(C{r}=0,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID
-        )
+        write_cell(ws, r, 4, f'=IF(C{r}=0,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
         cn = ws.cell(r, 5, "Counts out-of-range, non-numeric, or non-integer pasted values")
         cn.font = FONT_NOTE_ARIAL
         cn.border = BORDER_GRID
@@ -179,7 +194,7 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
 
 
 def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
-    """Build 'Checks' (Tab 15) with CHK-01..CHK-11, context signature, fail_count & master_status."""
+    """Build the model checks, lender advisory, and scenario context."""
     ws = _get_or_create_sheet(wb, "Checks")
     reg: WorkbookRegistry | None = ref.get("reg")
     _reset_sheet_registry(reg, "Checks")
@@ -325,6 +340,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     stab_cfads_sum = f"SUM({sh_db}!{q9_l}{d['cfads']}:{q24_l}{d['cfads']})"
     stab_ds_sum = f"SUM({sh_db}!{q9_l}{d['tot_debt_svc']}:{q24_l}{d['tot_debt_svc']})"
+    dscr_exempt = f"{stab_ds_sum}<=0.05"
+    debt_yield_exempt = f"{sh_db}!{q12_l}{d['tot_debt_end']}<=0.1"
     pue_q12_expr = f"{sh_cp}!{q12_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
     pue_q40_expr = f"{sh_cp}!{q40_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
 
@@ -422,7 +439,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "CHK-10",
             "Post-Stabilization Lender DSCR Covenant",
             f"=IF({stab_ds_sum}>0.05,{stab_cfads_sum}/{stab_ds_sum},0)",
-            lambda rr: f'=IF(OR({stab_ds_sum}<=0.05,C{rr}>={min_dscr}),"PASS","REVIEW")',
+            lambda rr: f'=IF(OR({dscr_exempt},C{rr}>={min_dscr}),"PASS","REVIEW")',
             FMT_MULT,
             "Stabilized Years 3-6 CFADS / Debt Service vs. Lender Minimum DSCR Covenant",
         ),
@@ -444,7 +461,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 1, code, align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 2, name, bold=True, border=BORDER_GRID)
         write_cell(ws, r, 3, f_val, num_fmt=fmt, border=BORDER_GRID)
-        write_cell(ws, r, 4, f_stat_fn(r), bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID)
+        write_cell(ws, r, 4, f_stat_fn(r), bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
         cn = ws.cell(r, 5, desc)
         cn.font = FONT_NOTE_ARIAL
         cn.border = BORDER_GRID
@@ -465,16 +482,15 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     dy_row = r
     ws.row_dimensions[dy_row].height = 20
     write_cell(ws, dy_row, 1, "ADV-01", align=ALIGN_CENTER, border=BORDER_GRID)
-    write_cell(ws, dy_row, 2, "Stabilized Year-3 Lender Debt Yield Headroom", bold=True, border=BORDER_GRID)
+    write_cell(ws, dy_row, 2, "Year 3 Q4 Debt Yield Advisory", bold=True, border=BORDER_GRID)
     write_cell(ws, dy_row, 3, f"={sh_db}!{q12_l}{d['debt_yield']}", num_fmt=FMT_PCT, border=BORDER_GRID)
     write_cell(
         ws,
         dy_row,
         4,
-        f'=IF(OR({sh_db}!{q12_l}{d["tot_debt_end"]}<=0.1,C{dy_row}>={min_dy}),"PASS","REVIEW")',
+        f'=IF(OR({debt_yield_exempt},C{dy_row}>={min_dy}),"PASS","REVIEW")',
         bold=True,
         align=ALIGN_CENTER,
-        fill=FILL_OK,
         border=BORDER_GRID,
     )
     cn_dy = ws.cell(dy_row, 5, "Annualized Year-3 Q4 EBITDA / Ending Debt vs. Minimum Debt Yield Target")
@@ -490,7 +506,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         master_row,
         2,
-        "Overall Workbook Financial Integrity & Covenant Verdict",
+        "Model Integrity and Required DSCR Verdict",
         bold=True,
         fill=FILL_SUBTOTAL,
         border=BORDER_TOTAL,
@@ -512,14 +528,14 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'=IF(C{master_row}>0,"AUDIT FAIL",IF(D{dscr_chk_row}="REVIEW","REVIEW — COVENANT WARNING","ALL CHECKS PASS"))',
         bold=True,
         align=ALIGN_CENTER,
-        fill=FILL_OK,
         border=BORDER_TOTAL,
     )
     cn_m = ws.cell(
         master_row,
         5,
-        "ALL CHECKS PASS when fail_count = 0 and DSCR passes (including valid auto-retrofit deals)",
+        "Covers audit failures and required DSCR. Debt yield is a separate advisory (ADV-01).",
     )
+    _format_check_results(ws, chk_start_row, master_row)
     cn_m.font = FONT_NOTE_ARIAL
     cn_m.fill = FILL_SUBTOTAL
     cn_m.border = BORDER_TOTAL
@@ -541,7 +557,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     ws.row_dimensions[sig_row].height = 20
     write_cell(ws, sig_row, 1, "CTX-SIG", bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-    write_cell(ws, sig_row, 2, f"Active {CONTRACT_SCHEMA} Context Signature", bold=True, border=BORDER_GRID)
+    write_cell(ws, sig_row, 2, "Scenario Context", bold=True, border=BORDER_GRID)
     _merge_write(
         ws,
         sig_row,
@@ -574,7 +590,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     tab_descriptions: dict[str, str] = {
         "Start Here": "Workbook scope, synthetic 100 MW campus notice, macro-free guarantee & quick-start links.",
         "Inputs": "5-column Reference Deal presets, Global Stress selector, and centralized blue assumptions.",
-        "Summary": "4-page Letter/A4 portrait summary report with returns, unit cost bridges, covenants & active assumptions.",
+        "Summary": "Four-page portrait report with returns, unit costs, lender checks and active assumptions.",
         "Unit Economics": "100 MW 9-SKU benchmark matrix ($/Chip-hr TCO, M Tok/s, $/1M Tok) & stacked charts.",
         "Chip & Cooling Specs": "9 accelerator platforms, 4 cooling tiers, and Gen-1/Gen-2 physical/MEP resolver.",
         "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
@@ -588,7 +604,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Debt & Preferred": "PropCo construction/term loan, RPO-backed GPU DDTL SPV, preferred equity & covenants.",
         "Three Statements": "Integrated 40-qtr / 10-FY GAAP & Burdened P&L, Cash Flow Statement, BS & FFO/AFFO.",
         "Valuation & Returns": "Unlevered project & levered common equity DCF waterfalls, IRR, NPV, MOIC & YoC.",
-        "Checks": f"Master audit & Pre-NTP/Corporate gates, physical/covenant status & {CONTRACT_SCHEMA} signature.",
+        "Checks": "Model integrity, engineering adjustments, required DSCR, debt-yield advisory and scenario context.",
     }
     legend_rows = [
         ("Blue (#0000FF)", "Editable user assumptions, catalog specs & sensitivity axis headers"),
@@ -615,9 +631,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 1, "CHK-12", align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 2, "Pre-NTP Air Quality NOx Cap & Slot/ESA Roll-Forward", bold=True, border=BORDER_GRID)
         write_cell(ws, r, 3, chk12_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
-        write_cell(
-            ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID
-        )
+        write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
         cn12 = ws.cell(r, 5, "0 = Facility NOx within statutory permit ceiling & MPT/ESA roll-forwards conserve")
         cn12.font = FONT_NOTE_ARIAL
         cn12.border = BORDER_GRID
@@ -639,9 +653,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 1, "CHK-13", align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 2, "Corporate Multi-Campus Funnel, L/C Cap & NOL Conservation", bold=True, border=BORDER_GRID)
         write_cell(ws, r, 3, chk13_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
-        write_cell(
-            ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, fill=FILL_OK, border=BORDER_GRID
-        )
+        write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
         cn13 = ws.cell(r, 5, "0 = 5-Stage MW funnel reconciles, HoldCo L/C within limit & NOL pool >= $0")
         cn13.font = FONT_NOTE_ARIAL
         cn13.border = BORDER_GRID
@@ -653,6 +665,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     if extra_chk_rows:
         e_start, e_end = extra_chk_rows[0], extra_chk_rows[-1]
+        _format_check_results(ws, e_start, e_end)
         write_cell(
             ws,
             master_row,
@@ -685,12 +698,15 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "bs_status_cell": f"D{bs_chk_row}",
         "dscr_val_cell": f"C{dscr_chk_row}",
         "dscr_status_cell": f"D{dscr_chk_row}",
+        "dscr_exempt": dscr_exempt,
         "retrofit_status_cell": f"D{retro_chk_row}",
         "slab_status_cell": f"D{slab_chk_row}",
         "bounds_chk_row": bounds_chk_row,
         "input_bounds_val_cell": f"C{bounds_chk_row}",
         "input_bounds_status_cell": f"D{bounds_chk_row}",
         "debt_yield_status_cell": f"D{dy_row}",
+        "debt_yield_val_cell": f"C{dy_row}",
+        "debt_yield_exempt": debt_yield_exempt,
         "context_sig_cell": f"C{sig_row}",
         "pg_sec_row": pg_sec_row,
         "fallback_paste_guard_formula": paste_guard_formula,

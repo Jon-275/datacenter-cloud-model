@@ -18,7 +18,7 @@ Two blue cells at the top of **Inputs** control all single-campus tabs, while **
 - **Global Stress Overlay (`C5`, `1` to `4`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to the active case.
 - **Modular scale (`Row 22` & `Rows 23-28`):** set **Data Centers in Campus (`1..N`)** (`E22`, default `1`) and per-data-center Phase `1-3` megawatts (`25 / 35 / 40 MW` preloaded baseline, or any custom MW including `0` on unused phases).
 
-Leave `C4 = 1` (**GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. Confirm that `Summary!B5` and `Checks!D18` read `ALL CHECKS PASS`. On Page 1, compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
+Leave `C4 = 1` (**GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. On Page 1, check **Model integrity**, **DSCR**, and **Debt yield advisory**. All three show `PASS` for the base case. Compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
 
 ## 3. Compare operating models, delays and useful lives
 
@@ -68,7 +68,7 @@ Equity-method JVs (`Mode 3`) keep non-recourse site debt off the parent Balance 
 
 ## 6. Print or export the four-page summary
 
-Select **Summary** alone, then choose **File -> Print -> Active Sheets** (`Letter` or `A4` portrait). Check in Print Preview that all four pages fit cleanly, ending with Page 4 (**Active Model Assumptions**), and save a PDF before testing your next scenario.
+Select **Summary** alone, then choose **File -> Print -> Active Sheets** in portrait. Confirm four pages in Print Preview, ending with **Active Model Assumptions**, and save the PDF before testing your next scenario. [Tested paper sizes and app builds](development/desktop-verification.md)
 
 ## If something does not work
 
@@ -77,8 +77,8 @@ Select **Summary** alone, then choose **File -> Print -> Active Sheets** (`Lette
 | Outputs do not change after editing **Inputs** | Set Excel calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). |
 | Excel blocks typing in a cell | Edit only blue cells on **Inputs**, **Pre-NTP & Queue Security**, **Corporate Roll-Up**, **Chip & Cooling Specs**, or **Sensitivities** (or click **Review -> Unprotect Sheet** in a local copy). |
 | `Summary` or `Checks` shows `AUTO-RETROFIT` or `SLAB-UPGRADED` | Rack `kW` or weight exceeds the hall's native limit (`CHK-08` / `CHK-09`). Select a higher Cooling Tier on **Inputs** or keep the automatic upgrade CapEx. |
-| `Checks` shows `REVIEW` or `FAIL` | `CHK-10` / `ADV-01` flag [DSCR](glossary.md#dscr) or [Debt Yield](glossary.md#debt-yield) below minimums; `CHK-11` flags an out-of-range pasted input; `CHK-12` flags a [NOx](glossary.md#nox) cap breach on Tab 9; `CHK-13` flags a corporate [NOL](glossary.md#nol) or L/C limit breach on Tab 7. |
+| `Checks` shows `REVIEW` or `FAIL` | Look up the code. `CHK-10` tests the required [DSCR](glossary.md#dscr) floor. `ADV-01` advises on [Debt Yield](glossary.md#debt-yield) separately. `CHK-11` flags invalid pasted inputs, `CHK-12` flags pre-NTP issues, and `CHK-13` flags corporate roll-up issues. |
 | Jump link does not switch tabs | Click the target tab directly along the bottom worksheet bar. |
-| Print preview splits columns across pages | Select **Summary** alone (`Print Active Sheets`) in portrait mode at 100% Letter scale (or `Fit All Columns on One Page` on A4). |
+| Print preview splits columns across pages | Select **Summary** alone and check portrait orientation and Letter paper size. Confirm four pages in preview. |
 
 [Report an issue](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose) using synthetic numbers only; never upload private workbooks.

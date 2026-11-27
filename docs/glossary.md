@@ -246,7 +246,7 @@ Plain-English definitions for the commercial, permitting, engineering, silicon, 
 
 | Code | Meaning in plain English | Sheet & cell |
 | --- | --- | --- |
-| <a id="chk-01-13"></a>**`CHK-01` .. `CHK-13`** | Automated pass/fail gates verifying Balance Sheet equality, cash floors, `RPO`/`Deferred Revenue` roll-forwards, `PP&E`, `PUE`, cooling/slab limits, `DSCR`, valid input ranges, pre-NTP `NOx`/collateral, and corporate `NOL`/L/C caps. | `Checks!B6:I17`, `Checks!B22` |
-| <a id="adv-01"></a>**`ADV-01`** | Non-blocking lender advisory warning (`WATCH` vs. `OK`) when Year-3 annualized `Debt Yield` sits below the `Inputs!C96` target. | `Checks!B20:I20` |
-| <a id="master"></a>**`MASTER`** | Single master reconciliation status (`ALL CHECKS PASS` when all gates pass; otherwise names the failing check). | `Checks!D18`, `Summary!B148` |
-| <a id="ctx-sig"></a>**`CTX-SIG`** | Short fingerprint (`SHA-256` digest) identifying the exact active assumption set behind a printed report or web export. | `Checks!D21` |
+| <a id="chk-01-13"></a>**`CHK-01` .. `CHK-13`** | Model integrity, required DSCR and engineering checks. | `Checks!A6:E16`, `Checks!A42:E43` |
+| <a id="adv-01"></a>**`ADV-01`** | Debt-yield advisory. `REVIEW` flags annualized Year 3 Q4 debt yield below the active target in `Inputs!C97` when ending debt is material. | `Checks!C17:D17` |
+| <a id="master"></a>**`MASTER`** | Overall verdict for model integrity and the required DSCR check. The debt-yield advisory has its own status. | `Checks!D18` |
+| <a id="ctx-sig"></a>**`CTX-SIG`** | Readable scenario context showing selected case and model identifiers. The page-four assumption record shows the active values separately. | `Checks!C19`, `Summary!B147` |

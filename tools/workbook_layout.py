@@ -381,6 +381,11 @@ def _apply_working_navigation(
     if sheet_data is None:
         return
 
+    if sheet_name == "Summary":
+        # The report builder owns the rail, including plain-text print instructions.
+        _upsert_hyperlinks(sroot, {}, valid_sheets)
+        return
+
     explicit_links: dict[str, str] = {}
     raw_hl = ref.get("hyperlinks", {}).get(sheet_name)
     if isinstance(raw_hl, dict):
@@ -454,30 +459,25 @@ def _apply_working_navigation(
             existing_nav_coord = c_el.get("r")
             break
 
-    if sheet_name == "Summary":
-        nav_col_idx = 11  # Column K (outside Print_Area B2:I148)
-        start_row = 3
-    else:
-        default_min_col = {
-            "Inputs": 12,
-            "Unit Economics": 18,
-            "Chip & Cooling Specs": 34,
-            "Sensitivities": 12,
-            "Corporate Roll-Up": 16,
-        }[sheet_name]
-        max_used_col = 1
-        for c_el in sheet_data.iter(MAIN_NS + "c"):
-            if _cell_has_content(c_el):
-                col_s, _ = coordinate_from_string(c_el.get("r"))
-                max_used_col = max(max_used_col, column_index_from_string(col_s))
-        for merge in sroot.iter(MAIN_NS + "mergeCell"):
-            m_ref = merge.get("ref")
-            if m_ref:
-                _, _, mc2, _ = range_boundaries(m_ref)
-                if mc2 is not None:
-                    max_used_col = max(max_used_col, mc2)
-        nav_col_idx = max(default_min_col, max_used_col + 2)
-        start_row = 4
+    default_min_col = {
+        "Inputs": 12,
+        "Unit Economics": 18,
+        "Chip & Cooling Specs": 34,
+        "Sensitivities": 12,
+        "Corporate Roll-Up": 16,
+    }[sheet_name]
+    max_used_col = 1
+    for c_el in sheet_data.iter(MAIN_NS + "c"):
+        if _cell_has_content(c_el):
+            col_s, _ = coordinate_from_string(c_el.get("r"))
+            max_used_col = max(max_used_col, column_index_from_string(col_s))
+    for merge in sroot.iter(MAIN_NS + "mergeCell"):
+        m_ref = merge.get("ref")
+        if m_ref:
+            _, _, mc2, _ = range_boundaries(m_ref)
+            if mc2 is not None:
+                max_used_col = max(max_used_col, mc2)
+    nav_col_idx = max(default_min_col, max_used_col + 2)
 
     if existing_nav_coord is not None:
         nav_col_ltr, nav_r = coordinate_from_string(existing_nav_coord)
@@ -490,10 +490,7 @@ def _apply_working_navigation(
             nxt_coord = f"{nav_col_ltr}{nav_r + 1}"
             nxt_cell = sheet_data.find(f"{MAIN_NS}row[@r='{nav_r + 1}']/{MAIN_NS}c[@r='{nxt_coord}']")
             if nxt_cell is None or not _cell_has_content(nxt_cell):
-                if sheet_name == "Summary" and "Inputs" in valid_sheets:
-                    _set_inline_str(sheet_data, nxt_coord, "Edit Inputs", nav_styles["link"])
-                    explicit_links[nxt_coord] = "'Inputs'!C4"
-                elif "Summary" in valid_sheets:
+                if "Summary" in valid_sheets:
                     _set_inline_str(sheet_data, nxt_coord, "Back to Summary", nav_styles["link"])
                     explicit_links[nxt_coord] = "'Summary'!B3"
         _upsert_hyperlinks(sroot, explicit_links, valid_sheets)
@@ -504,80 +501,47 @@ def _apply_working_navigation(
         _set_col_width(col_map, nav_col_idx - 1, 3.0)
     _set_col_width(col_map, nav_col_idx, 30.0)
 
-    cur_r = start_row
+    cur_r = 4
     _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "On this sheet", nav_styles["header"], min_ht=21.0)
     cur_r += 1
 
-    if sheet_name == "Summary":
-        if "Inputs" in valid_sheets:
-            _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Edit Assumptions (Inputs)", nav_styles["link"])
-            explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Inputs'!C4"
-            cur_r += 1
-        breaks = tuple(ref.get("summary", {}).get("page_breaks", DEFAULT_SUMMARY_BREAKS))
-        page_targets = [
-            ("Page 1: Financial Summary", 3),
-            ("Page 2: Unit Economics", breaks[0] + 1 if len(breaks) >= 1 else 37),
-            ("Page 3: Capital & Covenants", breaks[1] + 1 if len(breaks) >= 2 else 73),
-            ("Page 4: Key Assumptions", breaks[2] + 1 if len(breaks) >= 3 else 109),
-        ]
-        for label, tgt_row in page_targets:
-            _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", label, nav_styles["link"])
-            explicit_links[f"{nav_col_ltr}{cur_r}"] = f"'Summary'!B{tgt_row}"
-            cur_r += 1
-        for label, tgt_sh, tgt_c in (
-            ("Unit Economics Benchmark", "Unit Economics", "A1"),
-            ("Schedule Index (Appendix)", "Appendix", "B3"),
-            ("Master Audit Checks", "Checks", "A1"),
-        ):
-            if tgt_sh in valid_sheets:
-                _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", label, nav_styles["link"])
-                explicit_links[f"{nav_col_ltr}{cur_r}"] = f"{qsheet(tgt_sh)}!{tgt_c}"
-                cur_r += 1
-        _set_inline_str(
-            sheet_data,
-            f"{nav_col_ltr}{cur_r + 1}",
-            "Print Active Sheets for the 4-page Letter IC package.",
-            nav_styles["caption"],
-            min_ht=26.0,
-        )
-    else:
-        if "Summary" in valid_sheets:
-            _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Back to Summary", nav_styles["link"])
-            explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Summary'!B3"
-            cur_r += 1
-        if sheet_name != "Inputs" and "Inputs" in valid_sheets:
-            _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Edit Assumptions (Inputs)", nav_styles["link"])
-            explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Inputs'!C4"
-            cur_r += 1
+    if "Summary" in valid_sheets:
+        _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Back to Summary", nav_styles["link"])
+        explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Summary'!B3"
+        cur_r += 1
+    if sheet_name != "Inputs" and "Inputs" in valid_sheets:
+        _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Edit Assumptions (Inputs)", nav_styles["link"])
+        explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Inputs'!C4"
+        cur_r += 1
 
-        sections = list(reg.sections.get(sheet_name, []))
-        if not sections:
-            # Discover numbered section rows in Col A (e.g., '1. ...', '2. ...')
-            for row_el in sheet_data.findall(MAIN_NS + "row"):
-                r_idx = int(row_el.get("r"))
-                a_cell = row_el.find(f"{MAIN_NS}c[@r='A{r_idx}']")
-                if a_cell is not None:
-                    a_txt = _cell_text(a_cell, shared_strings).strip()
-                    if len(a_txt) >= 4 and a_txt[0].isdigit() and a_txt[1:3] in (". ", ") "):
-                        short_lbl = a_txt[:36].rstrip()
-                        sections.append((short_lbl, r_idx))
+    sections = list(reg.sections.get(sheet_name, []))
+    if not sections:
+        # Discover numbered section rows in Col A (e.g., '1. ...', '2. ...')
+        for row_el in sheet_data.findall(MAIN_NS + "row"):
+            r_idx = int(row_el.get("r"))
+            a_cell = row_el.find(f"{MAIN_NS}c[@r='A{r_idx}']")
+            if a_cell is not None:
+                a_txt = _cell_text(a_cell, shared_strings).strip()
+                if len(a_txt) >= 4 and a_txt[0].isdigit() and a_txt[1:3] in (". ", ") "):
+                    short_lbl = a_txt[:36].rstrip()
+                    sections.append((short_lbl, r_idx))
 
-        for sec_title, sec_row in sections[:8]:
-            _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", sec_title, nav_styles["link"])
-            explicit_links[f"{nav_col_ltr}{cur_r}"] = f"{qsheet(sheet_name)}!A{sec_row}"
-            cur_r += 1
+    for sec_title, sec_row in sections[:8]:
+        _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", sec_title, nav_styles["link"])
+        explicit_links[f"{nav_col_ltr}{cur_r}"] = f"{qsheet(sheet_name)}!A{sec_row}"
+        cur_r += 1
 
-        if "Appendix" in valid_sheets:
-            _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Schedule Index (Appendix)", nav_styles["link"])
-            explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Appendix'!B3"
-            cur_r += 1
+    if "Appendix" in valid_sheets:
+        _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r}", "Schedule Index (Appendix)", nav_styles["link"])
+        explicit_links[f"{nav_col_ltr}{cur_r}"] = "'Appendix'!B3"
+        cur_r += 1
 
-        note_txt = (
-            "Blue cells are editable inputs; active values update Summary."
-            if reg.entry_cells(sheet_name)
-            else "All outputs update automatically from Inputs."
-        )
-        _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r + 1}", note_txt, nav_styles["caption"], min_ht=26.0)
+    note_txt = (
+        "Blue cells are editable inputs; active values update Summary."
+        if reg.entry_cells(sheet_name)
+        else "All outputs update automatically from Inputs."
+    )
+    _set_inline_str(sheet_data, f"{nav_col_ltr}{cur_r + 1}", note_txt, nav_styles["caption"], min_ht=26.0)
 
     _upsert_hyperlinks(sroot, explicit_links, valid_sheets)
 

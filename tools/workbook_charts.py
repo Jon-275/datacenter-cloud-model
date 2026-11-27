@@ -293,7 +293,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             ch1.type = "col"
             ch1.grouping = "clustered"
             ch1.gapWidth = 125
-            _set_chart_title(ch1, "Stabilized Revenue & Adjusted EBITDA Scale to Pay Back Equity by Mid-Term ($M)")
+            _set_chart_title(ch1, "Annual revenue, adjusted EBITDA and cumulative sponsor cash flow ($M)")
 
             ch1.add_data(
                 Reference(ws_ts, min_col=5, max_col=14, min_row=rev_r, max_row=rev_r),
@@ -349,7 +349,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
                 u_end_r=u_end_r,
                 c_start_r=c_start_r,
                 c_end_r=c_end_r,
-                title_text="Hardware D&A Dominates $/Chip-hr TCO While Committed Rates Preserve Spread",
+                title_text="Accelerator benchmark: cost and committed rate per chip-hour",
             )
             placed.append(
                 _attach_chart(
@@ -373,7 +373,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             ch3.type = "col"
             ch3.grouping = "clustered"
             ch3.gapWidth = 135
-            _set_chart_title(ch3, "Senior & DDTL Debt Amortize Cleanly While DSCR Holds Above Lender Floor (x)")
+            _set_chart_title(ch3, "Year-end debt balances and annual DSCR")
             ch3.add_data(
                 Reference(ws_debt, min_col=5, max_col=14, min_row=debt_end_r, max_row=debt_end_r),
                 from_rows=True,
@@ -425,7 +425,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
             u_end_r=u_end_r,
             c_start_r=c_start_r,
             c_end_r=c_end_r,
-            title_text="100 MW Benchmark — Hardware D&A Drives $/Chip-hr TCO Across All 9 SKUs",
+            title_text="Accelerator benchmark: cost and committed rate per chip-hour",
         )
         placed.append(
             _attach_chart(
@@ -436,7 +436,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
                 shape_name="Unit Economics TCO Stack Chart",
                 alt_text=(
                     "Stacked column and line chart of all-in $/Chip-hr TCO components versus committed "
-                    "market rental rates across all 9 accelerator SKUs on a 100 MW utility basis."
+                    "market rental rates across all 9 accelerator SKUs."
                 ),
             )
         )
@@ -445,7 +445,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
         ue_ch2.type = "col"
         ue_ch2.grouping = "clustered"
         ue_ch2.gapWidth = 115
-        _set_chart_title(ue_ch2, "100 MW Benchmark — Rack-Scale Liquid-Cooled SKUs Cut $/1M Token Cost >80% vs. H200")
+        _set_chart_title(ue_ch2, "Accelerator benchmark: cost per million tokens")
         ue_ch2.add_data(
             Reference(ws_ue, min_col=16, max_col=16, min_row=u_start_r - 1, max_row=u_end_r),
             titles_from_data=True,
@@ -487,7 +487,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
         s_ch.type = "col"
         s_ch.grouping = "clustered"
         s_ch.gapWidth = 120
-        _set_chart_title(s_ch, "Rate Compression Dominates Utilization Swings in Burdened Unit Margin (%)")
+        _set_chart_title(s_ch, "Burdened unit margin by rental rate and utilization (%)")
         s_ch.add_data(
             Reference(ws_sens, min_col=3, max_col=7, min_row=m2_hdr_r, max_row=m2_end_r),
             titles_from_data=True,
@@ -590,7 +590,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
         pr_ch.grouping = "stacked"
         pr_ch.overlap = 100
         pr_ch.gapWidth = 105
-        _set_chart_title(pr_ch, "Standby L/Cs Shift Queue Security Off-Balance-Sheet & Release After Energization ($M)")
+        _set_chart_title(pr_ch, "Queue escrows, standby letters of credit and transformer deposits ($M)")
         for r_ser, lbl_ser, col_hex in (
             (int(pr_map["restr_cash_end"]), "Restricted Cash Queue Escrow ($M)", INK),
             (int(pr_map["lc_posted"]), "Off-B/S Standby L/C & Surety Posted ($M)", TEAL),

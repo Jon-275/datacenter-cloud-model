@@ -9,7 +9,7 @@ Shared schema and invariant rules connecting the 17-tab Excel workbook (`tools/s
 - **Version identifiers:** `CONTRACT_SCHEMA = "ModelContracts/v2"` tracks formula and accounting schema versions; `CATALOG_VERSION = "2026.11.v2"` tracks hardware and cooling catalog values.
 - **`PhysicsConstants` and `AccountingConstants`:** Frozen dataclasses storing time constants (`40` quarters, `10` years, `2,190` hrs/qtr), rack geometry (`600 mm` EIA vs. `750 mm` ORW = `1.25x` pitch, `14%` network rack share, `1.80 MW` CDU size), retrofit costs, and IRS MACRS schedules (`156Q` shell, `60Q` MEP, `20Q` IT/maintenance).
 - **Validated catalogs:** `ChipSpec`, `CoolingTierSpec`, `WorkloadProfileSpec`, and `DealPreset` validate all `9` chip SKUs, `4` cooling tiers, `4` SLA profiles, `5` reference deals, and `4` stress overlays at import time.
-- **`ScenarioSnapshot` (`CTX-SIG`):** Computes a `SHA-256` digest over active inputs only (ignoring inactive mode rows and disabled Year-6 refresh inputs), echoed in `Checks!D21` to verify report provenance.
+- **Scenario identity.** `ScenarioSnapshot` computes a `SHA-256` digest from active inputs for the Python contract. The worksheet's `CTX-SIG` in `Checks!C19` is a readable context string with selected case and model identifiers. `Summary!B147` prints that context beside the live assumption record. Publication checksums identify the exact released files.
 
 ## 2. One-way calculation graph
 

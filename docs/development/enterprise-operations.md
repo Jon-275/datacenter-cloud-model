@@ -23,9 +23,9 @@ Every tagged release records four sign-offs on the release pull request:
 
 ## 3. Desktop IT compatibility and rollback
 
-- **Desktop qualification.** Mac Excel matched the tested calculations. Calc's downside IRRs did not match, and both native exports clipped the audit signature. Windows remains unverified. [Builds and evidence](desktop-verification.md)
+- **Desktop qualification.** The desktop ledger records results separately for the public download and rebuilt candidates. Windows remains unverified. [Builds and evidence](desktop-verification.md)
 - **Protected View and sheet protection:** Downloaded files open in Excel Protected View until trusted. Once enabled, passwordless `<sheetProtection>` prevents accidental formula edits while keeping formulas visible (`hidden="0"`) and allowing `Review -> Unprotect Sheet` with no password in private copies.
-- **Print layout:** `Summary` prints across 4 portrait pages (`Cols B:I` at 100% scale on `Letter` and `fitToWidth=1` on `A4`), keeping jump links in non-printing `Col K`.
+- **Print layout.** Select `Summary` alone and confirm four portrait pages in Print Preview. Columns B:I print, and column K holds screen-only directions and links. [Tested paper sizes](desktop-verification.md)
 - **Rollback steps:** If a calculation defect surfaces after release, halt distribution of the affected tag and point links to the prior verified tag. Reproduce the issue on synthetic inputs, add a failing regression test, and cut a patch release after council review.
 
 ## 4. Confidentiality and synthetic data controls
@@ -39,7 +39,7 @@ Test five first-time evaluators across Strategic Finance, Commercial Pricing, an
 
 | Task | Prompt | Expected baseline behavior |
 | --- | --- | --- |
-| **1. Base campus summary** | Find Deal 1's Critical IT MW, Year-3 GAAP vs. Burdened Gross Margin, Unlevered/Levered IRR, and check status. | `Start Here -> Summary` shows `100 MW` GB300 Self-Build, `ALL CHECKS PASS` (`Summary!B148` and `Checks!D18` across `CHK-01..CHK-13`), margin split, and IRRs. |
+| **1. Base campus summary** | Find Deal 1's Critical IT MW, Year-3 GAAP vs. Burdened Gross Margin, Unlevered/Levered IRR, and check status. | `Start Here -> Summary` shows the `100 MW` GB300 Self-Build case, both returns and margins, and separate passes for model integrity, DSCR and the debt-yield advisory. |
 | **2. Self-build vs. lease** | Switch `Inputs!C4` from `1` to `2` and state how Peak Debt, Unit TCO, and Burdened Margin move. | Deal `2` removes PropCo debt, turns on `ASC 842` colocation leases, and updates `Summary` immediately. |
 | **3. Cooling & useful life** | Switch to Deal `5` (Air Retrofit) or test a 4-year vs. 6-year GPU life; explain which flags change. | Deal `5` triggers `AUTO-RETROFIT` and `SLAB-UPGRADED`; changing GPU life shifts Burdened GM while leaving GAAP GM unchanged. |
 | **4. Pre-NTP collateral** | Open `Pre-NTP & Queue Security` (`Tab 9`), verify `NOx` compliance, and test `0%` vs. `100%` Standby L/Cs in `E23`. | `D15` stays below the `100 tpy` cap (`CHK-12 = PASS`), and shifting `E23` swaps `Restricted Cash` for off-balance-sheet L/Cs. |

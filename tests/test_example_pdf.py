@@ -37,6 +37,7 @@ from render_ic_report import (  # noqa: E402
     _ContentStream,
     _build_social_preview_pdf,
     _draw_chart_panel,
+    _extract_charts,
     _parse_summary_pages,
     _read_summary_structure,
     format_cell_display,
@@ -446,6 +447,26 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
 
     def test_four_page_tagged_pdf_reconciles_with_summary_and_vector_charts(self) -> None:
         verify_pdf_and_workbook_reconciliation(self.xlsx_path, self.pdf_path)
+
+    def test_covenant_chart_title_and_reference_use_the_active_floor(self) -> None:
+        """A changed floor stays a reference on the annual chart, with no implied covenant verdict."""
+        workbook = load_workbook(self.xlsx_path, data_only=True)
+        try:
+            inputs = workbook["Inputs"]
+            label = next(c for c in inputs["A"] if c.value == "Lender Minimum DSCR Covenant & Sizing Target")
+            inputs.cell(label.row, 3).value = 6.25
+            chart = _extract_charts(workbook, None)[2]
+            self.assertEqual(chart.title, "Year-end debt and preferred equity balances with annual DSCR")
+            self.assertEqual(chart.ref_line_val, 6.25)
+            self.assertEqual(chart.ref_line_label, "6.25x Floor")
+            stream = _ContentStream()
+            _draw_chart_panel(stream, chart)
+            self.assertTrue(any(op.startswith("0.950 w") for op in stream.ops), "Missing dashed floor on the plot")
+            label.value = "Missing threshold"
+            with self.assertRaisesRegex(ValueError, "Required chart row.+minimum.+dscr"):
+                _extract_charts(workbook, None)
+        finally:
+            workbook.close()
 
         # Auto-discover tracked release workbook & PDF once integrated
         rel_xlsx = integrated_release_workbook()
