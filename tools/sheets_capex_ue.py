@@ -63,8 +63,12 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     qi = f"${reg.q_header_row(SH_CAP)}" if reg is not None else "$5"
 
     r = 6
-    add_section_row(ws, r, "1. Phased Campus Energization & Megawatt Envelope", reg=reg)
+    add_section_row(ws, r, "1. Modular Data Center Energization & Megawatt Envelope", reg=reg)
     r += 1
+    dcc = a["campus_dc_count"]
+    p1m_tot = f"({dcc}*{a['phase1_mw']})"
+    p2m_tot = f"({dcc}*{a['phase2_mw']})"
+    p3m_tot = f"({dcc}*{a['phase3_mw']})"
 
     c_map["p1_mw"] = write_ts_row(
         ws,
@@ -72,7 +76,7 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Phase 1 Active Critical IT Capacity",
         "MW",
         "Live from Effective Phase 1 RFS",
-        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p1_rfs_q']},{a['phase1_mw']},0)",
+        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p1_rfs_q']},{p1m_tot},0)",
         FMT_DEC_1,
         "end",
         reg=reg,
@@ -86,7 +90,7 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Phase 2 Active Critical IT Capacity",
         "MW",
         "Live from Effective Phase 2 RFS",
-        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p2_rfs_q']},{a['phase2_mw']},0)",
+        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p2_rfs_q']},{p2m_tot},0)",
         FMT_DEC_1,
         "end",
         reg=reg,
@@ -100,7 +104,7 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Phase 3 Active Critical IT Capacity",
         "MW",
         "Live from Effective Phase 3 RFS",
-        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p3_rfs_q']},{a['phase3_mw']},0)",
+        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p3_rfs_q']},{p3m_tot},0)",
         FMT_DEC_1,
         "end",
         reg=reg,
@@ -143,9 +147,9 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active within initial contract window",
         lambda q, cl, pl: (
             f"=IF({has_op}=0,0,"
-            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']},{cl}{qi}<{a['eff_p1_rfs_q']}+{ct_q}),{a['phase1_mw']},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']},{cl}{qi}<{a['eff_p2_rfs_q']}+{ct_q}),{a['phase2_mw']},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']},{cl}{qi}<{a['eff_p3_rfs_q']}+{ct_q}),{a['phase3_mw']},0))"
+            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']},{cl}{qi}<{a['eff_p1_rfs_q']}+{ct_q}),{p1m_tot},0)"
+            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']},{cl}{qi}<{a['eff_p2_rfs_q']}+{ct_q}),{p2m_tot},0)"
+            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']},{cl}{qi}<{a['eff_p3_rfs_q']}+{ct_q}),{p3m_tot},0))"
         ),
         FMT_DEC_1,
         "end",
@@ -240,9 +244,9 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Refresh contract window",
         lambda q, cl, pl: (
             f"=IF(OR({has_op}=0,{ref_on}=0),0,"
-            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p1_rfs_q']}+2*{ct_q}),{a['phase1_mw']},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p2_rfs_q']}+2*{ct_q}),{a['phase2_mw']},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p3_rfs_q']}+2*{ct_q}),{a['phase3_mw']},0))"
+            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p1_rfs_q']}+2*{ct_q}),{p1m_tot},0)"
+            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p2_rfs_q']}+2*{ct_q}),{p2m_tot},0)"
+            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p3_rfs_q']}+2*{ct_q}),{p3m_tot},0))"
         ),
         FMT_DEC_1,
         "end",
@@ -565,7 +569,8 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     hp = a["has_propco"]
     bq = a["build_quarters"]
     p1q, p2q, p3q = a["eff_p1_rfs_q"], a["eff_p2_rfs_q"], a["eff_p3_rfs_q"]
-    p1m, p2m, p3m = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
+    dcc = a["campus_dc_count"]
+    p1m, p2m, p3m = f"({dcc}*{a['phase1_mw']})", f"({dcc}*{a['phase2_mw']})", f"({dcc}*{a['phase3_mw']})"
 
     def scurve_expr(cl: str, cost_cell: str) -> str:
         return (
@@ -878,8 +883,9 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Causal Initial-Build IDC markup ratio (EC-07). Note: Column D is 10-Yr Total (=SUM(O:BB) across all 40 quarters), NOT Q1.
     p1q, p2q, p3q = a["eff_p1_rfs_q"], a["eff_p2_rfs_q"], a["eff_p3_rfs_q"]
-    p1m, p2m, p3m = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
-    init_mw_expr = f"(IF({p1q}<=40,{p1m},0)+IF({p2q}<=40,{p2m},0)+IF({p3q}<=40,{p3m},0))"
+    dcc = a["campus_dc_count"]
+    m1_raw, m2_raw, m3_raw = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
+    init_mw_expr = f"({dcc}*(IF({p1q}<=40,{m1_raw},0)+IF({p2q}<=40,{m2_raw},0)+IF({p3q}<=40,{m3_raw},0)))"
     init_raw_fac = f"({init_mw_expr}*{s['total_fac_m_mw']})"
     idc_mult = f"IF(AND({a['has_propco']}=1,{init_raw_fac}>0),1+D{x['cap_idc']}/{init_raw_fac},1)"
 
@@ -896,10 +902,10 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M",
         "Straight-line over Shell Life starting at each phase RFS",
         lambda q, cl, pl: (
-            f"=IF({a['has_propco']}=0,0,("
-            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{sh_q}),{p1m},0)"
-            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{sh_q}),{p2m},0)"
-            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{sh_q}),{p3m},0))"
+            f"=IF({a['has_propco']}=0,0,{dcc}*("
+            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{sh_q}),{m1_raw},0)"
+            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{sh_q}),{m2_raw},0)"
+            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{sh_q}),{m3_raw},0))"
             f"*{shell_mw_expr}*{idc_mult}/{sh_q})" + (f"+{q_pr}!{cl}{p['aro_da']}" if has_pr else "")
         ),
         FMT_CURR_M,
@@ -913,16 +919,16 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
         w_start = q_col(max(1, q1 - 19))
         maint_part = f"SUM({w_start}{x['maint_capex']}:{cl}{x['maint_capex']})/20"
         repower_part = (
-            f"IF(AND({a['has_propco']}=1,{a['has_opco']}=1,{a['enable_yr6_refresh']}=1),("
-            f"IF(AND({cl}{qi}>={p1q}+{ct_q},{cl}{qi}<{p1q}+{ct_q}+{mp_q}),{p1m},0)"
-            f"+IF(AND({cl}{qi}>={p2q}+{ct_q},{cl}{qi}<{p2q}+{ct_q}+{mp_q}),{p2m},0)"
-            f"+IF(AND({cl}{qi}>={p3q}+{ct_q},{cl}{qi}<{p3q}+{ct_q}+{mp_q}),{p3m},0))*{s['repower_m_mw']}/{mp_q},0)"
+            f"IF(AND({a['has_propco']}=1,{a['has_opco']}=1,{a['enable_yr6_refresh']}=1),{dcc}*("
+            f"IF(AND({cl}{qi}>={p1q}+{ct_q},{cl}{qi}<{p1q}+{ct_q}+{mp_q}),{m1_raw},0)"
+            f"+IF(AND({cl}{qi}>={p2q}+{ct_q},{cl}{qi}<{p2q}+{ct_q}+{mp_q}),{m2_raw},0)"
+            f"+IF(AND({cl}{qi}>={p3q}+{ct_q},{cl}{qi}<{p3q}+{ct_q}+{mp_q}),{m3_raw},0))*{s['repower_m_mw']}/{mp_q},0)"
         )
         base_mep = (
-            f"IF({a['has_propco']}=0,0,("
-            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{mp_q}),{p1m},0)"
-            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{mp_q}),{p2m},0)"
-            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{mp_q}),{p3m},0))*{s['mep_m_mw']}*{idc_mult}/{mp_q})"
+            f"IF({a['has_propco']}=0,0,{dcc}*("
+            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+{mp_q}),{m1_raw},0)"
+            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+{mp_q}),{m2_raw},0)"
+            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+{mp_q}),{m3_raw},0))*{s['mep_m_mw']}*{idc_mult}/{mp_q})"
         )
         return f"={base_mep}+{repower_part}+{maint_part}"
 
@@ -1000,25 +1006,24 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
         it_tax = f"({cl}{x['tot_it_add']}*{a['year1_bonus_depr_pct']}+{w20_it}*(1-{a['year1_bonus_depr_pct']})/20)"
         w20_maint = f"SUM({q_col(max(1, q1 - 19))}{x['maint_capex']}:{cl}{x['maint_capex']})/20"
         sh_tax = (
-            f"IF({a['has_propco']}=0,0,("
-            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+156),{p1m},0)"
-            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+156),{p2m},0)"
-            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+156),{p3m},0))*{shell_mw_expr}*{idc_mult}/156)"
+            f"(IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+156),{m1_raw},0)"
+            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+156),{m2_raw},0)"
+            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+156),{m3_raw},0))*{shell_mw_expr}*{idc_mult}/156"
         )
         mep_tax = (
-            f"IF({a['has_propco']}=0,0,("
-            f"IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+60),{p1m},0)"
-            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+60),{p2m},0)"
-            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+60),{p3m},0))*{s['mep_m_mw']}*{idc_mult}/60)"
+            f"(IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+60),{m1_raw},0)"
+            f"+IF(AND({cl}{qi}>={p2q},{cl}{qi}<{p2q}+60),{m2_raw},0)"
+            f"+IF(AND({cl}{qi}>={p3q},{cl}{qi}<{p3q}+60),{m3_raw},0))*{s['mep_m_mw']}*{idc_mult}/60"
         )
         rep_tax = (
-            f"IF(AND({a['has_propco']}=1,{a['has_opco']}=1,{a['enable_yr6_refresh']}=1),("
-            f"IF(AND({cl}{qi}>={p1q}+{ct_q},{cl}{qi}<{p1q}+{ct_q}+60),{p1m},0)"
-            f"+IF(AND({cl}{qi}>={p2q}+{ct_q},{cl}{qi}<{p2q}+{ct_q}+60),{p2m},0)"
-            f"+IF(AND({cl}{qi}>={p3q}+{ct_q},{cl}{qi}<{p3q}+{ct_q}+60),{p3m},0))*{s['repower_m_mw']}/60,0)"
+            f"IF(AND({a['has_opco']}=1,{a['enable_yr6_refresh']}=1),("
+            f"IF(AND({cl}{qi}>={p1q}+{ct_q},{cl}{qi}<{p1q}+{ct_q}+60),{m1_raw},0)"
+            f"+IF(AND({cl}{qi}>={p2q}+{ct_q},{cl}{qi}<{p2q}+{ct_q}+60),{m2_raw},0)"
+            f"+IF(AND({cl}{qi}>={p3q}+{ct_q},{cl}{qi}<{p3q}+{ct_q}+60),{m3_raw},0))*{s['repower_m_mw']}/60,0)"
         )
+        fac_tax = f"IF({a['has_propco']}=0,0,{dcc}*({sh_tax}+{mep_tax}+{rep_tax}))"
         esa_tax = f"+{q_pr}!{cl}{p['esa_amort']}" if has_pr else ""
-        return f"={it_tax}+{sh_tax}+{mep_tax}+{rep_tax}+{w20_maint}{esa_tax}"
+        return f"={it_tax}+{fac_tax}+{w20_maint}{esa_tax}"
 
     write_ts_row(
         ws,
@@ -1104,7 +1109,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     s = ref["specs"]
 
     add_section_row(
-        ws, 4, "1. Cross-Architecture Benchmark Matrix (Normalized to 100 MW Provisioned Utility Power)", 16, reg=reg
+        ws, 4, "1. Cross-Architecture Unit Economics Matrix (Scaled to Active Campus Utility MW Envelope)", 16, reg=reg
     )
     hdrs = [
         "SKU",
@@ -1121,7 +1126,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Debt Int ($/hr)",
         "All-In TCO ($/hr)",
         "Commit Rate ($/hr)",
-        "M Tok/s / 100MW",
+        "Campus M Tok/s",
         "TCO ($/1M Tok)",
     ]
     set_row_height(ws, 5, HT_TBL_HDR)
@@ -1167,8 +1172,9 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"{_ix_ue(f'{q_sp}!$D${ts}:$D${te}', f'C{r}', '1.38')}-IF(AND(C{r}=1,{ret_flag}),0.08,0)+IF(AND(C{r}=4,{q_sp}!O{cr}<43),0.06,0))"
         )
         write_cell(ws, r, 4, pue_f, FMT_DEC_2, border=BORDER_GRID)
-        # Col E (5): Critical IT MW from 100 MW Utility
-        write_cell(ws, r, 5, f"=100/MAX(0.01,D{r})", FMT_DEC_1, border=BORDER_GRID)
+        # Col E (5): Critical IT MW from Active Campus Utility Envelope
+        u_env = f"MAX(1,{a['total_campus_mw']})"
+        write_cell(ws, r, 5, f"={u_env}/MAX(0.01,D{r})", FMT_DEC_1, border=BORDER_GRID)
         # Col F (6): Compute Racks
         write_cell(
             ws, r, 6, f"=(E{r}*1000*{a['compute_it_share']})/MAX(0.001,{q_sp}!F{cr})", FMT_DEC_1, border=BORDER_GRID
@@ -1229,7 +1235,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         lf_mode_r = (
             f"IF({a['has_opco']}=1,IF({a['is_token_mode']}=1,{q_sp}!Z{cr},0.65*{q_sp}!Y{cr}+0.35*{q_sp}!Z{cr}),0.80)"
         )
-        pwr_active_mode_hr = f"(100*{lf_mode_r}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{r}))"
+        pwr_active_mode_hr = f"({u_env}*{lf_mode_r}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{r}))"
         write_cell(
             ws,
             r,
@@ -1262,7 +1268,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             FMT_CURR_2,
             border=BORDER_GRID,
         )
-        # Col O (15): Millions of Tokens/sec per 100 MW Utility (at Serving Utilization)
+        # Col O (15): Millions of Tokens/sec at Active Campus Utility Envelope (at Serving Utilization)
         write_cell(
             ws,
             r,
@@ -1274,7 +1280,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         )
         # Col P (16): All-In Serving Cost per 1M Blended Tokens (fixed_slot_hr / inf_u + pwr_active_inf_hr)
         fixed_slot_r = f"((M{r}-{pwr_active_mode_hr})*{u_mode})"
-        pwr_active_inf_r = f"(100*{q_sp}!Z{cr}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{r}))"
+        pwr_active_inf_r = f"({u_env}*{q_sp}!Z{cr}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{r}))"
         write_cell(
             ws,
             r,
@@ -1342,9 +1348,10 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"={_ix_ue(f'L{r_start}:L{r_end}', g1)}",
         FMT_CURR_2,
     )
+    u_env_act = f"MAX(1,{a['total_campus_mw']})"
     lf_mode_act = f"IF({a['has_opco']}=1,IF({a['is_token_mode']}=1,{s['infer_lf']},0.65*{s['train_lf']}+0.35*{s['infer_lf']}),0.80)"
     act_h_chips = f"MAX(1,{_ix_ue(f'H{r_start}:H{r_end}', g1, '1')})"
-    pwr_mode_act = f"(100*{lf_mode_act}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/{act_h_chips})"
+    pwr_mode_act = f"({u_env_act}*{lf_mode_act}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/{act_h_chips})"
     r_fslot = add_u_row(
         "active_fixed_slot_hr",
         "  Memo: Fixed 24x7 Infrastructure Slot Cost (Idle Basis)",
@@ -1356,7 +1363,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "active_pwr_active_hr",
         "  Memo: Active Metered Power & Water Cost (Inference LF)",
         "$/Active-hr",
-        f"=(100*{s['infer_lf']}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/{act_h_chips})",
+        f"=({u_env_act}*{s['infer_lf']}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/{act_h_chips})",
         FMT_CURR_2,
     )
     r_price = add_u_row(
@@ -1385,7 +1392,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     add_u_row(
         "active_mtoks_100mw",
-        "Token Throughput per 100 MW Utility Power",
+        "Campus Token Throughput (at Utility Envelope)",
         "M Tok/s",
         f"={_ix_ue(f'O{r_start}:O{r_end}', g1)}",
         FMT_DEC_2,
@@ -1394,7 +1401,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "joules_per_tok",
         "Thermodynamic Energy Intensity per Token (Inference)",
         "Joules/Tok",
-        f"=IFERROR((100*1000000*{s['infer_lf']})/({act_h_chips}*{s['eff_tps']}),0)",
+        f"=IFERROR(({u_env_act}*1000000*{s['infer_lf']})/({act_h_chips}*{s['eff_tps']}),0)",
         FMT_DEC_2,
         True,
     )
@@ -1480,9 +1487,9 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         lf_m_ur = (
             f"IF({a['has_opco']}=1,IF({a['is_token_mode']}=1,{q_sp}!Z{cr},0.65*{q_sp}!Y{cr}+0.35*{q_sp}!Z{cr}),0.80)"
         )
-        pwr_m_ur = f"(100*{lf_m_ur}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{ur}))"
+        pwr_m_ur = f"({u_env_act}*{lf_m_ur}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{ur}))"
         fslot_ur = f"((M{ur}-{pwr_m_ur})*{u_mode})"
-        pwr_inf_ur = f"(100*{q_sp}!Z{cr}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{ur}))"
+        pwr_inf_ur = f"({u_env_act}*{q_sp}!Z{cr}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{ur}))"
         act_serv_hr = f"({fslot_ur}/MAX(0.001,{inf_u})+{pwr_inf_ur})"
 
         for wl_i, tps_col in enumerate(("AC", "AD", "AE", "AF"), start=1):

@@ -45,7 +45,7 @@ POST_APPENDIX_TABS: frozenset[str] = frozenset(TAB_ORDER[APPENDIX_IDX + 1 :])
 
 DEFAULT_SUMMARY_PRINT_AREA = "'Summary'!$B$2:$I$148"
 DEFAULT_SUMMARY_BREAKS: tuple[int, ...] = (36, 72, 108)
-SUMMARY_ODD_FOOTER = '&L&"Arial,Regular"&9Synthetic 100 MW reference benchmark&R&"Arial,Regular"&9Page &P of &N'
+SUMMARY_ODD_FOOTER = '&L&"Arial,Regular"&9Modular Data Center & Cloud Financial Model&R&"Arial,Regular"&9Page &P of &N'
 
 DISCARDED_EXACT_PARTS: frozenset[str] = frozenset(
     {

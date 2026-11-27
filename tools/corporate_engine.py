@@ -239,7 +239,10 @@ def run_corporate_portfolio(
             if not slot.overrides:
                 base_cache[deal_id] = m_base
 
-        base_mw = float(m_base["inp"]["phase1_mw"] + m_base["inp"]["phase2_mw"] + m_base["inp"]["phase3_mw"])
+        base_dc_n = float(m_base["inp"].get("campus_dc_count", 1))
+        base_mw = base_dc_n * float(
+            m_base["inp"]["phase1_mw"] + m_base["inp"]["phase2_mw"] + m_base["inp"]["phase3_mw"]
+        )
         scale = float(slot.target_it_mw) / max(0.001, base_mw)
         sq = slot.effective_start_qtr
         stake = float(slot.sponsor_stake_pct)

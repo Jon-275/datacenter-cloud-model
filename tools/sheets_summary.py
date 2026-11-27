@@ -218,7 +218,7 @@ def _active_deal_expressions(wb: Workbook, a: dict[str, Any]) -> tuple[str, str]
         hdr_r = int(a.get("deal_header_row", 6))
         deal_lbl = f'IFERROR(INDEX({sh_inp}!$E${hdr_r}:$I${hdr_r},1,IF({deal_sel}>=1,{deal_sel},99)),"Invalid Deal")'
         return deal_sel, deal_lbl
-    return "1", '"1: 100 MW Reference Campus"'
+    return "1", '"1: Reference Campus"'
 
 
 def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
@@ -408,8 +408,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     g1_ix = f"IF({g1_id}>=1,{g1_id},99)"
     cool_ix = f"IF({cool_id}>=1,{cool_id},99)"
+    dc_cnt = _sref(wb, a, "campus_dc_count", "Inputs", "1")
+    tot_mw_ref = _sref(wb, a, "total_campus_mw", "Inputs", "100")
     ribbon_formula = (
         f'="Deal "&{deal_sel}'
+        f'&"  •  Scale: "&TEXT({tot_mw_ref},"#,##0.#")&" MW ("&TEXT({dc_cnt},"0")&IF({dc_cnt}=1," DC)"," DCs)")'
         f'&"  •  Mode: "&IFERROR(CHOOSE({op_mode},"Self-Build Neocloud","Leased-Colo Neocloud","Full-Stack Token Factory","Pure PropCo Landlord"),"INVALID")'
         f'&"  •  Stress: "&IFERROR(CHOOSE({scen_id},"Base Case","Upside Case","Downside Case","6-Mo Energization Delay"),"INVALID")'
         f'&"  •  Chip: "&IF({has_op}=1,IFERROR(INDEX({sh_sp}!$B${cs}:$B${ce},{g1_ix}),"INVALID"),"Tenant Fleet ("&IFERROR(INDEX({sh_sp}!$B${cs}:$B${ce},{g1_ix}),"INVALID")&" Design)")'
@@ -821,7 +824,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Compact Cross-SKU Benchmark Table (Rows 51–57)
     ws.row_dimensions[51].height = 20
-    _merge_write(ws, 51, 2, 51, 3, "100 MW Cross-SKU Benchmark", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 51, 2, 51, 3, "Cross-SKU Unit Economics", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     for ci, htxt in (
         (4, "Crit IT MW"),
         (5, "Billable Chips"),
@@ -1438,9 +1441,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Inference SLA Profile (1-4)",
             f'=IF({has_op}=1,{wl_id},"N/A")',
             FMT_INT,
-            "Total Planned Campus IT MW",
-            f"={ar('total_campus_mw')}",
-            FMT_DEC_1,
+            "Data Centers & Planned IT MW",
+            f'=TEXT({ar("campus_dc_count", "1")},"0")&"x ("&TEXT({ar("total_campus_mw")},"0.0")&" MW)"',
+            None,
         ),
         (
             "Native FP4 Serving (0/1)",

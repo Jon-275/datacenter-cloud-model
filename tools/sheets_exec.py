@@ -630,8 +630,9 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if has_cr:
         ws.row_dimensions[r].height = 20
         pt_r = cr["port_tot_row"]
+        run_col = cr.get("runway_col", "K")
         chk13_f = (
-            f"=ABS({sh_cr}!N{cr['tot_funnel_mw']}-{sh_cr}!K{pt_r})"
+            f"=ABS({sh_cr}!N{cr['tot_funnel_mw']}-{sh_cr}!{run_col}{pt_r})"
             f"+MAX(0,MAX({sh_cr}!E{cr['lc_sub_escrow']}:N{cr['lc_sub_escrow']})-{sh_cr}!{cr['lc_limit']})"
             f"+MAX(0,-MIN({sh_cr}!E{cr['nol_end']}:N{cr['nol_end']}))"
         )
@@ -994,7 +995,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[r].height = 21
     lease_rates = (125.0, 140.0, 152.0, 170.0, 190.0)
     build_costs = (9.5, 10.5, 11.8, 12.8, 14.0)
-    for ci, htxt in ((1, "Turnkey Cost ($M/MW) \\ Rent ->"), (2, "100MW CapEx ($M)")):
+    for ci, htxt in ((1, "Turnkey Cost ($M/MW) \\ Rent ->"), (2, "Campus CapEx ($M)")):
         hc = ws.cell(r, ci, htxt)
         hc.font = FONT_RPT_THEAD
         hc.fill = FILL_RPT_HEAD
@@ -1011,11 +1012,12 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         )
     r += 1
 
+    sens_tot_mw = _sref(wb, a, "total_campus_mw", "Inputs", "100")
     m4_start_r = r
     for bc in build_costs:
         ws.row_dimensions[r].height = 19
         write_cell(ws, r, 1, bc, num_fmt=FMT_CURR_2, is_input=True, bold=True, border=BORDER_GRID)
-        write_cell(ws, r, 2, f"=A{r}*100", num_fmt=FMT_CURR_M, fill=FILL_ZEBRA, border=BORDER_GRID)
+        write_cell(ws, r, 2, f"=A{r}*{sens_tot_mw}", num_fmt=FMT_CURR_M, fill=FILL_ZEBRA, border=BORDER_GRID)
         for li in range(3, 3 + len(lease_rates)):
             ll = get_column_letter(li)
             ann_rent_mw = f"({ll}${lr_hdr_r}*1000*12/1000000)"

@@ -162,14 +162,14 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
     DealPreset(
         deal_id=1,
         short_label="1: GB300 Self-Build",
-        title="100 MW GB300 Self-Build Neocloud",
+        title="GB300 Self-Build Neocloud",
         description="Vertically integrated campus + GB300 NVL72 fleet on ASHRAE W45 warm-water DLC (5-yr GPU life).",
         overrides={},
     ),
     DealPreset(
         deal_id=2,
         short_label="2: GB300 Leased-Colo",
-        title="100 MW GB300 Leased-Colo Neocloud",
+        title="GB300 Leased-Colo Neocloud",
         description="Turnkey NNN colocation lease under ASC 842 ($165/kW-mo) + owned GB300 fleet (6-yr GPU life).",
         overrides={
             "operating_mode": 2,
@@ -204,7 +204,7 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
     DealPreset(
         deal_id=3,
         short_label="3: Rubin Token Factory",
-        title="100 MW Vera Rubin Token Factory",
+        title="Vera Rubin Token Factory",
         description="Self-built W45 liquid campus monetized directly via managed inference API tokens ($/1M).",
         overrides={
             "operating_mode": 3,
@@ -240,7 +240,7 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
     DealPreset(
         deal_id=4,
         short_label="4: Turnkey PropCo",
-        title="100 MW Turnkey PropCo Landlord",
+        title="Turnkey PropCo Landlord",
         description="Pure-play liquid-cooled data center REIT/PropCo leasing critical IT kW triple-net ($152/kW-mo).",
         overrides={
             "operating_mode": 4,
@@ -276,7 +276,7 @@ DEAL_PRESETS: tuple[DealPreset, ...] = (
     DealPreset(
         deal_id=5,
         short_label="5: Air Retrofit / Custom",
-        title="100 MW Brownfield Air Retrofit (Custom)",
+        title="Brownfield Air Retrofit (Custom)",
         description="Deploys 138 kW GB300 racks into a Tier-1 Air Hall (4-yr GPU life), triggering auto-retrofit & slab upgrades.",
         overrides={
             "operating_mode": 1,

@@ -40,7 +40,7 @@ SAFE_XML_PARSER = ET.XMLParser(
 )
 
 DEFAULT_SUMMARY_BREAKS: tuple[int, int, int] = (36, 72, 108)
-FOOTER_LEFT_TEXT = "Synthetic 100 MW reference benchmark"
+FOOTER_LEFT_TEXT = "Modular Data Center & Cloud Financial Model"
 
 PAGE_BOOKMARKS: tuple[str, ...] = (
     "1. Financial Summary & Returns",
@@ -1520,7 +1520,7 @@ def _assemble_4page_tagged_pdf(
     font_bold_id = w.add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>")
     info_id = w.add_obj(
         b"<< /Title "
-        + _pdf_string_bytes("Synthetic 100 MW Data Center & Cloud Financial Summary")
+        + _pdf_string_bytes("Modular Data Center, Cloud & Compute Financial Summary")
         + b" /Subject "
         + _pdf_string_bytes("Four-page synthetic financial summary and assumption record")
         + b" /Producer "
@@ -1636,7 +1636,7 @@ def _build_social_preview_pdf(
     cs.rect_fill(0.0, 0.0, cw, ch, C_SOCIAL_BG)
     cs.rect_fill(28.0, ch - 26.0, cw - 56.0, 3.0, C_SOCIAL_MINT)
 
-    cs.text(28.0, ch - 48.0, "SYNTHETIC 100 MW REFERENCE BENCHMARK", bold=True, size=8.5, rgb=C_SOCIAL_MINT)
+    cs.text(28.0, ch - 48.0, "MODULAR 1-TO-N DATA CENTER & COMPUTE MODEL", bold=True, size=8.5, rgb=C_SOCIAL_MINT)
     cs.text(28.0, ch - 72.0, "Data Center, Neocloud & Compute", bold=True, size=20.0, rgb=C_WHITE)
     cs.text(28.0, ch - 95.0, "17-Tab Financial & Thermodynamic Model", bold=True, size=17.0, rgb=C_WHITE)
     cs.text(

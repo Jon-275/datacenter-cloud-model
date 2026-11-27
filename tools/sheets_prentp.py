@@ -324,6 +324,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     r_std = p["study_lead_row"]
     r_mpt = p["mpt_lead_row"]
     in_mode_r = a["operating_mode_row"]
+    in_dcc_r = a["campus_dc_count_row"]
     in_p1m_r = a["phase1_mw_row"]
     in_p2m_r = a["phase2_mw_row"]
     in_p3m_r = a["phase3_mw_row"]
@@ -336,7 +337,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     def _deal_mw(cl: str, is_act: bool) -> str:
         if is_act:
             return str(a["total_campus_mw"])
-        return f"({q_in}!{cl}${in_p1m_r}+{q_in}!{cl}${in_p2m_r}+{q_in}!{cl}${in_p3m_r})"
+        return f"({q_in}!{cl}${in_dcc_r}*({q_in}!{cl}${in_p1m_r}+{q_in}!{cl}${in_p2m_r}+{q_in}!{cl}${in_p3m_r}))"
 
     add_prentp_calc_row(
         "nox_tpy",
@@ -571,7 +572,8 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     r += 1
 
     p1q, p2q, p3q = a["eff_p1_rfs_q"], a["eff_p2_rfs_q"], a["eff_p3_rfs_q"]
-    p1m, p2m, p3m = a["phase1_mw"], a["phase2_mw"], a["phase3_mw"]
+    dcc = a["campus_dc_count"]
+    p1m, p2m, p3m = f"({dcc}*{a['phase1_mw']})", f"({dcc}*{a['phase2_mw']})", f"({dcc}*{a['phase3_mw']})"
     bq = a["build_quarters"]
     init_mw_expr = f"(IF({p1q}<=40,{p1m},0)+IF({p2q}<=40,{p2m},0)+IF({p3q}<=40,{p3m},0))"
     last_rfs_expr = f"MAX({p1q},{p2q},{p3q})"

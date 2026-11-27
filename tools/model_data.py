@@ -464,7 +464,8 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "workload_profile_id": 2,  # 1=Chat 60tps, 2=Reasoning 75tps, 3=Agentic 100tps, 4=Batch 20tps
     "use_fp4_precision": 1,  # 1=Enable native FP4/MXFP4 where supported, 0=FP8 only
     "enable_yr6_refresh": 1,  # 1=Refresh Gen-1 fleet after 20 quarters, 0=Run-off/secondary only
-    # Phased Campus Critical IT Capacity & Base RFS Quarters (1-indexed out of 40)
+    # Modular Data Center Count & Variable Critical IT Capacity per Data Center (1-indexed out of 40)
+    "campus_dc_count": 1,  # 1..N identical/modular data centers scaled across the campus
     "phase1_mw": 25.0,
     "phase1_rfs_q": 3,  # Q3 Year 1
     "phase2_mw": 35.0,
@@ -722,13 +723,21 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     )
     total_fac_mw = land_mw + shell_mw + mep_mw
 
-    # Phase RFS quarters shifted by scenario delay
+    # Phase RFS quarters shifted by scenario delay, scaled across 1..N modular data centers
+    dc_count_raw = float(inp.get("campus_dc_count", 1))
+    if dc_count_raw < 1.0 or abs(dc_count_raw - round(dc_count_raw)) > 1e-9:
+        raise ContractValidationError(f"campus_dc_count must be an integer >= 1, got {inp.get('campus_dc_count')!r}")
+    dc_count = float(int(round(dc_count_raw)))
     rfs_qs = [
         int(inp["phase1_rfs_q"]) + scen.delay_quarters,
         int(inp["phase2_rfs_q"]) + scen.delay_quarters,
         int(inp["phase3_rfs_q"]) + scen.delay_quarters,
     ]
-    phase_mws = [float(inp["phase1_mw"]), float(inp["phase2_mw"]), float(inp["phase3_mw"])]
+    phase_mws = [
+        dc_count * float(inp["phase1_mw"]),
+        dc_count * float(inp["phase2_mw"]),
+        dc_count * float(inp["phase3_mw"]),
+    ]
     total_campus_mw = sum(phase_mws)
     refresh_rfs_qs = [rq + contract_q for rq in rfs_qs]
 
@@ -1671,8 +1680,9 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     init_dev_capex = float(np.sum(tot_fac_cash_capex[:12]) + np.sum(it_g1_gaap_add[:12]))
     yield_on_cost = y3_noi / init_dev_capex if init_dev_capex > 0.0 else 0.0
 
-    # Active Unit Economics (100 MW Provisioned Utility Power Benchmark, EC-09)
-    ue_crit_mw = PHYSICS.unit_econ_utility_mw_norm / eff_pue
+    # Active Unit Economics (Scaled to Active Campus Utility Power Envelope, EC-09)
+    ue_util_mw = max(1.0, total_campus_mw)
+    ue_crit_mw = ue_util_mw / eff_pue
     ue_racks = (ue_crit_mw * 1000.0 * inp["compute_it_share"]) / chip1.rack_it_kw
     ue_bill_chips = ue_racks * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
     ue_fac_capex = (ue_crit_mw * total_fac_mw) if has_propco else 0.0
@@ -1708,17 +1718,10 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     ue_fixed_slot_hr = ue_hw_da_slot + ue_fac_ops_slot + ue_int_slot
 
     ue_lf_mode = lf_g1 if has_opco else PHYSICS.propco_default_thermal_lf
-    ue_pwr_mode_hr = (
-        PHYSICS.unit_econ_utility_mw_norm * ue_lf_mode * (blended_base_mwh + inp["water_chem_mwh"]) / ue_bill_chips
-    )
-    ue_pwr_inf_hr = (
-        PHYSICS.unit_econ_utility_mw_norm
-        * chip1.infer_load_factor
-        * (blended_base_mwh + inp["water_chem_mwh"])
-        / ue_bill_chips
-    )
+    ue_pwr_mode_hr = ue_util_mw * ue_lf_mode * (blended_base_mwh + inp["water_chem_mwh"]) / ue_bill_chips
+    ue_pwr_inf_hr = ue_util_mw * chip1.infer_load_factor * (blended_base_mwh + inp["water_chem_mwh"]) / ue_bill_chips
     active_tco_hr = ue_fixed_slot_hr / ue_util + ue_pwr_mode_hr
-    joules_per_tok = PHYSICS.unit_econ_utility_mw_norm * 1e6 * chip1.infer_load_factor / (ue_bill_chips * tps_g1)
+    joules_per_tok = ue_util_mw * 1e6 * chip1.infer_load_factor / (ue_bill_chips * tps_g1)
     active_tco_mtok = (ue_fixed_slot_hr / infer_util_scalar + ue_pwr_inf_hr) / (tps_g1 * 3600.0 / 1e6)
 
     return {
