@@ -12,7 +12,7 @@ The workbook links utility queue collateral, four cooling tiers, and nine accele
 
 ## Before you start
 
-- Open `datacenter-neocloud-model.xlsx` in **desktop Excel** (macOS or Windows) or **LibreOffice Calc**.
+- Use **desktop Excel**. Windows remains unverified. [Desktop evidence](docs/development/desktop-verification.md)
 - **No macros required.** All 17 sheets calculate in a single pass with **Automatic** calculation enabled.
 - Save a local copy before entering private numbers. You do not need Python or a copy of the source code.
 
