@@ -1,44 +1,44 @@
 # Data center, cloud and compute financial model
 
-Chip choice sets token revenue per megawatt and facility cooling CapEx at the same time. This macro-free Excel workbook models 100 MW phased data center campuses, colocation leases, GPU clusters, [RPO](docs/glossary.md#rpo) backlogs, project debt covenants, and token margins across 40 quarters (10 years). [Scope and items estimated separately](docs/model-guide.md#items-to-estimate-separately)
+This 17-tab Excel model evaluates data center, cloud, and compute projects across 40 quarters (10 years) with no macros required. Capacity is modular and scalable: size a single site at any MW, scale `1` to `N` data centers on **Inputs**, or consolidate `1` to `N` clusters on **Corporate Roll-Up**.
 
-**[Download the Excel workbook (.xlsx)](workbook/datacenter-neocloud-model.xlsx?raw=1)** · **[View the four-page summary (PDF)](docs/examples/datacenter-ic-example.pdf)** · **[Open the benchmark website](https://jon-275.github.io/datacenter-cloud-model/)**
+The workbook links utility queue collateral, four cooling tiers, and nine accelerators to four operating models: self-built GPU cloud, [ASC 842](docs/glossary.md#asc-842) colocation leases, token APIs, and wholesale [PropCo](docs/glossary.md#propco) landlords. Schedules reconcile [RPO](docs/glossary.md#rpo) backlogs, [GAAP](docs/glossary.md#gaap) statements, and debt covenants ([scope](docs/model-guide.md#items-to-estimate-separately)).
 
-<a href="docs/examples/datacenter-ic-example.pdf"><img src="docs/images/summary.png" alt="Page 1 of the four-page 100 MW financial summary showing check status, IRRs, unit TCO, and ten-year cash flows" width="680"></a>
+**[Download the Excel workbook (.xlsx)](workbook/datacenter-neocloud-model.xlsx?raw=1)** · **[View the four-page summary (PDF)](docs/examples/datacenter-ic-example.pdf)** · **[Open the website](https://jon-275.github.io/datacenter-cloud-model/)**
 
-*Page 1 of the four-page synthetic financial summary. All preloaded figures are illustrative benchmarks.*
+<a href="docs/examples/datacenter-ic-example.pdf"><img src="docs/images/summary.png" alt="Page 1 of the four-page financial summary showing check status, IRRs, unit TCO, and ten-year cash flows" width="680"></a>
+
+*Page 1 of the four-page synthetic financial summary.*
 
 ## Before you start
 
-- Open `datacenter-neocloud-model.xlsx` in **desktop Microsoft Excel** (macOS or 64-bit Windows) or **LibreOffice Calc**.
-- **Zero macros are required.** All 17 sheets calculate in a single pass when **Automatic** calculation is enabled.
-- You do not need Python or a copy of the source code. Save a local copy before entering private numbers.
+- Open `datacenter-neocloud-model.xlsx` in **desktop Excel** (macOS or Windows) or **LibreOffice Calc**.
+- **No macros required.** All 17 sheets calculate in a single pass with **Automatic** calculation enabled.
+- Save a local copy before entering private numbers. You do not need Python or a copy of the source code.
 
 ## Quick start
 
-Follow the [five-minute walkthrough](docs/getting-started.md): select a reference case (`1` to `5`) in **Inputs!C4**, select a stress scenario (`1` to `4`) in **Inputs!C5**, and review the four-page summary on **Summary**. Export a PDF before changing inputs.
+Follow the [five-minute walkthrough](docs/getting-started.md): pick a case (`1` to `5`) in **Inputs!C4**, set `1` to `N` data centers and megawatts, pick a stress (`1` to `4`) in **Inputs!C5**, and review **Summary**.
 
 ## Follow the workbook
 
-Move from left to right across the main tabs:
-
 | Tab | What you do here |
 | --- | --- |
-| Start Here | Save a local copy and jump to Inputs, Summary, or Corporate Roll-Up. |
-| Inputs | Pick a reference case (`C4`), apply a stress (`C5`), and edit blue assumptions. |
-| Summary | Check returns, unit costs, covenants, and print the four-page summary. |
-| Unit Economics | Compare 9 chips on 100 MW utility power and check cost floors. |
-| Chip & Cooling Specs | Review rack kW, 4 cooling tiers, PUE, and floor-load limits. |
-| Sensitivities | Test five 2D tables across chips, SLAs, useful life, CapEx, and power. |
-| Corporate Roll-Up | Combine Owned, VIE, and JV campuses with parent L/Cs and NOLs. |
+| Start Here | Save a local copy and jump to main tabs. |
+| Inputs | Pick a case (`C4`), size `1` to `N` data centers at any MW, and edit blue cells. |
+| Summary | Check returns, unit costs, covenants, and print four pages. |
+| Unit Economics | Compare 9 chips on campus power and check cost floors. |
+| Chip & Cooling Specs | Review rack kW, 4 cooling tiers, PUE, and floor limits. |
+| Sensitivities | Test five 2D tables across chips, SLAs, life, CapEx, and power. |
+| Corporate Roll-Up | Scale `1` to `N` variable-MW data centers across Owned, VIE, and JV clusters. |
 | Appendix | Jump to Pre-NTP & Queue Security and eight schedules (`Tabs 9-17`). |
 
 [Workbook guide](docs/model-guide.md) · [Inputs reference](docs/input-reference.md) · [Glossary](docs/glossary.md) · [Calculation methods](docs/model-methods.md) · [All documentation](docs/README.md)
 
 ## Help
 
-[Open an issue](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose) with your Excel version, steps taken, and **Checks** status. Share synthetic numbers only and never attach confidential workbooks.
+[Open an issue](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose) with Excel version, steps, and **Checks** status. Share synthetic numbers only.
 
 ## Development
 
-Maintainer references: [Build and test guide](tests/README.md) · [Release operations](docs/development/enterprise-operations.md) · [Website and PDF guide](docs/publishing.md) · [Apache 2.0 license](LICENSE).
+[Build and test guide](tests/README.md) · [Release operations](docs/development/enterprise-operations.md) · [Website and PDF guide](docs/publishing.md) · [Apache 2.0 license](LICENSE).

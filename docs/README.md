@@ -1,6 +1,6 @@
 # Documentation
 
-This Excel model links grid power, hardware specs, cooling design, and financing in one file so you can see what unit price and debt structure hit your target return without breaking physical or lender limits. Open it in desktop Excel or LibreOffice Calc with **Automatic** calculation enabled (zero macros required), and save a private copy before entering your own numbers.
+This Excel model links grid power, hardware specs, cooling design, and financing in one file across `1` to `N` modular data centers of any megawatt size so you can see what unit price and debt structure meet your target return. Open it in desktop Excel or LibreOffice Calc with **Automatic** calculation enabled (no macros required), and save a private copy before entering your own numbers.
 
 **[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx?raw=1)** · **[View the four-page summary (PDF)](examples/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
 
@@ -18,12 +18,12 @@ This Excel model links grid power, hardware specs, cooling design, and financing
 | Workbook tab | Guide |
 | --- | --- |
 | Start Here | [Save a working copy and run the 5-minute walkthrough](getting-started.md) |
-| Inputs | [Switch cases and stresses](model-guide.md#inputs) · [Key drivers and row reference](input-reference.md) |
+| Inputs | [Size 1 to N data centers, switch cases, and apply stresses](model-guide.md#inputs) · [Key drivers and row reference](input-reference.md) |
 | Summary | [Read the four-page financial summary](model-guide.md#summary) · [Print or export PDF](model-guide.md#print-the-four-page-report) |
-| Unit Economics | [Compare 9 chips on 100 MW power and check cost floors](model-guide.md#unit-economics) |
+| Unit Economics | [Compare 9 chips scaled to active campus power and check cost floors](model-guide.md#unit-economics) |
 | Chip & Cooling Specs | [Match rack kW and cooling tiers to avoid hall retrofits](model-guide.md#chip-and-cooling-specs) |
 | Sensitivities | [Check breakeven pricing, utilization, build cost, and power rates](model-guide.md#sensitivities) |
-| Corporate Roll-Up | [Combine Owned, VIE, and JV sites with parent L/Cs and NOLs](model-guide.md#corporate-roll-up) |
+| Corporate Roll-Up | [Scale 1 to N data centers across Owned, VIE, and JV clusters](model-guide.md#corporate-roll-up) |
 | Appendix | [Trace Pre-NTP & Queue Security plus eight 40-quarter schedules](workbook-schedules.md) |
 
 ## Reference guides

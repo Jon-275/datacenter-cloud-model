@@ -37,11 +37,12 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 
 ## Inputs
 
-**Inputs** holds every single-campus operating, hardware, schedule, and financing assumption across the 40-quarter horizon (`Q1'27` to `Q4'36`), with primary drivers shaded for quick access.
+**Inputs** holds every operating, hardware, schedule, and financing assumption across the 40-quarter horizon (`Q1'27` to `Q4'36`), scaling cleanly from a single variable-size data center to `1` to `N` modular data centers.
 
 - **Deal selector (`C4`):** chooses `1` through `5` across five reference case columns (`Cols E:I`) and copies that column into **Column C (`Active Value`)**.
+- **Modular scale (`Section 2`):** sets `1` to `N` modular data centers (`Row 22`) and variable Phase `1-3` Critical IT megawatts per data center (`Rows 23-27`; set unused phases to `0` for single-hall sites).
 - **Global stress overlay (`C5`):** layers `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` across pricing, utilization, CapEx, [RFS](glossary.md#rfs) timing, power rates, and debt spreads.
-- **Cross-case marker (`Col D`):** shows whether each row is `SHARED` or `VARIES` across the five preloaded cases.
+- **Cross-case marker (`Col D`):** shows whether each row is `SHARED` or `VARIES` across the five preloaded cases, with primary drivers shaded in blue.
 - **Where to begin:** test the [key assumptions](input-reference.md#key-assumptions-start-here) before adjusting detailed working-capital or overhead rows.
 
 ## Summary
@@ -61,9 +62,9 @@ Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 s
 
 ## Unit Economics
 
-**Unit Economics** normalizes all nine accelerators to the same 100 MW utility power budget so you can compare hourly cluster costs and token serving floors on equal footing.
+**Unit Economics** places all nine accelerators on the active campus utility power envelope (`MAX(1, Total Planned Campus MW)`) so you can compare hourly cluster costs, deployed chip counts, and token serving floors at your exact project scale.
 
-- **100 MW chip table (`Section 1`):** places all 9 [SKUs](glossary.md#sku) on **100 MW provisioned utility power**, converting [PUE](glossary.md#pue), rack `kW`, [OCP ORW](glossary.md#ocp-orw) rack width, [CDU](glossary.md#cdu) slots, and [BOM](glossary.md#bom) into billable chips, CapEx, `$/Chip-hr` TCO, `M Tok/s`, and `$/1M` token cost.
+- **Cross-SKU table (`Section 1`):** scales all 9 [SKUs](glossary.md#sku) to the active campus utility power envelope, converting [PUE](glossary.md#pue), rack `kW`, [OCP ORW](glossary.md#ocp-orw) rack width, [CDU](glossary.md#cdu) slots, and [BOM](glossary.md#bom) into billable chips, CapEx, `$/Chip-hr` TCO, `M Tok/s`, and `$/1M` token cost.
 - **Active chip cost bridge (`Section 2`):** breaks out hourly cost (`C18:C23`), net unit margin (`C24:C26`), campus **[Joules / Token](glossary.md#joules-per-token)** (`C28`), electricity cost per 1M tokens (`C29`), and spot breakeven utilization (`C33`).
 - **SLA speed matrix (`Section 3`):** compares token throughput and `$/1M` token cost across all `9 SKUs x 4 SLAs` above two native Excel charts.
 
@@ -91,9 +92,9 @@ Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 s
 
 ## Corporate Roll-Up
 
-**Corporate Roll-Up** consolidates up to five regional campuses across wholly-owned sites, consolidated [VIEs](glossary.md#asc-810-vie), and off-balance-sheet [Equity-Method JVs](glossary.md#asc-323), then layers on parent [HoldCo](glossary.md#holdco) L/Cs, convertible notes, and tax loss carryforwards.
+**Corporate Roll-Up** scales `1` to `N` variable-size data centers across regional clusters (`Wholly-Owned`, consolidated [VIEs](glossary.md#asc-810-vie), and off-balance-sheet [Equity-Method JVs](glossary.md#asc-323)), then layers on parent [HoldCo](glossary.md#holdco) L/Cs, convertible notes, and tax loss carryforwards.
 
-- **5-campus portfolio table (`Section 1`):** configures five regional clusters by archetype (`0` = live single-campus link; `1..5` = Deals `1..5`), Critical IT MW, [NTP](glossary.md#ntp) start year (`FY27-FY34`), and ownership stake (`1` = Wholly-Owned, `2` = Consolidated VIE with [NCI](glossary.md#nci), `3` = Equity-Method JV).
+- **Modular cluster & data center builder (`Section 1`):** configures regional clusters by archetype (`0` = live single-campus link; `1..5` = Deals `1..5`), `1` to `N` data centers (`Col E`), and variable megawatts per data center (`Col F`). Each row also sets the [NTP](glossary.md#ntp) start year (`FY27-FY34`) and ownership mode (`1` = Wholly-Owned, `2` = Consolidated VIE with [NCI](glossary.md#nci), `3` = Equity-Method JV), and unused rows can be disabled (`Enabled = 0`) to collapse to a single site.
 - **Parent overhead, L/Cs, converts and NOLs (`Section 2`):** models corporate G&A, shared R&D, [SBC](glossary.md#sbc), a Revolving [Standby L/C](glossary.md#standby-lc) line that replaces site cash escrows, [Convertible Notes](glossary.md#convertible-notes), and the [IRC Sec. 172](glossary.md#irc-172) `80%` Federal [NOL](glossary.md#nol) cap.
 - **Power pipeline and corporate cash flows (`Sections 3-5`):** tracks the 5-stage megawatt funnel above Consolidated Revenue, Adjusted EBITDA, Net Income to Parent, Corporate [FCFE](glossary.md#fcfe), and Platform Equity NPV (`@ Ke`).
 
