@@ -43,7 +43,7 @@ Every watt spent on chillers or fans reduces the utility power left for revenue-
   `Compute_Racks_per_MW = (1,000 * Compute_IT_Share) / Rack_IT_kW`
   `Metered_MWh[q] = Active_IT_MW[q] * Blended_Utilization[q] * Thermal_Load_Factor * Effective_PUE * 2,190`
   Standard `600 mm` [EIA racks](glossary.md#eia-rack) use `1.00x` width vs. `1.25x` on `750 mm` [OCP ORW](glossary.md#ocp-orw) racks (`AMD Helios`). Networking adds `14%` racks; Tier B [L2A sidecars](glossary.md#l2a) add `35%` rack slots; Tiers 3-4 size `1.80 MW` in-row [CDUs](glossary.md#cdu).
-- **Deal 1 example (`Unit Economics` Row 9):** On a `100 MW` utility budget at `1.14` PUE (`GB300 NVL72`, `45 C` inlet), `100 / 1.14 = 87.72 MW` reaches IT racks, supporting `559` compute racks and 39,066 billable GPUs after the `3%` [RMA](glossary.md#rma) spare buffer.
+- **Deal 1 example (`Unit Economics` Row 9):** At `114.0 MW` facility utility power and `1.14` PUE (`GB300 NVL72`), `100.00 MW` reaches IT racks (`638` racks and 44,536 billable GPUs after `3%` [RMA](glossary.md#rma) spares).
 
 <a id="po-to-cash-to-rfs-timing-and-depreciation-cohorts"></a>
 

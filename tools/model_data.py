@@ -1680,8 +1680,8 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     init_dev_capex = float(np.sum(tot_fac_cash_capex[:12]) + np.sum(it_g1_gaap_add[:12]))
     yield_on_cost = y3_noi / init_dev_capex if init_dev_capex > 0.0 else 0.0
 
-    # Active Unit Economics (Scaled to Active Campus Utility Power Envelope, EC-09)
-    ue_util_mw = max(1.0, total_campus_mw)
+    # Active Unit Economics (Scaled to Facility Utility Power Envelope = total_campus_mw * cool.base_pue, EC-09)
+    ue_util_mw = max(1.0, total_campus_mw * cool.base_pue)
     ue_crit_mw = ue_util_mw / eff_pue
     ue_racks = (ue_crit_mw * 1000.0 * inp["compute_it_share"]) / chip1.rack_it_kw
     ue_bill_chips = ue_racks * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])

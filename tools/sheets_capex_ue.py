@@ -1172,8 +1172,9 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"{_ix_ue(f'{q_sp}!$D${ts}:$D${te}', f'C{r}', '1.38')}-IF(AND(C{r}=1,{ret_flag}),0.08,0)+IF(AND(C{r}=4,{q_sp}!O{cr}<43),0.06,0))"
         )
         write_cell(ws, r, 4, pue_f, FMT_DEC_2, border=BORDER_GRID)
-        # Col E (5): Critical IT MW from Active Campus Utility Envelope
-        u_env = f"MAX(1,{a['total_campus_mw']})"
+        # Col E (5): Critical IT MW from Facility Utility Envelope (total_campus_mw * cooling tier base_pue)
+        cool_bpue = _ix_ue(f"{q_sp}!$D${ts}:$D${te}", a["cooling_tier_id"], "1.38")
+        u_env = f"MAX(1,{a['total_campus_mw']}*{cool_bpue})"
         write_cell(ws, r, 5, f"={u_env}/MAX(0.01,D{r})", FMT_DEC_1, border=BORDER_GRID)
         # Col F (6): Compute Racks
         write_cell(
@@ -1348,7 +1349,8 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"={_ix_ue(f'L{r_start}:L{r_end}', g1)}",
         FMT_CURR_2,
     )
-    u_env_act = f"MAX(1,{a['total_campus_mw']})"
+    cool_bpue_act = _ix_ue(f"{q_sp}!$D${ts}:$D${te}", a["cooling_tier_id"], "1.38")
+    u_env_act = f"MAX(1,{a['total_campus_mw']}*{cool_bpue_act})"
     lf_mode_act = f"IF({a['has_opco']}=1,IF({a['is_token_mode']}=1,{s['infer_lf']},0.65*{s['train_lf']}+0.35*{s['infer_lf']}),0.80)"
     act_h_chips = f"MAX(1,{_ix_ue(f'H{r_start}:H{r_end}', g1, '1')})"
     pwr_mode_act = f"({u_env_act}*{lf_mode_act}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/{act_h_chips})"

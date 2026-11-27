@@ -175,7 +175,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         ev_mod = compiled.evaluate(ov_mod)
         self.assertEqual(ev_mod[("Checks", "D18")], "ALL CHECKS PASS")
         self.assertAlmostEqual(float(ev_mod[("Summary", "E8")]), 135.0, places=6)
-        self.assertAlmostEqual(float(ev_mod[("Unit Economics", "E9")]), 135.0 / 1.14, places=6)
+        self.assertAlmostEqual(float(ev_mod[("Unit Economics", "E9")]), 135.0, places=6)
 
         # Verify 100 MW normalization holds (CHK-13 = PASS) even when Deal 1 MW is edited to 155 MW,
         # Year-3 delayed RFS charges IT CapEx, and enable_yr6_refresh=0 suppresses Year-6 DDTL re-draw

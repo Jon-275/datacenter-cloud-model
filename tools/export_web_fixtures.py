@@ -428,11 +428,15 @@ def _compute_unit_econ_chips_python(inp: dict[str, Any]) -> tuple[ChipFixture, .
         1.0 if abs(g_q_lease) < 1e-6 else (((1.0 + g_q_lease) ** lease_term_q - 1.0) / g_q_lease) / lease_term_q
     )
     override_rate = float(inp_r.get("commit_rate_override_hr", 0.0))
+    tot_c_mw = float(inp_r.get("campus_dc_count", 1)) * float(
+        inp_r["phase1_mw"] + inp_r["phase2_mw"] + inp_r["phase3_mw"]
+    )
+    ue_util_mw = max(1.0, tot_c_mw * ct.base_pue)
 
     out: list[ChipFixture] = []
     for ch in CHIP_CATALOG:
         eff_pue, needs_ret, _ = resolve_pue(ch, ct)
-        crit_it_mw = PHYSICS.unit_econ_utility_mw_norm / eff_pue
+        crit_it_mw = ue_util_mw / eff_pue
         racks = (crit_it_mw * 1000.0 * inp_r["compute_it_share"]) / ch.rack_it_kw
         eff_sidecar = ct.sidecar_slot_penalty if ch.liquid_heat_share > 0.0 else 0.0
         cdus = float(cdu_count_for_racks(racks, ch, ct))
@@ -485,9 +489,7 @@ def _compute_unit_econ_chips_python(inp: dict[str, Any]) -> tuple[ChipFixture, .
             if has_opco
             else PHYSICS.propco_default_thermal_lf
         )
-        pwr_mode_hr = (
-            PHYSICS.unit_econ_utility_mw_norm * lf_mode * (blended_base_mwh + inp_r["water_chem_mwh"]) / billable_f
-        )
+        pwr_mode_hr = ue_util_mw * lf_mode * (blended_base_mwh + inp_r["water_chem_mwh"]) / billable_f
         fac_pwr_ops_hr = ((fac_ann + ops_ann) * 1e6) / (billable_f * 8760.0 * bl_u) + pwr_mode_hr
         int_yr = (fac_capex * float(rm_base["eff_propco_ltc"]) * 0.5 * prop_ann_rate if has_propco else 0.0) + (
             it_tot * unprep_frac * inp_r["ddtl_advance_rate"] * 0.5 * ddtl_ann_rate if has_opco else 0.0
@@ -505,12 +507,7 @@ def _compute_unit_econ_chips_python(inp: dict[str, Any]) -> tuple[ChipFixture, .
         )
         mtoks_100mw = (billable_f * tps_chip * inf_u) / 1e6
         fixed_slot_hr = (tco_hr - pwr_mode_hr) * bl_u
-        pwr_inf_hr = (
-            PHYSICS.unit_econ_utility_mw_norm
-            * ch.infer_load_factor
-            * (blended_base_mwh + inp_r["water_chem_mwh"])
-            / billable_f
-        )
+        pwr_inf_hr = ue_util_mw * ch.infer_load_factor * (blended_base_mwh + inp_r["water_chem_mwh"]) / billable_f
         tco_mtok = (fixed_slot_hr / inf_u + pwr_inf_hr) / (tps_chip * 3600.0 / 1e6)
         chip_watts = (ch.rack_it_kw * 1000.0 / ch.chips_per_rack) * ch.infer_load_factor * eff_pue
         joules_tok = chip_watts / (inp_r["compute_it_share"] * (1.0 - inp_r["rma_spare_buffer"]) * tps_chip)
