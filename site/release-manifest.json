@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "release_tag": null,
+  "source_commit": "75be49e9c17ad2914faafe9605ca8a6a90d2121c",
+  "guides_revision": "75be49e9c17ad2914faafe9605ca8a6a90d2121c",
+  "artifacts": {
+    "assets/capital-covenants.png": "ac7c6a119684ea2da5a5f96ff988342304df56c1f39ecef909a19eee9b7938f0",
+    "assets/input-decisions.png": "3bb46f72e9046d605f7962376b19c276c072d4270f47971f5ba313dd2b4ad625",
+    "assets/social-preview.png": "8ffe7340c35c891dd708911a7385b971e717af258632d8c0f77c4a11ef190c87",
+    "assets/summary.png": "a4704829b97425c92cc99691bf8053ab985fe3f9379ba5ae6cc2a1324846fef7",
+    "assets/unit-economics.png": "a94e7057da2b5d676681383c56e46bdfde46116cc8768a2cee54dc75e5a993d6",
+    "downloads/LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+    "downloads/datacenter-ic-example.pdf": "e891a47566f61468499dd7e77811577358916d6408a59a2deb84a16500e79455",
+    "downloads/datacenter-neocloud-model.xlsx": "30550fa888d286c94a4522fdcdb2ae395384ded48bd8de64e58843a78e012de4"
+  },
+  "platforms": {
+    "excel_macos": {
+      "status": "unverified"
+    },
+    "excel_windows": {
+      "status": "unverified"
+    },
+    "libreoffice_calc": {
+      "status": "unverified"
+    }
+  }
+}

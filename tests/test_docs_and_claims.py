@@ -3,15 +3,16 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-import html
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 from typing import Any
 import unittest
+from unittest.mock import patch
 from urllib.parse import unquote, urlsplit
 from zipfile import ZipFile
 
@@ -23,7 +24,7 @@ TOOLS_DIR = ROOT / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from build_site import build as build_site  # noqa: E402
+from build_site import build_from_source  # noqa: E402
 from contracts import TAB_ORDER  # noqa: E402
 from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
 from export_web_fixtures import (  # noqa: E402
@@ -32,6 +33,7 @@ from export_web_fixtures import (  # noqa: E402
     load_canonical_fixtures,
 )
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
+from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest  # noqa: E402
 
 XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
 
@@ -95,33 +97,9 @@ def _strip_code_and_comments(md_text: str) -> str:
     return re.sub(r"`[^`\n]+`", "code", no_fences)
 
 
-def _github_heading_slug(raw_heading: str) -> str:
-    """Compute GitHub-compatible Markdown heading slug."""
-    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", raw_heading)
-    text = re.sub(r"[*_`~]", "", text)
-    text = html.unescape(text).strip().lower()
-    text = re.sub(r"[^\w\s-]", "", text)
-    return re.sub(r"\s+", "-", text)
-
-
 def collect_markdown_anchors(md_path: Path) -> set[str]:
-    """Collect explicit `<a id/name>` anchors and GitHub ATX heading slugs from a Markdown file."""
-    raw = md_path.read_text(encoding="utf-8")
-    no_fences = re.sub(r"^(?:```|~~~).*?^(?:```|~~~)\s*$", "", raw, flags=re.MULTILINE | re.DOTALL)
-    anchors: set[str] = set(re.findall(r'<a\s+[^>]*?(?:id|name)=["\']([^"\']+)["\']', no_fences, flags=re.IGNORECASE))
-
-    counts: dict[str, int] = {}
-    for m in re.finditer(r"^#{1,6}\s+(.+?)\s*#*$", no_fences, flags=re.MULTILINE):
-        base = _github_heading_slug(m.group(1))
-        if not base:
-            continue
-        if base not in counts:
-            counts[base] = 0
-            anchors.add(base)
-        else:
-            counts[base] += 1
-            anchors.add(f"{base}-{counts[base]}")
-    return anchors
+    """Read the Markdown file for the same anchor parser used by the pinned site."""
+    return markdown_anchors(md_path.read_text(encoding="utf-8"))
 
 
 def _extract_markdown_links(md_path: Path) -> list[str]:
@@ -224,6 +202,10 @@ class DocsAndClaimsTests(unittest.TestCase):
 
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
+        self._assert_markdown_and_site_links()
+
+    def _assert_markdown_and_site_links(self) -> None:
+        """Check documentation and the approved public site as one surface."""
         self.assertTrue(self.is_15tab_workbook, "Expected canonical 15-tab workbook")
         md_files = self._repo_files_by_suffix({".md"})
         src_html_files = [ROOT / "site" / "index.html", ROOT / "site" / "explorer.html"]
@@ -308,7 +290,7 @@ class DocsAndClaimsTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             staged_dir = (Path(tmp) / "site").resolve()
-            build_site(staged_dir)
+            build_from_source(staged_dir, ROOT / "site" / MANIFEST_NAME, root=ROOT)
             staged_html = [staged_dir / "index.html", staged_dir / "explorer.html"]
             html_cache: dict[Path, _HtmlIdAndLinkParser] = {}
             for hf in staged_html:
@@ -318,6 +300,25 @@ class DocsAndClaimsTests(unittest.TestCase):
             for html_p, hp in html_cache.items():
                 for _tag, tgt in hp.links:
                     check_target(html_p, tgt, staged_dir, html_cache)
+
+    def test_active_site_claims_accept_pending_candidate(self) -> None:
+        """Run claims QA after replacing a candidate artifact while the active release is pinned."""
+        active = ROOT / "site" / MANIFEST_NAME
+        source = read_manifest(active.read_bytes()).source_commit
+        with tempfile.TemporaryDirectory() as tmp:
+            checkout = (Path(tmp) / "candidate").resolve()
+            subprocess.run(
+                ["git", "clone", "--quiet", "--shared", "--no-checkout", str(ROOT), str(checkout)],
+                check=True,
+                timeout=20,
+            )
+            subprocess.run(
+                ["git", "-C", str(checkout), "checkout", "--quiet", "--detach", source], check=True, timeout=20
+            )
+            shutil.copyfile(active, checkout / "site" / MANIFEST_NAME)
+            (checkout / "docs/examples/datacenter-ic-example.pdf").write_bytes(b"pending synthetic candidate")
+            with patch(f"{__name__}.ROOT", checkout):
+                self._assert_markdown_and_site_links()
 
     def test_pillar2_documented_tabs_match_workbook_order(self) -> None:
         """Verify documented tab tables, guide sections, and schedule sections match `TAB_ORDER`."""
@@ -1128,17 +1129,12 @@ class DocsAndClaimsTests(unittest.TestCase):
         """Enforce cognitive chunking, Top-10 discrimination, working GitHub downloads, and natural prose."""
         std_hint = "Remediation: see docs/publishing.md#visual-report-and-dashboard-design-standards."
 
-        # 1. Direct GitHub ?raw=1 workbook download links & 4-row Getting started table on docs/README.md
-        self.assertIn(
-            "(workbook/datacenter-neocloud-model.xlsx?raw=1)",
-            (ROOT / "README.md").read_text(encoding="utf-8"),
-            f"README.md must provide a direct ?raw=1 workbook download link for GitHub readers. {std_hint}",
-        )
-        for hub_rel in ("docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
+        # 1. All entry points link to the active download.
+        for name in ("README.md", "docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
             self.assertIn(
-                "(../workbook/datacenter-neocloud-model.xlsx?raw=1)",
-                (ROOT / hub_rel).read_text(encoding="utf-8"),
-                f"{hub_rel} must provide a direct ?raw=1 workbook download link for GitHub readers. {std_hint}",
+                "https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx",
+                (ROOT / name).read_text(encoding="utf-8"),
+                f"{name} must link to the approved workbook on Pages. {std_hint}",
             )
         self.assertFalse(
             (ROOT / "docs" / "development" / "enhancement-plan.md").exists(),

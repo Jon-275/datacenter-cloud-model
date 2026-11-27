@@ -1,0 +1,179 @@
+"""Exercise snapshot identity, promotion checks, and preservation of the previous site."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+
+from build_site import SITE_SOURCES, build, build_from_source  # noqa: E402
+from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
+
+
+class ManifestTests(unittest.TestCase):
+    """Verify the exact manifest contract and independent release checks."""
+
+    def setUp(self) -> None:
+        """Make a disposable checkout with the approved fictional artifacts."""
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        self.root = self.work / "repo"
+        self.path = self.root / "site" / MANIFEST_NAME
+        self.path.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / "site" / MANIFEST_NAME, self.path)
+        self.payload = json.loads(self.path.read_text(encoding="utf-8"))
+        for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
+            target = self.root / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(git_blob(ROOT, self.payload["source_commit"], relative))
+
+    def test_build_records_byte_identity_and_pins_guides(self) -> None:
+        """Publish the manifest, every digest, and guides at the reviewed revision."""
+        output = self.work / "output"
+        build(output, root=self.root)
+        guide = self.payload["guides_revision"]
+        for file in ("index.html", "explorer.html"):
+            text = (output / file).read_text(encoding="utf-8")
+            self.assertIn(f"/blob/{guide}/docs/", text)
+            self.assertNotIn("/blob/main/docs/", text)
+        home = (output / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("are supported", home)
+        for name in ("Excel for Mac", "Excel for Windows", "LibreOffice Calc"):
+            self.assertIn(f"{name} is unverified.", home)
+        self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), self.path.read_bytes())
+        lines = (output / "downloads" / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
+        for relative, digest in self.payload["artifacts"].items():
+            self.assertIn(f"{digest}  {Path(relative).name}", lines)
+
+    def test_invalid_or_stale_inputs_keep_previous_build(self) -> None:
+        """Reject modified, missing, or unknowable inputs before site activation."""
+        output = self.work / "output"
+        build(output, root=self.root)
+        old = (output / "downloads" / MANIFEST_NAME).read_bytes()
+        for name in (
+            "workbook/datacenter-neocloud-model.xlsx",
+            "docs/examples/datacenter-ic-example.pdf",
+            "docs/images/summary.png",
+        ):
+            path = self.root / name
+            before = path.read_bytes()
+            with self.subTest(path=name):
+                path.write_bytes(before + b"extra")
+                with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+                    build(output, root=self.root, allow_missing_pdf=True)
+                path.write_bytes(before)
+                self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), old)
+        (self.root / "docs/images/summary.png").unlink()
+        with self.assertRaises(FileNotFoundError):
+            build(output, root=self.root)
+        self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), old)
+        self.path.unlink()
+        with self.assertRaises(FileNotFoundError):
+            build(output, root=self.root)
+        self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), old)
+
+    def test_manifest_rejects_ambiguous_and_unverified_claims(self) -> None:
+        """Require a precise schema, immutable revisions, and matched dated evidence."""
+        source = self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "duplicate"):
+            read_manifest(source.replace(b'"schema_version": 1,', b'"schema_version": 1, "schema_version": 1,'))
+        for field, replacement in (("schema_version", True), ("release_tag", "latest"), ("source_commit", "main")):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                read_manifest(json.dumps({**self.payload, field: replacement}).encode())
+        bad = {**self.payload["artifacts"], "../model.xlsx": "0" * 64}
+        with self.assertRaisesRegex(ValueError, "artifact paths"):
+            read_manifest(json.dumps({**self.payload, "artifacts": bad}).encode())
+        platforms = {**self.payload["platforms"], "excel_windows": {"status": "verified", "build": "16.0"}}
+        with self.assertRaisesRegex(ValueError, "platform evidence"):
+            read_manifest(json.dumps({**self.payload, "platforms": platforms}).encode())
+        platforms["excel_windows"].update(
+            build="<16.0>",
+            date="2026-11-27",
+            evidence="https://example.com/synthetic-test",
+            workbook_sha256=self.payload["artifacts"][WORKBOOK],
+        )
+        self.path.write_text(json.dumps({**self.payload, "platforms": platforms}), encoding="utf-8")
+        build(self.work / "verified", root=self.root)
+        home = (self.work / "verified/index.html").read_text(encoding="utf-8")
+        self.assertIn("Excel for Windows is verified on 2026-11-27 (&lt;16.0&gt;).", home)
+        self.assertIn("Excel for Mac is unverified.", home)
+        platforms["excel_windows"]["workbook_sha256"] = "0" * 64
+        with self.assertRaisesRegex(ValueError, "platform evidence"):
+            read_manifest(json.dumps({**self.payload, "platforms": platforms}).encode())
+
+    def test_source_pins_activation_and_rollback(self) -> None:
+        """Candidate commits can be staged independently of the public site pointer."""
+        for guide in (ROOT / "docs").glob("*.md"):
+            shutil.copyfile(guide, self.root / "docs" / guide.name)
+
+        def git(*args: str) -> str:
+            """Run Git in the disposable fixture."""
+            return subprocess.check_output(
+                ["git", "-C", str(self.root), *args],
+                text=True,
+                timeout=10,
+            ).strip()
+
+        def commit(message: str) -> str:
+            """Publish a local fixture revision without touching a remote."""
+            git("add", ".")
+            git("-c", "user.name=Fixture Maintainer", "-c", "user.email=fixtures@example.com", "commit", "-qm", message)
+            return git("rev-parse", "HEAD")
+
+        git("init", "-q")
+        self.payload["source_commit"] = self.payload["guides_revision"] = commit("Approved snapshot")
+        active = self.path
+        active.write_text(json.dumps(self.payload), encoding="utf-8")
+        output = self.work / "output"
+        build_from_source(output, active, root=self.root)
+        prior_bytes = (output / "assets/summary.png").read_bytes()
+
+        candidate_preview = self.root / "docs/images/summary.png"
+        candidate_preview.write_bytes(b"synthetic candidate preview")
+        candidate_commit = commit("Candidate snapshot")
+        build_from_source(output, active, root=self.root)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
+
+        candidate = self.work / "candidate.json"
+        payload = dict(self.payload)
+        payload["source_commit"] = candidate_commit
+        payload["artifacts"] = {**payload["artifacts"], "assets/summary.png": sha256_file(candidate_preview)}
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outside reviewed history"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=self.payload["source_commit"])
+        self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
+        build_from_source(output, candidate, root=self.root)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), candidate_preview.read_bytes())
+        build_from_source(output, active, root=self.root)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
+
+        guide = self.root / "docs/model-guide.md"
+        guide.write_text(
+            guide.read_text(encoding="utf-8").replace("## Items to estimate separately", "## Renamed"), encoding="utf-8"
+        )
+        payload["guides_revision"] = commit("Guide without the pinned heading")
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Missing pinned guide anchor"):
+            build_from_source(output, candidate, root=self.root)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
+
+        guide.write_text(
+            "## Items to estimate separately\n[Workbook](../workbook/datacenter-neocloud-model.xlsx?raw=1)\n"
+        )
+        (self.root / ARTIFACT_SOURCES[WORKBOOK]).write_bytes(b"unapproved guide workbook")
+        payload["guides_revision"] = commit("Guide points to candidate workbook bytes")
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "links to different bytes"):
+            build_from_source(output, candidate, root=self.root)
+
+
+if __name__ == "__main__":
+    unittest.main()

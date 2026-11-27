@@ -28,16 +28,15 @@ Every workbook view, printed summary page, and web table follows three design st
 - [ ] **Chart hygiene:** Do all bar axes start at zero, use horizontal labels, and sit stacked below tables with zero overlapping text?
 - [ ] **Print fidelity:** Does `Summary` render cleanly across 4 portrait `Letter`/`A4` pages ending with Page 4 (*Active Model Assumptions*)?
 - [ ] **Accessibility & zero-JS:** Do `site/index.html` and `site/explorer.html` pass landmark, contrast, sticky-column, and zero-script checks?
-- [ ] **Working links & CI audit:** Do all `.xlsx?raw=1` download links, internal anchors, and `tests/test_docs_and_claims.py` checks pass with zero errors?
+- [ ] **Working links & CI audit:** Do the active download links, pinned guide anchors, and `tests/test_docs_and_claims.py` checks pass?
 
 ## Static showcase website
 
-The public site in `site/` (`site/index.html`, `site/explorer.html`, `site/styles.css`, `site/favicon.svg`) uses pure HTML5 and CSS3 with zero JavaScript, zero external web fonts, zero forms, and zero tracking beacons. `tools/export_web_fixtures.py` renders both pages directly from `workbook/datacenter-neocloud-model.xlsx` so published figures never drift from the model.
+The public site in `site/` uses HTML and CSS with no JavaScript, external web fonts, forms, or tracking. `tools/export_web_fixtures.py` renders both pages from the tracked workbook. The site builder serves the reviewed source commit in `site/release-manifest.json`. A new workbook or site source can merge to `main` while the previous bundle stays live.
 
 Synchronize web pages, build `scratch/site`, and preview locally:
 
 ```sh
-.venv/bin/python tools/export_web_fixtures.py --sync-docs
 .venv/bin/python tools/build_site.py
 .venv/bin/python -m http.server 8000 --directory scratch/site
 ```
@@ -45,7 +44,7 @@ Synchronize web pages, build `scratch/site`, and preview locally:
 Open `http://localhost:8000` and `http://localhost:8000/explorer.html`. `tools/build_site.py` enforces four release gates before completing:
 
 1. **Directory safety marker:** refuses to clear a non-empty output folder unless it contains `.datacenter-model-site`.
-2. **SHA-256 download parity:** copies `datacenter-neocloud-model.xlsx`, `datacenter-ic-example.pdf`, and `LICENSE` (`downloads/LICENSE.txt`) and verifies byte-for-byte `SHA-256` equality against tracked files, plus writes `.nojekyll`.
+2. **Release identity.** Reads the workbook, report, license, previews, and site sources from the manifest's exact Git commit. Checks each approved digest before and after copying. Pins guide links to the separate guide revision, checks that those pages exist, and publishes the manifest and checksums in `downloads/`.
 3. **Zero-JS / zero-tracker audit:** parses every generated `.html` file via `HTMLParser` and rejects `<script>`, `<form>`, `<input>`, `<iframe>`, inline event attributes, and external asset dependencies.
 4. **Local link and `#fragment` resolution:** verifies every local `href`, `src`, and `#anchor` target across `index.html` and `explorer.html`.
 
@@ -63,17 +62,21 @@ Run `.venv/bin/python -m unittest tests.test_example_pdf -v` to reconcile every 
 
 ## Cut a verified GitHub release
 
-1. Run the complete build, privacy, PDF, documentation, and site verification suite on the reviewed `main` commit (`../tests/README.md`).
-2. Tag the exact reviewed commit using semantic versioning (`vMAJOR.MINOR.PATCH`: patch for defect fixes, minor for backward-compatible capabilities, major for breaking schema or tab changes).
-3. Generate `SHA256SUMS.txt` covering the release artifacts:
+1. Merge the release candidate through a PR. Run the checks in the [maintainer guide](../tests/README.md) on the resulting reviewed `main` commit. Retain the previous active manifest. The initial manifest records an approved snapshot with a null release tag. It records platform verification as unverified until tested builds are documented for those exact workbook bytes.
+2. Generate a candidate manifest from the reviewed artifact commit. Use a tag of the form `vMAJOR.MINOR.PATCH`. If the guides are approved at a different commit, add `--guides GUIDE_REVISION`. Use a checkout with the reviewed commits available.
 
 ```sh
-cp LICENSE LICENSE.txt
-shasum -a 256 workbook/datacenter-neocloud-model.xlsx docs/examples/datacenter-ic-example.pdf LICENSE.txt > SHA256SUMS.txt
+mkdir -p scratch
+python tools/release_manifest.py --source REVIEWED_COMMIT --tag vMAJOR.MINOR.PATCH > scratch/candidate.json
+python tools/build_site.py --manifest scratch/candidate.json --reviewed-ref origin/main --output scratch/release-site
 ```
 
-4. Attach `datacenter-neocloud-model.xlsx`, `datacenter-ic-example.pdf`, `LICENSE.txt`, and `SHA256SUMS.txt` to the GitHub Release, recording verified Excel versions and changelog notes.
-5. Publish the release, download the hosted `.xlsx` and `.pdf`, and verify `shasum -a 256 -c SHA256SUMS.txt` matches cleanly.
+3. For each verified platform, record the build, date, HTTPS evidence link, and exact workbook digest under its `platforms` entry. Rebuild the candidate site after any manifest update. Retain the unverified state where evidence is missing.
+4. Attach the contents of `scratch/release-site/downloads/` and the report PNGs from `scratch/release-site/assets/` to the release at the reviewed source commit. The release uses flat filenames. The supplied `SHA256SUMS.txt` covers the workbook, PDF, license, and all five previews in that flat layout.
+5. After publishing, resolve the tag through the GitHub CLI and confirm it points to the reviewed source commit. Redownload the release assets into an empty directory with `gh release download TAG --dir scratch/github-release`. Compare the downloaded manifest and checksum list with the staged copies, then run `shasum -a 256 -c SHA256SUMS.txt` from the download directory. Keep the previous site active until the comparison succeeds.
+6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. After Pages deploys, rebuild with the active manifest and compare the deployed HTML, manifest, and each downloaded file with the staged copy.
+
+To roll back, restore the prior active manifest through a PR and verify Pages against that build. The prior artifact and guide commits remain available in Git. Leave published tags and release assets intact.
 
 ## Repository metadata
 

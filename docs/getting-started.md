@@ -2,7 +2,7 @@
 
 Run five quick tests on the preloaded reference cases to see how modular data center sizing, chip choice, permits, and financing change project returns. You do not need Python or source code.
 
-**[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx?raw=1)** · [View the four-page summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
+**[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · [View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
 
 ## 1. Save a local working copy (`Start Here`)
 
