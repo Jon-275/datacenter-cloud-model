@@ -1212,22 +1212,34 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_native_irr_formulas_retry_negative_and_distinguish_no_solution_from_zero(self) -> None:
         """A stalled default solve must retry, while a genuine zero stays numeric."""
-        sheet = "Valuation & Returns"
-        for result, cash_row in (("D19", 10), ("D22", 15)):
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+        for result_id, cash_id in (("unlev_irr", "unlev_tot_cf"), ("lev_irr", "lev_tot_cf")):
+            result = reg.cell("val", result_id)
             with self.subTest(result=result):
-                formula = self.formulas[(sheet, result)]
-                evaluate = compile_workbook({(sheet, result): formula}, self.valid_sheets)
-                self.assertIn(f"IRR(O{cash_row}:BB{cash_row},-0.05)", formula)
-                cash = {(sheet, f"O{cash_row}"): -100, (sheet, f"P{cash_row}"): 100}
+                result_key = (result.sheet, result.coord)
+                cash_row = reg.row("val", cash_id)
+                first = (result.sheet, f"{q_col(1)}{cash_row}")
+                second = (result.sheet, f"{q_col(2)}{cash_row}")
+                cash_range = f"{first[1]}:{q_col(40)}{cash_row}"
+                formula = self.formulas[result_key]
+                evaluate = compile_workbook({result_key: formula}, self.valid_sheets)
+                self.assertTrue(formula.startswith(f"=IFERROR((1+IRR({cash_range}))^4-1,"))
+                self.assertIn(f"IRR({cash_range},-0.05)", formula)
+                cash = {first: -100, second: 100}
                 with patch("excel_eval.npf.irr", side_effect=[float("nan"), -0.05]) as irr:
-                    self.assertAlmostEqual(evaluate.evaluate(cash)[(sheet, result)], 0.95**4 - 1)
+                    self.assertAlmostEqual(evaluate.evaluate(cash)[result_key], 0.95**4 - 1)
                     self.assertEqual(irr.call_count, 2)
-                self.assertEqual(evaluate.evaluate(cash)[(sheet, result)], 0.0)
-                cash[(sheet, f"P{cash_row}")] = -100
-                self.assertEqual(evaluate.evaluate(cash)[(sheet, result)], "N/A")
+                self.assertEqual(evaluate.evaluate(cash)[result_key], 0.0)
+                cash[second] = -100
+                self.assertEqual(evaluate.evaluate(cash)[result_key], "N/A")
 
         headline = compile_workbook({("Summary", "B3"): self.formulas[("Summary", "B3")]}, self.valid_sheets)
-        shown = headline.evaluate({("Summary", "I8"): 0.0, ("Summary", "I10"): "N/A"})
+        project_irr = reg.cell("summary", "unlev_irr")
+        equity_irr = reg.cell("summary", "lev_irr")
+        shown = headline.evaluate(
+            {(project_irr.sheet, project_irr.coord): 0.0, (equity_irr.sheet, equity_irr.coord): "N/A"}
+        )
         self.assertIn("N/A Equity IRR (0.0% Project)", shown[("Summary", "B3")])
 
     def test_page4_signature_has_its_own_wrapped_print_row(self) -> None:
@@ -1236,11 +1248,16 @@ class ReportStructureTests(unittest.TestCase):
         merges = {str(area) for area in summary.merged_cells.ranges}
         self.assertIn("B147:I147", merges)
         self.assertIn("B148:I148", merges)
-        self.assertEqual(self.base_vals[("Summary", "B147")], self.base_vals[("Checks", "C19")])
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+        signature = reg.cell("checks", "context_sig")
+        self.assertEqual(self.base_vals[("Summary", "B147")], self.base_vals[(signature.sheet, signature.coord)])
         self.assertIn("ALL CHECKS PASS", self.base_vals[("Summary", "B148")])
         self.assertNotIn("ModelContracts/v2", self.base_vals[("Summary", "B148")])
         self.assertTrue(summary["B147"].alignment.wrap_text)
         self.assertTrue(summary["B148"].alignment.wrap_text)
+        self.assertEqual(summary.row_dimensions[147].height, 22)
+        self.assertEqual(summary.row_dimensions[148].height, 22)
 
     def test_page4_decisions_record_covers_all_inputs_with_live_formulas(self) -> None:
         ws_sum = self.wb["Summary"]

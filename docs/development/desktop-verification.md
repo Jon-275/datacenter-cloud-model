@@ -51,7 +51,7 @@ For the native exports we activated Summary and hid the other tabs in disposable
 
 The release manifest stays unverified for all three platforms. Qualification requires correcting the Calc return calculation and making the full audit signature visible on native prints, then rerunning the tests against the rebuilt artifact. This run covered Letter only.
 
-## Rebuilt candidate · November 27, 2026
+## Rebuilt candidate, November 27, 2026
 
 We repeated the desktop checks on the rebuilt synthetic workbook on the same Apple Silicon Mac and application builds listed above. Each app opened on **Start Here**. This evidence applies to the workbook below. The public download still points to the earlier snapshot, whose platform statuses in the release manifest remain unverified. Excel for Windows was unverified for both artifacts.
 
