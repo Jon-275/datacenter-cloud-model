@@ -1660,15 +1660,16 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     q_wacc = (1.0 + inp["wacc"]) ** 0.25 - 1.0
     q_ke = (1.0 + inp["cost_of_equity"]) ** 0.25 - 1.0
 
-    # Excel IRR(Q1..Q40) takes the 40-element range directly (no prepended 0)
+    # Use polynomial roots as an independent check on the workbook's iterative solve.
+    # Both solvers use the same 40 cash flows, starting with Q1.
     q_u_irr = float(npf.irr(unlev_cf_vec))
-    unlev_irr = (1.0 + q_u_irr) ** 4 - 1.0 if math.isfinite(q_u_irr) else 0.0
+    unlev_irr = (1.0 + q_u_irr) ** 4 - 1.0 if math.isfinite(q_u_irr) else None
     unlev_npv = float(np.sum(unlev_cf_vec / ((1.0 + q_wacc) ** np.arange(1, N_QUARTERS + 1))))
     u_capex_out = float(-np.sum(cfi))
     unlev_moic = (float(np.sum(unlev_op_cf)) + term_ev) / u_capex_out if u_capex_out > 0.0 else 0.0
 
     q_l_irr = float(npf.irr(lev_cf_vec))
-    lev_irr = (1.0 + q_l_irr) ** 4 - 1.0 if math.isfinite(q_l_irr) else 0.0
+    lev_irr = (1.0 + q_l_irr) ** 4 - 1.0 if math.isfinite(q_l_irr) else None
     lev_npv = float(np.sum(lev_cf_vec / ((1.0 + q_ke) ** np.arange(1, N_QUARTERS + 1))))
     l_neg = float(np.sum(common_eq_issued))
     l_pos = float(np.sum(common_cash_dist) + net_exit_eq)

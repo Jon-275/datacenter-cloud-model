@@ -2481,6 +2481,11 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
 
+def _annualized_irr(cash_flows: str) -> str:
+    """Retry a failed default solve with a negative quarterly guess."""
+    return f'=IFERROR((1+IRR({cash_flows}))^4-1,IFERROR((1+IRR({cash_flows},-0.05))^4-1,"N/A"))'
+
+
 def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws = wb.create_sheet(SH_VAL)
     reg: WorkbookRegistry | None = ref.get("reg")
@@ -2701,7 +2706,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Note: setup_timeseries_headers / write_ts_row places the 40-quarter 10-Yr Total (=SUM(O:BB)) in Column D; Q1..Q40 are Columns O..BB.
     kpis = [
-        ("unlev_irr", "Unlevered Project IRR (Annualized)", "%", f"=IFERROR((1+IRR({q_rng_u}))^4-1,0)", FMT_PCT),
+        ("unlev_irr", "Unlevered Project IRR (Annualized)", "%", _annualized_irr(q_rng_u), FMT_PCT),
         ("unlev_npv", "Unlevered Project NPV (@ WACC)", "$M", f"=NPV({q_wacc},{q_rng_u})", FMT_CURR_M),
         (
             "unlev_moic",
@@ -2710,7 +2715,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']})/(-D{v['unlev_capex']}),0)",
             FMT_MULT,
         ),
-        ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", f"=IFERROR((1+IRR({q_rng_l}))^4-1,0)", FMT_PCT),
+        ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", _annualized_irr(q_rng_l), FMT_PCT),
         ("lev_npv", "Levered Sponsor Equity NPV (@ Ke)", "$M", f"=NPV({q_ke},{q_rng_l})", FMT_CURR_M),
         (
             "lev_moic",
