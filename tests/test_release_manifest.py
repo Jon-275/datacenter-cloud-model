@@ -9,12 +9,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from build_site import SITE_SOURCES, build, build_from_source  # noqa: E402
-from check_public_release import verify_release_downloads  # noqa: E402
+from check_public_release import verify_github, verify_release_downloads  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
 
 
@@ -131,6 +132,19 @@ class ManifestTests(unittest.TestCase):
         (release / "summary.png").write_bytes(b"other image")
         with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
             verify_release_downloads(output, release, manifest, manifest.source_commit)
+
+    def test_reject_inexact_github_asset_inventory(self) -> None:
+        """Reject missing, extra, and duplicate attachments before starting downloads."""
+        tag = "v0.1.0"
+        manifest = read_manifest(json.dumps({**self.payload, "release_tag": tag}).encode())
+        names = [*(Path(path).name for path in manifest.artifacts), MANIFEST_NAME, "SHA256SUMS.txt"]
+        for inventory in (names[:-1], [*names, "unapproved.xlsx"], [*names, names[0]]):
+            state = {"isDraft": False, "tagName": tag, "assets": [{"name": name} for name in inventory]}
+            with self.subTest(inventory=inventory):
+                with patch("check_public_release.subprocess.check_output", return_value=json.dumps(state)) as cli:
+                    with self.assertRaisesRegex(ValueError, "asset inventory"):
+                        verify_github(self.work, manifest)
+                cli.assert_called_once()
 
     def test_source_pins_activation_and_rollback(self) -> None:
         """Candidate commits can be staged independently of the public site pointer."""

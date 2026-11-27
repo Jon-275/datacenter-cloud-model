@@ -54,12 +54,20 @@ def verify_github(site: Path, manifest: ReleaseManifest) -> None:
         raise ValueError("The staged snapshot is unpublished")
     state = json.loads(
         subprocess.check_output(
-            ["gh", "release", "view", tag, "--repo", REPO, "--json", "isDraft,tagName"],
+            ["gh", "release", "view", tag, "--repo", REPO, "--json", "isDraft,tagName,assets"],
             timeout=30,
         )
     )
-    if state != {"isDraft": False, "tagName": tag}:
+    if not isinstance(state, dict) or state.get("isDraft") is not False or state.get("tagName") != tag:
         raise ValueError("GitHub release is not published with the approved tag")
+    expected = [Path(relative).name for relative in (*manifest.artifacts, MANIFEST_PATH, CHECKSUMS_PATH)]
+    assets = state.get("assets")
+    if (
+        not isinstance(assets, list)
+        or not all(isinstance(asset, dict) and isinstance(asset.get("name"), str) for asset in assets)
+        or sorted(asset["name"] for asset in assets) != sorted(expected)
+    ):
+        raise ValueError("The GitHub release asset inventory differs from the approved bundle")
     commit = subprocess.check_output(
         ["gh", "api", f"repos/{REPO}/commits/tags/{tag}", "--jq", ".sha"],
         text=True,
@@ -67,8 +75,8 @@ def verify_github(site: Path, manifest: ReleaseManifest) -> None:
     ).strip()
     with TemporaryDirectory() as temporary:
         download = ["gh", "release", "download", tag, "--repo", REPO, "--dir", temporary]
-        for relative in (*manifest.artifacts, MANIFEST_PATH, CHECKSUMS_PATH):
-            download.extend(("--pattern", Path(relative).name))
+        for name in expected:
+            download.extend(("--pattern", name))
         subprocess.run(download, check=True, timeout=60)
         verify_release_downloads(site, Path(temporary), manifest, commit)
     print(f"Verified GitHub release {tag} at {commit}")
