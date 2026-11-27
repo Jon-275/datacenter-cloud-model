@@ -18,7 +18,7 @@ Two blue cells at the top of **Inputs** control all single-campus tabs, while **
 - **Global Stress Overlay (`C5`, `1` to `4`):** applies `1: Base Case`, `2: Upside Case`, `3: Downside Case`, or `4: 6-Mo Energization Delay` to the active case.
 - **Modular scale (`Row 22` & `Rows 23-28`):** set **Data Centers in Campus (`1..N`)** (`E22`, default `1`) and per-data-center Phase `1-3` megawatts (`25 / 35 / 40 MW` preloaded baseline, or any custom MW including `0` on unused phases).
 
-Leave `C4 = 1` (**GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. On Page 1, check **Model integrity**, **DSCR**, and **Debt yield advisory**. All three show `PASS` for the base case. Compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
+Leave `C4 = 1` (**GB300 Self-Build**) and `C5 = 1` (**Base Case**), then open **Summary**. The Pages download uses a combined banner. Open **Checks** to read required DSCR and the debt-yield advisory separately. The rebuilt repository workbook shows these results on Summary as well. Compare `$2.79/chip-hr` all-in [TCO](glossary.md#tco) against the `$5.45/hr` contracted rate (`29.8%` Unlevered / `54.1%` Levered [IRR](glossary.md#irr)). Scroll Pages 2 through 4 for the margin bridge, Sources and Uses, and the active assumption table with primary drivers highlighted in teal.
 
 ## 3. Compare operating models, delays and useful lives
 

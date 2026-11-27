@@ -105,6 +105,8 @@ This schedule builds the unlevered project and levered common equity cash-flow w
 
 **Checks** (`Tab 17`) records model integrity and the required DSCR result in `MASTER` (`Checks!D18`). Review `ADV-01` separately. **Summary** and **Appendix** display both lender results and any engineering adjustments.
 
+Checks use the full precision of each ratio and threshold. Summary marks values as rounded when a ratio below its threshold displays as equal.
+
 | Check code | What it verifies | Action if flagged (`REVIEW`, `AUTO-*`, or `FAIL`) |
 | --- | --- | --- |
 | `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Check custom formula edits on `Three Statements` (always `PASS` on protected sheets). |

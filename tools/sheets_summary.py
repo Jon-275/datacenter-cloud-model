@@ -173,6 +173,16 @@ def _set_link(ws: Worksheet, coord: str, text: str, location: str, tooltip: str)
     c.hyperlink = Hyperlink(ref=coord, location=location, tooltip=tooltip)
 
 
+def _lender_result_text(
+    status: str, actual: str, floor: str, number_format: str, exempt: str, exempt_reason: str
+) -> str:
+    """Show the check outcome, comparison, and any apparent equality due to rounding."""
+    actual_text = f'TEXT({actual},"{number_format}")'
+    floor_text = f'TEXT({floor},"{number_format}")'
+    rounded = f'IF(AND({status}="REVIEW",{actual_text}={floor_text}),", rounded","")'
+    return f'IF({exempt},"N/A ({exempt_reason})",{status}&" ("&{actual_text}&" vs "&{floor_text}&{rounded}&")")'
+
+
 def _merge_write(
     ws: Worksheet,
     r1: int,
@@ -357,7 +367,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Non-Printing Navigation Rail in Column K (outside Print_Area B2:I148)
     # ------------------------------------------------------------------
-    ws.cell(2, 11, "Report navigation").font = FONT_NAV_HEAD
+    ws.cell(2, 11, "On this sheet").font = FONT_NAV_HEAD
     ws.cell(2, 11).alignment = ALIGN_LEFT
     c_nav_ctx = ws.cell(3, 11, f'="Deal "&{deal_sel}&": "&{deal_lbl}')
     c_nav_ctx.font = FONT_NAV_NOTE
@@ -392,8 +402,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 28
     ws.row_dimensions[4].height = 20
-    ws.row_dimensions[5].height = 30
+    verdict_row = SUMMARY_STATUS_ROWS[0]
+    ws.row_dimensions[verdict_row].height = 30
     ws.row_dimensions[6].height = 6
+    reg = ref.get("reg")
+    verdict_cell = f"B{verdict_row}"
+    if reg is not None:
+        verdict_cell = reg.register_cell("summary", "verdict_banner", "Summary", "B", verdict_row).coord
 
     _merge_write(
         ws,
@@ -426,20 +441,24 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     _merge_write(ws, 4, 2, 4, 9, ribbon_formula, font=FONT_RPT_RIBBON)
 
+    dscr_text = _lender_result_text(
+        chk_dscr_stat, chk_dscr_val, min_dscr, "0.00x", cov["dscr_exempt"], "no material debt service"
+    )
+    debt_yield_text = _lender_result_text(
+        chk_dy_stat, chk_dy_val, min_dy, "0.00%", cov["debt_yield_exempt"], "no material debt balance"
+    )
     verdict_formula = (
         f'="Model integrity: "&IF({chk_fail_ref}>0,"AUDIT FAIL ("&{chk_fail_ref}&")","PASS")'
-        f'&"  •  DSCR: "&IF({cov["dscr_exempt"]},"N/A (no material debt service)",'
-        f'{chk_dscr_stat}&" ("&TEXT({chk_dscr_val},"0.00x")&" vs "&TEXT({min_dscr},"0.00x")&")")'
-        f'&"  •  Debt yield advisory: "&IF({cov["debt_yield_exempt"]},"N/A (no material debt balance)",'
-        f'{chk_dy_stat}&" ("&TEXT({chk_dy_val},"0.00%")&" vs "&TEXT({min_dy},"0.00%")&")")'
+        f'&"  •  DSCR: "&{dscr_text}'
+        f'&"  •  Debt yield advisory: "&{debt_yield_text}'
         f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
         f'&IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED","")'
     )
     _merge_write(
         ws,
-        5,
+        verdict_row,
         2,
-        5,
+        verdict_row,
         9,
         verdict_formula,
         font=FONT_RPT_BANNER,
@@ -934,7 +953,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         75,
         9,
-        "=B5",
+        f"={verdict_cell}",
         font=FONT_RPT_LABEL_B,
         align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,
@@ -1681,7 +1700,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         148,
         9,
-        f'="Audit Sign-Off: "&B5&"  •  B/S difference: $"&TEXT({chk_bs_val},"0.00")&"M"',
+        f'="Audit Sign-Off: "&{verdict_cell}&"  •  B/S difference: $"&TEXT({chk_bs_val},"0.00")&"M"',
         font=FONT_P4_SIGN,
         align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,
@@ -1696,13 +1715,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             )
             ws.conditional_formatting.add(f"B{row}:I{row}", rule)
 
-    reg = ref.get("reg")
     if reg is not None:
         reg.register_section("Summary", "Page 1 · Executive Verdict", 2)
         reg.register_section("Summary", "Page 2 · Unit Economics & Margin Bridge", 37)
         reg.register_section("Summary", "Page 3 · Capital Stack & Covenants", 73)
         reg.register_section("Summary", "Page 4 · Input & Financing Decisions Record", 109)
-        reg.register_cell("summary", "verdict_banner", "Summary", "B", 5, editable=False)
         reg.register_cell("summary", "unlev_irr", "Summary", "I", 8, editable=False)
         reg.register_cell("summary", "lev_irr", "Summary", "I", 10, editable=False)
         reg.register_cell("summary", "avg_dscr", "Summary", "I", 13, editable=False)
@@ -1723,7 +1740,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "unlev_irr_cell": "I8",
         "lev_irr_cell": "I10",
         "avg_dscr_cell": "I13",
-        "verdict_banner_cell": "B5",
+        "verdict_banner_cell": verdict_cell,
         "tco_hr_cell": f"E{p2_start_r + 3}",
         "unit_price_cell": f"E{p2_start_r + 4}",
         "unit_margin_pct_cell": f"E{p2_start_r + 5}",

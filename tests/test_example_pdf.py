@@ -448,6 +448,12 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
     def test_four_page_tagged_pdf_reconciles_with_summary_and_vector_charts(self) -> None:
         verify_pdf_and_workbook_reconciliation(self.xlsx_path, self.pdf_path)
 
+        # Auto-discover tracked release workbook & PDF once integrated
+        rel_xlsx = integrated_release_workbook()
+        rel_pdf = ROOT / "docs" / "examples" / "datacenter-ic-example.pdf"
+        if rel_xlsx is not None and rel_pdf.is_file():
+            verify_pdf_and_workbook_reconciliation(rel_xlsx, rel_pdf)
+
     def test_covenant_chart_title_and_reference_use_the_active_floor(self) -> None:
         """A changed floor stays a reference on the annual chart, with no implied covenant verdict."""
         workbook = load_workbook(self.xlsx_path, data_only=True)
@@ -467,12 +473,6 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
                 _extract_charts(workbook, None)
         finally:
             workbook.close()
-
-        # Auto-discover tracked release workbook & PDF once integrated
-        rel_xlsx = integrated_release_workbook()
-        rel_pdf = ROOT / "docs" / "examples" / "datacenter-ic-example.pdf"
-        if rel_xlsx is not None and rel_pdf.is_file():
-            verify_pdf_and_workbook_reconciliation(rel_xlsx, rel_pdf)
 
     def test_png_previews_and_social_card_dimensions_colors_legend_and_metadata_stripping(self) -> None:
         dirs_to_check = [self.images_dir]

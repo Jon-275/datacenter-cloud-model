@@ -468,7 +468,7 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
                 shape_name="Unit Economics Token TCO Chart",
                 alt_text=(
                     "Column chart comparing all-in serving cost per 1 million blended tokens ($/1M Tok) "
-                    "across all 9 accelerator SKUs normalized to 100 MW utility power."
+                    "across nine accelerator SKUs at the active campus size."
                 ),
             )
         )

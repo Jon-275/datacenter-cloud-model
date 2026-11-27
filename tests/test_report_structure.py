@@ -1291,6 +1291,14 @@ class ReportStructureTests(unittest.TestCase):
                 "REVIEW — COVENANT WARNING",
                 ("0.97x vs 1.25x", "41.31% vs 50.00%"),
             ),
+            (
+                "equal when rounded",
+                {**downside, floor: 0.97, target: 0.41308},
+                "REVIEW",
+                "REVIEW",
+                "REVIEW — COVENANT WARNING",
+                ("0.97x vs 0.97x, rounded", "41.31% vs 41.31%, rounded"),
+            ),
             ("engineering", {deal: 5}, "PASS", "PASS", "ALL CHECKS PASS", ("AUTO-RETROFIT", "SLAB-UPGRADED")),
             ("invalid paste", {target: 0.501}, "PASS", "PASS", "AUDIT FAIL", ("Model integrity: AUDIT FAIL",)),
             ("no IRR", {**downside, price: 0.05}, "REVIEW", "REVIEW", "REVIEW — COVENANT WARNING", ()),
@@ -1330,6 +1338,7 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_summary_navigation_labels_resolve_to_their_own_targets(self) -> None:
         """Validate the final workbook, including the layout pass after the sheet builder."""
+        self.assertEqual(self.wb["Summary"]["K2"].value, "On this sheet")
         links = {cell.value: cell.hyperlink.location for cell in self.wb["Summary"]["K"] if cell.hyperlink is not None}
         self.assertEqual(
             links,
