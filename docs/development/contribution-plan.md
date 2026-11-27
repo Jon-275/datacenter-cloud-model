@@ -22,13 +22,14 @@ Each draft showed the same sequence. A deliberate edit to a generated skill fail
 | Share the workflow and document adoption | Complete. The shared workflow and CLI use the same immutable commit in all three callers. [Dev-loop #80](https://github.com/Jon-275/dev-loop/pull/80) |
 | Improve model-change, stateful-change, and release skills | Complete. The skills cover independent comparisons, stale saved results, matched performance measurements, and release bundles. The reviewer regression test verifies coverage for configured `.bas` and `.fragment` files. [Dev-loop #81](https://github.com/Jon-275/dev-loop/pull/81) |
 | Audit other required checks that can skip on label changes | Complete. The audit below matches observed GitHub job names to active requirements. |
+| Separate size checks from required validation | Complete. The two rollouts preserve the existing required contexts and leave failed validation results in place when labels change. See the hosted results below. |
 | Bind the datacenter release to reviewed source and published files | Complete for release integrity. A versioned manifest pins the workbook, report, previews, and guide revision. The publication verifier compared the live downloads with the manifest. [Manifest #28](https://github.com/Jon-275/datacenter-cloud-model/pull/28) · [Verifier #29](https://github.com/Jon-275/datacenter-cloud-model/pull/29) |
 | Qualify datacenter desktop claims | Open. Record the application version, date, exact workbook digest, and result for an investment decision from input through Summary, covenant result, and PDF. Mac Excel, Windows Excel, and Calc desktop compatibility remain unverified in the release record. |
 | Bind GTM acceptance to the installed artifacts and saved run | Complete for the synthetic renewal-risk report. The two wheel build paths verified the source revision, artifact digests, run lineage, report integrity, and rating language. Real outcome and shadow evidence remain separate promotion inputs. [GTM #356](https://github.com/Jon-275/gtm_toolkit/pull/356) |
 
 ## Required-check audit
 
-Read classic branch protection and active rulesets for each default branch. Compare the exact job name, GitHub App, and commit with the check runs from a label addition and removal. A skipped job can satisfy a GitHub required-check rule, so a label event should only report the required contexts it actually evaluates. [GitHub required-check behavior](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#handling-skipped-but-required-checks)
+Before the workflow split, the audit read classic branch protection and active rulesets for each default branch. Compare the exact job name, GitHub App, and commit with the check runs from a label addition and removal. A skipped job can satisfy a GitHub required-check rule, so a label event should only report the required contexts it actually evaluates. [GitHub required-check behavior](https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks#handling-skipped-but-required-checks)
 
 | Repository | What GitHub reported on label changes | Evidence |
 | --- | --- | --- |
@@ -39,8 +40,17 @@ Read classic branch protection and active rulesets for each default branch. Comp
 
 The audit recorded check conclusions on disposable or previously closed drafts. No merge was attempted with a skipped check as its only evidence. The dedicated drift check stayed independent from label events.
 
+## Size workflow verification
+
+Each repo now has one publisher for `hygiene / PR size`. The size workflow runs on code and label events. Label events leave the original validation runs alone. The workflows keep the existing required context names, publishers, and branch rules. The Datacenter callers pin the reviewed shared workflows and use the already verified CLI for their generated layout.
+
+| Repository | Result on the unchanged draft head | GitHub evidence |
+| --- | --- | --- |
+| dev-loop · [PR #91](https://github.com/Jon-275/dev-loop/pull/91) | The documentation label reran size. The original code and doctor failures stayed in place. | [Draft #92](https://github.com/Jon-275/dev-loop/pull/92) · [Failed validation](https://github.com/Jon-275/dev-loop/actions/runs/46067273269) · [Label added](https://github.com/Jon-275/dev-loop/actions/runs/46067510582) · [Label removed](https://github.com/Jon-275/dev-loop/actions/runs/46067550916) · [Repaired head](https://github.com/Jon-275/dev-loop/actions/runs/46067622883) · [Merged main](https://github.com/Jon-275/dev-loop/actions/runs/46067880302) |
+| datacenter-cloud-model · [PR #33](https://github.com/Jon-275/datacenter-cloud-model/pull/33) | The approval label made size pass. Removing it made size fail again. Model, doctor, and changelog kept their original failures. | [Draft #34](https://github.com/Jon-275/datacenter-cloud-model/pull/34) · [Failed validation](https://github.com/Jon-275/datacenter-cloud-model/actions/runs/46067385906) · [Label added](https://github.com/Jon-275/datacenter-cloud-model/actions/runs/46067461941) · [Label removed](https://github.com/Jon-275/datacenter-cloud-model/actions/runs/46067515442) · [Repaired head](https://github.com/Jon-275/datacenter-cloud-model/actions/runs/46067603550) · [Merged main](https://github.com/Jon-275/datacenter-cloud-model/actions/runs/46068090996) |
+
+The repaired commits passed size and validation. Both rehearsal drafts closed without merging.
+
 ## Follow-up
 
-First, separate label-sensitive size runs from the affected code and changelog checks in dev-loop and datacenter-cloud-model. Preserve the size policy and each required review and model gate while testing the new routing. For each affected context, require a real passing run on the current head and a hosted rehearsal that shows label changes leave a real failure in place. Verify the publisher and the current default-branch push before changing any required context.
-
-In parallel, qualify the datacenter workbook on the available desktop applications. Record unsupported or unavailable platforms as unverified. Use matched scenarios and an independent calculation when a change affects model outputs. Keep the release manifest aligned with the artifacts users actually download.
+Qualify the datacenter workbook on the available desktop applications. Record unsupported or unavailable platforms as unverified. Use matched scenarios and an independent calculation when a change affects model outputs. Keep the release manifest aligned with the artifacts users actually download.
