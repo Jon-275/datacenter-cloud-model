@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
+import json
 from pathlib import Path
 import re
 import shutil
@@ -18,9 +19,10 @@ if str(TOOLS_DIR) not in sys.path:
 
 from openpyxl import Workbook  # noqa: E402
 
-from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, sha256_file, verify_site_html  # noqa: E402
+from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, build_from_source, sha256_file, verify_site_html  # noqa: E402
 from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
 from export_web_fixtures import _atomic_write_text, export_all, load_canonical_fixtures  # noqa: E402
+from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, read_manifest  # noqa: E402
 
 
 @dataclass
@@ -220,18 +222,14 @@ class SiteAndExplorerTests(unittest.TestCase):
             self.assertTrue((unsafe_dir / "user_notes.txt").is_file())
 
             # 2. Build real repository site
-            full_assets_present = (
-                (ROOT / "docs" / "examples" / "datacenter-ic-example.pdf").is_file()
-                and (ROOT / "LICENSE").is_file()
-                and (ROOT / "docs" / "images" / "summary.png").is_file()
-            )
             real_out = tmp_path / "real_site"
-            hashes = build(real_out, root=ROOT, allow_missing_pdf=not full_assets_present)
+            active_manifest = ROOT / "site" / MANIFEST_NAME
+            hashes = build_from_source(real_out, active_manifest, root=ROOT)
             self.assertTrue((real_out / SITE_MARKER).is_file())
             self.assertTrue((real_out / ".nojekyll").is_file())
             self.assertEqual(
                 hashes["datacenter-neocloud-model.xlsx"],
-                sha256_file(ROOT / "workbook" / "datacenter-neocloud-model.xlsx"),
+                read_manifest(active_manifest.read_bytes()).artifacts[WORKBOOK],
             )
 
             # 3. Staged synthetic tree testing strict `allow_missing_pdf=False` + SHA-256 + negative HTML checks
@@ -250,6 +248,9 @@ class SiteAndExplorerTests(unittest.TestCase):
             for png_name in EXPECTED_REPORT_PNGS:
                 (staged / "docs" / "images" / png_name).write_bytes(b"\x89PNG\r\n\x1a\nsynthetic")
 
+            payload = json.loads(active_manifest.read_bytes())
+            payload["artifacts"] = {name: sha256_file(staged / source) for name, source in ARTIFACT_SOURCES.items()}
+            (staged / "site" / MANIFEST_NAME).write_text(json.dumps(payload), encoding="utf-8")
             strict_out = tmp_path / "strict_site"
             strict_hashes = build(strict_out, root=staged, allow_missing_pdf=False)
             self.assertEqual(

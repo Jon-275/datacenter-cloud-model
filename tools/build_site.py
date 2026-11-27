@@ -3,25 +3,35 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 from html.parser import HTMLParser
 import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
+from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
+
+from release_manifest import (
+    ARTIFACT_SOURCES,
+    CHECKSUMS_NAME,
+    EXPECTED_REPORT_PNGS,
+    GUIDE_PREFIX,
+    MANIFEST_NAME,
+    git_blob,
+    pin_guides,
+    read_manifest,
+    release_checksums,
+    require_digest,
+    sha256_file,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE_MARKER = ".datacenter-model-site"
 SITE_HTML_FILES: tuple[str, ...] = ("index.html", "explorer.html")
 SITE_STATIC_FILES: tuple[str, ...] = ("index.html", "explorer.html", "styles.css")
-EXPECTED_REPORT_PNGS: tuple[str, ...] = (
-    "summary.png",
-    "unit-economics.png",
-    "capital-covenants.png",
-    "input-decisions.png",
-    "social-preview.png",
-)
+SITE_SOURCES = tuple(f"site/{name}" for name in (*SITE_STATIC_FILES, "favicon.svg"))
+_GUIDE_LINK = re.compile(re.escape(f"{GUIDE_PREFIX}main/docs/") + r"([A-Za-z0-9_./-]+\.md)")
 FORBIDDEN_HTML_TAGS: frozenset[str] = frozenset(
     {"script", "style", "base", "form", "input", "textarea", "select", "iframe", "object", "embed"}
 )
@@ -83,11 +93,6 @@ class _SiteAuditParser(HTMLParser):
                 for candidate in raw_srcset.split(","):
                     parts = candidate.strip().split()
                     self.references.append((tag_l, "srcset", parts[0] if parts else "", attr_map))
-
-
-def sha256_file(path: Path) -> str:
-    """Return lowercase hexadecimal SHA-256 digest of a file."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def _audit_css_and_svg_assets(output: Path) -> None:
@@ -209,6 +214,14 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
                 f"Choose an empty directory or an existing generated site directory containing {SITE_MARKER}"
             )
 
+    manifest_path = root / "site" / MANIFEST_NAME
+    legacy_fixture = allow_missing_pdf and root != ROOT and not manifest_path.exists()
+    raw_manifest = None if legacy_fixture else manifest_path.read_bytes()
+    manifest = read_manifest(raw_manifest) if raw_manifest is not None else None
+    if manifest is not None:
+        for name, source in ARTIFACT_SOURCES.items():
+            require_digest(root / source, manifest.artifacts[name])
+
     output.parent.mkdir(parents=True, exist_ok=True)
     stage_dir = output.parent / f".{output.name}.tmp"
     if stage_dir.exists():
@@ -224,7 +237,11 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
             src_file = root / "site" / name
             if not src_file.is_file():
                 raise FileNotFoundError(f"Missing site source file: {src_file}")
-            shutil.copy2(src_file, stage_dir / name)
+            if manifest is not None and name in SITE_HTML_FILES:
+                html = pin_guides(src_file.read_text(encoding="utf-8"), manifest.guides_revision)
+                (stage_dir / name).write_text(html, encoding="utf-8")
+            else:
+                shutil.copy2(src_file, stage_dir / name)
 
         assets = stage_dir / "assets"
         assets.mkdir(exist_ok=True)
@@ -234,7 +251,10 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
         shutil.copy2(favicon_src, assets / "favicon.svg")
 
         images_dir = root / "docs" / "images"
-        if images_dir.is_dir():
+        if manifest is not None:
+            for name in EXPECTED_REPORT_PNGS:
+                shutil.copy2(images_dir / name, assets / name)
+        elif images_dir.is_dir():
             for png_path in sorted(images_dir.glob("*.png")):
                 shutil.copy2(png_path, assets / png_path.name)
 
@@ -268,6 +288,12 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
                 raise ValueError(f"SHA-256 mismatch copying {dl_name}: {src_sha} != {dst_sha}")
             verified_hashes[dl_name] = dst_sha
 
+        if manifest is not None:
+            for name, digest in manifest.artifacts.items():
+                require_digest(stage_dir / name, digest)
+            (downloads / MANIFEST_NAME).write_bytes(raw_manifest)
+            (downloads / CHECKSUMS_NAME).write_bytes(release_checksums(manifest))
+
         (stage_dir / ".nojekyll").touch()
         verify_site_html(stage_dir, skipped_optional=skipped_optional)
 
@@ -300,17 +326,49 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
     return verified_hashes
 
 
+def build_from_source(
+    output: Path, manifest_path: Path, *, root: Path = ROOT, reviewed_ref: str | None = None
+) -> dict[str, str]:
+    """Build the active site from its immutable source, independently of pending workbook updates."""
+    raw = manifest_path.read_bytes()
+    manifest = read_manifest(raw)
+    if reviewed_ref is not None:
+        for revision in {manifest.source_commit, manifest.guides_revision}:
+            if (
+                subprocess.run(
+                    ["git", "-C", str(root), "merge-base", "--is-ancestor", revision, reviewed_ref],
+                    timeout=10,
+                ).returncode
+                != 0
+            ):
+                raise ValueError(f"Release revision {revision} is outside reviewed history")
+    with TemporaryDirectory() as temporary:
+        snapshot = Path(temporary)
+        guides: set[str] = set()
+        for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
+            destination = snapshot / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            blob = git_blob(root, manifest.source_commit, relative)
+            destination.write_bytes(blob)
+            if relative in ("site/index.html", "site/explorer.html"):
+                guides.update(_GUIDE_LINK.findall(blob.decode("utf-8")))
+        for guide in sorted(guides):
+            git_blob(root, manifest.guides_revision, f"docs/{guide}")
+        (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
+        return build(output, root=snapshot)
+
+
 def main() -> None:
     """CLI entry point for building the static showcase site."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "scratch" / "site")
-    parser.add_argument(
-        "--allow-missing-pdf",
-        action="store_true",
-        help="Allow missing report PDF/PNG/LICENSE artifacts in pre-PDF isolated unit tests only.",
-    )
+    parser.add_argument("--manifest", type=Path, default=ROOT / "site" / MANIFEST_NAME)
+    parser.add_argument("--reviewed-ref", help="Require the source and guide commits to be on this branch.")
     args = parser.parse_args()
-    build(args.output, allow_missing_pdf=args.allow_missing_pdf)
+    try:
+        build_from_source(args.output, args.manifest, reviewed_ref=args.reviewed_ref)
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        parser.exit(1, f"{error}\n")
 
 
 if __name__ == "__main__":
