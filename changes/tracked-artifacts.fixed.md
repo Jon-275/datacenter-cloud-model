@@ -1,0 +1,1 @@
+- **Verify tracked release artifacts.** Compare the workbook, tagged PDF, and all five previews with two clean builds in CI.
