@@ -548,6 +548,46 @@ details p {
   margin: 20px 0 16px;
 }
 
+.guide-page {
+  padding-block: 36px 56px;
+  overflow-wrap: anywhere;
+}
+
+.guide-page :is(p, ul, ol) {
+  max-width: 76ch;
+}
+
+.guide-page h2 {
+  margin-top: 1.6em;
+}
+
+.guide-page pre {
+  white-space: pre-wrap;
+}
+
+.guide-page pre code {
+  display: block;
+  padding: 16px;
+}
+
+.guide-table table {
+  width: 100%;
+  min-width: 44rem;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.guide-table :is(th, td) {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.guide-table th {
+  background: var(--paper);
+}
+
 .data-table {
   width: 100%;
   border-collapse: separate;
