@@ -104,6 +104,8 @@ The opening row shows managed and consolidated critical IT capacity for the same
 
 **Corporate Roll-Up** scales `1` to `N` variable-size data centers across regional clusters (`Wholly-Owned`, consolidated [VIEs](glossary.md#asc-810-vie), and off-balance-sheet [Equity-Method JVs](glossary.md#asc-323)), then layers on parent [HoldCo](glossary.md#holdco) L/Cs, convertible notes, and tax loss carryforwards.
 
+Deal 0 links to the active deal's detailed debt schedule. Reference Deals 1–5 use normalized portfolio estimates, including a modeled four-year GPU debt term. Use **Debt & Preferred** for the detailed contract maturity.
+
 - **Modular cluster & data center builder (`Section 1`):** configures regional clusters by archetype (`0` = live single-campus link; `1..5` = Deals `1..5`), `1` to `N` data centers (`Col E`), and variable megawatts per data center (`Col F`). Each row also sets the [NTP](glossary.md#ntp) start year (`FY27-FY34`) and ownership mode (`1` = Wholly-Owned, `2` = Consolidated VIE with [NCI](glossary.md#nci), `3` = Equity-Method JV), and unused rows can be disabled (`Enabled = 0`) to collapse to a single site.
 - **Parent overhead, L/Cs, converts and NOLs (`Section 2`):** models corporate G&A, shared R&D, [SBC](glossary.md#sbc), a Revolving [Standby L/C](glossary.md#standby-lc) line that replaces site cash escrows, [Convertible Notes](glossary.md#convertible-notes), and the [IRC Sec. 172](glossary.md#irc-172) `80%` Federal [NOL](glossary.md#nol) cap.
 - **Power pipeline and corporate cash flows (`Sections 3-5`):** tracks the 5-stage megawatt funnel above Consolidated Revenue, Adjusted EBITDA, Net Income to Parent, Corporate [FCFE](glossary.md#fcfe), and Platform Equity NPV (`@ Ke`).
