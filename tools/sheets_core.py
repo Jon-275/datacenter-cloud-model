@@ -939,7 +939,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "GPU DDTL Amortization Tenor",
         "Quarters",
         FMT_INT,
-        "Amortizes inside committed contract window (Modes 1-3)",
+        "Requested installments after draw. Contracted cases end by the last contract quarter.",
     )
     add_inp(
         "debt_upfront_fee_pct",

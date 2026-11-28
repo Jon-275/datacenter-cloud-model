@@ -1245,7 +1245,9 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
         # Col L (12): Mode-aware Allocated Debt Interest ($/active-chip-hr; 0 facility debt in Mode 2! EC-09)
         fac_int_yr = f"IF({a['has_propco']}=1,({fac_tot_f})*{s['eff_propco_ltc']}*0.5*{prop_ann_r},0)"
-        ddtl_int_yr = f"IF({a['has_opco']}=1,({it_tot_f})*{unprep_f}*{a['ddtl_advance_rate']}*0.5*{ddtl_ann_r},0)"
+        ddtl_int_yr = (
+            f"IF({s['eff_ddtl_amort_q']}>0,({it_tot_f})*{unprep_f}*{a['ddtl_advance_rate']}*0.5*{ddtl_ann_r},0)"
+        )
         write_cell(
             ws,
             r,

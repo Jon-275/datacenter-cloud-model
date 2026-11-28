@@ -826,6 +826,12 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
     ddtl_rate_q = (inp["base_sofr"] + (inp["ddtl_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0) / 4.0
     pref_rate_q = inp["pref_pik_div_rate"] / 4.0
 
+    # Contract-backed principal starts one quarter after draw. Token-factory
+    # hardware financing retains its separately modeled term.
+    ddtl_pay_qtrs = contract_q if is_token_mode else contract_q - 1
+    eff_ddtl_amort_q = min(max(1, int(inp["ddtl_amort_qtrs"])), ddtl_pay_qtrs) if has_opco else 0
+    eff_ddtl_advance_rate = inp["ddtl_advance_rate"] if eff_ddtl_amort_q > 0 else 0.0
+
     eff_pref_share = inp["pref_share_of_fac"] if (has_propco and int(inp["enable_pref_equity"]) == 1) else 0.0
     if has_propco:
         eff_campus_mw = max(1.0, total_campus_mw)
@@ -893,9 +899,10 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
             stab_ebitda_mw = rev_mw_yr - site_opex_mw - corp_opex_mw
             stab_cfads_mw = stab_ebitda_mw - rev_mw_yr * inp["maint_capex_pct_rev"]
             unprep_frac = 1.0 - (0.0 if is_token_mode else inp["committed_share"] * inp["customer_prepay_pct"])
-            ddtl_init_mw = it_capex_per_mw_g1 * unprep_frac * inp["ddtl_advance_rate"]
-            eff_ddtl_amort_q = max(1, min(int(inp["ddtl_amort_qtrs"]), int(inp["contract_term_qtrs"])))
-            ddtl_ann_ds_mw = ddtl_init_mw * (4.0 * ddtl_rate_q + 4.0 / eff_ddtl_amort_q)
+            ddtl_init_mw = it_capex_per_mw_g1 * unprep_frac * eff_ddtl_advance_rate
+            ddtl_ann_ds_mw = (
+                ddtl_init_mw * (4.0 * ddtl_rate_q + 4.0 / eff_ddtl_amort_q) if eff_ddtl_amort_q > 0 else 0.0
+            )
 
         dy_ltc_cap = max(
             0.0,
@@ -1257,14 +1264,13 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
         net_unprepaid_it = it_add_q * (
             1.0 - (inp["committed_share"] * inp["customer_prepay_pct"] if not is_token_mode else 0.0)
         )
-        ddtl_draw[q] = net_unprepaid_it * inp["ddtl_advance_rate"] if has_opco else 0.0
+        ddtl_draw[q] = net_unprepaid_it * eff_ddtl_advance_rate
         ddtl_cash_int_m[q] = ddtl_beg[q] * ddtl_rate_q
 
         sched_ddtl_rep = 0.0
-        amort_n = max(1, min(int(inp["ddtl_amort_qtrs"]), int(inp["contract_term_qtrs"])))
-        for past_q in range(max(0, q - amort_n), q):
-            sched_ddtl_rep += ddtl_draw[past_q] / amort_n
-        ddtl_repay[q] = min(ddtl_beg[q] + ddtl_draw[q], sched_ddtl_rep)
+        for past_q in range(max(0, q - eff_ddtl_amort_q), q):
+            sched_ddtl_rep += ddtl_draw[past_q] / eff_ddtl_amort_q
+        ddtl_repay[q] = min(ddtl_beg[q], sched_ddtl_rep)
         ddtl_end[q] = ddtl_beg[q] + ddtl_draw[q] - ddtl_repay[q]
 
         # Debt Issuance Fees
@@ -1716,7 +1722,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
     ddtl_ann_rate = inp["base_sofr"] + (inp["ddtl_spread_bps"] + scen.debt_spread_delta_bps) / 10000.0
     unprep_frac_ue = 1.0 - (0.0 if is_token_mode else inp["committed_share"] * inp["customer_prepay_pct"])
     ue_int_yr = (ue_fac_capex * eff_propco_ltc * 0.5 * prop_ann_rate if has_propco else 0.0) + (
-        ue_it_capex * unprep_frac_ue * inp["ddtl_advance_rate"] * 0.5 * ddtl_ann_rate if has_opco else 0.0
+        ue_it_capex * unprep_frac_ue * eff_ddtl_advance_rate * 0.5 * ddtl_ann_rate
     )
     ue_int_slot = (ue_int_yr * 1e6) / (PHYSICS.hours_per_year * ue_bill_chips)
     ue_fixed_slot_hr = ue_hw_da_slot + ue_fac_ops_slot + ue_int_slot

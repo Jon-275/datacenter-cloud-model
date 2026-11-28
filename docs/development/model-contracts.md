@@ -26,7 +26,7 @@ Active Deal (1..5) + Stress Overlay (1..4) + Chip & Cooling Catalogs
   -> Placed-in-Service GAAP Book Cohorts vs. Bonus/MACRS Tax D&A
   -> Revenue (PropCo NNN + GPU-hr RPO/Spot + Token API) & Prepayment Waterfalls
   -> Site Cash COGS, ASC 842 ROU/Lease Amortization, Pursuit DevEx & Standby L/C Fees
-  -> 4-Constraint PropCo Debt, RPO-Gated GPU DDTL, Perpetual Preferred & Covenants
+  -> 4-Constraint PropCo Debt, Mode-Specific GPU Financing, Perpetual Preferred & Covenants
   -> Three Statements (GAAP vs. Burdened GM, NOL/DTL, Cash Cure/Sweep, Balanced BS, FFO/AFFO)
   -> Valuation & Returns + Corporate Roll-Up (100 MW Normalized Modes 1-3, HoldCo L/C & IRC Sec. 172 NOLs)
 ```
@@ -39,7 +39,8 @@ Active Deal (1..5) + Stress Overlay (1..4) + Chip & Cooling Catalogs
 4. **Thermodynamic and structural coupling (`INV-PHYS`):**
    - `Utility_MW[q] == Active_IT_MW[q] * Eff_PUE[q]`, enforcing the `43 C` `ASHRAE W45` gate (`1.14` PUE vs. `1.20` trim-chiller penalty on `<43 C` liquid chips and `1.34`/`1.38` air-loop guard on air chips).
    - Fixed slot costs (`$/Billable-Chip-hr / util`) stay separate from metered power (`$/Active-Chip-hr` at thermal load factor), preserving `Joules / Token` (`Unit Economics!C28`) and energy cost per 1M tokens (`C29`).
-   - PropCo `IDC` capitalizes strictly on the un-energized MW fraction `MAX(0, 1 - Active_IT_MW / Total_Campus_MW)`, and GPU `DDTL` cohorts amortize over `MIN(ddtl_amort_qtrs, contract_term_qtrs)`.
+   - PropCo `IDC` capitalizes on the un-energized MW fraction `MAX(0, 1 - Active_IT_MW / Total_Campus_MW)`.
+   - Contract-backed GPU debt cohorts in Modes 1 and 2 draw in the first contract quarter. They repay over `MIN(ddtl_amort_qtrs, contract_term_qtrs - 1)` quarters, starting the next quarter. A one-quarter contract has no draw. Mode 3 retains its separate hardware-financing convention.
 5. **Causality and contract exhaustion (`INV-CAUSAL`):** Toggling `enable_yr6_refresh` causes `0.0` change before Year-6 deposit quarters, and both `RPO` and `Deferred Revenue` reach `0.0` after contract completion across all tenors (`1..40` quarters).
 6. **NNN pass-through neutrality (`INV-NNN`):** In Mode 4 with `100%` power pass-through, `Site_NOI`, `Adj_EBITDA`, and `Yield_on_Cost` do not change when electricity tariffs move.
 7. **Pre-NTP air and collateral conservation (`INV-PRENTP`):** Standby generator `NOx` (`tpy`) obeys statutory caps (`CHK-12`), and `MPT` slot deposits net to `$0.00` post-RFS. `Restricted Cash` reconciles across `Tab 9`, `Three Statements`, and `Q40` exit, while `ASC 805-50` intangibles and `ASC 410-20` `AROs` preserve Balance Sheet equality.
