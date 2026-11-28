@@ -50,6 +50,10 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+      revision: ${{ steps.deployment_identity.outputs.revision }}
+      attempt: ${{ steps.deployment_identity.outputs.attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -57,3 +61,64 @@ jobs:
       - name: Deploy GitHub Pages
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+      - name: Record deployment identity
+        id: deployment_identity
+        run: |
+          printf 'revision=%s\nattempt=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+
+  verify-deployed:
+    name: Verify deployed Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.deploy.outputs.revision }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v7.0.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked website dependencies
+        run: uv sync --locked --only-group site
+      - name: Rebuild and check the exact public deployment
+        env:
+          DEPLOYED_REVISION: ${{ needs.deploy.outputs.revision }}
+          DEPLOYMENT_ATTEMPT: ${{ needs.deploy.outputs.attempt }}
+          DEPLOYED_PAGE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          test "$DEPLOYED_REVISION" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$DEPLOYED_REVISION"
+          .venv/bin/python tools/build_site.py --reviewed-ref "$DEPLOYED_REVISION"
+          .venv/bin/python tools/verify_pages_deploy.py \
+            --site scratch/site \
+            --receipt scratch/pages-verification.json \
+            --deployment-revision "$DEPLOYED_REVISION" \
+            --workflow-run-id "$GITHUB_RUN_ID" \
+            --deployment-attempt "$DEPLOYMENT_ATTEMPT" \
+            --verification-attempt "$GITHUB_RUN_ATTEMPT" \
+            --pages-url "$DEPLOYED_PAGE_URL"
+      - name: Summarize Pages verification
+        if: always()
+        run: |
+          if test -f scratch/pages-verification.json; then
+            {
+              printf '## Pages verification receipt\n\n```json\n'
+              cat scratch/pages-verification.json
+              printf '```\n'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pages-verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: scratch/pages-verification.json
+          if-no-files-found: ignore
