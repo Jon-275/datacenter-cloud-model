@@ -201,6 +201,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             found.add(readme)
         return sorted(found)
 
+    def test_model_guide_distinguishes_engineering_responsibility(self) -> None:
+        """Preserve physical review and ownership distinctions in the public guide."""
+        guide = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
+        self.assertIn("tenant cooling review", guide)
+        self.assertIn("host slab review", guide)
+        self.assertIn("first affected quarter", guide)
+
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
         self._assert_markdown_and_site_links()

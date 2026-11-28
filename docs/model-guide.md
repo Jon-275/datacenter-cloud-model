@@ -82,7 +82,7 @@ On the rebuilt workbook, **Active costs and price** opens the selected case. **C
 
 - **Accelerator catalog (`Section 1`, SKUs `1-9`):** chips per rack, rack `kW`, [HBM](glossary.md#hbm) capacity, [FP8](glossary.md#bf16-fp8)/[FP4](glossary.md#fp4) compute, liquid heat share, max coolant inlet temperature, wet rack weight, BOM, rental rates, and four SLA speed curves.
 - **Cooling tiers (`Section 2`, Tiers `1-4`):** Tier A Air (`<=50 kW`), Tier B Air + [L2A Sidecar](glossary.md#l2a) (`<=145 kW`, `+35%` rack slots), Tier C Chiller [DLC](glossary.md#dlc) (`<=260 kW`), and Tier D Warm-Water Chillerless DLC ([ASHRAE W45](glossary.md#ashrae-w45), `<=300 kW`).
-- **Physical resolver (`Section 3`):** applies the `43 C` warm-water inlet gate, adds `AUTO-RETROFIT` (`CHK-08`) or `SLAB-UPGRADED` (`CHK-09`) CapEx when racks exceed hall ratings, and sizes Year-6 repowering upgrades.
+- **Physical resolver (`Section 3`):** applies the `43 C` warm-water inlet gate and sizes Year-6 repowering upgrades. `CHK-08` identifies modeled cooling adjustments and flags tenant cooling review for landlord models. `CHK-09` identifies modeled reinforcement and flags host slab review for leased halls. Checks names the affected generation and first affected quarter.
 
 ## Sensitivities
 
