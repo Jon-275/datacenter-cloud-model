@@ -69,10 +69,10 @@ Plain-English definitions for the commercial, permitting, engineering, silicon, 
 | <a id="rfs"></a>**RFS** | Ready for Service | Quarter when a data hall is energized, commissioned, and handed over to start earning revenue. | `Inputs`, `Capacity & Power` |
 | <a id="rice"></a>**RICE** | Reciprocating Internal Combustion Engine | Stationary diesel or natural-gas backup generator engine regulated under EPA air rules. | `Pre-NTP & Queue Security` |
 | <a id="s-curve"></a>**S-Curve** | Construction Spend Schedule | Quarterly distribution of land, shell, and electrical build outlays ahead of hall energization. | `CapEx & D&A` |
-| <a id="scr"></a>**SCR** | Selective Catalytic Reduction | Urea exhaust after-treatment (`Tier-4 Final`) that cuts diesel generator `NOx` emissions by roughly `90%`. | `Pre-NTP & Queue Security` |
-| <a id="synthetic-minor"></a>**Synthetic Minor** | Capped Minor Air Permit | A source with enforceable limits on its potential emissions. The applicable threshold depends on the site and pollutant. | `Pre-NTP & Queue Security` |
-| <a id="title-v"></a>**Title V** | Clean Air Act Operating Permit | A Clean Air Act operating permit. Applicability can depend on actual or potential emissions, source category and the relevant threshold. | `Pre-NTP & Queue Security` |
-| <a id="tpy"></a>**tpy** | Tons per Year | Annual mass in short tons. One short ton is 2,000 pounds. | `Pre-NTP & Queue Security` |
+| <a id="scr"></a>**SCR** | Selective Catalytic Reduction | Exhaust treatment that reduces nitrogen oxides. Use the supplier's emissions data and the site's operating assumptions. | `Pre-NTP & Queue Security` |
+| <a id="synthetic-minor"></a>**Synthetic Minor** | Enforceable Emissions Limits | A source with enforceable limits on its potential emissions. Confirm the applicable limits and operating conditions for the site. | `Pre-NTP & Queue Security` |
+| <a id="title-v"></a>**Title V** | Clean Air Act Operating Permit | Operating permit program for major sources and some other facilities. Applicability depends on the source and location. [EPA criteria](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit) | `Pre-NTP & Queue Security` |
+| <a id="tpy"></a>**tpy** | Tons per Year | Annual mass of emitted pollutants in short tons of `2,000 lb` each. | `Pre-NTP & Queue Security` |
 
 ---
 

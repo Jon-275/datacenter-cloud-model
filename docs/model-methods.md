@@ -6,13 +6,13 @@ This guide explains how the 17-tab workbook calculates power, cooling, construct
 
 ## First-principles facts versus load-bearing assumptions
 
-Sound financial analysis separates fixed physical and statutory rules from the commercial forecasts that deserve sensitivity testing:
+Separate physical relationships, model conventions, and site-specific rules from the assumptions you plan to vary.
 
-| Fixed physical or statutory facts | Forecast assumptions to stress-test |
+| Physical relationships and model context | Forecast assumptions to stress-test |
 | --- | --- |
-| `1 MW = 1,000 kW`; `2,190 hrs/quarter`; `1 MWh = 3.6 x 10^9 Joules`. | **Energization schedule (`Inputs!E23:I27`, `C5 = 4`):** grid and transformer delays push revenue out while `IDC` accrues. |
-| `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E50`, `E55`):** set `RPO` coverage, `DDTL` loan size, and upfront common cash. |
-| Air permit thresholds vary by site and pollutant. The workbook estimates emissions for planning. | **Post-contract GPU value (`Inputs!E15`, `E57`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
+| `1 MW = 1,000 kW`; `2,190 hrs/quarter`; `1 MWh = 3.6 x 10^9 Joules`. | **Energization schedule (`Inputs!E23:I28`, `C5 = 4`):** grid and transformer delays push revenue out while `IDC` accrues. |
+| `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E51`, `E56`):** set `RPO` coverage, `DDTL` loan size, and upfront common cash. |
+| Air permit thresholds vary by site and pollutant. The workbook estimates emissions for planning. | **Post-contract GPU value (`Inputs!E15`, `E58`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
 | IRS `MACRS` depreciates shells over `39 yrs`, `MEP` over `15 yrs`, and IT over `5 yrs` (separate from `4/5/6-yr` GAAP book life). | **GAAP GPU useful life (`Inputs!E12`):** shifts Burdened Gross Margin by `~1,400 bps` without changing cash taxes. |
 | Federal `NOL` carryforwards shelter at most `80%` of positive annual taxable income (`IRC Sec. 172`). | **Token mix & SLA speed (`Inputs!E13`, `E66:I71`):** decode share, cache hit rate, and latency targets drive `$/1M` API margins. |
 
@@ -38,7 +38,7 @@ Every watt spent on chillers or fans reduces the utility power left for revenue-
   `Utility_MW[q] = Active_Critical_IT_MW[q] * Effective_PUE[q]`
   During a Year-6 refresh, `Effective_PUE[q]` weights Gen-1 and Gen-2 [PUE](glossary.md#pue) by active IT megawatt share.
 - **ASHRAE W45 warm-water gate and air-loop guard:** Tier 4 (`ASHRAE W45`) achieves `1.14` PUE when liquid-cooled chips accept `>= 43.0 C` water. Liquid chips rated below `43.0 C` (`40 C` `GB200 NVL72`, `38 C` `TPU v7`) add a `+0.06` [trim-chiller](glossary.md#trim-chiller) adjustment (`1.20` PUE). Air-cooled (`0%` liquid) chips use the air-loop guard (`1.34` PUE in Tiers 3-4; `1.38` in Tiers 1-2 before retrofit credits).
-- **Cooling retrofit (`CHK-08`) and structural check (`CHK-09`).** A deployable rack that exceeds the hall's native power density triggers `AUTO-RETROFIT`. The modeled facility allowance is `$0.75M/MW` for Tier 1 Air and `$0.35M/MW` for Tiers 2–4. The Tier 1 retrofit reduces PUE by 0.08. A modeled facility slab upgrade adds `$0.18M/MW` when rack weight or floor pressure exceeds the hall rating. Checks names the affected generation and its first active quarter. It reports refresh equipment when deployed within the forecast and labels landlord equipment as tenant design.
+- **Cooling retrofit (`CHK-08`) and structural check (`CHK-09`).** A deployable rack that exceeds the hall's native power density triggers `AUTO-RETROFIT`. The modeled facility allowance is `$0.75M/MW` for Tier 1 Air and `$0.35M/MW` for Tiers 2–4. The Tier 1 retrofit reduces PUE by 0.08. A modeled facility slab upgrade adds `$0.18M/MW` when rack weight or floor pressure exceeds the hall rating. A host slab review asks the lease provider to confirm the rating when no sponsor reinforcement is modeled. Checks and the printed assumptions page name the affected generation and its first active quarter. They report refresh equipment when deployed within the forecast and label landlord equipment as tenant design.
 - **Rack pitch, CDUs and metered energy:**
   `Compute_Racks_per_MW = (1,000 * Compute_IT_Share) / Rack_IT_kW`
   `Metered_MWh[q] = Active_IT_MW[q] * Blended_Utilization[q] * Thermal_Load_Factor * Effective_PUE * 2,190`
@@ -91,7 +91,7 @@ A multi-year data-hall lease commits the operator to fixed cash payments even wh
 
 - **Pre-RFS to active amortization (`Mode 2`):** Signed pre-RFS halls disclose undiscounted [uncommenced leases](glossary.md#uncommenced-lease). At `RFS`, escalated rent discounted at `q_disc = ASC842_Discount_Rate / 4` books equally to `Operating Lease ROU Asset` and `Operating Lease Liability`. Active quarters accrue `(Beg_Lease_Liab + New_ROU_Add) * q_disc` interest and reconcile cash rent in `CFO` via `ROU_Amortization - Lease_Principal_Repayment`.
 - **Lease coverage and extension.** Each leased hall operates from its RFS quarter through the last quarter covered by its configured term. Enter a longer term to model an agreed continuous extension at the configured rent and escalation. Once coverage ends, earned compute revenue and prepayment recognition stop for that hall. The workbook retains booked obligations, cash receipts, scheduled hardware purchases, and debt. Check `CHK-14` flags compute commitments beyond the host lease. Evaluate a replacement hall or customer settlement separately.
-- **Exit.** An expired hall contributes no continuing earnings. If a hall expires during the final forecast year, the exit multiple uses annualized Q40 EBITDA for any remaining operation. When no leased capacity remains in Q40, the model assigns no continuing enterprise value. Open customer prepayments in a lease-gap case remain a deduction in the equity exit waterfall.
+- **Exit.** An expired hall contributes no continuing earnings. If a hall expires during the final forecast year or at the Q40 exit, the multiple uses annualized Q40 EBITDA from halls covered entering Q41. It removes the exiting hall's contribution and retains fixed overhead. If no halls have coverage entering Q41, the model assigns no continuing enterprise value. Open customer prepayments in a lease-gap case remain a deduction in the equity exit waterfall.
 
 <a id="gpu-ddtl-and-preferred-moic-floor"></a>
 
