@@ -98,9 +98,8 @@ A multi-year data-hall lease commits the operator to fixed cash payments even wh
 Data halls last 30 years while GPUs turn over every 4 to 6 years. Project lenders therefore separate 20-year property loans from short-term GPU facilities that amortize inside the customer's take-or-pay contract window.
 
 - **PropCo senior loan (`Modes 1, 3, 4`):** Sized inside four simultaneous limits (`Max LTC`, `5%` common equity cushion, `Min Debt Yield >= 9.50%`, and `Sculpted Min DSCR >= 1.25x`). Interest capitalizes only on the un-energized MW share `MAX(0, 1 - Active_IT_MW[q] / Total_Campus_MW)`, dropping to `0%` capitalized `IDC` once all halls reach `RFS`, followed by `80`-quarter amortization.
-- **RPO-backed GPU DDTL (`Modes 1-3`):** Advances strictly against net unprepaid hardware cost so prepayments are never financed twice:
-  `DDTL_Draw = GAAP_IT_Additions * (1 - Committed_Share * Customer_Prepay_%) * DDTL_Advance_Rate`
-  Amortizes over `MIN(DDTL_Amort_Quarters, Contract_Term_Quarters)` (`16` quarters default inside a `20`-quarter contract).
+- **Contract-backed GPU debt (Modes 1 and 2).** Draw the delayed draw term loan (DDTL) when the hardware enters service. The advance applies to hardware additions after customer prepayments. Interest and equal principal payments start in the next quarter. The number of installments is the smaller of the requested tenor and the contract length minus the draw quarter. A one-quarter contract has no GPU term loan. Summary shows the effective repayment term. PropCo sizing and Unit Economics use the same eligibility.
+- **Token-factory hardware financing (Mode 3).** The model advances against hardware additions under a separate financing assumption. The modeled tenure remains the smaller of the requested tenor and the term input. It does not rely on take-or-pay revenue. A loan balance remaining at Q40 reduces common equity exit proceeds in each applicable mode.
 - **Covenants (`CHK-10`, `ADV-01`) & Preferred floor:** `CFADS = Adjusted_EBITDA - Cash_Taxes - Maintenance_CapEx`; `DSCR = CFADS / Total_Debt_Service`; `Debt_Yield = (4 * Quarterly_EBITDA) / Ending_Debt`. Perpetual preferred compounds `PIK` during build, pays cash post-RFS, and claims `MAX(Accreted_Balance[Q40], Draws * Pref_MOIC_Floor)` ahead of common equity at `Q40`.
 
 <a id="token-throughput-and-interactivity-pareto-math"></a>

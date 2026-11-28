@@ -639,19 +639,25 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Non-circular EBITDA/MW for Debt Yield & DSCR sizing",
     )
 
-    eff_ddtl_am_s = f"MAX(1,MIN({a['ddtl_amort_qtrs']},{a['contract_term_qtrs']}))"
+    # Contract-backed draws have one fewer payment quarter than the contract term.
+    # Token-factory hardware financing retains its separately modeled tenor.
+    eff_ddtl_am_s = (
+        f"IF({a['has_opco']}=0,0,MAX(0,MIN(MAX(1,{a['ddtl_amort_qtrs']}),"
+        f"{a['contract_term_qtrs']}-IF({a['is_token_mode']}=1,0,1))))"
+    )
     add_res(
         "eff_ddtl_amort_q",
-        "Effective DDTL Amortization Tenor (Capped at Contract)",
+        "Effective GPU Debt Repayment Quarters",
         "Qtrs",
         f"={eff_ddtl_am_s}",
         None,
         FMT_INT,
-        "MIN(DDTL Amort Tenor, Committed Contract Tenor)",
+        "0 = no GPU loan. For contracted deals, first payment follows the draw quarter.",
     )
-    ddtl_init_s = f"IF({a['is_pure_propco']}=1,0,C{s_map['it_capex_per_mw_r']}*(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))*{a['ddtl_advance_rate']})"
+    ddtl_am_q = f"C{s_map['eff_ddtl_amort_q_r']}"
+    ddtl_init_s = f"IF({ddtl_am_q}=0,0,C{s_map['it_capex_per_mw_r']}*(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))*{a['ddtl_advance_rate']})"
     ddtl_qr_s = f"(({a['base_sofr']}+({a['ddtl_spread_bps']}+{a['scen_spread_bps']})/10000)/4)"
-    ddtl_ds_s = f"({ddtl_init_s}*(4*{ddtl_qr_s}+4/C{s_map['eff_ddtl_amort_q_r']}))"
+    ddtl_ds_s = f"IF({ddtl_am_q}=0,0,{ddtl_init_s}*(4*{ddtl_qr_s}+4/{ddtl_am_q}))"
     prop_qr_s = f"(({a['base_sofr']}+({a['propco_spread_bps']}+{a['scen_spread_bps']})/10000)/4)"
     prop_const_s = f"(4*{prop_qr_s}+4/MAX(1,{a['propco_amort_qtrs']}))"
     cfads_mw_s = f"(C{s_map['stab_ebitda_mw_r']}-C{s_map['stab_ex_pwr_rev_mw_r']}*{a['maint_capex_pct_rev']})"

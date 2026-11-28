@@ -207,7 +207,7 @@ Use whole-number codes in selector rows:
 | 101 | Preferred Equity Liquidation MOIC Floor | x | 1.80x | > 0 | M1, M3, M4 | Minimum multiple on invested preferred capital at Q40 exit waterfall. |
 | 102 | GPU DDTL Advance Rate (% Unprepaid IT CapEx) | % | 65.0% | 0%..100% | M1, M2, M3 | GPU SPV DDTL advance rate against net unprepaid IT hardware CapEx. |
 | 103 | GPU DDTL Credit Spread over SOFR | bps | 275.0 | >= 0 | M1, M2, M3 | GPU DDTL credit spread in basis points over SOFR. |
-| 104 | GPU DDTL Amortization Tenor | Quarters | 16 | 1..120 | M1, M2, M3 | Cohort straight-line principal repayment quarters inside RPO contract life. |
+| 104 | GPU DDTL Amortization Tenor | Quarters | 16 | 1..120 | M1, M2, M3 | Requested GPU principal installments after the draw. In Modes 1 and 2 they end by the last contract quarter. |
 | 105 | Upfront Debt Arrangement / Structuring Fee | % | 1.50% | 0%..100% | All | Capitalized arrangement and structuring fee paid on debt draws. |
 | 106 | Debt Issuance Cost Amortization Period | Quarters | 20 | 1..120 | All | Straight-line non-cash amortization window for debt issuance fees. |
 | 107 | Effective Corporate Income Tax Rate | % | 21.0% | 0%..100% | All | Blended federal and state statutory corporate income tax rate. |

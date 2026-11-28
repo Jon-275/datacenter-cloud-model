@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
 from pathlib import Path
 import sys
 import unittest
@@ -755,24 +756,128 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     ctx=f"Co-terminous single-phase RFS Q{rq} (refresh={ref_on})",
                 )
 
-    def test_domain_p2_01_short_contract_ddtl_cap_unordered_rfs_and_annual_bs_check(self) -> None:
+    def test_gpu_loan_matures_inside_contract_and_nets_remaining_debt_at_exit(self) -> None:
+        """Reconcile both engines to a cohort-level cash-flow oracle across maturities."""
+        a, d = self.ref15["assump"], self.ref15["debt"]
+        x, s = self.ref15["capex"], self.ref15["specs"]
+        f, v, rv = self.ref15["fin"], self.ref15["val"], self.ref15["rev"]
+        single = {"phase1_mw": 25.0, "phase2_mw": 0.0, "phase3_mw": 0.0, "enable_yr6_refresh": 0}
+        cases = (
+            ("single quarter", 1, {**single, "phase1_rfs_q": 2, "contract_term_qtrs": 1}, (2,), 0),
+            ("one quarter in leased mode", 2, {**single, "phase1_rfs_q": 2, "contract_term_qtrs": 1}, (2,), 0),
+            ("eight quarters", 1, {"enable_yr6_refresh": 0, "contract_term_qtrs": 8}, (3, 5, 8), 7),
+            (
+                "overlap",
+                2,
+                {**single, "phase2_mw": 50.0, "phase1_rfs_q": 2, "phase2_rfs_q": 6, "contract_term_qtrs": 8},
+                (2, 6),
+                7,
+            ),
+            ("standard term", 1, {**single, "phase1_rfs_q": 1, "contract_term_qtrs": 20}, (1,), 16),
+            (
+                "refresh at exit",
+                1,
+                {**single, "phase1_rfs_q": 32, "contract_term_qtrs": 8, "enable_yr6_refresh": 1},
+                (32, 40),
+                7,
+            ),
+            ("token-factory hardware financing", 3, {**single, "phase1_rfs_q": 2, "contract_term_qtrs": 1}, (2,), 1),
+        )
+        for label, deal_id, overrides, starts, payments in cases:
+            with self.subTest(case=label):
+                override_inputs = {**overrides, "ddtl_amort_qtrs": 16}
+                selected = model_data.resolve_inputs(override_inputs, deal_id)
+                deal_col = get_column_letter(4 + deal_id)
+                inputs = {("Inputs", f"{deal_col}{a[f'{key}_row']}"): value for key, value in override_inputs.items()}
+                vals = self.compiled15.evaluate(self.literals15 | {("Inputs", "C4"): deal_id} | inputs)
+                py = model_data.run_model(override_inputs, deal_id)
+                self._assert_full_parity(vals, py, tol=1e-8, ctx=label)
+                self.assertEqual(vals[strip_ref_coord(s["eff_ddtl_amort_q"])], payments)
+
+                def value(sheet: str, row: int, quarter: int) -> float:
+                    """Read a quarterly result from the compiled workbook."""
+                    return float(vals[(sheet, f"{q_col(quarter)}{row}")])
+
+                advance = Fraction(str(selected["ddtl_advance_rate"]))
+                if deal_id != 3:
+                    advance *= 1 - Fraction(str(selected["committed_share"])) * Fraction(
+                        str(selected["customer_prepay_pct"])
+                    )
+                cohort_draws = {
+                    start: Fraction(str(value("CapEx & D&A", x["tot_it_add"], start))) * advance for start in starts
+                }
+                self.assertTrue(all(amount > 0 for amount in cohort_draws.values()))
+                prior = Fraction(0)
+                for quarter in range(1, 41):
+                    draw = cohort_draws.get(quarter, 0) if payments else 0
+                    principal = sum(
+                        amount / payments for start, amount in cohort_draws.items() if 1 <= quarter - start <= payments
+                    )
+                    closing = prior + draw - principal
+                    interest = float(prior) * (selected["base_sofr"] + selected["ddtl_spread_bps"] / 10000) / 4
+                    for key, expected in (
+                        ("ddtl_beg", prior),
+                        ("ddtl_draw", draw),
+                        ("ddtl_repay", principal),
+                        ("ddtl_end", closing),
+                        ("ddtl_cash_int", interest),
+                    ):
+                        self.assertAlmostEqual(value("Debt & Preferred", d[key], quarter), float(expected), places=8)
+                    total_draw = value("Debt & Preferred", d["prop_draw"], quarter) + float(draw)
+                    self.assertAlmostEqual(
+                        value("Debt & Preferred", d["fees_paid"], quarter),
+                        total_draw * selected["debt_upfront_fee_pct"],
+                        places=8,
+                    )
+                    prior = closing
+
+                if label == "refresh at exit":
+                    self.assertGreater(prior, 0)
+                    debt = value("Debt & Preferred", d["prop_end"], 40) + float(prior)
+                    self.assertAlmostEqual(value("Debt & Preferred", d["tot_debt_end"], 40), debt, places=8)
+                    preferred_draws = float(vals[("Debt & Preferred", f"D{d['pref_draw']}")])
+                    base_exit = (
+                        value("Valuation & Returns", v["term_ev_row"], 40)
+                        + value("Three Statements", f["bs_cash"], 40)
+                        + value("Three Statements", f["bs_restr_cash"], 40)
+                        - value("Three Statements", f["bs_aro_liab"], 40)
+                        - value("Revenue & RPO", rv["def_end"], 40)
+                        - max(
+                            value("Debt & Preferred", d["pref_end"], 40),
+                            preferred_draws * selected["pref_moic_floor"],
+                        )
+                    )
+                    self.assertGreater(base_exit, debt)
+                    self.assertAlmostEqual(
+                        value("Valuation & Returns", v["lev_exit_eq"], 40), base_exit - debt, places=8
+                    )
+                if 0 < payments < 16:
+                    self.assertTrue(
+                        any(
+                            f"{payments}Q of 16Q" in str(result)
+                            for (sheet, _), result in vals.items()
+                            if sheet == "Summary"
+                        )
+                    )
+                if payments == 0:
+                    status = "No GPU loan for 1Q term"
+                    self.assertEqual(vals[("Debt & Preferred", f"C{d['ddtl_draw']}")], status)
+                    self.assertIn(status, [result for (sheet, _), result in vals.items() if sheet == "Summary"])
+                    without_gpu_advance = self.compiled15.evaluate(
+                        self.literals15
+                        | inputs
+                        | {("Inputs", "C4"): deal_id, ("Inputs", f"{deal_col}{a['ddtl_advance_rate_row']}"): 0.0}
+                    )
+                    sizing = strip_ref_coord(s["eff_propco_ltc"])
+                    self.assertEqual(vals[sizing], without_gpu_advance[sizing])
+                    if deal_id == 2:
+                        self.assertEqual(vals[strip_ref_coord(self.ref15["unit"]["active_int_hr"])], 0)
+
+    def test_domain_p2_01_unordered_rfs_and_annual_bs_check(self) -> None:
         a = self.ref15["assump"]
         d = self.ref15["debt"]
         f = self.ref15["fin"]
 
-        # 1. DDTL amortization capped at MIN(ddtl_amort_qtrs, contract_term_qtrs)
-        ov_short = {"contract_term_qtrs": 8, "ddtl_amort_qtrs": 16, "enable_yr6_refresh": 0}
-        mut_short = dict(self.literals15)
-        for k, val in ov_short.items():
-            mut_short[("Inputs", f"E{a[f'{k}_row']}")] = val
-        vals_short = self.compiled15.evaluate(mut_short)
-        py_short = model_data.run_model(ov_short, deal_id=1)
-        self._assert_full_parity(vals_short, py_short, tol=1e-8, ctx="DDTL short-contract cap (8Q < 16Q)")
-        # Last phase RFS is Q8; 8-qtr DDTL draw at Q8 fully repays by Q16 -> ending DDTL == 0 from Q16 onward
-        for q in range(16, 41):
-            self.assertLess(abs(float(vals_short[("Debt & Preferred", f"{q_col(q)}{d['ddtl_end']}")])), 1e-8)
-
-        # 2. Unordered phase RFS quarters (Phase 1 RFS Q8 > Phase 2 Q5 > Phase 3 Q3)
         ov_unord = {"phase1_rfs_q": 8, "phase2_rfs_q": 5, "phase3_rfs_q": 3}
         mut_unord = dict(self.literals15)
         for k, val in ov_unord.items():
