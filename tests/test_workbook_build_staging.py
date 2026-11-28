@@ -2,6 +2,7 @@
 
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from stat import S_IMODE
 import sys
 from tempfile import TemporaryDirectory
 from threading import Barrier, Lock
@@ -42,6 +43,9 @@ class WorkbookBuildStagingTests(unittest.TestCase):
                     self.assertGreater(len(result.result(timeout=25)), 10_000)
             self.assertEqual(len(set(staging_paths)), 2)
             self.assertEqual(list(location.iterdir()), [final])
+            ordinary = location / "ordinary"
+            ordinary.touch()
+            self.assertEqual(S_IMODE(final.stat().st_mode), S_IMODE(ordinary.stat().st_mode))
             workbook = load_workbook(final, data_only=True, read_only=True)
             try:
                 self.assertEqual(len(workbook.sheetnames), 17)
