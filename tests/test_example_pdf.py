@@ -6,12 +6,14 @@ from collections import Counter
 from dataclasses import dataclass
 import hashlib
 import math
+import os
 from pathlib import Path
 import re
 import sys
 from tempfile import TemporaryDirectory
 from unicodedata import normalize
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from lxml import etree as ET
@@ -613,6 +615,48 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
 
             with self.assertRaisesRegex(AssertionError, "bar height mismatch"):
                 verify_pdf_and_workbook_reconciliation(drifted_bar_xlsx, self.pdf_path)
+
+    def test_preview_generation_failure_preserves_previous_bundle(self) -> None:
+        """A renderer error leaves all earlier report files intact."""
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            pdf = directory / "report.pdf"
+            pdf.write_bytes(b"prior pdf")
+            images = directory / "images"
+            images.mkdir()
+            (images / "summary.png").write_bytes(b"prior preview")
+
+            with patch("render_ic_report._save_clean_png", side_effect=OSError("preview failed")):
+                with self.assertRaisesRegex(OSError, "preview failed"):
+                    render_ic_pdf_and_previews(self.xlsx_path, pdf, images)
+            self.assertEqual(pdf.read_bytes(), b"prior pdf")
+            self.assertEqual((images / "summary.png").read_bytes(), b"prior preview")
+            self.assertEqual({item.name for item in directory.iterdir()}, {"images", "report.pdf"})
+
+    def test_report_bundle_promotion_restores_previous_outputs(self) -> None:
+        """A write failure after replacement restores the full prior generation."""
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary).resolve()
+            pdf = directory / "report.pdf"
+            images = directory / "images"
+            images.mkdir()
+            previous = {pdf: b"old pdf", images / "summary.png": b"old preview"}
+            for destination, raw in previous.items():
+                destination.write_bytes(raw)
+            original_replace = os.replace
+
+            def fail_on_second_preview(source: Path, destination: Path) -> None:
+                """Fault after the existing summary preview has been replaced."""
+                if destination == images / PAGE_PNG_NAMES[1]:
+                    raise OSError("simulated promotion failure")
+                original_replace(source, destination)
+
+            with patch("render_ic_report.os.replace", side_effect=fail_on_second_preview):
+                with self.assertRaisesRegex(OSError, "simulated promotion failure"):
+                    render_ic_pdf_and_previews(self.xlsx_path, pdf, images)
+            self.assertEqual({path: path.read_bytes() for path in previous}, previous)
+            self.assertEqual(list(images.iterdir()), [images / "summary.png"])
+            self.assertEqual({item.name for item in directory.iterdir()}, {"images", "report.pdf"})
 
     def test_numeric_text_display_preserves_numeric_identity(self) -> None:
         """Accept equivalent formatting without changing value or sign."""

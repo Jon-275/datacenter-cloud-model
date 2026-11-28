@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
 from dataclasses import dataclass
 import math
 import os
 from pathlib import Path
 import re
+import shutil
+from tempfile import TemporaryDirectory, mkdtemp
 from typing import Any
 from zipfile import ZipFile
 import zlib
@@ -1610,17 +1613,26 @@ def render_ic_pdf_and_previews(
     ]
     pdf_bytes = _assemble_4page_tagged_pdf(page_streams, charts_by_page)
 
+    pdf_path = pdf_path.parent.resolve() / pdf_path.name
+    images_dir = images_dir.resolve()
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_pdf = pdf_path.with_name(f".{pdf_path.name}.tmp")
-    try:
-        tmp_pdf.write_bytes(pdf_bytes)
-        os.replace(tmp_pdf, pdf_path)
-    except BaseException:
-        tmp_pdf.unlink(missing_ok=True)
-        raise
-
-    # Rasterize Pages 1..4 to 1160x1500 metadata-stripped PNGs
     images_dir.mkdir(parents=True, exist_ok=True)
+    with (
+        TemporaryDirectory(prefix=".report-staging-", dir=pdf_path.parent) as pdf_staging,
+        TemporaryDirectory(prefix=".preview-staging-", dir=images_dir) as preview_staging,
+    ):
+        staged_pdf = Path(pdf_staging) / pdf_path.name
+        staged_pdf.write_bytes(pdf_bytes)
+        staged_previews = Path(preview_staging)
+        _render_previews(pdf_bytes, summary_pages, chart1, staged_previews)
+        _promote_report_bundle(pdf_path, images_dir, staged_pdf, staged_previews)
+
+
+def _render_previews(
+    pdf_bytes: bytes, summary_pages: list[list[SummaryRowRender]], chart1: ChartSpec, images_dir: Path
+) -> None:
+    """Render the four page previews and social card into a private staging directory."""
+    # Rasterize Pages 1..4 to 1160x1500 metadata-stripped PNGs
     doc = pdfium.PdfDocument(pdf_bytes)
     try:
         for p_idx, png_name in enumerate(PAGE_PNG_NAMES):
@@ -1646,6 +1658,65 @@ def render_ic_pdf_and_previews(
         spage.close()
     finally:
         sdoc.close()
+
+
+def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, staged_previews: Path) -> None:
+    """Replace all six completed files and restore the prior set on recoverable failure."""
+    previews = (*PAGE_PNG_NAMES, "social-preview.png")
+    outputs = [(images_dir / name, staged_previews / name) for name in previews]
+    if any(destination == pdf_path for destination, _ in outputs):
+        raise ValueError("The PDF must have a different destination from every preview")
+    outputs.append((pdf_path, staged_pdf))
+    locks = {pdf_path.with_name(f".{pdf_path.name}.publish-lock"), images_dir / ".preview-publish-lock"}
+    with ExitStack() as ownership:
+        for lock in sorted(locks):
+            try:
+                lock.mkdir()
+            except FileExistsError as error:
+                raise RuntimeError(f"Report output is busy at {lock.parent}") from error
+            ownership.callback(lock.rmdir)
+
+        backup_locations: dict[Path, Path] = {}
+        previous: dict[Path, Path | None] = {}
+        replaced: list[Path] = []
+        keep_recovery = False
+        try:
+            for destination, _ in outputs:
+                previous[destination] = None
+                if destination.exists() or destination.is_symlink():
+                    parent = destination.parent
+                    if parent not in backup_locations:
+                        backup_locations[parent] = Path(mkdtemp(prefix=".report-recovery-", dir=parent))
+                    backup = backup_locations[parent] / destination.name
+                    shutil.copy2(destination, backup, follow_symlinks=False)
+                    previous[destination] = backup
+
+            for destination, source in outputs:
+                os.replace(source, destination)
+                replaced.append(destination)
+        except BaseException as failure:
+            recovery_failures: list[BaseException] = []
+            for destination in reversed(replaced):
+                try:
+                    backup = previous[destination]
+                    if backup is None:
+                        destination.unlink()
+                    else:
+                        os.replace(backup, destination)
+                except OSError as error:
+                    recovery_failures.append(error)
+            if recovery_failures:
+                keep_recovery = True
+                locations = ", ".join(str(path) for path in backup_locations.values())
+                raise BaseExceptionGroup(
+                    f"Report publication and recovery failed. Previous files are in {locations}.",
+                    [failure, *recovery_failures],
+                ) from None
+            raise
+        finally:
+            if not keep_recovery:
+                for location in backup_locations.values():
+                    shutil.rmtree(location)
 
 
 def main(argv: list[str] | None = None) -> int:
