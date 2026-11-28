@@ -802,6 +802,14 @@ details p {
   border: 1px solid #cbd5e1;
 }
 
+.check-target {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
 .provenance-box {
   background: var(--paper);
   border: 1px solid var(--line);

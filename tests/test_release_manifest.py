@@ -239,6 +239,8 @@ class ManifestTests(unittest.TestCase):
         git = ["git", "-C", str(self.root)]
         home = self.root / "site/index.html"
         marker = '<meta name="datacenter-public-guides" content="v1">'
+        release_marker = "<!-- active-workbook-version -->"
+        explorer = self.root / "site/explorer.html"
 
         def commit(message: str) -> str:
             """Write a revision to the disposable Git fixture."""
@@ -259,7 +261,10 @@ class ManifestTests(unittest.TestCase):
             )
             return subprocess.check_output([*git, "rev-parse", "HEAD"], text=True, timeout=10).strip()
 
-        home.write_text(home.read_text(encoding="utf-8").replace(marker, ""), encoding="utf-8")
+        for source in (home, explorer):
+            source.write_text(
+                source.read_text(encoding="utf-8").replace(marker, "").replace(release_marker, ""), encoding="utf-8"
+            )
         subprocess.run([*git, "init", "-q"], check=True, timeout=10)
         legacy = commit("Legacy source")
         output = self.work / "site"
@@ -272,6 +277,10 @@ class ManifestTests(unittest.TestCase):
             home.read_text(encoding="utf-8").replace("<head>", f"<head>\n  {marker}"),
             encoding="utf-8",
         )
+        for source in (home, explorer):
+            source.write_text(
+                source.read_text(encoding="utf-8").replace("<body>", f"<body>\n  {release_marker}"), encoding="utf-8"
+            )
         source = commit("Opt in to static guides")
         quick_start = self.root / "docs/getting-started.md"
         quick_start.write_text(
@@ -281,7 +290,7 @@ class ManifestTests(unittest.TestCase):
         quick_start.write_text("# Pending guide\n", encoding="utf-8")
 
         candidate = self.work / "candidate.json"
-        payload = {**self.payload, "source_commit": source, "guides_revision": approved}
+        payload = {**self.payload, "source_commit": source, "guides_revision": approved, "release_tag": "v42.0.11"}
         candidate.write_text(json.dumps(payload), encoding="utf-8")
         build_from_source(output, candidate, root=self.root, reviewed_ref=approved)
         published = {
@@ -298,6 +307,8 @@ class ManifestTests(unittest.TestCase):
             text = (output / name).read_text(encoding="utf-8")
             self.assertIn('href="guides/index.html"', text)
             self.assertNotIn("/blob/", text)
+            self.assertIn('href="downloads/release-manifest.json">Workbook v42.0.11</a>', text)
+            self.assertNotIn(release_marker, text)
         quick = (output / "guides/getting-started.html").read_text(encoding="utf-8")
         self.assertIn("Pinned guide revision proof.", quick)
         self.assertNotIn("Pending guide", quick)
