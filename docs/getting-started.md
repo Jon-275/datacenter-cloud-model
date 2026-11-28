@@ -8,7 +8,7 @@ Run five quick tests on the preloaded reference cases to see how modular data ce
 
 Open `datacenter-neocloud-model.xlsx` in desktop Excel and set calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). The workbook uses standard formulas and requires no macros. The [desktop verification results](development/desktop-verification.md) cover Mac Excel and Calc limitations. Windows remains unverified.
 
-Save a separate local copy before changing cells. In v0.2.0, choose **Edit assumptions** on **Start Here** or open the **Inputs** tab. Choose **Review the sample** to open Summary before making any edits.
+Save a separate local copy before changing cells. Choose **Edit assumptions** on **Start Here** or open the **Inputs** tab. Choose **Review the sample** to open Summary before making any edits.
 
 ## 2. Check the baseline summary and modular sizing (`Inputs` -> `Summary`)
 
@@ -51,7 +51,7 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
 Reset `Inputs!C4 = 1`, `Inputs!C5 = 1`, and open **Pre-NTP & Queue Security** (`Tab 9`, right after **Appendix**):
 
-1. **Check air permits and critical path (`Rows 8-19`):** Tier-4 [SCR](glossary.md#scr) backup engines (`D12 = 1`) keep annual [NOx](glossary.md#nox) at `3.7` tons/yr (`D15`), well below the `100` tons/yr [Title V](glossary.md#title-v) cap (`D16`). High-voltage transformer delivery (`D11 = 8` quarters) sets the pre-build lead time (`D18`).
+1. **Read the emissions screen and critical path (`Rows 8-19`):** The example estimates `3.7` tons/yr of [NOx](glossary.md#nox) (`D15`) and compares it with a synthetic `100` tons/yr threshold (`D16`). Review the site's actual threshold and emissions basis separately. High-voltage transformer delivery (`D11 = 8` quarters) sets the pre-build lead time (`D18`).
 2. **Swap cash escrows for Standby L/Cs (`Row 23`):** In `Q1'27`, Deal 1 requires `$48.0M` of queue, substation, and retail [ESA](glossary.md#esa) security (`O36`). At the `65%` default [Standby L/C](glossary.md#standby-lc) share (`E23 = 65%`), `$31.2M` is posted via L/Cs (`O37`) and `$16.8M` sits in [Restricted Cash](glossary.md#restricted-cash) (`O38`), requiring `$1,040.4M` of Sponsor Common Equity (`54.1%` Levered IRR).
 3. Set `E23` to `0%` (all cash) and Sponsor Equity rises to `$1,058.3M` (`53.1%` Levered IRR). Set `E23` to `100%` (all L/Cs) and Sponsor Equity drops to `$1,030.7M` (`54.6%` Levered IRR). Restore `E23 = 65%`.
 

@@ -9,7 +9,7 @@ from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
 
-from build_site import ROOT, SITE_STATIC_FILES
+from build_site import ROOT, SITE_STATIC_FILES, guide_html_files, verify_site_html
 from release_manifest import (
     CHECKSUMS_NAME,
     MANIFEST_NAME,
@@ -85,7 +85,15 @@ def verify_github(site: Path, manifest: ReleaseManifest) -> None:
 def verify_pages(site: Path, manifest: ReleaseManifest) -> None:
     """Compare the deployed Pages site and every release artifact to staged bytes."""
     verify_staged_site(site, manifest)
-    files = (*SITE_STATIC_FILES, "assets/favicon.svg", *manifest.artifacts, MANIFEST_PATH, CHECKSUMS_PATH)
+    verify_site_html(site)
+    files = (
+        *SITE_STATIC_FILES,
+        *guide_html_files(site),
+        "assets/favicon.svg",
+        *manifest.artifacts,
+        MANIFEST_PATH,
+        CHECKSUMS_PATH,
+    )
     with TemporaryDirectory() as temporary:
         downloaded = Path(temporary) / "download"
         for relative in files:

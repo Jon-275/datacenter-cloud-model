@@ -8,11 +8,11 @@ The workbook is organized across 17 tabs from left to right. Set your assumption
 
 **[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · [5-minute walkthrough](getting-started.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md) · [All documentation](README.md)
 
-The v0.2.0 workbook shows model integrity, required DSCR, and the debt-yield advisory separately on Summary and Appendix. The underlying results are on **Checks**.
+The workbook shows model integrity, required DSCR, and the debt-yield advisory separately on Summary and Appendix. The underlying results are on **Checks**.
 
 ### Four operating models at a glance
 
-Changing `Inputs!C8` (`1` to `4`) switches assets, customer contracts, operating expenses, and debt facilities across four business models:
+Use `Inputs!C4` to select a reference deal. The protected `C8` cell displays its operating mode. To customize a copy, change the blue mode input in that deal's column in `E8:I8`.
 
 | Operating mode (`Inputs!C8`) | Customer & contract | Unit sold | Assets owned | Main cost base | Debt stack |
 | --- | --- | --- | --- | --- | --- |
@@ -103,6 +103,8 @@ Use the links above the five tests and read the note below each grid for the ass
 The opening row shows managed and consolidated critical IT capacity for the same forecast year. **Checks** takes you to the portfolio check covering capacity stages, letter-of-credit limits and the tax loss balance.
 
 **Corporate Roll-Up** scales `1` to `N` variable-size data centers across regional clusters (`Wholly-Owned`, consolidated [VIEs](glossary.md#asc-810-vie), and off-balance-sheet [Equity-Method JVs](glossary.md#asc-323)), then layers on parent [HoldCo](glossary.md#holdco) L/Cs, convertible notes, and tax loss carryforwards.
+
+Deal 0 links to the active deal's detailed debt schedule. Reference Deals 1–5 use normalized portfolio estimates, including a modeled four-year GPU debt term. Use **Debt & Preferred** for the detailed contract maturity.
 
 - **Modular cluster & data center builder (`Section 1`):** configures regional clusters by archetype (`0` = live single-campus link; `1..5` = Deals `1..5`), `1` to `N` data centers (`Col E`), and variable megawatts per data center (`Col F`). Each row also sets the [NTP](glossary.md#ntp) start year (`FY27-FY34`) and ownership mode (`1` = Wholly-Owned, `2` = Consolidated VIE with [NCI](glossary.md#nci), `3` = Equity-Method JV), and unused rows can be disabled (`Enabled = 0`) to collapse to a single site.
 - **Parent overhead, L/Cs, converts and NOLs (`Section 2`):** models corporate G&A, shared R&D, [SBC](glossary.md#sbc), a Revolving [Standby L/C](glossary.md#standby-lc) line that replaces site cash escrows, [Convertible Notes](glossary.md#convertible-notes), and the [IRC Sec. 172](glossary.md#irc-172) `80%` Federal [NOL](glossary.md#nol) cap.
