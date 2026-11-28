@@ -41,7 +41,8 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
       - name: Install locked environment
-        run: uv sync --locked
+        # Tracked artifacts are generated with the Ubuntu 24.04 x64 system interpreter.
+        run: uv sync --locked --python /usr/bin/python3.12
       - name: Install pinned devloop CLI for council drift check
         run: |
           uv tool install "git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc"
@@ -70,15 +71,31 @@ jobs:
               --pdf "$bundle/docs/examples/datacenter-ic-example.pdf" \
               --images-dir "$bundle/docs/images"
           done
-          printf 'bundle=%s/first\n' "$rebuilds" >> "$GITHUB_OUTPUT"
-          .venv/bin/python -c 'import platform, zlib; from PIL import features; print(platform.platform(), platform.python_version(), zlib.ZLIB_RUNTIME_VERSION, features.version_codec("zlib"))'
+          diff -qr "$rebuilds/first" "$rebuilds/second"
+          bundle="$rebuilds/first"
+          .venv/bin/python tools/check_workbook_privacy.py \
+            "$bundle/workbook/datacenter-neocloud-model.xlsx" \
+            "$bundle/docs/examples/datacenter-ic-example.pdf" \
+            "$bundle/docs/images/"*.png
+          printf 'bundle=%s\n' "$bundle" >> "$GITHUB_OUTPUT"
+          .venv/bin/python - <<'PY'
+          from importlib.metadata import version
+          import platform
+          import zlib
+          from PIL import features
+
+          print(f"Canonical artifact environment: {platform.platform()}, Python {platform.python_version()}")
+          print(f"zlib {zlib.ZLIB_RUNTIME_VERSION}, Pillow zlib {features.version_codec('zlib')}")
+          for package in ("numpy", "numpy-financial", "openpyxl", "pillow", "pypdfium2"):
+              print(f"{package} {version(package)}")
+          PY
           .venv/bin/python tools/check_rebuild_parity.py "$rebuilds/first" "$rebuilds/second"
           test -z "$(git status --porcelain)"
-      - name: Retain generated synthetic files for parity diagnosis
+      - name: Upload the canonical synthetic candidate on tracked parity failure
         if: ${{ failure() && steps.parity.outputs.bundle != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: synthetic-artifact-parity-diagnostic
+          name: canonical-generated-artifacts
           path: ${{ steps.parity.outputs.bundle }}
           retention-days: 3
           if-no-files-found: error
