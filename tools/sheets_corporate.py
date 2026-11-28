@@ -9,6 +9,7 @@ from openpyxl.utils import get_column_letter
 
 from contracts import ValidationRule, WorkbookRegistry, qsheet
 from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO
+from model_input_rules import RULE_CORPORATE_ARCHETYPE
 from start_here import _set_internal_link
 from xl_styles import (
     ALIGN_CENTER,
@@ -54,13 +55,6 @@ SH_FIN = "Three Statements"
 SH_VAL = "Valuation & Returns"
 
 RULE_BIN = ValidationRule("whole", "between", "0", "1", "Enter 1 to enable this campus slot or 0 to disable it.")
-RULE_ARCH = ValidationRule(
-    "whole",
-    "between",
-    "0",
-    "5",
-    "Choose Archetype 0 (Active Single-Campus Exact Link) or Reference Archetype 1..5.",
-)
 RULE_DC_COUNT = ValidationRule(
     "whole",
     "between",
@@ -257,7 +251,9 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         if reg is not None:
             idx_s = slot.slot_id
             reg.register_cell("corp", f"slot_{idx_s}_en", SH_CORP, "B", r, editable=True, rule=RULE_BIN)
-            reg.register_cell("corp", f"slot_{idx_s}_arch", SH_CORP, "D", r, editable=True, rule=RULE_ARCH)
+            reg.register_cell(
+                "corp", f"slot_{idx_s}_arch", SH_CORP, "D", r, editable=True, rule=RULE_CORPORATE_ARCHETYPE
+            )
             reg.register_cell("corp", f"slot_{idx_s}_dcc", SH_CORP, "E", r, editable=True, rule=RULE_DC_COUNT)
             reg.register_cell("corp", f"slot_{idx_s}_mw", SH_CORP, "F", r, editable=True, rule=RULE_MW)
             reg.register_cell("corp", f"slot_{idx_s}_yr", SH_CORP, "H", r, editable=True, rule=RULE_START_YR)

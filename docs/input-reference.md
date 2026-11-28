@@ -189,7 +189,9 @@ Use whole-number codes in selector rows:
 
 <a id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"></a>
 
-## Capital markets, 4-way lender covenants, tax & valuation parameters
+<a id="capital-markets-loan-sizing-tax-and-valuation-parameters"></a>
+
+## Capital markets, loan sizing, tax & valuation parameters
 
 **Rows 92-117.**
 
@@ -199,8 +201,8 @@ Use whole-number codes in selector rows:
 | 93 | PropCo Construction / Term Loan Max LTC | % | 65.0% | 0%..100% | M1, M3, M4 | Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx. |
 | 94 | PropCo Debt Credit Spread over SOFR | bps | 250.0 | >= 0 | M1, M3, M4 | Senior PropCo credit spread in basis points over SOFR. |
 | 95 | PropCo Term Loan Amortization Schedule | Quarters | 80 | 1..120 | M1, M3, M4 | Post-stabilization straight-line amortization horizon for PropCo debt. |
-| 96 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Minimum Debt Service Coverage Ratio covenant benchmark. |
-| 97 | Lender Minimum Debt Yield Sizing & Covenant Target | % | 9.50% | 1%..50% | All | Minimum annualized EBITDA-to-Debt Yield covenant benchmark. |
+| 96 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Loan sizing and required DSCR floor (Years 3-6). |
+| 97 | Debt Yield Sizing and Advisory Target | % | 9.50% | 1%..50% | All | Loan sizing and the Year 3 Q4 advisory target. |
 | 98 | Enable PropCo Perpetual Preferred Tranche (0/1) | Binary | 1 | 0..1 | M1, M3, M4 | Enables structured perpetual preferred equity tranche on facility build. |
 | 99 | Preferred Equity Share of Facility Build | % | 10.0% | 0%..100% | M1, M3, M4 | Share of facility CapEx funded by perpetual preferred equity. |
 | 100 | Preferred Dividend Rate (PIK in Build, Cash Post) | % | 12.75% | 0%..100% | M1, M3, M4 | Annual preferred dividend rate. Cash starts after the last active phase is ready. |

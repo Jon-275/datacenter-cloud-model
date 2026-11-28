@@ -75,10 +75,10 @@ This schedule separates hall-level cash operating expenses from corporate engine
 
 This schedule sizes senior property loans, short-term GPU debt tranches, and preferred equity while tracking quarterly debt service coverage and debt yield.
 
-- **PropCo senior loan (`Section 1`, Modes 1, 3, 4):** sizes construction-to-term debt inside four caps (`Max LTC`, `5%` common cushion, `Min Debt Yield`, and `Min DSCR`), capitalizing `IDC` on un-energized megawatts before `80`-quarter amortization.
+- **PropCo senior loan (Section 1, Modes 1, 3, 4).** The maximum loan size reflects the loan-to-cost cap, a `5%` common equity cushion, and the debt yield and DSCR sizing targets. Interest capitalizes on un-energized megawatts. The default amortization term is `80` quarters.
 - **GPU delayed-draw loan (`Section 2`).** In Modes 1 and 2, advances cover a share of net unprepaid IT hardware cost and each draw repays inside its customer contract. The default is `16` repayment quarters within a `20`-quarter contract. Mode 3 uses the modeled hardware financing term.
 - **Preferred equity and fees (`Section 3`):** tracks [Perpetual Preferred](glossary.md#perpetual-preferred) draws (`PIK` during build, cash after RFS, `1.80x` exit floor) and arrangement-fee amortization.
-- **Lender covenants (`Section 4`):** computes quarterly `CFADS`, `Consolidated DSCR` (`CHK-10`), `Annualized Debt Yield` (`ADV-01`), `Debt / Net PP&E`, and `Unsatisfied RPO / DDTL`.
+- **Debt service and lender checks (Section 4).** The schedule computes quarterly cash available for debt service, consolidated DSCR, annualized debt yield, debt to net PP&E and unsatisfied RPO to DDTL. The workbook reports the required Years 3–6 DSCR test (`CHK-10`) and the Year 3 Q4 debt yield advisory (`ADV-01`) separately.
 
 The last ready-for-service quarter includes only phases with positive capacity. It governs the start of facility debt repayment and preferred cash dividends, as well as the timing of common distributions and utility collateral release.
 
@@ -115,8 +115,8 @@ Checks use the full precision of each ratio and threshold. Summary marks values 
 | --- | --- | --- |
 | `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Trace a failed result to its row on `Three Statements` and review the active inputs. |
 | `CHK-04` .. `CHK-07` | `RPO`, `Deferred Revenue`, Net `PP&E` + `ARO` roll-forwards, and `Utility MW = IT MW x PUE` | Verify contract term (`1..40` qtrs) and RFS quarter (`1..32`) bounds on `Inputs`. |
-| `CHK-08` | Rack power versus the native hall limit. `AUTO-RETROFIT` flags an upgrade. `FAIL` flags a rack above the 1,800 kW Tier 1 fallback rating when a catalog count is unavailable. | Trace the affected generation and quarter in Checks. Confirm the cooling design or select a suitable tier in `Inputs`. |
-| `CHK-09` | Rack floor loading versus the slab rating. Sponsor upgrades show `SLAB-UPGRADED`. Leased capacity above the rating calls for a host slab review. | Confirm the design and upgrade costs. For leased capacity, confirm the slab rating and remedies with the host. |
+| `CHK-08` | Rack power versus the hall's native limit. Supported operator retrofits show `AUTO-RETROFIT`. A landlord design calls for a tenant cooling review. `FAIL` flags a rack above the 1,800 kW Tier 1 fallback rating if the catalog supplies no count. | Review the affected design and first service quarter in Checks. Confirm responsibilities with the tenant. A sizing failure requires a different design. |
+| `CHK-09` | Rack weight and floor loading versus the slab rating. Sponsor upgrades show `SLAB-UPGRADED`. A breach at a leased facility calls for a host slab review. | Confirm the slab rating and any reinforcement needed. For a leased facility, ask the host. |
 | `CHK-10` | Required DSCR compares total Years 3–6 cash available for debt service with total debt service for those years. | Check the actual ratio against the active floor in `Inputs!C96`. |
 | `ADV-01` | Separate debt-yield advisory compares annualized Year 3 Q4 EBITDA divided by ending debt with its target. | Review the achieved yield against the active target in `Inputs!C97`. An advisory review leaves the master verdict intact. |
 | `CHK-11` | Paste guard checking all editable blue cells against valid domain bounds across input tabs | Fix any pasted out-of-range value on `Inputs`, `Tab 9`, `Tab 7`, `Chip & Cooling Specs`, or `Sensitivities`. |

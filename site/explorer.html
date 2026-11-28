@@ -28,7 +28,7 @@
     </header>
     <div class="subnav-bar">
       <nav class="subnav wrap" aria-label="Explorer sections">
-        <a href="#deals">1. Five Reference Cases</a>
+        <a href="#deals">1. Base Case snapshots</a>
         <a href="#chips">2. Nine Accelerator SKUs</a>
         <a href="#cooling">3. Four Cooling Tiers</a>
         <a href="#methodology">4. Checksums &amp; Details</a>
@@ -43,6 +43,7 @@
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
           <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF)</a>
         </div>
+        <!-- active-workbook-version -->
         <div class="kpi-strip">
           <div class="kpi-card">
             <span class="kpi-label">Default Campus Capacity</span>
@@ -52,7 +53,7 @@
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Burdened Unit TCO</span>
             <span class="kpi-val">$2.79 / hr</span>
-            <span class="kpi-note">$0.21 / 1M blended tokens</span>
+            <span class="kpi-note">$0.21 per 1M tokens in serving cost</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Yr-3 Margin Bridge</span>
@@ -62,20 +63,20 @@
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Project / Equity IRR</span>
             <span class="kpi-val">29.8% / 54.1%</span>
-            <span class="kpi-note">10.66x MOIC · 2.55x Avg DSCR</span>
+            <span class="kpi-note">10.66x MOIC · DSCR 2.55x</span>
           </div>
         </div>
       </section>
 
       <section id="deals" class="wrap section-tight">
-        <h2 id="deals-heading">1. Five preloaded reference cases</h2>
-        <p>Matches selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Each reference case preloads a sample 100 MW baseline (1 data center across 25 / 35 / 40 MW phases) and scales dynamically to 1&ndash;N data centers of any MW capacity in Excel. Default <strong>Deal 1 (GB300 Self-Build)</strong> is shaded.</p>
+        <h2 id="deals-heading">1. Five Base Case snapshots</h2>
+        <p>Each snapshot uses <code>Inputs!C5 = 1</code>. Set <code>Inputs!C4</code> to a deal from <code>1</code> through <code>5</code> to reproduce it. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
         <div class="story-callout">
           <strong>Own vs. Lease:</strong> Leasing colocation in <strong>Deal 2</strong> lowers 10-year capital uses from <strong>$8,305.3M</strong> to <strong>$6,847.1M</strong> and raises Levered Equity IRR from <strong>54.1%</strong> to <strong>69.7%</strong>, while <strong>Deal 4 (Pure PropCo)</strong> earns a <strong>66.2%</strong> triple-net facility EBITDA margin with no GPU refresh exposure.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
           <table class="data-table">
-            <caption>Side-by-side financial comparison across all 5 preloaded reference cases (40-quarter horizon, FY2027E to FY2036E)</caption>
+            <caption>Five Base Case snapshots across 40 quarters (FY2027E to FY2036E)</caption>
             <thead>
               <tr>
                 <th scope="col">Financial &amp; Operating Metric</th>
@@ -101,7 +102,7 @@
               <tr><th scope="row">Year-3 Burdened Compute GM</th><td class="unit">% Rev</td><td class="num strong focal-col">55.8%</td><td class="num strong">54.5%</td><td class="num strong">74.1%</td><td class="num strong">42.1%</td><td class="num strong">47.3%</td></tr>
               <tr><th scope="row">Year-3 Adjusted EBITDA Margin</th><td class="unit">% Rev</td><td class="num focal-col">75.3%</td><td class="num">64.9%</td><td class="num">70.9%</td><td class="num">66.2%</td><td class="num">74.9%</td></tr>
               <tr><th scope="row">Year-3 REIT / PropCo AFFO</th><td class="unit">$M / yr</td><td class="num focal-col">$577.8M</td><td class="num">$538.1M</td><td class="num">$1,141.6M</td><td class="num">$102.1M</td><td class="num">$430.5M</td></tr>
-              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Covenants</th></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Metrics</th></tr>
               <tr><th scope="row">10-Year Total Capital Uses</th><td class="unit">$M</td><td class="num focal-col">$8,305.3M</td><td class="num">$6,847.1M</td><td class="num">$7,375.6M</td><td class="num">$1,329.2M</td><td class="num">$8,269.3M</td></tr>
               <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td><td class="num focal-col">$2,488.7M</td><td class="num">$1,645.6M</td><td class="num">$1,814.9M</td><td class="num">$812.2M</td><td class="num">$2,452.2M</td></tr>
               <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td><td class="num focal-col">$1,040.4M</td><td class="num">$796.9M</td><td class="num">$1,218.0M</td><td class="num">$305.2M</td><td class="num">$1,023.8M</td></tr>
@@ -109,7 +110,11 @@
               <tr><th scope="row">Average Stabilized DSCR</th><td class="unit">x</td><td class="num strong focal-col">2.55x</td><td class="num strong">2.82x</td><td class="num strong">5.00x</td><td class="num strong">1.85x</td><td class="num strong">2.55x</td></tr>
               <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td><td class="num focal-col">83.0%</td><td class="num">133.6%</td><td class="num">161.7%</td><td class="num">21.6%</td><td class="num">84.0%</td></tr>
               <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td><td class="num focal-col">40.84%</td><td class="num">48.96%</td><td class="num">68.18%</td><td class="num">14.25%</td><td class="num">41.15%</td></tr>
-              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns and Check Status</th></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Lender and Engineering Decisions</th></tr>
+              <tr><th scope="row">Required DSCR (Years 3–6)</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td></tr>
+              <tr><th scope="row">Debt yield advisory (Year 3 Q4)</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td></tr>
+              <tr><th scope="row">Engineering adjustments</th><td class="unit">Status</td><td class="text focal-col">No adjustments</td><td class="text"><span class="badge badge-warn">Host slab review</span></td><td class="text">No adjustments</td><td class="text">No adjustments</td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns</th></tr>
               <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td><td class="num strong focal-col">29.8%</td><td class="num strong">39.3%</td><td class="num strong">49.7%</td><td class="num strong">20.0%</td><td class="num strong">30.6%</td></tr>
               <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td><td class="num focal-col">$4,289.2M</td><td class="num">$3,922.9M</td><td class="num">$9,763.1M</td><td class="num">$1,340.4M</td><td class="num">$4,344.3M</td></tr>
               <tr><th scope="row">Unlevered Project MOIC</th><td class="unit">x</td><td class="num focal-col">2.35x</td><td class="num">2.43x</td><td class="num">4.61x</td><td class="num">3.72x</td><td class="num">2.36x</td></tr>
@@ -117,7 +122,6 @@
               <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num focal-col">$3,042.1M</td><td class="num">$2,860.8M</td><td class="num">$6,922.9M</td><td class="num">$863.7M</td><td class="num">$3,028.0M</td></tr>
               <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num focal-col">10.66x</td><td class="num">12.61x</td><td class="num">22.20x</td><td class="num">10.82x</td><td class="num">10.76x</td></tr>
               <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td><td class="num focal-col">3.00 yrs</td><td class="num">2.50 yrs</td><td class="num">3.00 yrs</td><td class="num">7.00 yrs</td><td class="num">3.00 yrs</td></tr>
-              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">REVIEW HOST SLAB</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -410,8 +414,9 @@
         </div>
         <details class="drawer">
           <summary>Cooling and slab checks</summary>
-          <p><code>CHK-08 = AUTO-RETROFIT</code> flags a supported retrofit when racks exceed the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>For sponsor-built capacity, <code>CHK-09 = SLAB-UPGRADED</code> adds <code>+$0.18M/MW</code> for slab reinforcement. Leased capacity above the rating calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
+          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -426,7 +431,7 @@
             </div>
             <div>
               <dt>Workbook SHA-256 Digest</dt>
-              <dd><code>4d624bc62938129d72ff1e01476f6d828e404bcfae83c306926872d74b4cf3e6</code></dd>
+              <dd><code>d2fb4662948ec91af134ef59571cd2a53b0fa5d96f7a24e423a7ab79885ba5da</code></dd>
             </div>
             <div>
               <dt>Formula Count &amp; Horizon</dt>

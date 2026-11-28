@@ -17,7 +17,7 @@ from openpyxl.utils import get_column_letter
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, WorkbookRegistry  # noqa: E402
+from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, ContractValidationError, WorkbookRegistry  # noqa: E402
 from excel_eval import CompiledWorkbook, compile_workbook  # noqa: E402
 import model_data  # noqa: E402
 from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
@@ -1048,6 +1048,14 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         """Use a site-review advisory and retain accounting checks above the comparison."""
         a, p = self.ref15["assump"], self.ref15["prentp"]
         sheet = "Pre-NTP & Queue Security"
+        equipment_range = f"E{p['air_pathway_row']}:I{p['air_pathway_row']}"
+        equipment_rule = next(
+            rule for tab, coords, rule in self.reg15.editable_ranges if tab == sheet and coords == equipment_range
+        )
+        self.assertIsNotNone(equipment_rule)
+        assert equipment_rule is not None
+        self.assertIn("generator case", equipment_rule.error_msg)
+        self.assertNotRegex(equipment_rule.error_msg, r"(?i)Title V|PSD|Exempt")
         cases = (
             (1, 100, 50.0, 1, 0.67, 100, "Below screen"),
             (1, 100, 50.0, 2, 6.4, 250, "Below screen"),
@@ -1135,6 +1143,20 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         design_over_limit = replace(model_data.get_chip(1), rack_it_kw=1800.01)
         self.assertEqual(model_data.cdu_count_for_racks(49, design_over_limit, model_data.get_cooling(1)), 0)
 
+        tenant = self.compiled15.evaluate(
+            self.literals15
+            | {
+                ("Inputs", "C4"): 4,
+                ("Inputs", f"H{a['primary_chip_id_row']}"): 1,
+                ("Inputs", f"H{a['cooling_tier_id_row']}"): 1,
+                catalog_cell: 1800.01,
+            }
+        )
+        self.assertEqual(tenant[("Checks", "D13")], "FAIL")
+        self.assertIn("Rack exceeds modeled CDU rating. Tenant design", tenant[("Summary", "F111")])
+        self.assertIn("Cooling sizing failure", tenant[("Summary", "B148")])
+        self.assertNotIn("Tenant cooling review", tenant[("Summary", "B148")])
+
         # After every hall refreshes, the same bounds apply to its Gen-2 layout.
         refresh_settings = {
             ("Inputs", f"E{a['primary_chip_id_row']}"): 4,
@@ -1189,13 +1211,25 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 True,
                 True,
             ),
+            ("landlord design within limit", 4, spec, "", False, False),
+            (
+                "landlord design with no active phase",
+                4,
+                {**spec, "primary_chip_id": 5, "phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0},
+                "",
+                False,
+                False,
+            ),
         )
         for name, deal_id, overrides, reason, cooling, slab in cases:
             with self.subTest(case=name):
                 col = get_column_letter(4 + deal_id)
                 changes = {("Inputs", f"{col}{a[f'{key}_row']}"): val for key, val in overrides.items()}
                 vals = self.compiled15.evaluate(self.literals15 | changes | {("Inputs", "C4"): deal_id})
-                self.assertEqual(vals[("Checks", "D13")], "AUTO-RETROFIT" if cooling else "PASS")
+                if cooling and deal_id == 4:
+                    self.assertEqual(vals[("Checks", "D13")], "REVIEW TENANT COOLING")
+                else:
+                    self.assertEqual(vals[("Checks", "D13")], "AUTO-RETROFIT" if cooling else "PASS")
                 self.assertEqual(vals[("Checks", "D14")], "SLAB-UPGRADED" if slab else "PASS")
                 for cell, affected in (("E13", cooling), ("E14", slab)):
                     if affected:
@@ -1203,14 +1237,21 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     else:
                         self.assertNotIn("Gen-2 from", str(vals[("Checks", cell)]))
                 for cell in ("B5", "B75", "B148"):
-                    self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling)
+                    self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling and deal_id != 4)
+                    self.assertEqual("Tenant cooling review" in vals[("Summary", cell)], cooling and deal_id == 4)
                     self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
                 note = vals[("Summary", "F111")]
                 if cooling:
                     self.assertIn(f"Cooling: {reason}", note)
                 if slab:
                     self.assertIn(f"Slab: {reason}", note)
-                self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
+                if name == "landlord design with no active phase":
+                    self.assertEqual(vals[("Checks", "D16")], "FAIL")
+                    self.assertNotIn("Cooling:", note)
+                    with self.assertRaisesRegex(ContractValidationError, "positive capacity"):
+                        model_data.run_model(overrides, deal_id)
+                else:
+                    self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
                 if name == "refresh":
                     self.assertEqual(vals[strip_ref_coord(s["rack_it_kw"])], 32)
                     self.assertEqual(vals[strip_ref_coord(s["rack_it_kw_g2"])], 210)
@@ -1218,6 +1259,11 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 if name in ("refresh off", "past horizon"):
                     self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
                     self.assertEqual(max(extract_q_vec(vals, "Capacity & Power", c["g2_tot_mw"])), 0)
+                if name == "landlord design":
+                    self.assertEqual(vals[strip_ref_coord(s["retrofit_m_mw"])], 0.75)
+                    self.assertAlmostEqual(vals[strip_ref_coord(s["eff_pue"])], 1.30)
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g1_add']}")], 0)
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
 
     def test_lease_refresh_requires_host_slab_review_without_sponsor_capex(self) -> None:
         """A real leased-fleet rating breach stays visible without assuming sponsor work."""

@@ -7,8 +7,9 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import DEAL_PRESETS, PHYSICS, ValidationRule, WorkbookRegistry, qsheet
+from contracts import DEAL_PRESETS, PHYSICS, WorkbookRegistry, qsheet
 from model_data import DEFAULT_INPUTS
+from model_input_rules import MODEL_INPUT_RULES, RULE_AIR_PATH, RULE_ESA_LIFE, RULE_REGIME, RULE_REL_Q
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
@@ -45,37 +46,6 @@ from xl_styles import (
 SH_INPUTS = "Inputs"
 SH_PRENTP = "Pre-NTP & Queue Security"
 SH_SPECS = "Chip & Cooling Specs"
-
-RULE_REGIME = ValidationRule(
-    "whole",
-    "between",
-    "1",
-    "5",
-    "Choose Regime 1 (FERC 2023), 2 (PJM M14H/GS-5), 3 (ERCOT Batch Zero/SB6), 4 (Industrial Brownfield), or 5 (Hydro Basin).",
-)
-RULE_LEAD_Q = ValidationRule("whole", "between", "0", "24", "Enter pre-NTP lead time from 0 to 24 quarters.")
-RULE_AIR_PATH = ValidationRule(
-    "whole",
-    "between",
-    "1",
-    "3",
-    "Choose generator case 1 (Tier 4 SCR), 2 (Tier 2 diesel) or 3 (grid/fuel cell).",
-)
-RULE_GEN_SHARE = ValidationRule(
-    "decimal", "between", "0", "1.5", "Enter standby engine sizing between 0% and 150% of IT MW."
-)
-RULE_GEN_HRS = ValidationRule(
-    "decimal", "between", "0", "500", "Enter annual generator runtime between 0 and 500 hours/yr."
-)
-RULE_NONNEG = ValidationRule("decimal", "greaterThanOrEqual", "0", None, "Enter zero or a positive amount.")
-RULE_PCT_0_1 = ValidationRule("decimal", "between", "0", "1", "Enter a percentage between 0% and 100%.")
-RULE_REL_Q = ValidationRule("whole", "between", "1", "40", "Enter collateral release tenor from 1 to 40 quarters.")
-RULE_ESA_LIFE = ValidationRule(
-    "whole", "between", "5", "40", "Enter ESA connection rights useful life from 5 to 40 years."
-)
-RULE_ARO_DISC = ValidationRule(
-    "decimal", "between", "0.01", "0.25", "Enter an annual ARO discount rate between 1% and 25%."
-)
 
 
 def _deal_val(key: str, deal_idx_1: int) -> int | float:
@@ -119,7 +89,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     sec1_headers = [
         (1, "Prerequisite Milestone / Parameter"),
         (2, "Units"),
-        (3, "Statutory / Accounting Standard"),
+        (3, "Basis or source"),
         (4, "Active Deal"),
         (5, "1: GB300 Build"),
         (6, "2: Leased Colo"),
@@ -149,10 +119,11 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         unit: str,
         standard: str,
         fmt: str,
-        rule: ValidationRule,
         note: str,
     ) -> str:
+        """Build an editable prerequisite row using its shared model rule."""
         nonlocal r
+        rule = MODEL_INPUT_RULES[inp_key]
         set_row_height(ws, r, HT_INPUT_ROW)
         write_cell(ws, r, 1, label, border=BORDER_GRID)
         write_cell(ws, r, 2, unit, align=ALIGN_CENTER, border=BORDER_GRID)
@@ -193,7 +164,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Code 1-5",
         "FERC 2023 / ISO / PUC",
         FMT_INT,
-        RULE_REGIME,
         "1=FERC 2023 Cluster, 2=PJM M14H/GS-5, 3=ERCOT Batch Zero/SB6, 4=Industrial Yard, 5=Hydro Basin",
     )
     add_prentp_input_row(
@@ -203,7 +173,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         "100% Site Control / SB 259",
         FMT_INT,
-        RULE_LEAD_Q,
         "Binding deed/option, municipal zoning, stormwater & closed-loop waterless entitlement lead time",
     )
     add_prentp_input_row(
@@ -213,7 +182,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         "FERC 2023 / PGRR145 QSA",
         FMT_INT,
-        RULE_LEAD_Q,
         "Cluster/System-Impact + Facilities Study quarters ahead of NTP (0 in Mode 2 Leased Colo)",
     )
     add_prentp_input_row(
@@ -223,7 +191,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         "CISA NIAC / DOE LPT",
         FMT_INT,
-        RULE_LEAD_Q,
         "80-210 week custom HV substation transformer & GIS breaker fabrication queue (2Q on brownfield yard)",
     )
     add_prentp_input_row(
@@ -233,7 +200,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Code 1-3",
         "Synthetic case",
         FMT_INT,
-        RULE_AIR_PATH,
         "1 = Tier 4 SCR, 2 = Tier 2 diesel, 3 = grid/fuel cell",
     )
     add_prentp_input_row(
@@ -241,9 +207,8 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "backup_gen_share_mw",
         "Standby Diesel / BTM Engine Fleet Sizing (% IT MW)",
         "% IT MW",
-        "VA DEQ / TCEQ PBR",
+        "Planning assumption",
         FMT_PCT,
-        RULE_GEN_SHARE,
         "Installed backup/bridge generator MW relative to Critical IT MW (25% on redundant 5-line brownfield)",
     )
     add_prentp_input_row(
@@ -253,7 +218,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Hrs / Yr",
         "Estimated hours",
         FMT_DEC_1,
-        RULE_GEN_HRS,
         "Estimated annual testing, maintenance and outage hours for modeled equipment",
     )
 
@@ -402,7 +366,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         "FERC 2023 Sec 3.4 / PJM RD1-2",
         FMT_DEC_2,
-        RULE_NONNEG,
         "Refundable study + readiness security posted while MW sits in pre-energization queue ($0.045M/MW base)",
     )
     add_prentp_input_row(
@@ -412,7 +375,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         "PJM DP3 / PPL LP-6 / ERCOT",
         FMT_DEC_2,
-        RULE_NONNEG,
         "'But-for' transmission & switchyard financial security ($0.26M-$0.50M/MW greenfield; $0.04M/MW brownfield)",
     )
     add_prentp_input_row(
@@ -422,7 +384,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         "AEP DCT / Dom GS-5 / Lease LC",
         FMT_DEC_2,
-        RULE_NONNEG,
         "Multi-year minimum T&D demand collateral (Modes 1/3/4) or colocation lease security L/C (Mode 2)",
     )
     add_prentp_input_row(
@@ -432,7 +393,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         "Order 2023-A L/C & Surety",
         FMT_PCT,
-        RULE_PCT_0_1,
         "Share posted via off-B/S Standby L/Cs or surety bonds vs cash Restricted Cash utility escrows",
     )
     add_prentp_input_row(
@@ -442,7 +402,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "bps / yr",
         "Revolver L/C Fronting Fee",
         FMT_DEC_1,
-        RULE_NONNEG,
         "Annualized fee in basis points paid on outstanding utility/lease Standby L/Cs and surety bonds",
     )
     add_prentp_input_row(
@@ -452,7 +411,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         "4-Yr Utility Surety Seasoning",
         FMT_INT,
-        RULE_REL_Q,
         "Quarters after the last active phase is ready for service before collateral drops to $0",
     )
     add_prentp_input_row(
@@ -462,7 +420,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "% MEP",
         "OEM SRA / Down Payment",
         FMT_PCT,
-        RULE_PCT_0_1,
         "Paid 1 quarter ahead of phase S-curve to lock HV transformer/breaker slots; applied into MEP CapEx",
     )
     add_prentp_input_row(
@@ -472,7 +429,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         "ASC 970-360 Real Estate",
         FMT_DEC_2,
-        RULE_NONNEG,
         "Pre-NTP geotechnical, NEPA/wetlands, legal & engineering spend per IT MW ($0.08M/MW greenfield)",
     )
     add_prentp_input_row(
@@ -482,7 +438,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         "ASC 970-360-25-3",
         FMT_PCT,
-        RULE_PCT_0_1,
         "Speculative site-screening share expensed in Q1 OpEx; remainder capitalized & amortized from RFS",
     )
     add_prentp_input_row(
@@ -492,7 +447,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         "ASC 805-50 Asset Acq.",
         FMT_DEC_2,
-        RULE_NONNEG,
         "Finite-lived electricity connection rights ($0.07M-$0.96M/MW across PSO/ERCOT/brownfield benchmarks)",
     )
     add_prentp_input_row(
@@ -502,7 +456,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Years",
         "ASC 350 / IRC Sec. 197",
         FMT_INT,
-        RULE_ESA_LIFE,
         "Straight-line amortization horizon commencing as each campus phase reaches RFS (20 yrs default)",
     )
     add_prentp_input_row(
@@ -512,7 +465,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         "ASC 410-20 ARO",
         FMT_DEC_2,
-        RULE_NONNEG,
         "Present value of industrial smelter/coal environmental remediation recognized at Q1 ($0.035M/MW Deal 5)",
     )
     add_prentp_input_row(
@@ -522,7 +474,6 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         "ASC 410-20-30-5",
         FMT_PCT_2,
-        RULE_ARO_DISC,
         "Annual rate accreting brownfield environmental ARO liability across the 40-quarter horizon",
     )
 

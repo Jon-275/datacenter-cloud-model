@@ -7,6 +7,13 @@ import re
 from typing import Any
 
 from contracts import CATALOG_VERSION, CONTRACT_SCHEMA
+from release_manifest import RELEASE_LABEL_MARKER
+
+
+_CHECK_REVIEW_LABELS = {
+    "REVIEW HOST SLAB": "Host slab review",
+    "REVIEW TENANT COOLING": "Tenant cooling review",
+}
 
 
 def _esc(val: str) -> str:
@@ -16,8 +23,9 @@ def _esc(val: str) -> str:
 
 def _badge_html(flag: str) -> str:
     """Render an accessible status pill with explicit text."""
-    cls = "badge-pass" if flag in ("PASS", "ALL CHECKS PASS") else "badge-warn"
-    return f'<span class="badge {cls}">{_esc(flag)}</span>'
+    cls = {"PASS": "badge-pass", "ALL CHECKS PASS": "badge-pass", "N/A": "badge-na"}.get(flag, "badge-warn")
+    label = _CHECK_REVIEW_LABELS.get(flag, flag)
+    return f'<span class="badge {cls}">{_esc(label)}</span>'
 
 
 def render_index_html(fx: Any) -> str:
@@ -67,6 +75,7 @@ def render_index_html(fx: Any) -> str:
             <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
             <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Preview 4-Page Summary</a>
           </div>
+          {RELEASE_LABEL_MARKER}
           <p class="requirements">Desktop Excel for Mac &amp; Windows · LibreOffice Calc · No macros required<br>Modular 1 to N data centers · {fx.formula_count:,} live formulas · Apache 2.0</p>
           <p><a class="text-link" href="explorer.html">Compare all 5 reference cases &amp; 9 accelerator SKUs in your browser &rarr;</a></p>
         </div>
@@ -420,11 +429,23 @@ def render_explorer_html(fx: Any) -> str:
     def fmt_life(d: Any) -> str:
         return f"{d.gpu_life_yrs} yrs" if d.gpu_life_yrs > 0 else "N/A"
 
-    def fmt_flags(d: Any) -> str:
-        if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS":
-            return _badge_html("ALL CHECKS PASS")
-        parts = [f for f in (d.cooling_flag, d.slab_flag, d.dscr_flag) if f != "PASS"]
-        return " ".join(_badge_html(p) for p in parts)
+    def fmt_dscr(d: Any) -> str:
+        """Render the measured DSCR when the workbook applies the test."""
+        return f"{d.avg_dscr:.2f}x" if d.dscr_flag != "N/A" else "N/A"
+
+    def fmt_debt_yield(d: Any) -> str:
+        """Render the measured debt yield when the workbook applies the advisory."""
+        return f"{d.y3_debt_yield_pct:.1%}" if d.debt_yield_flag != "N/A" else "N/A"
+
+    def fmt_lender_status(flag: str, target: str) -> str:
+        """Show an independent outcome and its own threshold."""
+        badge = _badge_html(flag)
+        return badge if flag == "N/A" else f'{badge} <span class="check-target">{target}</span>'
+
+    def fmt_adjustments(d: Any) -> str:
+        """Show applied engineering changes independently of lender outcomes."""
+        flags = [flag for flag in (d.cooling_flag, d.slab_flag) if flag != "PASS"]
+        return " ".join(_badge_html(flag) for flag in flags) if flags else "No adjustments"
 
     return f"""<!doctype html>
 <html lang="en">
@@ -456,7 +477,7 @@ def render_explorer_html(fx: Any) -> str:
     </header>
     <div class="subnav-bar">
       <nav class="subnav wrap" aria-label="Explorer sections">
-        <a href="#deals">1. Five Reference Cases</a>
+        <a href="#deals">1. Base Case snapshots</a>
         <a href="#chips">2. Nine Accelerator SKUs</a>
         <a href="#cooling">3. Four Cooling Tiers</a>
         <a href="#methodology">4. Checksums &amp; Details</a>
@@ -471,6 +492,7 @@ def render_explorer_html(fx: Any) -> str:
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
           <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF)</a>
         </div>
+        {RELEASE_LABEL_MARKER}
         <div class="kpi-strip">
           <div class="kpi-card">
             <span class="kpi-label">Default Campus Capacity</span>
@@ -480,7 +502,7 @@ def render_explorer_html(fx: Any) -> str:
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Burdened Unit TCO</span>
             <span class="kpi-val">${(d1.tco_chip_hr or 0.0):.2f} / hr</span>
-            <span class="kpi-note">${(d1.tco_per_mtok or 0.0):.2f} / 1M blended tokens</span>
+            <span class="kpi-note">${(d1.tco_per_mtok or 0.0):.2f} per 1M tokens in serving cost</span>
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Yr-3 Margin Bridge</span>
@@ -490,20 +512,20 @@ def render_explorer_html(fx: Any) -> str:
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Project / Equity IRR</span>
             <span class="kpi-val">{d1.unlev_irr_pct:.1%} / {d1.lev_irr_pct:.1%}</span>
-            <span class="kpi-note">{d1.lev_moic_x:.2f}x MOIC · {d1.avg_dscr:.2f}x Avg DSCR</span>
+            <span class="kpi-note">{d1.lev_moic_x:.2f}x MOIC · DSCR {fmt_dscr(d1)}</span>
           </div>
         </div>
       </section>
 
       <section id="deals" class="wrap section-tight">
-        <h2 id="deals-heading">1. Five preloaded reference cases</h2>
-        <p>Matches selecting <code>1</code> through <code>5</code> in <code>Inputs!C4</code> under Base Stress (<code>Inputs!C5 = 1</code>). Each reference case preloads a sample 100 MW baseline (1 data center across 25 / 35 / 40 MW phases) and scales dynamically to 1&ndash;N data centers of any MW capacity in Excel. Default <strong>Deal 1 (GB300 Self-Build)</strong> is shaded.</p>
+        <h2 id="deals-heading">1. Five Base Case snapshots</h2>
+        <p>Each snapshot uses <code>Inputs!C5 = 1</code>. Set <code>Inputs!C4</code> to a deal from <code>1</code> through <code>5</code> to reproduce it. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
         <div class="story-callout">
           <strong>Own vs. Lease:</strong> Leasing colocation in <strong>Deal 2</strong> lowers 10-year capital uses from <strong>${d1.sources_uses.total_m:,.1f}M</strong> to <strong>${d2.sources_uses.total_m:,.1f}M</strong> and raises Levered Equity IRR from <strong>{d1.lev_irr_pct:.1%}</strong> to <strong>{d2.lev_irr_pct:.1%}</strong>, while <strong>Deal 4 (Pure PropCo)</strong> earns a <strong>{d4.y3_ebitda_margin_pct:.1%}</strong> triple-net facility EBITDA margin with no GPU refresh exposure.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
           <table class="data-table">
-            <caption>Side-by-side financial comparison across all 5 preloaded reference cases (40-quarter horizon, FY2027E to FY2036E)</caption>
+            <caption>Five Base Case snapshots across 40 quarters (FY2027E to FY2036E)</caption>
             <thead>
               <tr>
                 <th scope="col">Financial &amp; Operating Metric</th>
@@ -529,15 +551,19 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Year-3 Burdened Compute GM</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_burdened_gm_pct:.1%}", "num strong")}</tr>
               <tr><th scope="row">Year-3 Adjusted EBITDA Margin</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_ebitda_margin_pct:.1%}")}</tr>
               <tr><th scope="row">Year-3 REIT / PropCo AFFO</th><td class="unit">$M / yr</td>{deal_cols(lambda d: f"${d.y3_affo_m:,.1f}M")}</tr>
-              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Covenants</th></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Metrics</th></tr>
               <tr><th scope="row">10-Year Total Capital Uses</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.sources_uses.total_m:,.1f}M")}</tr>
               <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_debt_m:,.1f}M")}</tr>
               <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.sponsor_equity_m:,.1f}M")}</tr>
               <tr><th scope="row">Peak Unsatisfied RPO Backlog</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_rpo_m:,.1f}M")}</tr>
-              <tr><th scope="row">Average Stabilized DSCR</th><td class="unit">x</td>{deal_cols(lambda d: f"{d.avg_dscr:.2f}x", "num strong")}</tr>
-              <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.y3_debt_yield_pct:.1%}")}</tr>
+              <tr><th scope="row">Average Stabilized DSCR</th><td class="unit">x</td>{deal_cols(fmt_dscr, "num strong")}</tr>
+              <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td>{deal_cols(fmt_debt_yield)}</tr>
               <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.yield_on_cost_pct:.2%}")}</tr>
-              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns and Check Status</th></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Lender and Engineering Decisions</th></tr>
+              <tr><th scope="row">Required DSCR (Years 3–6)</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.dscr_flag, f"Min {d.min_dscr:.2f}x"), "text")}</tr>
+              <tr><th scope="row">Debt yield advisory (Year 3 Q4)</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.debt_yield_flag, f"Target {d.debt_yield_target_pct:.2%}"), "text")}</tr>
+              <tr><th scope="row">Engineering adjustments</th><td class="unit">Status</td>{deal_cols(fmt_adjustments, "text")}</tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns</th></tr>
               <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.unlev_irr_pct:.1%}", "num strong")}</tr>
               <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.unlev_npv_m:,.1f}M")}</tr>
               <tr><th scope="row">Unlevered Project MOIC</th><td class="unit">x</td>{deal_cols(lambda d: f"{d.unlev_moic_x:.2f}x")}</tr>
@@ -545,7 +571,6 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.lev_npv_m:,.1f}M")}</tr>
               <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td>{deal_cols(lambda d: f"{d.lev_moic_x:.2f}x")}</tr>
               <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td>{deal_cols(lambda d: f"{d.payback_yrs:.2f} yrs")}</tr>
-              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td>{deal_cols(fmt_flags, "text")}</tr>
             </tbody>
           </table>
         </div>
@@ -637,8 +662,9 @@ def render_explorer_html(fx: Any) -> str:
         </div>
         <details class="drawer">
           <summary>Cooling and slab checks</summary>
-          <p><code>CHK-08 = AUTO-RETROFIT</code> flags a supported retrofit when racks exceed the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>For sponsor-built capacity, <code>CHK-09 = SLAB-UPGRADED</code> adds <code>+$0.18M/MW</code> for slab reinforcement. Leased capacity above the rating calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
+          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -707,7 +733,7 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
             "`ALL CHECKS PASS`"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
             else ", ".join(
-                "Host slab review" if flag == "REVIEW HOST SLAB" else f"`{flag}`"
+                _CHECK_REVIEW_LABELS.get(flag, f"`{flag}`")
                 for flag in (d.cooling_flag, d.slab_flag, d.dscr_flag)
                 if flag != "PASS"
             )
@@ -795,6 +821,8 @@ def render_inputs_dictionary_markdown(fx: Any) -> str:
                     new_words.append(w.lower())
             heading_clean = " ".join(new_words)
 
+        if anchor == "capital-markets-loan-sizing-tax-and-valuation-parameters":
+            blocks.append('<a id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"></a>\n')
         blocks.append(f'<a id="{anchor}"></a>\n\n## {heading_clean}\n\n**Rows {r_min}-{r_max}.**\n')
         blocks.append("| Row | Parameter | Units | Default | Bounds | Modes | Notes |")
         blocks.append("| ---: | --- | --- | ---: | --- | --- | --- |")

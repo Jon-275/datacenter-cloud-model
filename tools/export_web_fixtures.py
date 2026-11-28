@@ -121,6 +121,9 @@ class DealFixture:
     cooling_flag: str
     slab_flag: str
     dscr_flag: str
+    min_dscr: float
+    debt_yield_flag: str
+    debt_yield_target_pct: float
     sources_uses: SourcesUsesFixture
 
 
@@ -300,8 +303,8 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "propco_max_ltc": ("0%..100%", "Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx."),
     "propco_spread_bps": (">= 0", "Senior PropCo credit spread in basis points over SOFR."),
     "propco_amort_qtrs": ("1..120", "Post-stabilization straight-line amortization horizon for PropCo debt."),
-    "propco_min_dscr_cov": (">= 1.00x", "Minimum Debt Service Coverage Ratio covenant benchmark."),
-    "propco_min_debt_yield": ("0%..100%", "Minimum annualized EBITDA-to-Debt Yield covenant benchmark."),
+    "propco_min_dscr_cov": ("> 0", "Loan sizing and required DSCR floor (Years 3-6)."),
+    "propco_min_debt_yield": ("1%..50%", "Loan sizing and the Year 3 Q4 advisory target."),
     "enable_pref_equity": ("0, 1", "Enables structured perpetual preferred equity tranche on facility build."),
     "pref_share_of_fac": ("0%..100%", "Share of facility CapEx funded by perpetual preferred equity."),
     "pref_pik_div_rate": (
@@ -604,13 +607,17 @@ def _build_deal_from_python(
 
     payback_yrs = min(10.0, float(rm["lev_payback_yrs"]))
 
-    needs_retro = has_opco and bool(rm["needs_retrofit_g1"])
+    cooling_flag = "PASS"
+    if rm["needs_retrofit_g1"] and rm["active_it_mw"].max() > 0:
+        cooling_flag = "REVIEW TENANT COOLING" if mode_id == 4 else "AUTO-RETROFIT"
     needs_slab = float(rm["slab_upgrade_mw"]) > 0.0
-    cooling_flag = "AUTO-RETROFIT" if needs_retro else "PASS"
     slab_flag = "SLAB-UPGRADED" if needs_slab else "PASS"
-    dscr_flag = (
-        "PASS" if (tot_ds_sum <= ACCOUNTING.dscr_min_debt_svc_m or avg_dscr >= inp["propco_min_dscr_cov"]) else "REVIEW"
-    )
+    dscr_flag = "PASS" if avg_dscr >= inp["propco_min_dscr_cov"] else "REVIEW"
+    if tot_ds_sum <= ACCOUNTING.dscr_min_debt_svc_m:
+        dscr_flag = "N/A"
+    debt_yield_flag = "PASS" if y3_dy >= inp["propco_min_debt_yield"] else "REVIEW"
+    if tot_debt_vec[q12_idx] <= ACCOUNTING.debt_ratio_min_denom_m:
+        debt_yield_flag = "N/A"
     master_status = "REVIEW — COVENANT WARNING" if dscr_flag == "REVIEW" else "ALL CHECKS PASS"
 
     # Sources & Uses 10-Yr
@@ -700,6 +707,9 @@ def _build_deal_from_python(
         cooling_flag=cooling_flag,
         slab_flag=slab_flag,
         dscr_flag=dscr_flag,
+        min_dscr=float(inp["propco_min_dscr_cov"]),
+        debt_yield_flag=debt_yield_flag,
+        debt_yield_target_pct=float(inp["propco_min_debt_yield"]),
         sources_uses=su,
     )
 
@@ -1303,7 +1313,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         "0.0",
     )
 
-    s7 = "7. Capital markets, lender covenants, corporate tax and valuation"
+    s7 = "7. Capital Markets, Loan Sizing, Tax & Valuation Parameters"
     r += 1
     add_item(s7, "INPUT", "base_sofr", "Benchmark Reference Rate (SOFR)", "%", inp["base_sofr"], "0.00%")
     add_item(
@@ -1345,7 +1355,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         s7,
         "INPUT",
         "propco_min_debt_yield",
-        "Lender Minimum Debt Yield Target",
+        "Debt Yield Sizing and Advisory Target",
         "%",
         inp["propco_min_debt_yield"],
         "0.00%",
@@ -1653,7 +1663,7 @@ def _match_label_to_key(label: str) -> str:
         (("max ltc",), "propco_max_ltc"),
         (("propco term loan amortization",), "propco_amort_qtrs"),
         (("minimum dscr",), "propco_min_dscr_cov"),
-        (("minimum debt yield",), "propco_min_debt_yield"),
+        (("debt yield",), "propco_min_debt_yield"),
         (("perpetual preferred tranche",), "enable_pref_equity"),
         (("preferred equity share",), "pref_share_of_fac"),
         (("preferred dividend rate",), "pref_pik_div_rate"),
@@ -1881,7 +1891,6 @@ def _load_from_15tab_xlsx(
     r_pref_draw = _find_row(ws_debt, "preferred", "draw")
     r_fees_paid = _find_row(ws_debt, "fees paid")
     r_tot_debt = _find_row(ws_debt, "total", "ending", "debt")
-    r_debt_yield = _find_row(ws_debt, "debt yield")
 
     r_rev = _find_row(ws_fin, "total", "revenue", exclude=("cost", "deferred", "billed"))
     r_gaap_gp = _find_row(ws_fin, "gaap gross profit")
@@ -1902,12 +1911,16 @@ def _load_from_15tab_xlsx(
 
     r_eff_pue = _find_row(ws_specs, "effective", "pue")
 
-    # Locate CHK rows on Checks
+    # Locate the independent required check and advisory by workbook code.
     chk_rows: dict[str, int] = {}
     for rr in range(1, ws_chk.max_row + 1):
         code_v = str(ws_chk.cell(rr, 1).value or "").strip()
-        if code_v.startswith("CHK-") or code_v == "MASTER":
+        if code_v.startswith(("CHK-", "ADV-")) or code_v == "MASTER":
             chk_rows[code_v] = rr
+    # Summary already reports N/A when the owning check is exempt.
+    summary_rows = {cell.value: cell.row for cell in wb_f["Summary"]["B"] if isinstance(cell.value, str)}
+    summary_dscr_row = summary_rows["DSCR (required: Years 3–6)"]
+    summary_dy_row = summary_rows["Debt yield (advisory: Year 3 Q4)"]
 
     # Locate Unit Economics 9-SKU rows and active rows
     ue_sku_rows: dict[int, int] = {}
@@ -1974,11 +1987,12 @@ def _load_from_15tab_xlsx(
                 if isinstance(cv.value, float) and not math.isfinite(cv.value):
                     raise ValueError(f"Non-finite cached value in {sname_chk}!{cv.coordinate}: {cv.value!r}")
 
-    # Verify cached value parity on default Deal 1
-    base_eval = eval_deal({})
+    # Verify the cached selection before evaluating the fixed Base Case.
+    saved_eval = eval_deal({})
     cached_u_irr = float(wb_v["Valuation & Returns"][f"D{r_u_irr}"].value)
-    if abs(float(base_eval[("Valuation & Returns", f"D{r_u_irr}")]) - cached_u_irr) > 1e-6:
+    if abs(float(saved_eval[("Valuation & Returns", f"D{r_u_irr}")]) - cached_u_irr) > 1e-6:
         raise ValueError("Cached <v> values in 15-tab workbook are out of sync with formula evaluation")
+    base_eval = eval_deal({("Inputs", "C4"): 1, ("Inputs", "C5"): 1})
 
     def build_deal_from_eval(deal_preset: Any, ev: dict[tuple[str, str], Any]) -> DealFixture:
         mode_id = int(round(float(ev[("Inputs", f"C{key_to_row['operating_mode']}")])))
@@ -2012,6 +2026,11 @@ def _load_from_15tab_xlsx(
         c_flag = str(ev[("Checks", f"D{chk_rows['CHK-08']}")])
         s_flag = str(ev[("Checks", f"D{chk_rows['CHK-09']}")])
         d_flag = str(ev[("Checks", f"D{chk_rows['CHK-10']}")])
+        dy_flag = str(ev[("Checks", f"D{chk_rows['ADV-01']}")])
+        if ev[("Summary", f"E{summary_dscr_row}")] == "N/A":
+            d_flag = "N/A"
+        if ev[("Summary", f"E{summary_dy_row}")] == "N/A":
+            dy_flag = "N/A"
         m_stat = str(ev[("Checks", f"D{chk_rows['MASTER']}")])
 
         s_prop = float(ev[("Debt & Preferred", f"D{r_prop_draw}")])
@@ -2068,7 +2087,7 @@ def _load_from_15tab_xlsx(
             sponsor_equity_m=sponsor_eq,
             peak_rpo_m=peak_rpo,
             avg_dscr=avg_dscr,
-            y3_debt_yield_pct=float(ev[("Debt & Preferred", f"{q12_col}{r_debt_yield}")]),
+            y3_debt_yield_pct=float(ev[("Checks", f"C{chk_rows['ADV-01']}")]),
             yield_on_cost_pct=float(ev[("Valuation & Returns", f"D{r_yoc}")]),
             unlev_irr_pct=float(ev[("Valuation & Returns", f"D{r_u_irr}")]),
             unlev_npv_m=float(ev[("Valuation & Returns", f"D{r_u_npv}")]),
@@ -2081,6 +2100,9 @@ def _load_from_15tab_xlsx(
             cooling_flag=c_flag,
             slab_flag=s_flag,
             dscr_flag=d_flag,
+            min_dscr=float(ev[("Inputs", f"C{key_to_row['propco_min_dscr_cov']}")]),
+            debt_yield_flag=dy_flag,
+            debt_yield_target_pct=float(ev[("Inputs", f"C{key_to_row['propco_min_debt_yield']}")]),
             sources_uses=SourcesUsesFixture(
                 propco_debt_m=s_prop,
                 ddtl_debt_m=s_ddtl,

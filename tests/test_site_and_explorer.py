@@ -20,9 +20,10 @@ if str(TOOLS_DIR) not in sys.path:
 from openpyxl import Workbook, load_workbook  # noqa: E402
 
 from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, build_from_source, sha256_file, verify_site_html  # noqa: E402
-from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
+from excel_eval import compile_workbook, evaluate_and_inject_cached_values, load_workbook_cells  # noqa: E402
 from export_web_fixtures import _atomic_write_text, export_all, load_canonical_fixtures  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, read_manifest  # noqa: E402
+from web_templates import render_explorer_html  # noqa: E402
 
 
 @dataclass
@@ -300,6 +301,84 @@ class SiteAndExplorerTests(unittest.TestCase):
                 self.assertIn(term, str(inputs[f"A{row}"].value))
         finally:
             workbook.close()
+
+    def test_explorer_displays_independent_base_case_decisions(self) -> None:
+        """Each decision and threshold comes from its owning row in each Base Case."""
+        explorer = (ROOT / "site/explorer.html").read_text(encoding="utf-8")
+        self.assertIn("Five Base Case snapshots", explorer)
+        self.assertIn("per 1M tokens in serving cost", explorer)
+        self.assertNotIn("Engineering &amp; Covenant Checks", explorer)
+        site = _AccessibilityParser()
+        site.feed(explorer)
+        rows = {row[0]: row[2:] for row in site.tables[0].rows if len(row) == 7}
+
+        workbook_path = ROOT / "workbook/datacenter-neocloud-model.xlsx"
+        literals, formulas, sheets = load_workbook_cells(workbook_path)
+        compiled = compile_workbook(formulas, sheets)
+        workbook = load_workbook(workbook_path)
+        try:
+            checks = {row[0].value: row[0].row for row in workbook["Checks"].iter_rows(min_col=1, max_col=1)}
+            inputs = {row[0].value: row[0].row for row in workbook["Inputs"].iter_rows(min_col=1, max_col=1)}
+            dscr_min = next(row for label, row in inputs.items() if "Minimum DSCR" in str(label))
+            dy_min = next(row for label, row in inputs.items() if "Debt Yield" in str(label))
+        finally:
+            workbook.close()
+        for column in range(5):
+            case = compiled.evaluate({**literals, ("Inputs", "C4"): column + 1, ("Inputs", "C5"): 1})
+            dscr = case[("Checks", f"D{checks['CHK-10']}")]
+            dy = case[("Checks", f"D{checks['ADV-01']}")]
+            min_dscr = case[("Inputs", f"C{dscr_min}")]
+            min_dy = case[("Inputs", f"C{dy_min}")]
+            engineering = [case[("Checks", f"D{checks[key]}")] for key in ("CHK-08", "CHK-09")]
+            flags = [flag for flag in engineering if flag != "PASS"]
+            self.assertEqual(rows["Required DSCR (Years 3–6)"][column], f"{dscr} Min {min_dscr:.2f}x")
+            self.assertEqual(rows["Debt yield advisory (Year 3 Q4)"][column], f"{dy} Target {min_dy:.2%}")
+            self.assertEqual(rows["Engineering adjustments"][column], " ".join(flags) or "No adjustments")
+
+    def test_explorer_preserves_advisory_only_and_exempt_outcomes(self) -> None:
+        """Keep lender states distinct even when the saved workbook uses another scenario."""
+        source = ROOT / "workbook/datacenter-neocloud-model.xlsx"
+        cases = (
+            (
+                {"C5": 3, "E120": 0.4, "E96": 0.90, "E97": 0.50},
+                ("PASS Min 0.90x", "REVIEW Target 50.00%", "No adjustments"),
+            ),
+            ({"C5": 3, "E93": 0, "E102": 0}, ("N/A", "N/A", "No adjustments")),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            for i, (edits, expected) in enumerate(cases):
+                with self.subTest(edits=edits):
+                    copy = Path(temporary) / f"case-{i}.xlsx"
+                    workbook = load_workbook(source)
+                    try:
+                        for address, value in edits.items():
+                            workbook["Inputs"][address] = value
+                        workbook.save(copy)
+                    finally:
+                        workbook.close()
+                    saved = evaluate_and_inject_cached_values(copy)
+                    literals, formulas, sheets = load_workbook_cells(copy)
+                    base = compile_workbook(formulas, sheets).evaluate({**literals, ("Inputs", "C5"): 1})
+                    fixtures = load_canonical_fixtures(copy)
+                    self.assertNotEqual(saved[("Valuation & Returns", "D19")], base[("Valuation & Returns", "D19")])
+                    self.assertEqual(fixtures.deals[0].unlev_irr_pct, base[("Valuation & Returns", "D19")])
+                    html = _AccessibilityParser()
+                    html.feed(render_explorer_html(fixtures))
+                    rows = {row[0]: row[2] for row in html.tables[0].rows if len(row) == 7}
+                    self.assertEqual(
+                        tuple(
+                            rows[label]
+                            for label in (
+                                "Required DSCR (Years 3–6)",
+                                "Debt yield advisory (Year 3 Q4)",
+                                "Engineering adjustments",
+                            )
+                        ),
+                        expected,
+                    )
+                    if expected[0] == "N/A":
+                        self.assertEqual(rows["Average Stabilized DSCR"], "N/A")
+                        self.assertEqual(rows["Year-3 Annualized Debt Yield"], "N/A")
 
     def test_explorer_reconciles_five_deals_nine_chips_and_four_cooling_tiers(self) -> None:
         """Verify zero drift on `export_web_fixtures.py --check --sync-docs` and 1:1 Explorer table reconciliation."""

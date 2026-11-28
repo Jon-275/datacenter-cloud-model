@@ -294,14 +294,15 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         for i in range(1, 4)
     ]
     first_rfs = f"MIN({','.join(first_dates)})"
-    needs_retro = _sref(wb, s, "needs_retrofit", "Chip & Cooling Specs")
-    needs_retro_g2 = _sref(wb, s, "needs_retrofit_g2", "Chip & Cooling Specs")
+    rack_kw_g1 = _sref(wb, s, "rack_it_kw", "Chip & Cooling Specs")
+    rack_kw_g2 = _sref(wb, s, "rack_it_kw_g2", "Chip & Cooling Specs")
+    native_kw = _sref(wb, s, "max_native_kw", "Chip & Cooling Specs")
     slab_g1 = _sref(wb, s, "g1_slab_upg_m_mw", "Chip & Cooling Specs")
     slab_g2 = _sref(wb, s, "slab_upg_m_mw_g2", "Chip & Cooling Specs")
     slab_fit_g1 = _sref(wb, s, "slab_fit_breach", "Chip & Cooling Specs")
     slab_fit_g2 = _sref(wb, s, "slab_fit_breach_g2", "Chip & Cooling Specs")
-    cool_g1 = f"AND({gen1_active},{needs_retro}=1)"
-    cool_g2 = f"AND({gen2_active},{needs_retro_g2}=1)"
+    cool_g1 = f"AND({gen1_active},{rack_kw_g1}>{native_kw})"
+    cool_g2 = f"AND({gen2_active},{rack_kw_g2}>{native_kw})"
     slab_breach_g1 = f"AND({gen1_active},{slab_fit_g1}=1)"
     slab_breach_g2 = f"AND({gen2_active},{slab_fit_g2}=1)"
     tier = _sref(wb, a, "cooling_tier_id", "Inputs")
@@ -470,7 +471,9 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Cooling Tier & Rack Density Compatibility",
             # Codes 2–4 identify an unsupported Gen-1, Gen-2, or both.
             f"=IF({oversize_g1},IF({oversize_g2},4,2),IF({oversize_g2},3,IF(OR({cool_g1},{cool_g2}),1,0)))",
-            lambda rr: f'=IF(C{rr}>=2,"FAIL",IF(C{rr}=0,"PASS","AUTO-RETROFIT"))',
+            lambda rr: (
+                f'=IF(C{rr}>=2,"FAIL",IF(C{rr}=0,"PASS",IF({tenant_design}=1,"REVIEW TENANT COOLING","AUTO-RETROFIT")))'
+            ),
             FMT_INT,
             f"={cooling_detail}",
         ),

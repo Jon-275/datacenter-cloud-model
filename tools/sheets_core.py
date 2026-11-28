@@ -10,6 +10,7 @@ from openpyxl.styles import Border, PatternFill
 from openpyxl.utils import get_column_letter
 
 from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
+from model_input_rules import MODEL_INPUT_RULES, PHASE_CAPACITY_KEYS, RULE_POS
 from model_data import CHIP_CATALOG, DEFAULT_INPUTS, SCENARIOS
 from start_here import _set_internal_link
 from xl_styles import (
@@ -72,36 +73,7 @@ TOP_10_DRIVER_KEYS: frozenset[str] = frozenset(
 )
 
 
-# Validation rules for Inputs & Catalogs
-RULE_DEAL_ID = ValidationRule("whole", "between", "1", "5", "Choose reference deal 1, 2, 3, 4, or 5.")
-RULE_SCEN_ID = ValidationRule(
-    "whole", "between", "1", "4", "Choose Scenario 1 (Base), 2 (Upside), 3 (Downside), or 4 (6-Mo Delay)."
-)
-RULE_MODE = ValidationRule(
-    "whole",
-    "between",
-    "1",
-    "4",
-    "Enter Operating Mode 1 (Self-Build), 2 (Leased Colo), 3 (Token Factory), or 4 (PropCo Landlord).",
-)
-RULE_SKU = ValidationRule("whole", "between", "1", "9", "Choose an Accelerator SKU from 1 to 9.")
-RULE_COOL = ValidationRule("whole", "between", "1", "4", "Choose Cooling Tier 1, 2, 3, or 4.")
-RULE_GPU_LIFE = ValidationRule("whole", "between", "4", "6", "Enter a whole GPU useful life of 4, 5, or 6 years.")
-RULE_WORKLOAD = ValidationRule("whole", "between", "1", "4", "Choose Workload Profile 1, 2, 3, or 4.")
-RULE_BIN = ValidationRule("whole", "between", "0", "1", "Enter 1 to enable this option or 0 to turn it off.")
-RULE_TERM_METH = ValidationRule("whole", "between", "1", "2", "Choose Terminal Method 1 (Multiple/Cap) or 2 (Salvage).")
-RULE_DC_COUNT = ValidationRule(
-    "whole", "between", "1", "200", "Enter 1 to 200 modular data centers scaled across this campus or cluster."
-)
-RULE_RFS_Q = ValidationRule(
-    "whole", "between", "1", "32", "Enter a base energization quarter from 1 to 32 (within the 40-quarter horizon)."
-)
-RULE_QTRS = ValidationRule("whole", "between", "1", "120", "Enter a whole number of quarters from 1 to 120.")
-RULE_LIFE_YRS = ValidationRule("whole", "between", "1", "60", "Enter a whole asset useful life from 1 to 60 years.")
-RULE_PCT_0_1 = ValidationRule("decimal", "between", "0", "1", "Enter a percentage between 0% and 100%.")
-RULE_RATE_HURDLE = ValidationRule("decimal", "between", "0.01", "0.50", "Enter an annual rate between 1.0% and 50.0%.")
-RULE_NONNEG = ValidationRule("decimal", "greaterThanOrEqual", "0", None, "Enter zero or a positive amount.")
-RULE_POS = ValidationRule("decimal", "greaterThan", "0", None, "Enter a strictly positive amount.")
+# Workbook-only validation rules for editable scenario overlays.
 RULE_DELAY_Q = ValidationRule("whole", "between", "0", "8", "Enter a whole schedule slip from 0 to 8 quarters.")
 RULE_DELTA_PCT = ValidationRule(
     "decimal", "between", "-0.50", "0.50", "Enter an additive percentage delta in [-50%, +50%]."
@@ -185,7 +157,9 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     a_map["active_deal_id"] = f"{q_in}!$C$4"
     a_map["active_deal_id_row"] = 4
     if reg is not None:
-        reg.register_cell("inputs", "active_deal_id", SH_INPUTS, "C", 4, editable=True, rule=RULE_DEAL_ID)
+        reg.register_cell(
+            "inputs", "active_deal_id", SH_INPUTS, "C", 4, editable=True, rule=MODEL_INPUT_RULES["active_deal_id"]
+        )
 
     write_cell(ws, 5, 1, "Active scenario (1-4)", bold=True)
     write_cell(ws, 5, 2, "Scenario ID", align=ALIGN_CENTER)
@@ -195,7 +169,9 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     a_map["scenario_id"] = f"{q_in}!$C$5"
     a_map["scenario_id_row"] = 5
     if reg is not None:
-        reg.register_cell("inputs", "scenario_id", SH_INPUTS, "C", 5, editable=True, rule=RULE_SCEN_ID)
+        reg.register_cell(
+            "inputs", "scenario_id", SH_INPUTS, "C", 5, editable=True, rule=MODEL_INPUT_RULES["scenario_id"]
+        )
 
     # Row 6: Table Column Headers
     a_map["deal_header_row"] = 6
@@ -243,8 +219,8 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         unit: str,
         fmt: str,
         note: str,
-        rule: ValidationRule = RULE_NONNEG,
     ) -> str:
+        """Build an editable deal row using its shared model rule."""
         nonlocal r
         is_top10 = key in TOP_10_DRIVER_KEYS
         set_row_height(ws, r, HT_INPUT_ROW)
@@ -283,7 +259,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         deal_edit_ranges.append(deal_range)
         if reg is not None:
             reg.register_cell("inputs", key, SH_INPUTS, "C", r, editable=False)
-            reg.add_editable_range(SH_INPUTS, deal_range, rule)
+            reg.add_editable_range(SH_INPUTS, deal_range, MODEL_INPUT_RULES[key])
         r += 1
         return coord
 
@@ -312,7 +288,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Code 1-4",
         FMT_INT,
         "1=Self-Build Neocloud, 2=Leased-Colo Neocloud, 3=Full-Stack Token Factory, 4=Pure PropCo Landlord",
-        RULE_MODE,
     )
     add_inp(
         "primary_chip_id",
@@ -320,7 +295,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "SKU 1-9",
         FMT_INT,
         "1=H200, 2=B200, 3=GB200 NVL72, 4=GB300 NVL72, 5=Vera Rubin, 6=MI355X, 7=Helios, 8=TPUv7, 9=Trainium3",
-        RULE_SKU,
     )
     add_inp(
         "refresh_chip_id",
@@ -328,7 +302,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "SKU 1-9",
         FMT_INT,
         "Deployed at Year-6 fleet refresh when Enable Refresh = 1",
-        RULE_SKU,
     )
     add_inp(
         "cooling_tier_id",
@@ -336,7 +309,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Tier 1-4",
         FMT_INT,
         "1=Standard Air, 2=Air+L2A Sidecar, 3=Chiller DLC, 4=Warm-Water Chillerless DLC (ASHRAE W45)",
-        RULE_COOL,
     )
     add_inp(
         "gpu_useful_life_yrs",
@@ -344,7 +316,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Years",
         FMT_INT,
         "Peer benchmark: Nebius = 4 yrs, Lambda = 5 yrs, CoreWeave = 6 yrs",
-        RULE_GPU_LIFE,
     )
     add_inp(
         "workload_profile_id",
@@ -352,7 +323,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Prof 1-4",
         FMT_INT,
         "1=Chat 1K/1K @60tps, 2=Reasoning 1K/8K @75tps, 3=Agentic 8K/1K @100tps, 4=Batch @20tps",
-        RULE_WORKLOAD,
     )
     add_inp(
         "use_fp4_precision",
@@ -360,7 +330,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Binary",
         FMT_INT,
         "1=Enable FP4 throughput boost on hardware with native FP4 Tensor/Matrix cores",
-        RULE_BIN,
     )
     add_inp(
         "enable_yr6_refresh",
@@ -368,7 +337,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Binary",
         FMT_INT,
         "1=Refresh Gen-1 clusters into Gen-2 SKU after initial contract; 0=Secondary run-off",
-        RULE_BIN,
     )
 
     m_row = a_map["operating_mode_row"]
@@ -420,7 +388,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Count",
         FMT_INT,
         "Modular data centers scaled across this campus (1 to N)",
-        RULE_DC_COUNT,
     )
     add_inp(
         "phase1_mw",
@@ -428,7 +395,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "MW",
         FMT_DEC_1,
         "Variable anchor hall MW per data center",
-        RULE_NONNEG,
     )
     add_inp(
         "phase1_rfs_q",
@@ -436,7 +402,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Qtr #",
         FMT_INT,
         "Base energization quarter before delay stress",
-        RULE_RFS_Q,
     )
     add_inp(
         "phase2_mw",
@@ -444,7 +409,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "MW",
         FMT_DEC_1,
         "Expansion hall 2 MW per data center (0 for single-hall)",
-        RULE_NONNEG,
     )
     add_inp(
         "phase2_rfs_q",
@@ -452,7 +416,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Qtr #",
         FMT_INT,
         "Base energization quarter before delay stress",
-        RULE_RFS_Q,
     )
     add_inp(
         "phase3_mw",
@@ -460,7 +423,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "MW",
         FMT_DEC_1,
         "Expansion hall 3 MW per data center (0 for 1- or 2-phase)",
-        RULE_NONNEG,
     )
     add_inp(
         "phase3_rfs_q",
@@ -468,7 +430,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Qtr #",
         FMT_INT,
         "Base energization quarter before delay stress",
-        RULE_RFS_Q,
     )
     add_calc(
         "total_campus_mw",
@@ -491,7 +452,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         FMT_CURR_2,
         "Powered land + substation basis (Modes 1, 3, 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "core_shell_m_mw",
@@ -499,7 +459,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         FMT_CURR_2,
         "~12-14% of turnkey build (Modes 1, 3, 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "base_mep_m_mw",
@@ -507,7 +466,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / MW",
         FMT_CURR_2,
         "Scaled by Cooling Tier MEP multiplier & CDU loop (Modes 1, 3, 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "build_quarters",
@@ -515,7 +473,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         FMT_INT,
         "Quarters of construction draw leading up to RFS (Modes 1, 3, 4)",
-        RULE_QTRS,
     )
     grp1_start = r
     add_inp(
@@ -524,7 +481,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Applied to non-exempt MEP & IT equipment",
-        RULE_PCT_0_1,
     )
     add_inp(
         "dc_tax_exemption_pct",
@@ -532,7 +488,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "% of qualified MEP/IT gear exempt from sales tax",
-        RULE_PCT_0_1,
     )
     add_calc(
         "eff_sales_tax_mult",
@@ -548,7 +503,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Years",
         FMT_INT,
         "25-40 yr REIT/PropCo standard",
-        RULE_LIFE_YRS,
     )
     add_inp(
         "mep_life_yrs",
@@ -556,7 +510,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Years",
         FMT_INT,
         "15 yr MEP useful life",
-        RULE_LIFE_YRS,
     )
     add_inp(
         "maint_capex_pct_rev",
@@ -564,7 +517,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Deducted in REIT AFFO & Lender CFADS",
-        RULE_PCT_0_1,
     )
     add_inp(
         "propco_lease_kw_mo",
@@ -572,7 +524,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$/kW-mo",
         FMT_CURR_2,
         "Base NNN rent (Active in Mode 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "propco_annual_escalator",
@@ -580,7 +531,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "2-3% annual escalator (Active in Modes 2 & 4)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "propco_nnn_passthrough",
@@ -588,7 +538,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "100% utility pass-through on NNN leases (Mode 4)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "cross_connect_rack_mo",
@@ -596,7 +545,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$/rack-mo",
         FMT_CURR_2,
         "Recurring fiber cross-connects (Mode 4)",
-        RULE_NONNEG,
     )
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp1_start, r - 1)
@@ -608,7 +556,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Remainder supports spine switches, storage & management",
-        RULE_PCT_0_1,
     )
     add_inp(
         "rma_spare_buffer",
@@ -616,7 +563,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "2-5% fleet held for RMA swap & burn-in (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "commit_rate_override_hr",
@@ -624,7 +570,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$/Chip-hr",
         FMT_CURR_2,
         "Set >0 to override SKU catalog committed rate (Modes 1-2)",
-        RULE_NONNEG,
     )
     add_calc(
         "eff_g1_commit_rate_hr",
@@ -649,7 +594,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Take-or-pay RPO share vs spot pool (Modes 1-2)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "contract_term_qtrs",
@@ -657,7 +601,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         FMT_INT,
         "20 quarters = 5-year committed term (Modes 1-3)",
-        RULE_QTRS,
     )
     add_inp(
         "customer_prepay_pct",
@@ -665,7 +608,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "20%-100% CapEx prepay amortized over contract (Modes 1-2)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "spot_base_util",
@@ -673,7 +615,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Utilization on uncontracted capacity (Modes 1-2)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "secondary_rate_retain",
@@ -681,7 +622,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Post-contract rate retention if unrefreshed (Modes 1-2)",
-        RULE_PCT_0_1,
     )
     grp2_start = r
     add_inp(
@@ -690,7 +630,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Paid 2 quarters prior to tranche RFS (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "unpaid_capex_ap_pct",
@@ -698,7 +637,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Settled in cash 1 quarter after delivery (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "colo_rent_kw_mo",
@@ -706,7 +644,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$/kW-mo",
         FMT_CURR_2,
         "Paid to third-party landlord when Mode = 2",
-        RULE_NONNEG,
     )
     add_inp(
         "colo_lease_term_qtrs",
@@ -714,7 +651,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         FMT_INT,
         "Contiguous host coverage from each hall's RFS. Extend only for contracted coverage.",
-        RULE_QTRS,
     )
     add_inp(
         "asc842_discount_rate",
@@ -722,7 +658,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Discounts escalated ROU Lease Asset & Liability at RFS (Mode 2)",
-        RULE_RATE_HURDLE,
     )
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp2_start, r - 1)
@@ -734,7 +669,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$ / 1M Tok",
         FMT_CURR_2,
         "Enterprise/API blended input rate (Modes 1-3)",
-        RULE_NONNEG,
     )
     add_inp(
         "cached_input_disc",
@@ -742,7 +676,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "% of Input",
         FMT_PCT,
         "Cached tokens billed as % of uncached rate",
-        RULE_PCT_0_1,
     )
     add_inp(
         "output_price_m_tok",
@@ -750,7 +683,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$ / 1M Tok",
         FMT_CURR_2,
         "Decode bandwidth-bound premium pricing (Modes 1-3)",
-        RULE_NONNEG,
     )
     add_inp(
         "output_token_share",
@@ -758,7 +690,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Decode share of total served tokens",
-        RULE_PCT_0_1,
     )
     add_inp(
         "prompt_cache_hit_rate",
@@ -766,7 +697,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "KV prefix cache hit rate on input prefill",
-        RULE_PCT_0_1,
     )
     add_inp(
         "fp4_throughput_mult",
@@ -774,7 +704,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "x",
         FMT_DEC_2,
         "Applied only if chip supports native FP4 & toggle=1",
-        RULE_POS,
     )
     add_inp(
         "pd_disagg_mult",
@@ -782,7 +711,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "x",
         FMT_DEC_2,
         "Disaggregated serving & MTP software uplift",
-        RULE_POS,
     )
     add_inp(
         "inference_fleet_util",
@@ -790,7 +718,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Practical diurnal ceiling before TTFT SLA breach",
-        RULE_PCT_0_1,
     )
     add_calc(
         "blended_tok_price",
@@ -809,7 +736,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$ / MWh",
         FMT_CURR_2,
         "$62/MWh = $0.062/kWh industrial tariff",
-        RULE_NONNEG,
     )
     add_inp(
         "btm_gas_share",
@@ -817,7 +743,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "On-site turbine/fuel-cell bridge share",
-        RULE_PCT_0_1,
     )
     add_inp(
         "btm_power_mwh",
@@ -825,7 +750,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$ / MWh",
         FMT_CURR_2,
         "Fuel + O&M per MWh",
-        RULE_NONNEG,
     )
     add_inp(
         "power_annual_esc",
@@ -833,7 +757,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Annual power inflation",
-        RULE_PCT_0_1,
     )
     add_calc(
         "blended_base_mwh",
@@ -851,7 +774,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$ / MWh",
         FMT_CURR_2,
         "WUE & closed-loop dielectric/PG-25 maintenance",
-        RULE_NONNEG,
     )
     add_inp(
         "dc_ops_staff_mw_yr",
@@ -859,7 +781,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M/MW-yr",
         FMT_CURR_2,
         "24x7 facility & rack hands-on staffing",
-        RULE_NONNEG,
     )
     add_inp(
         "rma_maint_pct_it",
@@ -867,7 +788,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "% IT BOM/yr",
         FMT_PCT_2,
         "Annualized % of active gross IT BOM (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "prop_tax_ins_mw_yr",
@@ -875,7 +795,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M/MW-yr",
         FMT_CURR_2,
         "Incurred when owning facility (Modes 1, 3, 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "sre_infra_pct_rev",
@@ -883,7 +802,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Reported in Technology & Infrastructure (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "rd_base_qtr_m",
@@ -891,7 +809,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / Qtr",
         FMT_CURR_2,
         "Fixed quarterly R&D base (Modes 1-3)",
-        RULE_NONNEG,
     )
     add_inp(
         "rd_pct_rev",
@@ -899,7 +816,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Software, kernel & cluster orchestration R&D (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "sga_base_qtr_m",
@@ -907,7 +823,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M / Qtr",
         FMT_CURR_2,
         "Fixed quarterly G&A base ($1.5M in PropCo Deal 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "sga_pct_rev",
@@ -915,7 +830,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Applied to revenue excl. utility pass-through",
-        RULE_PCT_0_1,
     )
     add_inp(
         "ar_days",
@@ -923,7 +837,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Days",
         FMT_DEC_1,
         "Applied to non-prepaid billed revenue",
-        RULE_NONNEG,
     )
     add_inp(
         "ap_days",
@@ -931,27 +844,24 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Days",
         FMT_DEC_1,
         "Applied to cash COGS + cash OpEx",
-        RULE_NONNEG,
     )
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp3_start, r - 1)
 
-    sec("7. Capital Markets, 4-Way Lender Covenants, Tax & Valuation Parameters", "Lender targets")
+    sec("7. Capital Markets, Loan Sizing, Tax & Valuation Parameters", "Lender targets")
     add_inp(
         "base_sofr",
         "Benchmark Reference Rate (SOFR)",
         "%",
         FMT_PCT_2,
         "Base floating rate for project & DDTL debt",
-        RULE_PCT_0_1,
     )
     add_inp(
         "propco_max_ltc",
         "PropCo Construction / Term Loan Max LTC",
         "%",
         FMT_PCT,
-        "Capped alongside Min Debt Yield & Min DSCR (Modes 1, 3, 4)",
-        RULE_PCT_0_1,
+        "Uses debt yield and DSCR targets (Modes 1, 3, 4)",
     )
     add_inp(
         "propco_spread_bps",
@@ -959,7 +869,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "bps",
         FMT_DEC_1,
         "200-300 bps w/ anchor lease (Modes 1, 3, 4)",
-        RULE_NONNEG,
     )
     add_inp(
         "propco_amort_qtrs",
@@ -967,23 +876,20 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         FMT_INT,
         "80 quarters = 20-yr amortization post-campus RFS",
-        RULE_QTRS,
     )
     add_inp(
         "propco_min_dscr_cov",
         "Lender Minimum DSCR Covenant & Sizing Target",
         "x",
         FMT_MULT,
-        "1.25x minimum coverage threshold",
-        RULE_POS,
+        "Loan sizing and required DSCR floor (Years 3-6).",
     )
     add_inp(
         "propco_min_debt_yield",
-        "Lender Minimum Debt Yield Sizing & Covenant Target",
+        "Debt Yield Sizing and Advisory Target",
         "%",
         FMT_PCT_2,
-        "Stabilized Annualized EBITDA / Total Debt floor",
-        RULE_RATE_HURDLE,
+        "Loan sizing and the Year 3 Q4 advisory target.",
     )
     grp4_start = r
     add_inp(
@@ -992,7 +898,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Binary",
         FMT_INT,
         "Structured perpetual preferred layer (Modes 1, 3, 4)",
-        RULE_BIN,
     )
     add_inp(
         "pref_share_of_fac",
@@ -1000,7 +905,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "10-20% structured preferred layer",
-        RULE_PCT_0_1,
     )
     add_inp(
         "pref_pik_div_rate",
@@ -1008,7 +912,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "12.75% annual benchmark",
-        RULE_PCT_0_1,
     )
     add_inp(
         "pref_moic_floor",
@@ -1016,7 +919,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "x",
         FMT_MULT,
         "1.80x minimum multiple at exit",
-        RULE_POS,
     )
     add_inp(
         "ddtl_advance_rate",
@@ -1024,7 +926,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Gated on net unprepaid IT additions (Modes 1-3)",
-        RULE_PCT_0_1,
     )
     add_inp(
         "ddtl_spread_bps",
@@ -1032,7 +933,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "bps",
         FMT_DEC_1,
         "SOFR + 250-350 bps SPV compute tranche (Modes 1-3)",
-        RULE_NONNEG,
     )
     add_inp(
         "ddtl_amort_qtrs",
@@ -1040,7 +940,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         FMT_INT,
         "Requested installments after draw. Contracted cases end by the last contract quarter.",
-        RULE_QTRS,
     )
     add_inp(
         "debt_upfront_fee_pct",
@@ -1048,7 +947,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Capitalized & amortized over fee tenor",
-        RULE_PCT_0_1,
     )
     add_inp(
         "fee_amort_qtrs",
@@ -1056,7 +954,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Quarters",
         FMT_INT,
         "20 quarters straight-line amortization",
-        RULE_QTRS,
     )
     add_inp(
         "corp_tax_rate",
@@ -1064,7 +961,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Federal + blended state corporate rate",
-        RULE_PCT_0_1,
     )
     add_inp(
         "year1_bonus_depr_pct",
@@ -1072,7 +968,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Applied to IT gear; remainder over 20-qtr 5-yr MACRS",
-        RULE_PCT_0_1,
     )
     add_inp(
         "min_cash_buffer_m",
@@ -1080,7 +975,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M",
         FMT_CURR_M,
         "Sponsor equity auto-funds shortfalls below floor",
-        RULE_NONNEG,
     )
     add_inp(
         "cash_sweep_threshold_m",
@@ -1088,7 +982,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M",
         FMT_CURR_M,
         "Surplus cash above threshold swept post-ramp",
-        RULE_NONNEG,
     )
     add_inp(
         "common_dist_sweep_pct",
@@ -1096,7 +989,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "% of excess cash distributed to Sponsor Equity",
-        RULE_PCT_0_1,
     )
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp4_start, r - 1)
@@ -1107,7 +999,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Hurdle rate for Unlevered Project NPV",
-        RULE_RATE_HURDLE,
     )
     add_inp(
         "cost_of_equity",
@@ -1115,7 +1006,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Hurdle rate for Levered Sponsor NPV",
-        RULE_RATE_HURDLE,
     )
     add_inp(
         "exit_cap_rate",
@@ -1123,7 +1013,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT_2,
         "Applied to Year-10 NOI in Mode 4",
-        RULE_RATE_HURDLE,
     )
     add_inp(
         "exit_ebitda_mult",
@@ -1131,7 +1020,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "x",
         FMT_MULT,
         "Applied to Year-10 Adjusted EBITDA in Modes 1-3",
-        RULE_POS,
     )
     add_inp(
         "terminal_method",
@@ -1139,7 +1027,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Code 1-2",
         FMT_INT,
         "1=Exit Multiple/Cap Rate; 2=Asset Salvage Run-Off",
-        RULE_TERM_METH,
     )
     add_inp(
         "hw_salvage_pct",
@@ -1147,7 +1034,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         FMT_PCT,
         "Used when Terminal Method = 2",
-        RULE_PCT_0_1,
     )
 
     # Bottom Section 8: Global Stress Matrix (Cols E..H indexed by $C$5)
@@ -1299,7 +1185,10 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(a_map["eff_p3_rfs_q_row"], 3).value = f"=C{a_map['phase3_rfs_q_row']}+{delay_local}"
 
     # Append the shared financing boundary without moving any existing editable rows.
-    active_dates = [f"IF(C{a_map[f'phase{i}_mw_row']}>0,C{a_map[f'eff_p{i}_rfs_q_row']},0)" for i in range(1, 4)]
+    active_dates = [
+        f"IF(C{a_map[f'{key}_row']}>0,C{a_map[f'eff_p{i}_rfs_q_row']},0)"
+        for i, key in enumerate(PHASE_CAPACITY_KEYS, start=1)
+    ]
     r += 1
     sec("9. Active Construction Timeline")
     add_calc(

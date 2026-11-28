@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -34,6 +34,7 @@ from export_web_fixtures import (  # noqa: E402
 )
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
 from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest  # noqa: E402
+from web_templates import render_deal_answer_key_markdown, render_explorer_html, render_inputs_dictionary_markdown  # noqa: E402
 
 XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
 
@@ -450,7 +451,8 @@ class DocsAndClaimsTests(unittest.TestCase):
 
         doc_by_row = {r[0]: r for r in parsed_rows}
         ir_full_text = ir_path.read_text(encoding="utf-8")
-        self.assertIn("## Capital markets, 4-way lender covenants, tax & valuation parameters", ir_full_text)
+        self.assertIn("## Capital markets, loan sizing, tax & valuation parameters", ir_full_text)
+        self.assertIn('id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"', ir_full_text)
         self.assertIn("## Global stress overlay matrix (indexed via $C$5 across Cols E:H)", ir_full_text)
 
         sheet_rows = extract_inputs_rows_from_xlsx(self.wb_formulas, self.wb_values)
@@ -498,6 +500,27 @@ class DocsAndClaimsTests(unittest.TestCase):
                     msg=f"Row {sr.row_num} default mismatch: doc={d_def!r} vs sheet={sr.default_val!r}",
                 )
                 self.assertEqual(d_bnd, sr.bounds_display, f"Row {sr.row_num} bounds mismatch")
+
+    def test_lender_inputs_explain_sizing_and_decision_roles(self) -> None:
+        """Keep loan sizing, required DSCR, and the debt yield advisory distinct."""
+        inputs = self.wb_formulas["Inputs"]
+        advisory_label = "Debt Yield Sizing and Advisory Target"
+        advisory_note = "Loan sizing and the Year 3 Q4 advisory target."
+        required_note = "Loan sizing and required DSCR floor (Years 3-6)."
+        with self.subTest(surface="workbook"):
+            self.assertEqual(inputs["A97"].value, advisory_label)
+            self.assertEqual(inputs["J97"].value, advisory_note)
+            self.assertEqual(inputs["J96"].value, required_note)
+
+        for surface, text in (
+            ("generated dictionary", render_inputs_dictionary_markdown(self.fixtures)),
+            ("checked-in reference", (ROOT / "docs" / "input-reference.md").read_text(encoding="utf-8")),
+        ):
+            with self.subTest(surface=surface):
+                rows = {line.split("|")[1].strip(): line for line in text.splitlines() if line.startswith("| ")}
+                self.assertIn(advisory_label, rows["97"])
+                self.assertIn(advisory_note, rows["97"])
+                self.assertIn(required_note, rows["96"])
 
     def test_pillar4_zero_banned_attribution_and_slop_patterns(self) -> None:
         """Verify zero coding-assistant attribution, chatbot slop, curly quotes, or emojis in repo & `.xlsx`."""
@@ -595,6 +618,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         with self.subTest(surface="schedule guide"):
             self.assertIn("`FAIL`", sizing)
             self.assertIn("1,800 kW", sizing)
+            self.assertIn("tenant cooling review", sizing)
             slab = next(row for row in schedules.splitlines() if row.startswith("| `CHK-09` |"))
             self.assertIn("host slab review", slab)
         explorer = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
@@ -603,6 +627,19 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn("1,800 kW", explorer)
             self.assertNotIn("Deploying a rack above the hall's native kW limit sets", explorer)
             self.assertIn("host slab review", explorer)
+
+    def test_tenant_cooling_review_reads_as_plain_language_in_public_exports(self) -> None:
+        """Preserve the tenant review flag in both candidate landing surfaces."""
+        deals = tuple(
+            replace(deal, cooling_flag="REVIEW TENANT COOLING") if deal.mode_id == 4 else deal
+            for deal in self.fixtures.deals
+        )
+        fixture = replace(self.fixtures, deals=deals)
+        for render in (render_deal_answer_key_markdown, render_explorer_html):
+            with self.subTest(renderer=render.__name__):
+                public = render(fixture)
+                self.assertIn("Tenant cooling review", public)
+                self.assertNotIn("REVIEW TENANT COOLING", public)
 
     def test_pillar5_numerical_claims_match_workbook_cells(self) -> None:
         """Verify 50+ bound numerical claims and ensure zero unregistered numbers in answer keys."""

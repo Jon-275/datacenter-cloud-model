@@ -22,6 +22,7 @@ from release_manifest import (
     EXPECTED_REPORT_PNGS,
     GUIDE_PREFIX,
     MANIFEST_NAME,
+    RELEASE_LABEL_MARKER,
     ReleaseManifest,
     git_blob,
     markdown_anchors,
@@ -287,6 +288,15 @@ def build(
                 raise FileNotFoundError(f"Missing site source file: {src_file}")
             if manifest is not None and name in SITE_HTML_FILES:
                 html = src_file.read_text(encoding="utf-8")
+                label = (
+                    f"Workbook {escape(manifest.release_tag)}"
+                    if manifest.release_tag
+                    else "Unreleased workbook snapshot"
+                )
+                html = html.replace(
+                    RELEASE_LABEL_MARKER,
+                    f'<p class="requirements"><a href="downloads/{MANIFEST_NAME}">{label}</a></p>',
+                )
                 if guide_pages:
                     for source, public in PUBLIC_GUIDES.items():
                         html = html.replace(f"{GUIDE_PREFIX}main/docs/{source}", public)

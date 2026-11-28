@@ -1,0 +1,1 @@
+- Stage the PDF and previews together and preserve the prior report files if generation or promotion fails.
