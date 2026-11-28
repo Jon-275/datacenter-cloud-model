@@ -1388,6 +1388,7 @@ class ReportStructureTests(unittest.TestCase):
                 ((-100, -100), "N/A", "No IRR root"),
                 ((-100, 210, -108), "N/A", "Multiple IRR roots"),
                 ((-100, 200, -99), "N/A", "Multiple IRR roots"),
+                ((-100, 200, -99.99999999), "N/A", "Multiple IRR roots"),
                 ((-100, 1.1), 0.011**4 - 1, "Verified"),
                 ((-100, 0.9), "N/A", "IRR outside supported range"),
                 ((-100, 220, -121), "N/A", "IRR roots unresolved"),

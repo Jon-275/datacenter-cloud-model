@@ -12,6 +12,7 @@ import numpy_financial as npf
 RESIDUAL_TOL = 1e-8
 COEFFICIENT_TOL = 1e-12
 BISECTION_STEPS = 44
+CERTIFICATE_STEPS = 10
 MIN_PERIOD_FACTOR = 0.01
 MAX_PERIOD_FACTOR = 100
 RootSide = Literal["positive", "negative", "zero"]
@@ -51,6 +52,34 @@ def _transformed_sign_changes(cash: Sequence[float], side: RootSide, zero_root: 
     return sign_changes(coefficients)
 
 
+def _certify_positive_rate(cash: Sequence[float], at_zero: float) -> bool:
+    """Certify uniqueness from a signed synthetic quotient and anchor residual."""
+    lo, hi = MIN_PERIOD_FACTOR, 1.0
+    initial = fsum(value * lo**i for i, value in enumerate(cash))
+    at_zero_margin = COEFFICIENT_TOL * fsum(abs(value) for value in cash)
+    if initial == 0 or abs(at_zero) <= at_zero_margin or (initial > 0) == (at_zero > 0):
+        return False
+    for _ in range(CERTIFICATE_STEPS):
+        mid = (lo + hi) / 2
+        residual = fsum(value * mid**i for i, value in enumerate(cash))
+        if residual != 0 and (residual > 0) == (initial > 0):
+            lo = mid
+        else:
+            hi = mid
+    cut = lo
+    direction = 1 if at_zero > 0 else -1
+    quotient, scale = 0.0, 0.0
+    for value in reversed(cash[1:]):
+        quotient = value + cut * quotient
+        scale = abs(value) + cut * scale
+        if scale and direction * quotient <= COEFFICIENT_TOL * scale:
+            return False
+    # P(x) = P(cut) + (x-cut)Q(x). A one-sign Q and an opposite P(cut)
+    # imply no root before the cut, and a strictly monotone crossing after it.
+    anchor = cash[0] + cut * quotient
+    return direction * anchor < -COEFFICIENT_TOL * (abs(cash[0]) + cut * scale)
+
+
 def _root_side(cash: Sequence[float]) -> RootSide | None:
     """Certify one simple root above, below, or at a quarterly return of zero."""
     changes = sign_changes(cash)
@@ -62,6 +91,8 @@ def _root_side(cash: Sequence[float]) -> RootSide | None:
             return "zero"
         first_nonzero = next(value for value in cash if value)
         return "positive" if (at_zero > 0) != (first_nonzero > 0) else "negative"
+    if _certify_positive_rate(cash, at_zero):
+        return "positive"
     positive = _transformed_sign_changes(cash, "positive", at_zero == 0)
     negative = _transformed_sign_changes(cash, "negative", at_zero == 0)
     if positive is None or negative is None or positive + negative + int(at_zero == 0) != 1:

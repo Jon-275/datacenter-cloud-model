@@ -1819,6 +1819,8 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
         "active_fixed_slot_hr": ue_fixed_slot_hr,
         "active_pwr_inf_hr": ue_pwr_inf_hr,
         "active_it_mw": active_it_mw,
+        "g1_active_mw": g1_active_mw,
+        "g2_active_mw": g2_active_mw,
         "utility_mw": utility_mw,
         "compute_racks": compute_racks,
         "inrow_cdus": inrow_cdus,
