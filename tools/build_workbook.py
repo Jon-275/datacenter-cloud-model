@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from openpyxl import Workbook
@@ -41,7 +42,6 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
     """Compile all 17 tabs, charts, OOXML guardrails, and cached formula values atomically."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = output_path.with_name(f".{output_path.name}.tmp")
 
     wb = Workbook()
     try:
@@ -85,20 +85,19 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
             s.views.sheetView[0].tabSelected = idx == 0
         wb.active = 0
 
-        wb.save(tmp_path)
-        wb.close()
+        with TemporaryDirectory(prefix=f".{output_path.name}.", dir=output_path.parent) as temp:
+            candidate = Path(temp) / output_path.name
+            wb.save(candidate)
 
-        # 6. Single-pass OOXML navigation, outlines, print setup, DataValidation & SheetProtection
-        apply_post_save_layout(tmp_path, ref)
+            # 6. Single-pass OOXML navigation, print setup, validation and protection
+            apply_post_save_layout(candidate, ref)
 
-        # 7. Pre-compiled AST topological evaluation (0 cycles, 0 errors) + deterministic <v> injection
-        values = evaluate_and_inject_cached_values(tmp_path)
-        os.replace(tmp_path, output_path)
-        return values
-    except BaseException:
+            # 7. Evaluate and verify all formulas before replacing the destination
+            values = evaluate_and_inject_cached_values(candidate)
+            os.replace(candidate, output_path)
+            return values
+    finally:
         wb.close()
-        tmp_path.unlink(missing_ok=True)
-        raise
 
 
 def main(argv: list[str] | None = None) -> int:

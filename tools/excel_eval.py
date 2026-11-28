@@ -7,6 +7,7 @@ import math
 import os
 from pathlib import Path
 import re
+from tempfile import TemporaryDirectory
 from typing import Any
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -701,8 +702,8 @@ def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], di
 def write_deterministic_zip(target_path: Path, entries: dict[str, bytes]) -> None:
     """Write zip entries in deterministic sorted order with fixed epoch timestamps."""
     target_path = Path(target_path)
-    tmp_path = target_path.with_name(f".{target_path.name}.zip.tmp")
-    try:
+    with TemporaryDirectory(prefix=f".{target_path.name}.zip.", dir=target_path.parent) as temp:
+        tmp_path = Path(temp) / target_path.name
         with ZipFile(tmp_path, "w", compression=ZIP_DEFLATED, compresslevel=6) as zout:
             for name in sorted(entries.keys()):
                 zi = ZipInfo(filename=name, date_time=FIXED_ZIP_DT)
@@ -710,9 +711,6 @@ def write_deterministic_zip(target_path: Path, entries: dict[str, bytes]) -> Non
                 zi.external_attr = 0o644 << 16
                 zout.writestr(zi, entries[name])
         os.replace(tmp_path, target_path)
-    except BaseException:
-        tmp_path.unlink(missing_ok=True)
-        raise
 
 
 def evaluate_and_inject_cached_values(xlsx_path: Path) -> dict[tuple[str, str], Any]:
