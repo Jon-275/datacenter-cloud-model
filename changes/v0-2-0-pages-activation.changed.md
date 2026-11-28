@@ -1,0 +1,1 @@
+- Activate the published v0.2.0 workbook, report, previews, and guides on GitHub Pages.
