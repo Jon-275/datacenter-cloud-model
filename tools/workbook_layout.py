@@ -683,7 +683,7 @@ def _apply_outlines(
                 entry.pop("hidden", None)
             entry.pop("collapsed", None)
         if annual_first:
-            col_map[14]["collapsed"] = "1"
+            col_map.setdefault(14, {})["collapsed"] = "1"
         elif 14 in col_map:
             col_map[14].pop("collapsed", None)
         sheet_fmt.set("outlineLevelCol", "1")

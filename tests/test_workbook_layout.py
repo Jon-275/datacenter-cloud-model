@@ -937,6 +937,22 @@ class WorkbookLayoutTests(unittest.TestCase):
                     self.assertEqual(outlined_cols, set(range(15, 55)), f"Quarterly O:BB outline mismatch on {sched}")
                     self.assertEqual(markers, {14} if annual_first else set())
 
+    def test_capacity_outline_supports_default_widths(self) -> None:
+        """Build the pilot marker even when a source workbook lacks explicit column widths."""
+        path = self.xlsx_path.with_name("default-width-capacity.xlsx")
+        wb = Workbook()
+        wb.active.title = "Capacity & Power"
+        wb.create_sheet("Summary")
+        wb.create_sheet("Appendix")
+        wb.save(path)
+        wb.close()
+        apply_post_save_layout(path, {})
+        with ZipFile(path) as zin:
+            _, sheets, _ = sheet_xml_map(zin)
+            cols = sheets["Capacity & Power"].findall(f"{MAIN_NS}cols/{MAIN_NS}col")
+            self.assertTrue(any(col.get("min") == "14" and col.get("collapsed") == "1" for col in cols))
+            self.assertTrue(any(col.get("min") == "15" and col.get("hidden") == "1" for col in cols))
+
     def test_summary_four_page_letter_portrait_print_configuration(self) -> None:
         for path in self._target_workbooks():
             with self.subTest(workbook=path.name), ZipFile(path, "r") as zin:

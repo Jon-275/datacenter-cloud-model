@@ -202,7 +202,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     reg: WorkbookRegistry | None = ref.get("reg")
     _reset_sheet_registry(reg, "Checks")
     ws.sheet_properties.tabColor = TAB_COLORS["Checks"]
-    ws.views.sheetView[0].showGridLines = False
+    ws.views.sheetView[0].showGridLines = True
     ws.freeze_panes = "A6"
 
     widths = {"A": 11.0, "B": 40.0, "C": 18.0, "D": 24.0, "E": 54.0, "F": 4.0, "G": 30.0}
