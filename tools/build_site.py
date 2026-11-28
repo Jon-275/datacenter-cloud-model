@@ -436,11 +436,15 @@ def build_from_source(
             markdown = markdown_docs[guide]
             if fragment and fragment not in markdown_anchors(markdown):
                 raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
-            for link in re.findall(r"\]\(([^\s)]+)", markdown):
+
+        rendered = render_public_guides(markdown_docs) if public_guides else {}
+        for guide, markdown in markdown_docs.items():
+            links = sorted(rendered[guide].source_links) if public_guides else re.findall(r"\]\(([^\s)]+)", markdown)
+            for link in links:
                 url = urlsplit(link)
                 if url.scheme or url.netloc:
                     continue
-                linked_path = normpath(join(dirname(path), unquote(url.path)))
+                linked_path = normpath(join(dirname(f"docs/{guide}"), unquote(url.path)))
                 for name, source in ARTIFACT_SOURCES.items():
                     if (
                         linked_path == source
@@ -449,7 +453,7 @@ def build_from_source(
                     ):
                         raise ValueError(f"Pinned guide {guide} links to different bytes for {source}")
         (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
-        pages = render_public_guides(markdown_docs) if public_guides else None
+        pages = {PUBLIC_GUIDES[guide]: page.html for guide, page in rendered.items()}
         return build(output, root=snapshot, guide_pages=pages)
 
 

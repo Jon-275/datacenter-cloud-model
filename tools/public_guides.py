@@ -5,6 +5,7 @@ from __future__ import annotations
 from html import escape
 from posixpath import basename, join, normpath
 import re
+from typing import NamedTuple
 from urllib.parse import unquote, urlsplit, urlunsplit
 
 from markdown_it import MarkdownIt
@@ -24,6 +25,13 @@ PAGE_PREFIX = "https://jon-275.github.io/datacenter-cloud-model/"
 REPO_PREFIX = "https://github.com/Jon-275/datacenter-cloud-model/"
 PRIVATE_GUIDES = frozenset({"requirements-and-benchmarks.md", "workbook-schedules.md"})
 ANCHOR = re.compile(r'<a id="([a-z0-9-]+)">(?:</a>)?')
+
+
+class RenderedGuide(NamedTuple):
+    """A compiled guide and the original link destinations observed during rendering."""
+
+    html: str
+    source_links: frozenset[str]
 
 
 def _render_guide_html(tokens: list[Token], index: int, *_args: object) -> str:
@@ -68,8 +76,8 @@ def _public_link(link: str) -> str | None:
     return urlunsplit(("", "", basename(PUBLIC_GUIDES[source]), url.query, url.fragment))
 
 
-def _link_tokens(tokens: list[Token]) -> list[Token]:
-    """Route Markdown links through the public guide and download inventory."""
+def _link_tokens(tokens: list[Token], source_links: set[str]) -> list[Token]:
+    """Record and route the same parsed links through the public inventory."""
     result = []
     skip_close = False
     for token in tokens:
@@ -77,6 +85,7 @@ def _link_tokens(tokens: list[Token]) -> list[Token]:
             href = token.attrGet("href")
             if not isinstance(href, str):
                 raise ValueError("Public guide link is missing href")
+            source_links.add(href)
             link = _public_link(href)
             if link is None:
                 skip_close = True
@@ -89,7 +98,7 @@ def _link_tokens(tokens: list[Token]) -> list[Token]:
     return result
 
 
-def _guide_page(markdown: str) -> str:
+def _guide_page(markdown: str) -> RenderedGuide:
     """Render Markdown, preserve heading slugs, and wrap wide tables for keyboard scrolling."""
     md = MarkdownIt("commonmark", {"html": True}).enable("table")
     md.renderer.rules.update(html_inline=_render_guide_html, html_block=_render_guide_html)
@@ -101,6 +110,7 @@ def _guide_page(markdown: str) -> str:
         if item.type in ("html_inline", "html_block") and (anchor := ANCHOR.fullmatch(item.content.strip()))
     }
     headings: dict[str, int] = {}
+    source_links: set[str] = set()
     title: str | None = None
     table_section = "Guide table"
     for index, token in enumerate(tokens):
@@ -119,7 +129,7 @@ def _guide_page(markdown: str) -> str:
         if token.type == "table_open":
             token.meta["section"] = table_section
         if token.children is not None:
-            token.children = _link_tokens(token.children)
+            token.children = _link_tokens(token.children, source_links)
     if title is None:
         raise ValueError("Public guide is missing a level-one heading")
 
@@ -134,7 +144,7 @@ def _guide_page(markdown: str) -> str:
 
     md.renderer.rules.update(table_open=open_table, table_close=close_table)
     content = md.renderer.render(tokens, md.options, {})
-    return f"""<!doctype html>
+    html = f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -159,8 +169,9 @@ def _guide_page(markdown: str) -> str:
 </body>
 </html>
 """
+    return RenderedGuide(html, frozenset(source_links))
 
 
-def render_public_guides(guides: dict[str, str]) -> dict[str, str]:
-    """Compile the complete fixed publication set into same-origin guide routes."""
-    return {output: _guide_page(guides[source]) for source, output in PUBLIC_GUIDES.items()}
+def render_public_guides(guides: dict[str, str]) -> dict[str, RenderedGuide]:
+    """Compile the approved guides and capture their links by source filename."""
+    return {source: _guide_page(guides[source]) for source in PUBLIC_GUIDES}

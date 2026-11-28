@@ -323,6 +323,20 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue({f"{PAGES}/guides/{name}" for name in published} <= urls)
 
         candidate_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+        quick_start.write_text(
+            "# Quick start\n\n[Download the workbook][sample]\n\n"
+            "[sample]: ../workbook/datacenter-neocloud-model.xlsx?raw=1\n",
+            encoding="utf-8",
+        )
+        (self.root / ARTIFACT_SOURCES[WORKBOOK]).write_bytes(b"Unapproved workbook bytes")
+        mismatched_revision = commit("A reference-style link names a different workbook")
+        candidate.write_text(json.dumps({**payload, "guides_revision": mismatched_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "links to different bytes for workbook"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=mismatched_revision)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
         quick_start.write_text("# Quick start\n\n[Missing guide](future-guide.md)\n", encoding="utf-8")
         bad_revision = commit("A guide references an unpublished destination")
         candidate.write_text(json.dumps({**payload, "guides_revision": bad_revision}), encoding="utf-8")

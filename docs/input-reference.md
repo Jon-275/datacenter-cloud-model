@@ -241,7 +241,9 @@ Use whole-number codes in selector rows:
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
 
-**Pre-NTP & Queue Security** (`Tab 9`, Section 1) stores pre-construction permitting, backup-generator air rules, utility queue collateral, transformer slot deposits, [ASC 805-50](glossary.md#asc-805-50) connection rights, and [ASC 410-20](glossary.md#asc-410-20) brownfield [ARO](glossary.md#aro) assumptions across Deals `1` to `5` (`Cols E:I`, copied into Active Column `D` via `Inputs!C4`):
+**Pre-NTP & Queue Security** (`Tab 9`, Section 1) stores pre-construction permitting, backup-generator air rules, utility queue collateral, transformer slot deposits, [ASC 805-50](glossary.md#asc-805-50) connection rights, and [ASC 410-20](glossary.md#asc-410-20) brownfield [ARO](glossary.md#aro) assumptions across Deals `1` to `5` (`Cols E:I`, copied into Active Column `D` via `Inputs!C4`).
+
+The table uses the exact workbook labels. Rows 12–19 show synthetic planning assumptions and screen results. Confirm the emissions basis, permit requirements, and review timetable for each site with the permitting authority. [EPA Title V criteria](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit)
 
 | Pre-NTP row | Parameter | Units | Default | Bounds | Notes |
 | ---: | --- | --- | ---: | --- | --- |
@@ -249,14 +251,14 @@ Use whole-number codes in selector rows:
 | 9 | Pre-NTP Site Control, Zoning & Closed-Loop Water Lead Time | Quarters | 2 | 0..24 | Deed/option, zoning, stormwater, and closed-loop water entitlement lead time. |
 | 10 | ISO/RTO Cluster, Batch & Facilities Study Lead Time | Quarters | 5 | 0..24 | Grid impact and facilities study quarters ahead of NTP (`0` in Mode 2 colo). |
 | 11 | HV Main Power Transformer (115-500 kV MPT) Lead Time | Quarters | 8 | 0..24 | Custom high-voltage transformer and breaker delivery lead time (`2` on brownfield). |
-| 12 | Air Quality Permit Pathway (1-3) | Code 1-3 | 1 | 1..3 | `1`=Tier-4 SCR Minor (`<100 tpy`), `2`=Tier-2 PSD (`<250 tpy`), `3`=HV Grid Exempt. |
+| 12 | Air Quality Permit Pathway (1-3) | Code 1-3 | 1 | 1..3 | Example cases use `1` for Tier-4 SCR, `2` for Tier-2 diesel, and `3` for a grid case with zero modeled diesel emissions. |
 | 13 | Standby Diesel / BTM Engine Fleet Sizing (% IT MW) | % IT MW | 100.0% | 0%..150% | Installed backup generator MW relative to Critical IT MW. |
-| 14 | Annual Generator Testing & Outage Runtime Allowance | Hrs / Yr | 50.0 | 0..500 | Permitted annual maintenance and outage runtime per standby engine. |
-| 15 | Calculated Annual Facility NOx Emissions | Tons / Yr | 3.7 | Calculated | Annual `NOx` output (`0.67 g/kWh` Tier-4 SCR vs. `6.40 g/kWh` Tier-2 diesel). |
-| 16 | Statutory Air Permit NOx Ceiling | Tons / Yr | 100.0 | Calculated | Statutory cap (`100 tpy` Title V Synthetic Minor; `250 tpy` PSD). |
-| 17 | Implied Air Permitting Lead Time | Quarters | 2 | Calculated | Air permit review duration (`2Q` Minor SCR, `6Q` Title V/PSD, `1Q` HV exempt). |
+| 14 | Annual Generator Testing & Outage Runtime Allowance | Hrs / Yr | 50.0 | 0..500 | Assumed annual testing and outage operation per standby engine. |
+| 15 | Calculated Annual Facility NOx Emissions | Tons / Yr | 3.7 | Calculated | Annual `NOx` estimate from the assumed runtime and emissions factor. |
+| 16 | Statutory Air Permit NOx Ceiling | Tons / Yr | 100.0 | Calculated | Synthetic comparison value used in the planning screen. |
+| 17 | Implied Air Permitting Lead Time | Quarters | 2 | Calculated | Synthetic schedule allowance of `2`, `6`, or `1` quarters for pathway codes `1`, `2`, or `3`. |
 | 18 | Critical-Path Pre-NTP Prerequisite Lead Time | Quarters | 8 | Calculated | `MAX(Zoning + Queue, Air, MPT)` lead time required ahead of `Q1'27` NTP. |
-| 19 | Pre-NTP Air Quality & Entitlement Gate Status | Flag 0/1 | 1 | Calculated | Feeds `Checks!CHK-12` (`1` = within `NOx` cap; `0` = exceeds permit ceiling). |
+| 19 | Pre-NTP Air Quality & Entitlement Gate Status | Flag 0/1 | 1 | Calculated | Feeds `Checks!CHK-12`. A value of `1` means the estimate meets the synthetic comparison. |
 | 20 | ISO/RTO Study & Commercial Readiness Deposit (CRD) | $M / MW | $0.045 | >= 0 | Refundable queue study and readiness collateral per un-energized IT MW. |
 | 21 | Utility Substation & Network Upgrade Security | $M / MW | $0.260 | >= 0 | Transmission and switchyard build security per un-energized IT MW. |
 | 22 | Retail Large-Load ESA / Colocation Lease Security | $M / MW | $0.175 | >= 0 | Minimum utility demand collateral (Modes `1, 3, 4`) or colo lease L/C (Mode `2`). |

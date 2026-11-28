@@ -34,9 +34,10 @@ Every workbook view, printed summary page, and web table follows three design st
 
 The public site in `site/` uses HTML and CSS with no JavaScript, external web fonts, forms, or tracking. `tools/export_web_fixtures.py` renders both pages from the tracked workbook. The site builder serves the reviewed source commit in `site/release-manifest.json`. A new workbook or site source can merge to `main` while the previous bundle stays live.
 
-Synchronize web pages, build `scratch/site`, and preview locally:
+Install the site dependencies in a fresh checkout, build `scratch/site`, and preview locally. If the workbook environment is already set up with `uv sync --locked`, start with the build command.
 
 ```sh
+uv sync --locked --only-group site
 .venv/bin/python tools/build_site.py
 .venv/bin/python -m http.server 8000 --directory scratch/site
 ```
@@ -66,16 +67,17 @@ Run `.venv/bin/python -m unittest tests.test_example_pdf -v` to reconcile every 
 2. Generate a candidate manifest from the reviewed artifact commit. Use a tag of the form `vMAJOR.MINOR.PATCH`. If the guides are approved at a different commit, add `--guides GUIDE_REVISION`. Use a checkout with the reviewed commits available.
 
 ```sh
+uv sync --locked --only-group site
 mkdir -p scratch
-python tools/release_manifest.py --source REVIEWED_COMMIT --tag vMAJOR.MINOR.PATCH > scratch/candidate.json
-python tools/build_site.py --manifest scratch/candidate.json --reviewed-ref origin/main --output scratch/release-site
-python tools/check_public_release.py --site scratch/release-site
+.venv/bin/python tools/release_manifest.py --source REVIEWED_COMMIT --tag vMAJOR.MINOR.PATCH > scratch/candidate.json
+.venv/bin/python tools/build_site.py --manifest scratch/candidate.json --reviewed-ref origin/main --output scratch/release-site
+.venv/bin/python tools/check_public_release.py --site scratch/release-site
 ```
 
 3. For each verified platform, record the build, date, HTTPS evidence link, and exact workbook digest under its `platforms` entry. Rebuild the candidate site after any manifest update. Retain the unverified state where evidence is missing.
 4. Attach the contents of `scratch/release-site/downloads/` and the report PNGs from `scratch/release-site/assets/` to the release at the reviewed source commit. The release uses flat filenames. The supplied `SHA256SUMS.txt` covers the workbook, PDF, license, and all five previews in that flat layout.
-5. Run `python tools/check_public_release.py --site scratch/release-site --github` after publishing. The check uses the authenticated GitHub CLI to resolve the tag, confirm the exact attachment list, and redownload each asset. Keep the previous site active until this succeeds.
-6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. After Pages deploys, rebuild with the active manifest and run `python tools/check_public_release.py --github --pages` to check the deployed pages, metadata, and assets against that build.
+5. Run `.venv/bin/python tools/check_public_release.py --site scratch/release-site --github` after publishing. The check uses the authenticated GitHub CLI to resolve the tag, confirm the exact attachment list, and redownload each asset. Keep the previous site active until this succeeds.
+6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. After Pages deploys, rebuild with the active manifest and run `.venv/bin/python tools/check_public_release.py --github --pages` to check the deployed pages, metadata, and assets against that build.
 
 To roll back, restore the prior active manifest through a PR and verify Pages against that build. The prior artifact and guide commits remain available in Git. Leave published tags and release assets intact.
 
