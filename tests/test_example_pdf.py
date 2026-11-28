@@ -487,29 +487,48 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
         if rel_xlsx is not None and rel_pdf.is_file():
             verify_pdf_and_workbook_reconciliation(rel_xlsx, rel_pdf)
 
-    def test_pdf_keeps_refresh_and_tenant_design_reviews_visible(self) -> None:
-        """The offline report identifies the affected design and its first service quarter."""
+    def test_pdf_keeps_air_and_engineering_reviews_visible(self) -> None:
+        """Keep the air advisory and both engineering reviews on the same report page."""
         with TemporaryDirectory() as temporary:
             folder = Path(temporary)
             cases = (
                 (
                     "lease",
                     {"C4": 2, "F9": 1, "F10": 5, "F11": 1, "F15": 1, "F62": 40},
-                    ("Cooling: Gen-2 from Q22", "Slab: Gen-2 from Q22", "Slab: REVIEW HOST"),
+                    {},
+                    (
+                        "Site air review required. Get emissions data from the host.",
+                        "Cooling: Gen-2 from Q22",
+                        "Slab: Gen-2 from Q22",
+                        "Slab: REVIEW HOST",
+                    ),
+                ),
+                (
+                    "owned",
+                    {"C4": 1, "E9": 5, "E10": 7, "E11": 1, "E15": 1, "E23": 200, "E25": 200, "E27": 200},
+                    {"E12": 2, "E13": 1.5, "E14": 500},
+                    (
+                        f"Site air review required. NOx {600000 * 1.5 * 500 * 6.4 / 907184.74:.2f} tpy vs 250.00 synthetic. At or over.",
+                        "Cooling: Gen-1 from Q3 / Gen-2 from Q23",
+                        "Slab: Gen-1 from Q3 / Gen-2 from Q23",
+                    ),
                 ),
                 (
                     "tenant",
                     {"C4": 4, "H9": 5, "H11": 1, "H24": 2},
-                    ("Cooling: Tenant design from Q2", "Tenant cooling review"),
+                    {},
+                    ("Site air review required.", "Cooling: Tenant design from Q2", "Tenant cooling review"),
                 ),
             )
-            for name, overrides, expected in cases:
+            for name, inputs, air_inputs, expected in cases:
                 with self.subTest(case=name):
                     workbook_path, pdf_path = folder / f"{name}.xlsx", folder / f"{name}.pdf"
                     workbook = load_workbook(self.xlsx_path)
                     try:
-                        for address, value in overrides.items():
+                        for address, value in inputs.items():
                             workbook["Inputs"][address] = value
+                        for address, value in air_inputs.items():
+                            workbook["Pre-NTP & Queue Security"][address] = value
                         workbook.save(workbook_path)
                     finally:
                         workbook.close()

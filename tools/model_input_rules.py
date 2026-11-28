@@ -60,7 +60,7 @@ RULE_AIR_PATH = ValidationRule(
     "between",
     "1",
     "3",
-    "Choose Air Pathway 1 (Tier-4 SCR Minor <100 tpy), 2 (Tier-2 Title V/PSD <250 tpy), or 3 (HV Grid/Fuel-Cell Exempt).",
+    "Choose generator case 1 (Tier 4 SCR), 2 (Tier 2 diesel) or 3 (grid/fuel cell).",
 )
 RULE_GEN_SHARE = ValidationRule(
     "decimal", "between", "0", "1.5", "Enter standby engine sizing between 0% and 150% of IT MW."

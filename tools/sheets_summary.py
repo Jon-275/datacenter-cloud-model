@@ -1338,7 +1338,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p4_first_row = 109
     ws.row_dimensions[109].height = 16
     ws.row_dimensions[110].height = 22
-    ws.row_dimensions[111].height = 14
+    ws.row_dimensions[111].height = 29
 
     _merge_write(
         ws,
@@ -1358,24 +1358,24 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active Model Assumptions",
         font=FONT_RPT_PAGE_TITLE,
     )
+    air_note = "Site air review required."
+    air = ref.get("prentp")
+    if air:
+        air_note = (
+            f'=IF({is_colo}=1,"Site air review required. Get emissions data from the host.",'
+            f'"Site air review required. NOx "&TEXT({air["nox_tpy"]},"0.00")'
+            f'&" tpy vs "&TEXT({air["nox_screen"]},"0.00")&" synthetic. "&{air["nox_screen_result"]}&".")'
+        )
+    _merge_write(ws, 111, 2, 111, 5, air_note, font=FONT_RPT_RIBBON, align=ALIGN_L_WRAP)
+
     report_cooling = f'OR({chk_retro_stat}="AUTO-RETROFIT",{chk_retro_stat}="REVIEW TENANT COOLING")'
     report_slab = f'OR({chk_slab_stat}="SLAB-UPGRADED",{chk_slab_stat}="REVIEW HOST SLAB")'
     engineering_note = (
-        f"=IF(OR({report_cooling},{report_slab}),"
-        f'IF({report_cooling},"Cooling: "&{chk_retro_detail},"")'
+        f'=IF({report_cooling},"Cooling: "&{chk_retro_detail},"")'
         f'&IF(AND({report_cooling},{report_slab}),"  •  ","")'
-        f'&IF({report_slab},"Slab: "&{chk_slab_detail},""),'
-        '"Shading highlights the assumptions with the most impact on returns and unit costs.")'
+        f'&IF({report_slab},"Slab: "&{chk_slab_detail},"")'
     )
-    _merge_write(
-        ws,
-        111,
-        2,
-        111,
-        9,
-        engineering_note,
-        font=FONT_RPT_RIBBON,
-    )
+    _merge_write(ws, 111, 6, 111, 9, engineering_note, font=FONT_RPT_RIBBON, align=ALIGN_L_WRAP)
 
     ddtl_am_q = _sref(wb, s, "eff_ddtl_amort_q", "Chip & Cooling Specs")
 

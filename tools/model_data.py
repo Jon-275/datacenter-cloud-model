@@ -559,7 +559,7 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "zoning_water_lead_qtrs": 2,  # Pre-NTP site control, stormwater & closed-loop entitlement quarters
     "queue_study_lead_qtrs": 5,  # ISO/RTO cluster/batch + facilities study quarters prior to NTP
     "mpt_lead_qtrs": 8,  # HV Main Power Transformer (115-500 kV) lead time quarters (104 wks)
-    "air_permit_pathway": 1,  # 1=Tier-4 SCR Minor (<100 tpy), 2=Tier-2 PSD/Title V (<250 tpy), 3=5-Line HV Grid/Fuel-Cell Exempt
+    "air_permit_pathway": 1,  # Generator planning case: 1=Tier 4 SCR, 2=Tier 2 diesel, 3=grid/fuel cell
     "backup_gen_share_mw": 1.00,  # Standby diesel / BTM engine sizing as multiple of Critical IT MW
     "backup_gen_test_hrs_yr": 50.0,  # Annual testing, maintenance & outage runtime hours (NSPS Subpart IIII)
     "queue_study_crd_m_mw": 0.045,  # ISO/RTO study + initial Commercial Readiness Deposit ($M/MW)
@@ -953,7 +953,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
     colo_cash_rent = z()
     uncomm_leases = z()
 
-    # Pre-NTP Permitting, Air Quality Physics & Critical-Path Lead Time (Appendix Tab 9)
+    # Pre-NTP emissions screen and critical-path planning assumptions
     air_pathway = int(inp["air_permit_pathway"])
 
     nox_g_kwh = (
@@ -973,8 +973,10 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
         * nox_g_kwh
         / PHYSICS.grams_per_short_ton
     )
-    nox_cap_tpy = PHYSICS.psd_major_nox_cap_tpy if air_pathway == 2 else PHYSICS.title_v_minor_nox_cap_tpy
-    air_permit_ok = 1 if nox_tons_yr < nox_cap_tpy else 0
+    nox_screen_tpy = PHYSICS.nox_tier2_screen_tpy if air_pathway == 2 else PHYSICS.nox_default_screen_tpy
+    nox_screen_result = "Below screen" if nox_tons_yr < nox_screen_tpy else "At or over"
+    if not has_propco:
+        nox_screen_result = "Host review"
     air_lead_qtrs = 0 if not has_propco else (2 if air_pathway == 1 else (6 if air_pathway == 2 else 1))
     prentp_crit_lead_qtrs = (
         0
@@ -1956,8 +1958,8 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
         "yield_on_cost": yield_on_cost,
         # Pre-NTP Permitting, Queue Security, MPT Slot Deposit, ESA Intangible & ARO outputs
         "nox_tons_yr": nox_tons_yr,
-        "nox_cap_tpy": nox_cap_tpy,
-        "air_permit_ok": air_permit_ok,
+        "nox_screen_tpy": nox_screen_tpy,
+        "nox_screen_result": nox_screen_result,
         "air_lead_qtrs": air_lead_qtrs,
         "prentp_crit_lead_qtrs": prentp_crit_lead_qtrs,
         "gross_utility_sec_m": gross_utility_sec_m,

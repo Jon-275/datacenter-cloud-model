@@ -18,7 +18,7 @@ from model_data import DEFAULT_INPUTS, run_model  # noqa: E402
 
 
 class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
-    def test_air_permit_tier2_vs_tier4_scr_nox_physics_on_300mw_campus(self) -> None:
+    def test_air_screen_compares_generator_cases_on_a_300mw_campus(self) -> None:
         m_tier2 = run_model(
             {
                 "phase1_mw": 100.0,
@@ -30,7 +30,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
             }
         )
         self.assertAlmostEqual(m_tier2["nox_tons_yr"], 105.8218858, places=4)
-        self.assertEqual(m_tier2["nox_cap_tpy"], 250.0)
+        self.assertEqual(m_tier2["nox_screen_tpy"], 250.0)
         self.assertEqual(m_tier2["air_lead_qtrs"], 6)
 
         m_tier4 = run_model(
@@ -44,8 +44,8 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
             }
         )
         self.assertAlmostEqual(m_tier4["nox_tons_yr"], 11.0782474, places=4)
-        self.assertEqual(m_tier4["nox_cap_tpy"], 100.0)
-        self.assertEqual(m_tier4["air_permit_ok"], 1)
+        self.assertEqual(m_tier4["nox_screen_tpy"], 100.0)
+        self.assertEqual(m_tier4["nox_screen_result"], "Below screen")
 
         m_breach = run_model(
             {
@@ -58,7 +58,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
             }
         )
         self.assertGreater(m_breach["nox_tons_yr"], 100.0)
-        self.assertEqual(m_breach["air_permit_ok"], 0)
+        self.assertEqual(m_breach["nox_screen_result"], "At or over")
 
     def test_prentp_balance_sheet_conservation_holdco_lc_release_and_aro(self) -> None:
         for preset in DEAL_PRESETS:

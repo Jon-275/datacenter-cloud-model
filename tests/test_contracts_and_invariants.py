@@ -261,10 +261,9 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         # 3. Scalar & KPI parity (< 1e-8)
         scalar_checks = [
             (strip_ref_coord(p["nox_tpy"]), py["nox_tons_yr"], "nox_tons_yr"),
-            (strip_ref_coord(p["nox_cap"]), py["nox_cap_tpy"], "nox_cap_tpy"),
+            (strip_ref_coord(p["nox_screen"]), py["nox_screen_tpy"], "nox_screen_tpy"),
             (strip_ref_coord(p["air_lead"]), py["air_lead_qtrs"], "air_lead_qtrs"),
             (strip_ref_coord(p["crit_lead"]), py["prentp_crit_lead_qtrs"], "prentp_crit_lead_qtrs"),
-            (strip_ref_coord(p["air_ok_flag"]), py["air_permit_ok"], "air_permit_ok"),
             (strip_ref_coord(s["eff_pue"]), py["eff_pue"], "eff_pue"),
             (strip_ref_coord(s["eff_propco_ltc"]), py["eff_propco_ltc"], "eff_propco_ltc"),
             (strip_ref_coord(u["active_tco_hr"]), py["active_tco_hr"], "active_tco_hr"),
@@ -277,6 +276,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             (strip_ref_coord(v["lev_payback_yrs"]), py["lev_payback_yrs"], "lev_payback_yrs"),
             (strip_ref_coord(v["yield_on_cost"]), py["yield_on_cost"], "yield_on_cost"),
         ]
+        self.assertEqual(vals[strip_ref_coord(p["nox_screen_result"])], py["nox_screen_result"], ctx)
         for label in ("unlev_irr", "lev_irr"):
             xl_irr = vals[strip_ref_coord(v[label])]
             py_irr = py[label]
@@ -1042,6 +1042,57 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             f_str = str(ws_ts[f"{col_l}{bs_chk_r}"].value)
             self.assertNotIn("MAX(", f_str.upper())
 
+    def test_air_planning_screen_stays_separate_from_prentp_reconciliation(self) -> None:
+        """Use a site-review advisory and retain accounting checks above the comparison."""
+        a, p = self.ref15["assump"], self.ref15["prentp"]
+        sheet = "Pre-NTP & Queue Security"
+        equipment_range = f"E{p['air_pathway_row']}:I{p['air_pathway_row']}"
+        equipment_rule = next(
+            rule for tab, coords, rule in self.reg15.editable_ranges if tab == sheet and coords == equipment_range
+        )
+        self.assertIsNotNone(equipment_rule)
+        assert equipment_rule is not None
+        self.assertIn("generator case", equipment_rule.error_msg)
+        self.assertNotRegex(equipment_rule.error_msg, r"(?i)Title V|PSD|Exempt")
+        cases = (
+            (1, 100, 50.0, 1, 0.67, 100, "Below screen"),
+            (1, 100, 50.0, 2, 6.4, 250, "Below screen"),
+            (1, 200, 300.0, 1, 0.67, 100, "At or over"),
+            (2, 100, 50.0, 1, 0.0, 100, "Host review"),
+        )
+        for deal, phase_mw, runtime, equipment, factor, screen, comparison in cases:
+            with self.subTest(deal=deal, phase=phase_mw, hours=runtime, equipment=equipment):
+                col = get_column_letter(4 + deal)
+                inputs = {
+                    ("Inputs", "C4"): deal,
+                    (sheet, f"{col}{p['air_pathway_row']}"): equipment,
+                    (sheet, f"{col}{p['gen_hrs_row']}"): runtime,
+                    (sheet, f"{col}{p['gen_share_row']}"): 1.0,
+                }
+                for phase in range(1, 4):
+                    inputs[("Inputs", f"{col}{a[f'phase{phase}_mw_row']}")] = phase_mw
+                vals = self.compiled15.evaluate(self.literals15 | inputs)
+                expected_tpy = phase_mw * 3 * 1000 * runtime * factor / 907184.74
+                self.assertAlmostEqual(vals[(sheet, "D15")], expected_tpy)
+                self.assertEqual(vals[(sheet, "D16")], screen)
+                self.assertEqual(vals[(sheet, "D19")], comparison)
+                accounting = self.reg15.cell("checks", "chk_12_status")
+                self.assertEqual(vals[(accounting.sheet, accounting.coord)], "PASS")
+                advisory = self.reg15.cell("checks", "air_site_review_status")
+                self.assertEqual(vals[(advisory.sheet, advisory.coord)], "SITE REVIEW REQUIRED")
+                self.assertIn("Site air review required", vals[("Summary", "B111")])
+                if deal == 1:
+                    self.assertIn(f"{expected_tpy:.2f} tpy", vals[("Summary", "B111")])
+                    self.assertIn(comparison, vals[("Summary", "B111")])
+        self.assertEqual(self.wb15[sheet]["A16"].value, "Synthetic NOx Comparison")
+
+        # A corrupted escrow close must still fail the independent accounting control.
+        escrow_q40 = (sheet, f"{q_col(40)}{p['restr_cash_end']}")
+        broken = compile_workbook(self.formulas15 | {escrow_q40: "=99"}, set(self.wb15.sheetnames))
+        vals = broken.evaluate(self.literals15)
+        accounting = self.reg15.cell("checks", "chk_12_status")
+        self.assertEqual(vals[(accounting.sheet, accounting.coord)], "FAIL")
+
     def test_engineering_checks_use_deployed_generation_and_show_first_affected_quarter(self) -> None:
         """Warn for a selected heavy refresh only when the model actually deploys it."""
         a = self.ref15["assump"]
@@ -1105,7 +1156,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling and deal_id != 4)
                     self.assertEqual("Tenant cooling review" in vals[("Summary", cell)], cooling and deal_id == 4)
                     self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
-                note = vals[("Summary", "B111")]
+                note = vals[("Summary", "F111")]
                 if cooling:
                     self.assertIn(f"Cooling: {reason}", note)
                 if slab:
@@ -1151,7 +1202,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         for cell in ("B5", "B75", "B148"):
             self.assertIn("Slab: REVIEW HOST", vals[("Summary", cell)])
             self.assertNotIn("SLAB-UPGRADED", vals[("Summary", cell)])
-        self.assertIn("Slab: Gen-2 from Q22", vals[("Summary", "B111")])
+        self.assertIn("Slab: Gen-2 from Q22", vals[("Summary", "F111")])
         self._assert_full_parity(vals, model_data.run_model(overrides, 2), ctx="host slab review")
 
     def test_domain_p2_02_cross_architecture_yr6_refresh_pue_and_sidecar_parity(self) -> None:

@@ -123,8 +123,8 @@ class PhysicsConstants:
     nox_tier4_scr_g_kwh: float = 0.67
     nox_tier2_diesel_g_kwh: float = 6.40
     nox_grid_fuelcell_g_kwh: float = 0.05
-    title_v_minor_nox_cap_tpy: float = 100.0
-    psd_major_nox_cap_tpy: float = 250.0
+    nox_default_screen_tpy: float = 100.0
+    nox_tier2_screen_tpy: float = 250.0
 
 
 @dataclass(frozen=True, slots=True)

@@ -674,7 +674,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
         "Corporate Roll-Up": "Modular 1..N regional campus portfolio (Owned/VIE/JV), HoldCo L/Cs, converts & NOL shield.",
         "Appendix": "Question-indexed guide and jump map to the 9 quarterly/annual supporting schedules.",
-        "Pre-NTP & Queue Security": "Permitting lead times, EPA Title V NOx physics, queue escrows, L/Cs, MPT & AROs.",
+        "Pre-NTP & Queue Security": "Air planning screen, queue escrows, L/Cs, transformer deposits and asset retirement obligations.",
         "Capacity & Power": "40-quarter Utility MW, PUE, Critical IT MW, racks, CDUs, SqFt, chips, MWh & tokens.",
         "CapEx & D&A": "Facility S-curves, capitalized IDC, vendor & MPT deposits, CapEx AP, book D&A & tax MACRS.",
         "Revenue & RPO": "PropCo NNN rent, committed/spot GPU-hr, token API revenue, RPO & prepay roll-forwards.",
@@ -702,15 +702,16 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if has_pr:
         ws.row_dimensions[r].height = 20
         chk12_f = (
-            f"=IF({p['air_ok_flag']}=1,0,1)"
-            f"+ABS(({sh_pr}!D{p['mpt_paid']}-{sh_pr}!D{p['mpt_app']})-{sh_pr}!{q40_l}{p['mpt_end']})"
+            f"=ABS(({sh_pr}!D{p['mpt_paid']}-{sh_pr}!D{p['mpt_app']})-{sh_pr}!{q40_l}{p['mpt_end']})"
+            f"+ABS({sh_pr}!D{p['cfi_restr_cash']}+{sh_pr}!{q40_l}{p['restr_cash_end']})"
+            f"+ABS({sh_pr}!{q40_l}{p['gross_sec']}-{sh_pr}!{q40_l}{p['lc_posted']}-{sh_pr}!{q40_l}{p['restr_cash_end']})"
             f"+ABS(({sh_pr}!D{p['esa_add']}-{sh_pr}!D{p['esa_amort']})-{sh_pr}!{q40_l}{p['esa_end']})"
         )
         write_cell(ws, r, 1, "CHK-12", align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, r, 2, "Pre-NTP Air Quality NOx Cap & Slot/ESA Roll-Forward", bold=True, border=BORDER_GRID)
+        write_cell(ws, r, 2, "Pre-NTP Collateral and Accounting", bold=True, border=BORDER_GRID)
         write_cell(ws, r, 3, chk12_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
         write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-        cn12 = ws.cell(r, 5, "0 = Facility NOx within statutory permit ceiling & MPT/ESA roll-forwards conserve")
+        cn12 = ws.cell(r, 5, "Reconciles utility escrow, transformer deposits and connection rights")
         cn12.font = FONT_NOTE_ARIAL
         cn12.border = BORDER_GRID
         extra_chk_rows.append(r)
@@ -778,6 +779,27 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("checks", "fail_count", "Checks", "C", master_row, editable=False)
         reg.register_cell("checks", "master_status", "Checks", "D", master_row, editable=False)
         reg.register_cell("checks", "context_sig", "Checks", "C", sig_row, editable=False)
+
+    if has_pr:
+        ws.row_dimensions[r].height = 24
+        write_cell(ws, r, 1, "ADV-02", align=ALIGN_CENTER, border=BORDER_GRID)
+        _set_link(ws, f"B{r}", "Air planning screen", p["nox_screen_result"], "See the synthetic emissions comparison")
+        ws.cell(r, 2).border = BORDER_GRID
+        write_cell(ws, r, 3, f"={p['nox_tpy']}", num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        cd = write_cell(ws, r, 4, "SITE REVIEW REQUIRED", bold=True, border=BORDER_GRID)
+        cd.alignment = ALIGN_L_WRAP
+        ce = ws.cell(
+            r,
+            5,
+            f'=IF({p["nox_screen_result"]}="Host review","Get emissions data from the site host",'
+            f'TEXT({p["nox_tpy"]},"0.00")&" tpy vs "&TEXT({p["nox_screen"]},"0.00")&" synthetic. "&{p["nox_screen_result"]})',
+        )
+        ce.font = FONT_NOTE_ARIAL
+        ce.alignment = ALIGN_L_WRAP
+        ce.border = BORDER_GRID
+        if reg is not None:
+            reg.register_cell("checks", "air_site_review_status", "Checks", "D", r, editable=False)
+        r += 1
 
     ws.row_dimensions[r].height = 8
     pg_sec_row = r + 1
