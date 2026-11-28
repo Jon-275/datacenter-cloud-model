@@ -509,6 +509,67 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         for q in range(3, 41):
             self.assertEqual(float(v_1p[("Debt & Preferred", f"{q_col(q)}{d['cap_idc']}")]), 0.0)
 
+    def test_inactive_phase_dates_leave_financing_and_coverage_unchanged(self) -> None:
+        """Unused dates cannot extend construction, contract coverage, or collateral timing."""
+        a = self.ref15["assump"]
+        active = {"phase1_mw": 25, "phase1_rfs_q": 2, "phase2_mw": 0, "phase3_mw": 0}
+
+        def evaluate(unused_date: int) -> tuple[dict[tuple[str, str], Any], dict[str, Any]]:
+            """Apply the same user input values to the workbook and reference model."""
+            overrides = {**active, "phase2_rfs_q": unused_date, "phase3_rfs_q": unused_date}
+            literals = self.literals15 | {("Inputs", f"E{a[f'{key}_row']}"): value for key, value in overrides.items()}
+            return self.compiled15.evaluate(literals), model_data.run_model(overrides, deal_id=1)
+
+        early, py_early = evaluate(2)
+        late, py_late = evaluate(32)
+        for namespace, sheet, keys in (
+            ("cap", "Capacity & Power", ("active_it_mw",)),
+            ("debt", "Debt & Preferred", ("prop_repay", "pref_pik", "pref_cash_div")),
+            ("fin", "Three Statements", ("eq_dist",)),
+            ("prentp", "Pre-NTP & Queue Security", ("gross_sec", "restr_cash_end")),
+            ("rev", "Revenue & RPO", ("rpo_end", "def_end")),
+        ):
+            for key in keys:
+                with self.subTest(series=key):
+                    row = self.ref15[namespace][key]
+                    np.testing.assert_array_equal(extract_q_vec(early, sheet, row), extract_q_vec(late, sheet, row))
+        for key in (
+            "propco_debt_repay",
+            "pref_pik",
+            "pref_cash_div",
+            "common_cash_dist",
+            "gross_utility_sec_m",
+            "rpo_end",
+        ):
+            with self.subTest(reference=key):
+                np.testing.assert_array_equal(py_early[key], py_late[key])
+        self.assertEqual(early[("Valuation & Returns", "D22")], late[("Valuation & Returns", "D22")])
+        self.assertEqual(py_early["lev_irr"], py_late["lev_irr"])
+        self.assertEqual(late[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertGreater(float(py_late["propco_debt_repay"][2]), 0)
+        self.assertGreater(float(py_late["pref_cash_div"][2]), 0)
+        self.assertEqual(float(py_late["pref_pik"][2]), 0)
+
+    def test_active_phase_timeline_handles_empty_and_horizon_boundary(self) -> None:
+        """An empty campus fails its audit and Q40 remains an active scheduled phase."""
+        a = self.ref15["assump"]
+        empty = self.literals15 | {("Inputs", f"E{a[f'phase{i}_mw_row']}"): 0 for i in range(1, 4)}
+        end = empty | {
+            ("Inputs", "C5"): 4,
+            ("Inputs", f"E{a['phase2_mw_row']}"): 25,
+            ("Inputs", f"E{a['phase2_rfs_q_row']}"): 32,
+            ("Inputs", f"H{a['scen_delay_qtrs_row']}"): 8,
+        }
+        active_date = strip_ref_coord(a["last_active_rfs_q"])
+        empty_result = self.compiled15.evaluate(empty)
+        self.assertEqual(empty_result[active_date], 0)
+        self.assertEqual(empty_result[("Checks", "D18")], "AUDIT FAIL")
+        result = self.compiled15.evaluate(end)
+        self.assertEqual(result[active_date], 40)
+        capacity_row = self.ref15["cap"]["active_it_mw"]
+        self.assertEqual(result[("Capacity & Power", f"{q_col(39)}{capacity_row}")], 0)
+        self.assertEqual(result[("Capacity & Power", f"{q_col(40)}{capacity_row}")], 25)
+
     def test_ec08_escalated_asc842_lease_stays_positive_at_q38_and_zeros_at_expiry(self) -> None:
         a = self.ref["assump"]
         o = self.ref["opex"]
