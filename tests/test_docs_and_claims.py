@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -34,6 +34,7 @@ from export_web_fixtures import (  # noqa: E402
 )
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
 from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest  # noqa: E402
+from web_templates import render_deal_answer_key_markdown, render_explorer_html  # noqa: E402
 
 XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
 
@@ -595,6 +596,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         with self.subTest(surface="schedule guide"):
             self.assertIn("`FAIL`", sizing)
             self.assertIn("1,800 kW", sizing)
+            self.assertIn("tenant cooling review", sizing)
             slab = next(row for row in schedules.splitlines() if row.startswith("| `CHK-09` |"))
             self.assertIn("host slab review", slab)
         explorer = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
@@ -603,6 +605,19 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn("1,800 kW", explorer)
             self.assertNotIn("Deploying a rack above the hall's native kW limit sets", explorer)
             self.assertIn("host slab review", explorer)
+
+    def test_tenant_cooling_review_reads_as_plain_language_in_public_exports(self) -> None:
+        """Preserve the tenant review flag in both candidate landing surfaces."""
+        deals = tuple(
+            replace(deal, cooling_flag="REVIEW TENANT COOLING") if deal.mode_id == 4 else deal
+            for deal in self.fixtures.deals
+        )
+        fixture = replace(self.fixtures, deals=deals)
+        for render in (render_deal_answer_key_markdown, render_explorer_html):
+            with self.subTest(renderer=render.__name__):
+                public = render(fixture)
+                self.assertIn("Tenant cooling review", public)
+                self.assertNotIn("REVIEW TENANT COOLING", public)
 
     def test_pillar5_numerical_claims_match_workbook_cells(self) -> None:
         """Verify 50+ bound numerical claims and ensure zero unregistered numbers in answer keys."""

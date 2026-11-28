@@ -9,6 +9,12 @@ from typing import Any
 from contracts import CATALOG_VERSION, CONTRACT_SCHEMA
 
 
+_CHECK_REVIEW_LABELS = {
+    "REVIEW HOST SLAB": "Host slab review",
+    "REVIEW TENANT COOLING": "Tenant cooling review",
+}
+
+
 def _esc(val: str) -> str:
     """HTML-escape text cleanly with straight quotes."""
     return html.escape(val, quote=True)
@@ -17,7 +23,8 @@ def _esc(val: str) -> str:
 def _badge_html(flag: str) -> str:
     """Render an accessible status pill with explicit text."""
     cls = "badge-pass" if flag in ("PASS", "ALL CHECKS PASS") else "badge-warn"
-    return f'<span class="badge {cls}">{_esc(flag)}</span>'
+    label = _CHECK_REVIEW_LABELS.get(flag, flag)
+    return f'<span class="badge {cls}">{_esc(label)}</span>'
 
 
 def render_index_html(fx: Any) -> str:
@@ -637,8 +644,9 @@ def render_explorer_html(fx: Any) -> str:
         </div>
         <details class="drawer">
           <summary>Cooling and slab checks</summary>
-          <p><code>CHK-08 = AUTO-RETROFIT</code> flags a supported retrofit when racks exceed the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>For sponsor-built capacity, <code>CHK-09 = SLAB-UPGRADED</code> adds <code>+$0.18M/MW</code> for slab reinforcement. Leased capacity above the rating calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
+          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -707,7 +715,7 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
             "`ALL CHECKS PASS`"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
             else ", ".join(
-                "Host slab review" if flag == "REVIEW HOST SLAB" else f"`{flag}`"
+                _CHECK_REVIEW_LABELS.get(flag, f"`{flag}`")
                 for flag in (d.cooling_flag, d.slab_flag, d.dscr_flag)
                 if flag != "PASS"
             )
