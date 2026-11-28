@@ -3,12 +3,19 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import ExitStack
+from collections.abc import Callable
 from dataclasses import dataclass
+from errno import EEXIST, ENOTEMPTY
+import logging
 import math
 import os
 from pathlib import Path
 import re
+import shutil
+from tempfile import mkdtemp
 from typing import Any
+from uuid import uuid4
 from zipfile import ZipFile
 import zlib
 
@@ -1610,17 +1617,26 @@ def render_ic_pdf_and_previews(
     ]
     pdf_bytes = _assemble_4page_tagged_pdf(page_streams, charts_by_page)
 
+    pdf_path = pdf_path.parent.resolve() / pdf_path.name
+    images_dir = images_dir.resolve()
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_pdf = pdf_path.with_name(f".{pdf_path.name}.tmp")
-    try:
-        tmp_pdf.write_bytes(pdf_bytes)
-        os.replace(tmp_pdf, pdf_path)
-    except BaseException:
-        tmp_pdf.unlink(missing_ok=True)
-        raise
-
-    # Rasterize Pages 1..4 to 1160x1500 metadata-stripped PNGs
     images_dir.mkdir(parents=True, exist_ok=True)
+    with ExitStack() as cleanup:
+        pdf_staging = Path(mkdtemp(prefix=".report-staging-", dir=pdf_path.parent))
+        cleanup.callback(_remove_report_scratch, pdf_staging, shutil.rmtree)
+        staged_previews = Path(mkdtemp(prefix=".preview-staging-", dir=images_dir))
+        cleanup.callback(_remove_report_scratch, staged_previews, shutil.rmtree)
+        staged_pdf = pdf_staging / pdf_path.name
+        staged_pdf.write_bytes(pdf_bytes)
+        _render_previews(pdf_bytes, summary_pages, chart1, staged_previews)
+        _promote_report_bundle(pdf_path, images_dir, staged_pdf, staged_previews)
+
+
+def _render_previews(
+    pdf_bytes: bytes, summary_pages: list[list[SummaryRowRender]], chart1: ChartSpec, images_dir: Path
+) -> None:
+    """Render the four page previews and social card into a private staging directory."""
+    # Rasterize Pages 1..4 to 1160x1500 metadata-stripped PNGs
     doc = pdfium.PdfDocument(pdf_bytes)
     try:
         for p_idx, png_name in enumerate(PAGE_PNG_NAMES):
@@ -1646,6 +1662,98 @@ def render_ic_pdf_and_previews(
         spage.close()
     finally:
         sdoc.close()
+
+
+def _remove_report_scratch(path: Path, remove: Callable[[Path], None]) -> None:
+    """Report cleanup problems without changing the outcome of file publication."""
+    try:
+        remove(path)
+    except OSError as error:
+        logging.getLogger(__name__).warning("Report cleanup at %s failed: %s", path, error)
+
+
+def _claim_report_lock(lock: Path, ownership: ExitStack) -> None:
+    """Claim a nonempty directory and release it only for this publisher."""
+    claim = Path(mkdtemp(prefix=".report-publish-claim-", dir=lock.parent))
+    marker = uuid4().hex
+
+    def release(owned_lock: Path) -> None:
+        if (owned_lock / marker).is_file():
+            owned_lock.rename(claim)
+        shutil.rmtree(claim)
+
+    ownership.callback(_remove_report_scratch, lock, release)
+    (claim / marker).touch(exist_ok=False)
+    if lock.exists() or lock.is_symlink():
+        raise RuntimeError(f"Report output is busy at {lock.parent}")
+    try:
+        # Competing claims cannot replace an existing nonempty directory.
+        claim.rename(lock)
+    except OSError as error:
+        if error.errno not in (EEXIST, ENOTEMPTY):
+            raise
+        raise RuntimeError(f"Report output is busy at {lock.parent}") from error
+
+
+def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, staged_previews: Path) -> None:
+    """Replace all six completed files and restore the prior set on recoverable failure."""
+    previews = (*PAGE_PNG_NAMES, "social-preview.png")
+    outputs = [(images_dir / name, staged_previews / name) for name in previews]
+    if any(destination == pdf_path for destination, _ in outputs):
+        raise ValueError("The PDF must have a different destination from every preview")
+    outputs.append((pdf_path, staged_pdf))
+    for _, source in outputs:
+        if not source.is_file():
+            raise FileNotFoundError(f"Missing staged report file: {source}")
+
+    locks = {pdf_path.with_name(f".{pdf_path.name}.publish-lock"), images_dir / ".preview-publish-lock"}
+    with ExitStack() as ownership:
+        for lock in sorted(locks):
+            _claim_report_lock(lock, ownership)
+
+        backup_locations: dict[Path, Path] = {}
+        previous: dict[Path, Path | None] = {}
+        keep_recovery = False
+        try:
+            for destination, _ in outputs:
+                previous[destination] = None
+                if destination.exists() or destination.is_symlink():
+                    parent = destination.parent
+                    if parent not in backup_locations:
+                        backup_locations[parent] = Path(mkdtemp(prefix=".report-recovery-", dir=parent))
+                    backup = backup_locations[parent] / destination.name
+                    shutil.copy2(destination, backup, follow_symlinks=False)
+                    previous[destination] = backup
+
+            for destination, source in outputs:
+                os.replace(source, destination)
+        except BaseException as failure:
+            keep_recovery = True
+            recovery_failures: list[BaseException] = []
+            for destination, source in reversed(outputs):
+                try:
+                    # The staged source is moved even if an interrupt follows the rename syscall.
+                    if source.exists():
+                        continue
+                    backup = previous[destination]
+                    if backup is None:
+                        destination.unlink()
+                    else:
+                        os.replace(backup, destination)
+                except OSError as error:
+                    recovery_failures.append(error)
+            if recovery_failures:
+                locations = ", ".join(str(path) for path in backup_locations.values())
+                raise BaseExceptionGroup(
+                    f"Report publication and recovery failed. Previous files are in {locations}.",
+                    [failure, *recovery_failures],
+                ) from None
+            keep_recovery = False
+            raise
+        finally:
+            if not keep_recovery:
+                for location in backup_locations.values():
+                    _remove_report_scratch(location, shutil.rmtree)
 
 
 def main(argv: list[str] | None = None) -> int:
