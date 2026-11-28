@@ -209,3 +209,37 @@ Matched engineering timings compared the preceding chart-aligned candidate with 
 | Four-page Letter export median | 187.56 ms | 183.24 ms | 70.42 ms | 64.45 ms |
 
 The warm tests used 60 Excel edits and 90 Calc edits per workbook. The five-participant study will use v0.2.0 after publication. The participant scorecard and keyboard-only usability results are pending. [Release sequencing decision](../decisions/0006-v020-first-use-sequencing.md)
+
+## Release v0.2.1 desktop qualification
+
+November 27, 2026. Qualified the exact synthetic workbook from reviewed main commit `ef65aaec9544bda4eb461a1f2eb27d19ac112300`.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Workbook | `79849df0954a97fdd98e0603898cfa6d11fd490d40525667b1030e86774cdbf4` |
+| Four-page tagged report | `cbba49e61c50c7eb9e67755696c146646b2db64d5b9420627889939302971892` |
+
+Mac Excel 16.115.2 and LibreOffice 26.8.3.1 861effc5289d539f15c4c18d1ba8579ffd78728b ran on Apple Silicon macOS. Excel for Windows remains unverified.
+
+Each desktop engine saved and reopened 42 cases. The native comparison reconciled 42,408 numeric and status values. Excel produced 10 four-page Letter exports. Calc produced 24 four-page Letter exports. The native exports preserved the scenario signature, lender decisions and full audit line.
+
+| Case | Verified result |
+| --- | --- |
+| Deal 1, Base | 29.76591% project IRR and 54.07374% equity IRR. |
+| Eight-quarter GPU debt | Q9 debt ends at $0.00M. Q10 interest is $0.00M. |
+| One-quarter contract | The unique annual equity IRR is -4.48094%. |
+| Host lease ending at the Q40 exit | 25 MW remains in Q40 and continuing enterprise value is $0.00M. |
+| Low-price IRR fallback | Project IRR is -39.02911%. Equity IRR is N/A. |
+| Tenant cooling | Tenant design from Q2 requires review. |
+| Cooling unit capacity | The 144 kW fixture requires 51 units. |
+| Air planning | The 300 MW case estimates 11.08 short tons per year. Site review is required. |
+
+Matched the v0.2.0 baseline and this candidate on the same host. The paired samples met the 10% timing tolerance.
+
+| Measure | Mac Excel, prior → candidate | Calc, prior → candidate |
+| --- | --- | --- |
+| Fresh open median | 548.17 ms → 571.07 ms | 573.00 ms → 591.79 ms |
+| Warm edit median | 34.11 ms → 33.78 ms | 17.15 ms → 18.68 ms |
+| Warm edit p95 | 50.42 ms → 50.42 ms | 19.08 ms → 20.41 ms |
+
+The participant study uses the checksum-verified v0.2.0 workbook. Coded results are pending.
