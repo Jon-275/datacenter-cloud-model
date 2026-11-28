@@ -34,6 +34,7 @@ for p in (ROOT / "tools", ROOT / "tests"):
 
 from build_workbook import build_model_workbook  # noqa: E402
 from check_workbook_privacy import PrivacyAuditError, audit_pdf_privacy, audit_png_privacy  # noqa: E402
+from excel_eval import evaluate_and_inject_cached_values  # noqa: E402
 from render_ic_report import (  # noqa: E402
     C_AMBER,
     C_NAVY,
@@ -485,6 +486,76 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
         rel_pdf = ROOT / "docs" / "examples" / "datacenter-ic-example.pdf"
         if rel_xlsx is not None and rel_pdf.is_file():
             verify_pdf_and_workbook_reconciliation(rel_xlsx, rel_pdf)
+
+    def test_pdf_keeps_air_and_engineering_reviews_visible(self) -> None:
+        """Keep the air advisory and both engineering reviews on the same report page."""
+        with TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            cases = (
+                (
+                    "lease",
+                    {"C4": 2, "F9": 1, "F10": 5, "F11": 1, "F15": 1, "F62": 40},
+                    {},
+                    {},
+                    (
+                        "Site air review required. Get emissions data from the host.",
+                        "Cooling: Gen-2 from Q22",
+                        "Slab: Gen-2 from Q22",
+                        "Slab: REVIEW HOST",
+                    ),
+                ),
+                (
+                    "owned",
+                    {"C4": 1, "E9": 5, "E10": 7, "E11": 1, "E15": 1, "E23": 200, "E25": 200, "E27": 200},
+                    {"E12": 2, "E13": 1.5, "E14": 500},
+                    {},
+                    (
+                        f"Site air review required. NOx {600000 * 1.5 * 500 * 6.4 / 907184.74:.2f} tpy vs 250.00 synthetic. At or over.",
+                        "Cooling: Gen-1 from Q3 / Gen-2 from Q23",
+                        "Slab: Gen-1 from Q3 / Gen-2 from Q23",
+                    ),
+                ),
+                (
+                    "unsupported-cooling",
+                    {"C4": 1, "E9": 1, "E10": 1, "E11": 1, "E15": 1},
+                    {},
+                    {"F6": 1800.01, "Q6": 50000, "R6": 100},
+                    (
+                        "Site air review required. NOx 3.69 tpy",
+                        "Cooling: Rack exceeds modeled CDU rating. Gen-1 from Q3 / Gen-2 from Q23",
+                        "Slab: Gen-1 from Q3 / Gen-2 from Q23",
+                        "Cooling sizing failure",
+                    ),
+                ),
+                (
+                    "tenant",
+                    {"C4": 4, "H9": 5, "H11": 1, "H24": 2},
+                    {},
+                    {},
+                    ("Site air review required.", "Cooling: Tenant design from Q2", "Tenant cooling review"),
+                ),
+            )
+            for name, inputs, air_inputs, chip_inputs, expected in cases:
+                with self.subTest(case=name):
+                    workbook_path, pdf_path = folder / f"{name}.xlsx", folder / f"{name}.pdf"
+                    workbook = load_workbook(self.xlsx_path)
+                    try:
+                        for address, value in inputs.items():
+                            workbook["Inputs"][address] = value
+                        for address, value in air_inputs.items():
+                            workbook["Pre-NTP & Queue Security"][address] = value
+                        for address, value in chip_inputs.items():
+                            workbook["Chip & Cooling Specs"][address] = value
+                        workbook.save(workbook_path)
+                    finally:
+                        workbook.close()
+                    evaluate_and_inject_cached_values(workbook_path)
+                    render_ic_pdf_and_previews(workbook_path, pdf_path, folder / f"{name}-previews")
+                    reader = PdfReader(pdf_path)
+                    self.assertEqual(len(reader.pages), 4)
+                    page = " ".join(reader.pages[3].extract_text().split())
+                    for detail in expected:
+                        self.assertIn(detail, page)
 
     def test_covenant_chart_title_and_reference_use_the_active_floor(self) -> None:
         """A changed floor stays a reference on the annual chart, with no implied covenant verdict."""

@@ -108,6 +108,7 @@ class PhysicsConstants:
     inrow_cdu_rating_mw: float = 1.80
     unit_econ_utility_mw_norm: float = 100.0
     tier1_retrofit_pue_credit: float = 0.08
+    retrofit_cdu_rating_kw: float = 1800.0
     w45_min_inlet_c: float = 43.0
     w45_trim_chiller_pue_penalty: float = 0.06
     retrofit_capex_tier1_m_mw: float = 0.75
@@ -123,8 +124,8 @@ class PhysicsConstants:
     nox_tier4_scr_g_kwh: float = 0.67
     nox_tier2_diesel_g_kwh: float = 6.40
     nox_grid_fuelcell_g_kwh: float = 0.05
-    title_v_minor_nox_cap_tpy: float = 100.0
-    psd_major_nox_cap_tpy: float = 250.0
+    nox_default_screen_tpy: float = 100.0
+    nox_tier2_screen_tpy: float = 250.0
 
 
 @dataclass(frozen=True, slots=True)

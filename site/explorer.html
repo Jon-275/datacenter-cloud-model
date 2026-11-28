@@ -113,7 +113,7 @@
               <tr class="group-row"><th colspan="7" scope="colgroup">Lender and Engineering Decisions</th></tr>
               <tr><th scope="row">Required DSCR (Years 3–6)</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Min 1.25x</span></td></tr>
               <tr><th scope="row">Debt yield advisory (Year 3 Q4)</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td><td class="text"><span class="badge badge-pass">PASS</span> <span class="check-target">Target 9.50%</span></td></tr>
-              <tr><th scope="row">Engineering adjustments</th><td class="unit">Status</td><td class="text focal-col">No adjustments</td><td class="text">No adjustments</td><td class="text">No adjustments</td><td class="text">No adjustments</td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
+              <tr><th scope="row">Engineering adjustments</th><td class="unit">Status</td><td class="text focal-col">No adjustments</td><td class="text"><span class="badge badge-warn">Host slab review</span></td><td class="text">No adjustments</td><td class="text">No adjustments</td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns</th></tr>
               <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td><td class="num strong focal-col">29.8%</td><td class="num strong">39.3%</td><td class="num strong">49.7%</td><td class="num strong">20.0%</td><td class="num strong">30.6%</td></tr>
               <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td><td class="num focal-col">$4,289.2M</td><td class="num">$3,922.9M</td><td class="num">$9,763.1M</td><td class="num">$1,340.4M</td><td class="num">$4,344.3M</td></tr>
@@ -339,7 +339,7 @@
 
       <section id="cooling" class="wrap section-tight">
         <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
-        <p>Matches <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab limit automatically adds retrofit CapEx and PUE adjustments.</p>
+        <p>Matches <code>Chip &amp; Cooling Specs</code>. Open Checks in the workbook to review the cooling and structural limits for the active design.</p>
         <div class="story-callout">
           <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air (1.38 PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water (1.14 PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
         </div>
@@ -413,8 +413,10 @@
           </table>
         </div>
         <details class="drawer">
-          <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Deploying a rack above the hall's native kW limit sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <summary>Cooling and slab checks</summary>
+          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
+          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -429,11 +431,11 @@
             </div>
             <div>
               <dt>Workbook SHA-256 Digest</dt>
-              <dd><code>38503e590841a8b99af2b064a8cb5f6cb039456c81e11facd1bf4f45b64a9681</code></dd>
+              <dd><code>6c75a7b442fb2a03a8c2278c911e3e4ec46c914076c7a7b6a4020c0a08017e57</code></dd>
             </div>
             <div>
               <dt>Formula Count &amp; Horizon</dt>
-              <dd>13,538 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
+              <dd>13,547 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
             </div>
             <div>
               <dt>Balance Sheet Check</dt>

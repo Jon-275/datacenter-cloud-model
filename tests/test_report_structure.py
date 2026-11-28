@@ -376,10 +376,17 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
     ws_sp.cell(30, 3, f"=(1000*{a_map['compute_it_share']})/C27")
     ws_sp.cell(31, 3, f"=INDEX(H19:H22,{ct_sel})")
     ws_sp.cell(32, 3, f"=IF(AND({a_map['has_opco']}=1,C27>C31),1,0)")
+    ws_sp.cell(32, 4, "=IF(D27>C31,1,0)")
     ws_sp.cell(33, 3, f"=INDEX(D19:D22,{ct_sel})-IF(AND(C32=1,{ct_sel}=1),0.08,0)")
     ws_sp.cell(34, 3, f"=IF(C32=1,IF({ct_sel}=1,0.75,0.35),0)")
     ws_sp.cell(35, 3, f"=INDEX(I19:I22,{ct_sel})")
     ws_sp.cell(36, 3, f"=IF(AND({a_map['has_opco']}=1,MAX(C28,D28)>C35),0.18,0)")
+    ws_sp.cell(36, 4, "=IF(D28>C35,0.18,0)")
+    ws_sp.cell(42, 3, "=IF(C28>C35,0.18,0)")
+    ws_sp.cell(43, 3, "=IF(C28>C35,1,0)")
+    ws_sp.cell(43, 4, "=IF(D28>C35,1,0)")
+    ws_sp.cell(44, 3, f"=INDEX(T6:T14,{g1})")
+    ws_sp.cell(44, 4, f"=INDEX(T6:T14,{g2})")
     ws_sp.cell(
         37,
         3,
@@ -406,12 +413,21 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
         "cool_end_r": 22,
         "chips_per_rack": "'Chip & Cooling Specs'!$C$26",
         "rack_it_kw": "'Chip & Cooling Specs'!$C$27",
+        "rack_it_kw_g2": "'Chip & Cooling Specs'!$D$27",
+        "racks_per_cdu": "'Chip & Cooling Specs'!$C$44",
+        "racks_per_cdu_g2": "'Chip & Cooling Specs'!$D$44",
+        "max_native_kw": "'Chip & Cooling Specs'!$C$31",
         "infer_lf": "'Chip & Cooling Specs'!$C$29",
         "racks_per_mw": "'Chip & Cooling Specs'!$C$30",
         "needs_retrofit": "'Chip & Cooling Specs'!$C$32",
+        "needs_retrofit_g2": "'Chip & Cooling Specs'!$D$32",
         "eff_pue": "'Chip & Cooling Specs'!$C$33",
         "retrofit_m_mw": "'Chip & Cooling Specs'!$C$34",
         "slab_upg_m_mw": "'Chip & Cooling Specs'!$C$36",
+        "slab_upg_m_mw_g2": "'Chip & Cooling Specs'!$D$36",
+        "g1_slab_upg_m_mw": "'Chip & Cooling Specs'!$C$42",
+        "slab_fit_breach": "'Chip & Cooling Specs'!$C$43",
+        "slab_fit_breach_g2": "'Chip & Cooling Specs'!$D$43",
         "mep_m_mw": "'Chip & Cooling Specs'!$C$38",
         "total_fac_m_mw": "'Chip & Cooling Specs'!$C$39",
         "spot_rate_hr_r": 40,
@@ -553,8 +569,11 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
         agg="end",
     )
     ws_cp.cell(10, 3, 0)
+    no_refresh = write_ts_row(ws_cp, 11, "No refresh in fixture", "MW", "", lambda *_: "=0", agg="end")
     ref["cap"] = {
         "host_lease_gap": 10,
+        "g1_tot_mw": c_it,
+        "g2_tot_mw": no_refresh,
         "active_it_mw": c_it,
         "utility_mw": c_util,
         "compute_racks": c_racks,

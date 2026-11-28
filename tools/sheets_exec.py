@@ -9,7 +9,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import CONTRACT_SCHEMA, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
+from contracts import CONTRACT_SCHEMA, PHYSICS, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from sheets_summary import (
@@ -282,8 +282,51 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     min_dy = _sref(wb, a, "propco_min_debt_yield", "Inputs", "0.095")
 
     eff_pue = _sref(wb, s, "eff_pue", "Chip & Cooling Specs")
-    needs_retro = _sref(wb, s, "needs_retrofit", "Chip & Cooling Specs")
-    slab_upg = _sref(wb, s, "slab_upg_m_mw", "Chip & Cooling Specs")
+    tenant_design = _sref(wb, a, "is_pure_propco", "Inputs")
+    # The tenant design uses the same capacity row as its milestone schedule.
+    gen1_active = (
+        f"IF({tenant_design}=1,MAX({sh_cp}!{q1_l}{c['active_it_mw']}:{q40_l}{c['active_it_mw']}),"
+        f"MAX({sh_cp}!{q1_l}{c['g1_tot_mw']}:{q40_l}{c['g1_tot_mw']}))>0"
+    )
+    gen2_active = f"MAX({sh_cp}!{q1_l}{c['g2_tot_mw']}:{q40_l}{c['g2_tot_mw']})>0"
+    first_dates = [
+        f"IF({_sref(wb, a, f'phase{i}_mw', 'Inputs')}>0,{_sref(wb, a, f'eff_p{i}_rfs_q', 'Inputs')},41)"
+        for i in range(1, 4)
+    ]
+    first_rfs = f"MIN({','.join(first_dates)})"
+    rack_kw_g1 = _sref(wb, s, "rack_it_kw", "Chip & Cooling Specs")
+    rack_kw_g2 = _sref(wb, s, "rack_it_kw_g2", "Chip & Cooling Specs")
+    native_kw = _sref(wb, s, "max_native_kw", "Chip & Cooling Specs")
+    slab_g1 = _sref(wb, s, "g1_slab_upg_m_mw", "Chip & Cooling Specs")
+    slab_g2 = _sref(wb, s, "slab_upg_m_mw_g2", "Chip & Cooling Specs")
+    slab_fit_g1 = _sref(wb, s, "slab_fit_breach", "Chip & Cooling Specs")
+    slab_fit_g2 = _sref(wb, s, "slab_fit_breach_g2", "Chip & Cooling Specs")
+    cool_g1 = f"AND({gen1_active},{rack_kw_g1}>{native_kw})"
+    cool_g2 = f"AND({gen2_active},{rack_kw_g2}>{native_kw})"
+    slab_breach_g1 = f"AND({gen1_active},{slab_fit_g1}=1)"
+    slab_breach_g2 = f"AND({gen2_active},{slab_fit_g2}=1)"
+    tier = _sref(wb, a, "cooling_tier_id", "Inputs")
+    rack_limit = PHYSICS.retrofit_cdu_rating_kw
+
+    def exceeds_fallback_rating(cohort: str, suffix: str) -> str:
+        """Identify deployed fallback racks that exceed a single cooling unit."""
+        rack_power = _sref(wb, s, f"rack_it_kw{suffix}", "Chip & Cooling Specs")
+        catalog_count = _sref(wb, s, f"racks_per_cdu{suffix}", "Chip & Cooling Specs")
+        return f"AND({cohort},{tier}=1,{catalog_count}<=0,{rack_power}>{rack_limit})"
+
+    oversize_g1 = exceeds_fallback_rating(cool_g1, "")
+    oversize_g2 = exceeds_fallback_rating(cool_g2, "_g2")
+
+    def engineering_detail(g1: str, g2: str, clear: str) -> str:
+        """Name the affected equipment and its first modeled service quarter."""
+        return (
+            f'IF(OR({g1},{g2}),IF({g1},IF({tenant_design}=1,"Tenant design","Gen-1")'
+            f'&" from Q"&{first_rfs},"")&IF(AND({g1},{g2})," / ","")'
+            f'&IF({g2},"Gen-2 from Q"&({first_rfs}+{ct_q}),""),"{clear}")'
+        )
+
+    cooling_detail = engineering_detail(cool_g1, cool_g2, "No cooling retrofit in the forecast")
+    slab_detail = engineering_detail(slab_breach_g1, slab_breach_g2, "No slab upgrade in the forecast")
 
     # Independent 40-quarter Sources-minus-Uses cash conservation expression (non-tautological)
     indep_cash_end = (
@@ -426,18 +469,23 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "CHK-08",
             "Cooling Tier & Rack Density Compatibility",
-            f"={needs_retro}",
-            lambda rr: f'=IF(C{rr}=0,"PASS","AUTO-RETROFIT")',
+            # Codes 2–4 identify an unsupported Gen-1, Gen-2, or both.
+            f"=IF({oversize_g1},IF({oversize_g2},4,2),IF({oversize_g2},3,IF(OR({cool_g1},{cool_g2}),1,0)))",
+            lambda rr: (
+                f'=IF(C{rr}>=2,"FAIL",IF(C{rr}=0,"PASS",IF({tenant_design}=1,"REVIEW TENANT COOLING","AUTO-RETROFIT")))'
+            ),
             FMT_INT,
-            "0 = Native Cooling Match (PASS); 1 = Auto-Applied Liquid Retrofit CapEx & PUE",
+            f"={cooling_detail}",
         ),
         (
             "CHK-09",
             "Structural Slab Floor-Loading Adequacy",
-            f"={slab_upg}",
-            lambda rr: f'=IF(C{rr}=0,"PASS","SLAB-UPGRADED")',
+            f"=MAX(IF({gen1_active},{slab_g1},0),IF({gen2_active},{slab_g2},0))",
+            lambda rr: (
+                f'=IF(OR({slab_breach_g1},{slab_breach_g2}),IF(C{rr}>0,"SLAB-UPGRADED","REVIEW HOST SLAB"),"PASS")'
+            ),
             FMT_CURR_2,
-            "$0 = Native Slab Sufficient (PASS); >$0 = Reinforced Slab CapEx Applied",
+            f"={slab_detail}",
         ),
         (
             "CHK-10",
@@ -478,6 +526,12 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     chk_end_row = r - 1  # Row 16
     bs_chk_row = chk_rows_by_code["CHK-01"]
     retro_chk_row = chk_rows_by_code["CHK-08"]
+    retro_cell = f"C{retro_chk_row}"
+    oversized_detail = engineering_detail(f"OR({retro_cell}=2,{retro_cell}=4)", f"{retro_cell}>=3", "")
+    ws.row_dimensions[retro_chk_row].height = 28
+    retro_note = ws.cell(retro_chk_row, 5)
+    retro_note.value = f'=IF({retro_cell}>=2,"Rack exceeds modeled CDU rating. "&{oversized_detail},{cooling_detail})'
+    retro_note.alignment = ALIGN_L_WRAP
     slab_chk_row = chk_rows_by_code["CHK-09"]
     dscr_chk_row = chk_rows_by_code["CHK-10"]
     bounds_chk_row = chk_rows_by_code["CHK-11"]
@@ -643,7 +697,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
         "Corporate Roll-Up": "Modular 1..N regional campus portfolio (Owned/VIE/JV), HoldCo L/Cs, converts & NOL shield.",
         "Appendix": "Question-indexed guide and jump map to the 9 quarterly/annual supporting schedules.",
-        "Pre-NTP & Queue Security": "Permitting lead times, EPA Title V NOx physics, queue escrows, L/Cs, MPT & AROs.",
+        "Pre-NTP & Queue Security": "Air planning screen, queue escrows, L/Cs, transformer deposits and asset retirement obligations.",
         "Capacity & Power": "40-quarter Utility MW, PUE, Critical IT MW, racks, CDUs, SqFt, chips, MWh & tokens.",
         "CapEx & D&A": "Facility S-curves, capitalized IDC, vendor & MPT deposits, CapEx AP, book D&A & tax MACRS.",
         "Revenue & RPO": "PropCo NNN rent, committed/spot GPU-hr, token API revenue, RPO & prepay roll-forwards.",
@@ -671,15 +725,16 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if has_pr:
         ws.row_dimensions[r].height = 20
         chk12_f = (
-            f"=IF({p['air_ok_flag']}=1,0,1)"
-            f"+ABS(({sh_pr}!D{p['mpt_paid']}-{sh_pr}!D{p['mpt_app']})-{sh_pr}!{q40_l}{p['mpt_end']})"
+            f"=ABS(({sh_pr}!D{p['mpt_paid']}-{sh_pr}!D{p['mpt_app']})-{sh_pr}!{q40_l}{p['mpt_end']})"
+            f"+ABS({sh_pr}!D{p['cfi_restr_cash']}+{sh_pr}!{q40_l}{p['restr_cash_end']})"
+            f"+ABS({sh_pr}!{q40_l}{p['gross_sec']}-{sh_pr}!{q40_l}{p['lc_posted']}-{sh_pr}!{q40_l}{p['restr_cash_end']})"
             f"+ABS(({sh_pr}!D{p['esa_add']}-{sh_pr}!D{p['esa_amort']})-{sh_pr}!{q40_l}{p['esa_end']})"
         )
         write_cell(ws, r, 1, "CHK-12", align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, r, 2, "Pre-NTP Air Quality NOx Cap & Slot/ESA Roll-Forward", bold=True, border=BORDER_GRID)
+        write_cell(ws, r, 2, "Pre-NTP Collateral and Accounting", bold=True, border=BORDER_GRID)
         write_cell(ws, r, 3, chk12_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
         write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-        cn12 = ws.cell(r, 5, "0 = Facility NOx within statutory permit ceiling & MPT/ESA roll-forwards conserve")
+        cn12 = ws.cell(r, 5, "Reconciles utility escrow, transformer deposits and connection rights")
         cn12.font = FONT_NOTE_ARIAL
         cn12.border = BORDER_GRID
         extra_chk_rows.append(r)
@@ -748,6 +803,27 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("checks", "master_status", "Checks", "D", master_row, editable=False)
         reg.register_cell("checks", "context_sig", "Checks", "C", sig_row, editable=False)
 
+    if has_pr:
+        ws.row_dimensions[r].height = 24
+        write_cell(ws, r, 1, "ADV-02", align=ALIGN_CENTER, border=BORDER_GRID)
+        _set_link(ws, f"B{r}", "Air planning screen", p["nox_screen_result"], "See the synthetic emissions comparison")
+        ws.cell(r, 2).border = BORDER_GRID
+        write_cell(ws, r, 3, f"={p['nox_tpy']}", num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        cd = write_cell(ws, r, 4, "SITE REVIEW REQUIRED", bold=True, border=BORDER_GRID)
+        cd.alignment = ALIGN_L_WRAP
+        ce = ws.cell(
+            r,
+            5,
+            f'=IF({p["nox_screen_result"]}="Host review","Get emissions data from the site host",'
+            f'TEXT({p["nox_tpy"]},"0.00")&" tpy vs "&TEXT({p["nox_screen"]},"0.00")&" synthetic. "&{p["nox_screen_result"]})',
+        )
+        ce.font = FONT_NOTE_ARIAL
+        ce.alignment = ALIGN_L_WRAP
+        ce.border = BORDER_GRID
+        if reg is not None:
+            reg.register_cell("checks", "air_site_review_status", "Checks", "D", r, editable=False)
+        r += 1
+
     ws.row_dimensions[r].height = 8
     pg_sec_row = r + 1
 
@@ -763,6 +839,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "dscr_exempt": dscr_exempt,
         "retrofit_status_cell": f"D{retro_chk_row}",
         "slab_status_cell": f"D{slab_chk_row}",
+        "retrofit_detail_cell": f"E{retro_chk_row}",
+        "slab_detail_cell": f"E{slab_chk_row}",
         "host_lease_status_cell": f"D{host_lease_row}",
         "bounds_chk_row": bounds_chk_row,
         "input_bounds_val_cell": f"C{bounds_chk_row}",

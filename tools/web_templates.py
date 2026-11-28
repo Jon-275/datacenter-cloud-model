@@ -10,6 +10,12 @@ from contracts import CATALOG_VERSION, CONTRACT_SCHEMA
 from release_manifest import RELEASE_LABEL_MARKER
 
 
+_CHECK_REVIEW_LABELS = {
+    "REVIEW HOST SLAB": "Host slab review",
+    "REVIEW TENANT COOLING": "Tenant cooling review",
+}
+
+
 def _esc(val: str) -> str:
     """HTML-escape text cleanly with straight quotes."""
     return html.escape(val, quote=True)
@@ -18,7 +24,8 @@ def _esc(val: str) -> str:
 def _badge_html(flag: str) -> str:
     """Render an accessible status pill with explicit text."""
     cls = {"PASS": "badge-pass", "ALL CHECKS PASS": "badge-pass", "N/A": "badge-na"}.get(flag, "badge-warn")
-    return f'<span class="badge {cls}">{_esc(flag)}</span>'
+    label = _CHECK_REVIEW_LABELS.get(flag, flag)
+    return f'<span class="badge {cls}">{_esc(label)}</span>'
 
 
 def render_index_html(fx: Any) -> str:
@@ -179,7 +186,7 @@ def render_index_html(fx: Any) -> str:
             <article>
               <span class="rule"></span>
               <h3>Permitting, Queue Security &amp; Leases</h3>
-              <p>Model utility queue deposits, Standby L/Cs, EPA Title V air permits, HV transformer slot deposits, ASC 842 colocation leases, and NNN landlord builds.</p>
+              <p>Model utility queue deposits, Standby L/Cs, generator emissions estimates, transformer deposits, colocation leases, and NNN landlord builds. Site air review is required.</p>
             </article>
             <article>
               <span class="rule"></span>
@@ -627,7 +634,7 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="cooling" class="wrap section-tight">
         <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
-        <p>Matches <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab limit automatically adds retrofit CapEx and PUE adjustments.</p>
+        <p>Matches <code>Chip &amp; Cooling Specs</code>. Open Checks in the workbook to review the cooling and structural limits for the active design.</p>
         <div class="story-callout">
           <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air ({t1_air.base_pue:.2f} PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water ({t4_w45.base_pue:.2f} PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
         </div>
@@ -654,8 +661,10 @@ def render_explorer_html(fx: Any) -> str:
           </table>
         </div>
         <details class="drawer">
-          <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Deploying a rack above the hall's native kW limit sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <summary>Cooling and slab checks</summary>
+          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
+          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -723,7 +732,11 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         stat_col = (
             "`ALL CHECKS PASS`"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
-            else ", ".join(f"`{fl}`" for fl in (d.cooling_flag, d.slab_flag, d.dscr_flag) if fl != "PASS")
+            else ", ".join(
+                _CHECK_REVIEW_LABELS.get(flag, f"`{flag}`")
+                for flag in (d.cooling_flag, d.slab_flag, d.dscr_flag)
+                if flag != "PASS"
+            )
         )
         lines.append(
             f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} |"

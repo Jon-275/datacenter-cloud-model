@@ -149,7 +149,7 @@ Rather than repeating tab-by-tab instructions here, use the dedicated guides bel
 | Five reference cases, 1..N modular sizing & 4 stress cases | `Start Here`, `Inputs`, `Summary` | [Quick start](getting-started.md) · [Input reference](input-reference.md) |
 | 9-chip TCO, Pareto SLAs & cooling physics | `Unit Economics`, `Chip & Cooling Specs`, `Sensitivities` | [Workbook guide](model-guide.md) · [Calculation rules](model-methods.md) |
 | Multi-campus SPVs, VIEs, JVs, L/Cs & Federal NOLs | `Corporate Roll-Up` (`Tab 7`) | [Corporate guide](model-guide.md#corporate-roll-up) |
-| Queue deposits, Title V `NOx`, MPT slots & AROs | `Pre-NTP & Queue Security` (`Tab 9`) | [Schedule guide](workbook-schedules.md#pre-ntp-and-queue-security) |
+| Queue deposits, air planning, transformer slots and AROs | `Pre-NTP & Queue Security` (`Tab 9`) | [Schedule guide](workbook-schedules.md#pre-ntp-and-queue-security) |
 | 40-quarter financial schedules & `CHK-01..13` | `Tabs 10-17`, `Checks` | [Calculation schedules](workbook-schedules.md) · [Glossary](glossary.md) |
 
 ## Sources

@@ -607,9 +607,10 @@ def _build_deal_from_python(
 
     payback_yrs = min(10.0, float(rm["lev_payback_yrs"]))
 
-    needs_retro = has_opco and bool(rm["needs_retrofit_g1"])
+    cooling_flag = "PASS"
+    if rm["needs_retrofit_g1"] and rm["active_it_mw"].max() > 0:
+        cooling_flag = "REVIEW TENANT COOLING" if mode_id == 4 else "AUTO-RETROFIT"
     needs_slab = float(rm["slab_upgrade_mw"]) > 0.0
-    cooling_flag = "AUTO-RETROFIT" if needs_retro else "PASS"
     slab_flag = "SLAB-UPGRADED" if needs_slab else "PASS"
     dscr_flag = "PASS" if avg_dscr >= inp["propco_min_dscr_cov"] else "REVIEW"
     if tot_ds_sum <= ACCOUNTING.dscr_min_debt_svc_m:

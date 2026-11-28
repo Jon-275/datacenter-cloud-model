@@ -347,6 +347,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     chk_dy_val = _sref(wb, cov, "debt_yield_val_cell", "Checks")
     chk_retro_stat = _sref(wb, cov, "retrofit_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$13")
     chk_slab_stat = _sref(wb, cov, "slab_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$14")
+    chk_retro_detail = _sref(wb, cov, "retrofit_detail_cell", "Checks")
+    chk_slab_detail = _sref(wb, cov, "slab_detail_cell", "Checks")
     chk_host_stat = _sref(wb, cov, "host_lease_status_cell", "Checks")
     chk_sig_ref = _sref(wb, cov, "context_sig_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$19")
     chk_bs_val = _sref(wb, cov, "bs_val_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$6")
@@ -474,8 +476,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="Model integrity: "&IF({chk_fail_ref}>0,"AUDIT FAIL ("&{chk_fail_ref}&")","PASS")'
         f'&"  •  DSCR: "&{dscr_text}'
         f'&"  •  Debt yield advisory: "&{debt_yield_text}'
-        f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
-        f'&IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED","")'
+        f'&IF({chk_retro_stat}="FAIL","  •  Cooling sizing failure",'
+        f'IF({chk_retro_stat}="REVIEW TENANT COOLING","  •  Tenant cooling review",'
+        f'IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")))'
+        f'&IF({chk_slab_stat}="REVIEW HOST SLAB","  •  Slab: REVIEW HOST",'
+        f'IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED",""))'
         f'&IF({chk_host_stat}="FAIL","  •  Host lease gap","")'
     )
     _merge_write(
@@ -1334,7 +1339,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p4_first_row = 109
     ws.row_dimensions[109].height = 16
     ws.row_dimensions[110].height = 22
-    ws.row_dimensions[111].height = 14
+    ws.row_dimensions[111].height = 29
 
     _merge_write(
         ws,
@@ -1354,15 +1359,26 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active Model Assumptions",
         font=FONT_RPT_PAGE_TITLE,
     )
-    _merge_write(
-        ws,
-        111,
-        2,
-        111,
-        9,
-        "Shading highlights the assumptions with the most impact on returns and unit costs.",
-        font=FONT_RPT_RIBBON,
+    air_note = "Site air review required."
+    air = ref.get("prentp")
+    if air:
+        air_note = (
+            f'=IF({is_colo}=1,"Site air review required. Get emissions data from the host.",'
+            f'"Site air review required. NOx "&TEXT({air["nox_tpy"]},"0.00")'
+            f'&" tpy vs "&TEXT({air["nox_screen"]},"0.00")&" synthetic. "&{air["nox_screen_result"]}&".")'
+        )
+    _merge_write(ws, 111, 2, 111, 5, air_note, font=FONT_RPT_RIBBON, align=ALIGN_L_WRAP)
+
+    report_cooling = (
+        f'OR({chk_retro_stat}="AUTO-RETROFIT",{chk_retro_stat}="REVIEW TENANT COOLING",{chk_retro_stat}="FAIL")'
     )
+    report_slab = f'OR({chk_slab_stat}="SLAB-UPGRADED",{chk_slab_stat}="REVIEW HOST SLAB")'
+    engineering_note = (
+        f'=IF({report_cooling},"Cooling: "&{chk_retro_detail},"")'
+        f'&IF(AND({report_cooling},{report_slab}),"  •  ","")'
+        f'&IF({report_slab},"Slab: "&{chk_slab_detail},"")'
+    )
+    _merge_write(ws, 111, 6, 111, 9, engineering_note, font=FONT_RPT_RIBBON, align=ALIGN_L_WRAP)
 
     ddtl_am_q = _sref(wb, s, "eff_ddtl_amort_q", "Chip & Cooling Specs")
 

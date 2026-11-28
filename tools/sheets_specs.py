@@ -503,19 +503,19 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"OR(C{s_map['rack_weight_kg_r']}>C{s_map['slab_rating_kg_r']},"
         f"C{s_map['floor_load_knm2_r']}>C{s_map['slab_rating_knm2_r']})"
     )
-    g2_over_expr = (
-        f"AND({a['has_opco']}=1,{a['enable_yr6_refresh']}=1,"
+    g2_slab_breach = (
         f"OR(D{s_map['rack_weight_kg_r']}>C{s_map['slab_rating_kg_r']},"
-        f"D{s_map['floor_load_knm2_r']}>C{s_map['slab_rating_knm2_r']}))"
+        f"D{s_map['floor_load_knm2_r']}>C{s_map['slab_rating_knm2_r']})"
     )
+    g2_over_expr = f"AND({a['has_opco']}=1,{a['enable_yr6_refresh']}=1,{g2_slab_breach})"
     add_res(
         "slab_upg_m_mw",
         "Structural Slab Reinforcement CapEx (Gen-1 & Refresh-Gated)",
         "$M / MW",
         f"=IF(AND({a['has_propco']}=1,OR({g1_over_expr},{g2_over_expr})),0.18,0)",
-        None,
+        f"=IF(AND({a['has_propco']}=1,{g2_over_expr}),0.18,0)",
         FMT_CURR_2,
-        "Dual kg & kN/m2 check; Gen-2 gated on Enable Refresh = 1",
+        "Combined allowance in C. Refresh allowance in D if enabled.",
     )
     add_res(
         "g1_slab_upg_m_mw",
@@ -674,6 +674,15 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         FMT_PCT_2,
         "MIN(Max LTC, 1-Pref-5%, Debt Yield Cap, Min DSCR Cap)",
         bold=True,
+    )
+    add_res(
+        "slab_fit_breach",
+        "Rack Weight or Distributed Slab Limit Exceeded",
+        "Flag 0/1",
+        f"=IF({g1_over_expr},1,0)",
+        f"=IF({g2_slab_breach},1,0)",
+        FMT_INT,
+        "Physical fit for each generation before any reinforcement",
     )
 
     ws.merge_cells("D1:F1")

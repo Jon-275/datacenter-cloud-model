@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fractions import Fraction
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -15,7 +17,7 @@ from openpyxl.utils import get_column_letter
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, WorkbookRegistry  # noqa: E402
+from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, ContractValidationError, WorkbookRegistry  # noqa: E402
 from excel_eval import CompiledWorkbook, compile_workbook  # noqa: E402
 import model_data  # noqa: E402
 from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
@@ -261,10 +263,9 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         # 3. Scalar & KPI parity (< 1e-8)
         scalar_checks = [
             (strip_ref_coord(p["nox_tpy"]), py["nox_tons_yr"], "nox_tons_yr"),
-            (strip_ref_coord(p["nox_cap"]), py["nox_cap_tpy"], "nox_cap_tpy"),
+            (strip_ref_coord(p["nox_screen"]), py["nox_screen_tpy"], "nox_screen_tpy"),
             (strip_ref_coord(p["air_lead"]), py["air_lead_qtrs"], "air_lead_qtrs"),
             (strip_ref_coord(p["crit_lead"]), py["prentp_crit_lead_qtrs"], "prentp_crit_lead_qtrs"),
-            (strip_ref_coord(p["air_ok_flag"]), py["air_permit_ok"], "air_permit_ok"),
             (strip_ref_coord(s["eff_pue"]), py["eff_pue"], "eff_pue"),
             (strip_ref_coord(s["eff_propco_ltc"]), py["eff_propco_ltc"], "eff_propco_ltc"),
             (strip_ref_coord(u["active_tco_hr"]), py["active_tco_hr"], "active_tco_hr"),
@@ -277,6 +278,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             (strip_ref_coord(v["lev_payback_yrs"]), py["lev_payback_yrs"], "lev_payback_yrs"),
             (strip_ref_coord(v["yield_on_cost"]), py["yield_on_cost"], "yield_on_cost"),
         ]
+        self.assertEqual(vals[strip_ref_coord(p["nox_screen_result"])], py["nox_screen_result"], ctx)
         for label in ("unlev_irr", "lev_irr"):
             xl_irr = vals[strip_ref_coord(v[label])]
             py_irr = py[label]
@@ -1041,6 +1043,251 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             col_l = get_column_letter(col_idx)
             f_str = str(ws_ts[f"{col_l}{bs_chk_r}"].value)
             self.assertNotIn("MAX(", f_str.upper())
+
+    def test_air_planning_screen_stays_separate_from_prentp_reconciliation(self) -> None:
+        """Use a site-review advisory and retain accounting checks above the comparison."""
+        a, p = self.ref15["assump"], self.ref15["prentp"]
+        sheet = "Pre-NTP & Queue Security"
+        equipment_range = f"E{p['air_pathway_row']}:I{p['air_pathway_row']}"
+        equipment_rule = next(
+            rule for tab, coords, rule in self.reg15.editable_ranges if tab == sheet and coords == equipment_range
+        )
+        self.assertIsNotNone(equipment_rule)
+        assert equipment_rule is not None
+        self.assertIn("generator case", equipment_rule.error_msg)
+        self.assertNotRegex(equipment_rule.error_msg, r"(?i)Title V|PSD|Exempt")
+        cases = (
+            (1, 100, 50.0, 1, 0.67, 100, "Below screen"),
+            (1, 100, 50.0, 2, 6.4, 250, "Below screen"),
+            (1, 200, 300.0, 1, 0.67, 100, "At or over"),
+            (2, 100, 50.0, 1, 0.0, 100, "Host review"),
+        )
+        for deal, phase_mw, runtime, equipment, factor, screen, comparison in cases:
+            with self.subTest(deal=deal, phase=phase_mw, hours=runtime, equipment=equipment):
+                col = get_column_letter(4 + deal)
+                inputs = {
+                    ("Inputs", "C4"): deal,
+                    (sheet, f"{col}{p['air_pathway_row']}"): equipment,
+                    (sheet, f"{col}{p['gen_hrs_row']}"): runtime,
+                    (sheet, f"{col}{p['gen_share_row']}"): 1.0,
+                }
+                for phase in range(1, 4):
+                    inputs[("Inputs", f"{col}{a[f'phase{phase}_mw_row']}")] = phase_mw
+                vals = self.compiled15.evaluate(self.literals15 | inputs)
+                expected_tpy = phase_mw * 3 * 1000 * runtime * factor / 907184.74
+                self.assertAlmostEqual(vals[(sheet, "D15")], expected_tpy)
+                self.assertEqual(vals[(sheet, "D16")], screen)
+                self.assertEqual(vals[(sheet, "D19")], comparison)
+                accounting = self.reg15.cell("checks", "chk_12_status")
+                self.assertEqual(vals[(accounting.sheet, accounting.coord)], "PASS")
+                advisory = self.reg15.cell("checks", "air_site_review_status")
+                self.assertEqual(vals[(advisory.sheet, advisory.coord)], "SITE REVIEW REQUIRED")
+                self.assertIn("Site air review required", vals[("Summary", "B111")])
+                if deal == 1:
+                    self.assertIn(f"{expected_tpy:.2f} tpy", vals[("Summary", "B111")])
+                    self.assertIn(comparison, vals[("Summary", "B111")])
+        self.assertEqual(self.wb15[sheet]["A16"].value, "Synthetic NOx Comparison")
+
+        # A corrupted escrow close must still fail the independent accounting control.
+        escrow_q40 = (sheet, f"{q_col(40)}{p['restr_cash_end']}")
+        broken = compile_workbook(self.formulas15 | {escrow_q40: "=99"}, set(self.wb15.sheetnames))
+        vals = broken.evaluate(self.literals15)
+        accounting = self.reg15.cell("checks", "chk_12_status")
+        self.assertEqual(vals[(accounting.sheet, accounting.coord)], "FAIL")
+
+    def test_unknown_air_retrofit_spacing_respects_unit_thermal_capacity(self) -> None:
+        """Reconcile exact and near-midpoint rack layouts to whole thermal units."""
+        a, s, c, u = (self.ref15[key] for key in ("assump", "specs", "cap", "unit"))
+        catalog_cell = ("Chip & Cooling Specs", f"F{s['chip_start_r']}")
+        cap_sheet, unit_sheet = "Capacity & Power", "Unit Economics"
+        q12 = q_col(12)
+        capacity = (cap_sheet, f"{q12}{c['cdus']}")
+        racks_cell = (cap_sheet, f"{q12}{c['compute_racks']}")
+        unit_row = int(u["tbl_start_r"])
+        settings = {
+            ("Inputs", f"E{a['primary_chip_id_row']}"): 1,
+            ("Inputs", f"E{a['cooling_tier_id_row']}"): 1,
+            ("Inputs", f"E{a['enable_yr6_refresh_row']}"): 0,
+        }
+        for rack_kw, max_racks, expected_units in (
+            (143.99, 12, 51),
+            (144.0, 12, 51),
+            (150.0, 12, 49),
+            (150.01, 11, 54),
+        ):
+            with self.subTest(rack_kw=rack_kw):
+                vals = self.compiled15.evaluate(self.literals15 | settings | {catalog_cell: rack_kw})
+                self.assertLessEqual(rack_kw * max_racks, 1800)
+                self.assertGreater(rack_kw * (max_racks + 1), 1800)
+                self.assertEqual(vals[capacity], expected_units)
+                rack_equivalents = vals[racks_cell]
+                self.assertLessEqual(rack_equivalents, expected_units * max_racks)
+                self.assertGreater(rack_equivalents, (expected_units - 1) * max_racks)
+                design_kw = replace(model_data.get_chip(1), rack_it_kw=rack_kw)
+                units = model_data.cdu_count_for_racks(rack_equivalents, design_kw, model_data.get_cooling(1))
+                self.assertEqual(units, expected_units)
+                unit_racks = vals[(unit_sheet, f"F{unit_row}")]
+                unit_cdus = math.ceil(unit_racks / max_racks)
+                whitespace = (unit_racks * 1.14 + unit_cdus) * model_data.get_cooling(1).whitespace_sqft_rack
+                self.assertAlmostEqual(vals[(unit_sheet, f"G{unit_row}")], whitespace, places=7)
+
+        at_limit = self.compiled15.evaluate(self.literals15 | settings | {catalog_cell: 1800.0})
+        self.assertEqual(at_limit[capacity], math.ceil(at_limit[racks_cell]))
+        self.assertEqual(at_limit[("Checks", "D13")], "AUTO-RETROFIT")
+        beyond_limit = self.compiled15.evaluate(self.literals15 | settings | {catalog_cell: 1800.01})
+        self.assertEqual(beyond_limit[capacity], 0)
+        self.assertEqual(beyond_limit[("Checks", "D13")], "FAIL")
+        self.assertIn("Rack exceeds modeled CDU rating", beyond_limit[("Checks", "E13")])
+        self.assertIn("Cooling sizing failure", beyond_limit[("Summary", "B5")])
+        self.assertIn("Cooling sizing failure", beyond_limit[("Summary", "B148")])
+        design_over_limit = replace(model_data.get_chip(1), rack_it_kw=1800.01)
+        self.assertEqual(model_data.cdu_count_for_racks(49, design_over_limit, model_data.get_cooling(1)), 0)
+
+        tenant = self.compiled15.evaluate(
+            self.literals15
+            | {
+                ("Inputs", "C4"): 4,
+                ("Inputs", f"H{a['primary_chip_id_row']}"): 1,
+                ("Inputs", f"H{a['cooling_tier_id_row']}"): 1,
+                catalog_cell: 1800.01,
+            }
+        )
+        self.assertEqual(tenant[("Checks", "D13")], "FAIL")
+        self.assertIn("Rack exceeds modeled CDU rating. Tenant design", tenant[("Summary", "F111")])
+        self.assertIn("Cooling sizing failure", tenant[("Summary", "B148")])
+        self.assertNotIn("Tenant cooling review", tenant[("Summary", "B148")])
+
+        # After every hall refreshes, the same bounds apply to its Gen-2 layout.
+        refresh_settings = {
+            ("Inputs", f"E{a['primary_chip_id_row']}"): 4,
+            ("Inputs", f"E{a['refresh_chip_id_row']}"): 1,
+            ("Inputs", f"E{a['enable_yr6_refresh_row']}"): 1,
+        }
+        refreshed = self.compiled15.evaluate(self.literals15 | settings | refresh_settings | {catalog_cell: 143.99})
+        self.assertEqual(refreshed[(cap_sheet, f"{q_col(40)}{c['cdus']}")], 51)
+        both = self.compiled15.evaluate(
+            self.literals15
+            | settings
+            | {
+                ("Inputs", f"E{a['refresh_chip_id_row']}"): 1,
+                ("Inputs", f"E{a['enable_yr6_refresh_row']}"): 1,
+                catalog_cell: 1800.01,
+            }
+        )
+        self.assertEqual(both[("Checks", "D13")], "FAIL")
+        self.assertIn("Gen-1 from Q3 / Gen-2 from Q23", both[("Checks", "E13")])
+
+    def test_engineering_checks_use_deployed_generation_and_show_first_affected_quarter(self) -> None:
+        """Warn for a selected heavy refresh only when the model actually deploys it."""
+        a = self.ref15["assump"]
+        s, x, c = self.ref15["specs"], self.ref15["capex"], self.ref15["cap"]
+        spec = {"primary_chip_id": 1, "refresh_chip_id": 5, "cooling_tier_id": 1, "enable_yr6_refresh": 1}
+        cases = (
+            ("refresh", 1, spec, "Gen-2 from Q23", True, True),
+            ("refresh off", 1, {**spec, "enable_yr6_refresh": 0}, "", False, False),
+            ("past horizon", 1, {**spec, "contract_term_qtrs": 40}, "", False, False),
+            (
+                "refresh in last quarter",
+                1,
+                {**spec, "phase1_rfs_q": 32, "phase2_mw": 0, "phase3_mw": 0, "contract_term_qtrs": 8},
+                "Gen-2 from Q40",
+                True,
+                True,
+            ),
+            ("host lease already expired", 2, {**spec, "colo_lease_term_qtrs": 20}, "", False, False),
+            (
+                "both generations",
+                1,
+                {**spec, "primary_chip_id": 5},
+                "Gen-1 from Q3 / Gen-2 from Q23",
+                True,
+                True,
+            ),
+            (
+                "landlord design",
+                4,
+                {**spec, "primary_chip_id": 5, "phase1_rfs_q": 2},
+                "Tenant design from Q2",
+                True,
+                True,
+            ),
+            ("landlord design within limit", 4, spec, "", False, False),
+            (
+                "landlord design with no active phase",
+                4,
+                {**spec, "primary_chip_id": 5, "phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0},
+                "",
+                False,
+                False,
+            ),
+        )
+        for name, deal_id, overrides, reason, cooling, slab in cases:
+            with self.subTest(case=name):
+                col = get_column_letter(4 + deal_id)
+                changes = {("Inputs", f"{col}{a[f'{key}_row']}"): val for key, val in overrides.items()}
+                vals = self.compiled15.evaluate(self.literals15 | changes | {("Inputs", "C4"): deal_id})
+                if cooling and deal_id == 4:
+                    self.assertEqual(vals[("Checks", "D13")], "REVIEW TENANT COOLING")
+                else:
+                    self.assertEqual(vals[("Checks", "D13")], "AUTO-RETROFIT" if cooling else "PASS")
+                self.assertEqual(vals[("Checks", "D14")], "SLAB-UPGRADED" if slab else "PASS")
+                for cell, affected in (("E13", cooling), ("E14", slab)):
+                    if affected:
+                        self.assertEqual(vals[("Checks", cell)], reason)
+                    else:
+                        self.assertNotIn("Gen-2 from", str(vals[("Checks", cell)]))
+                for cell in ("B5", "B75", "B148"):
+                    self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling and deal_id != 4)
+                    self.assertEqual("Tenant cooling review" in vals[("Summary", cell)], cooling and deal_id == 4)
+                    self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
+                note = vals[("Summary", "F111")]
+                if cooling:
+                    self.assertIn(f"Cooling: {reason}", note)
+                if slab:
+                    self.assertIn(f"Slab: {reason}", note)
+                if name == "landlord design with no active phase":
+                    self.assertEqual(vals[("Checks", "D16")], "FAIL")
+                    self.assertNotIn("Cooling:", note)
+                    with self.assertRaisesRegex(ContractValidationError, "positive capacity"):
+                        model_data.run_model(overrides, deal_id)
+                else:
+                    self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
+                if name == "refresh":
+                    self.assertEqual(vals[strip_ref_coord(s["rack_it_kw"])], 32)
+                    self.assertEqual(vals[strip_ref_coord(s["rack_it_kw_g2"])], 210)
+                    self.assertAlmostEqual(vals[strip_ref_coord(s["repower_m_mw"])], 1.7383125)
+                if name in ("refresh off", "past horizon"):
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
+                    self.assertEqual(max(extract_q_vec(vals, "Capacity & Power", c["g2_tot_mw"])), 0)
+                if name == "landlord design":
+                    self.assertEqual(vals[strip_ref_coord(s["retrofit_m_mw"])], 0.75)
+                    self.assertAlmostEqual(vals[strip_ref_coord(s["eff_pue"])], 1.30)
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g1_add']}")], 0)
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
+
+    def test_lease_refresh_requires_host_slab_review_without_sponsor_capex(self) -> None:
+        """A real leased-fleet rating breach stays visible without assuming sponsor work."""
+        a, c, s = self.ref15["assump"], self.ref15["cap"], self.ref15["specs"]
+        overrides = {
+            "primary_chip_id": 1,
+            "refresh_chip_id": 5,
+            "cooling_tier_id": 1,
+            "enable_yr6_refresh": 1,
+            "colo_lease_term_qtrs": 40,
+        }
+        inputs = {("Inputs", f"F{a[f'{key}_row']}"): value for key, value in overrides.items()}
+        vals = self.compiled15.evaluate(self.literals15 | inputs | {("Inputs", "C4"): 2})
+        self.assertEqual(vals[strip_ref_coord(s["floor_load_knm2_g2"])], 25)
+        self.assertEqual(vals[strip_ref_coord(s["slab_rating_knm2"])], 12)
+        self.assertGreater(vals[("Capacity & Power", f"{q_col(22)}{c['g2_tot_mw']}")], 0)
+        self.assertEqual(vals[("Checks", "C14")], 0)
+        self.assertEqual(vals[("Checks", "D14")], "REVIEW HOST SLAB")
+        self.assertEqual(vals[("Checks", "E14")], "Gen-2 from Q22")
+        for cell in ("B5", "B75", "B148"):
+            self.assertIn("Slab: REVIEW HOST", vals[("Summary", cell)])
+            self.assertNotIn("SLAB-UPGRADED", vals[("Summary", cell)])
+        self.assertIn("Slab: Gen-2 from Q22", vals[("Summary", "F111")])
+        self._assert_full_parity(vals, model_data.run_model(overrides, 2), ctx="host slab review")
 
     def test_domain_p2_02_cross_architecture_yr6_refresh_pue_and_sidecar_parity(self) -> None:
         a = self.ref15["assump"]
