@@ -644,14 +644,15 @@ def resolve_pue(chip: ChipSpec, cool: CoolingTierSpec) -> tuple[float, int, int]
 
 
 def cdu_count_for_racks(racks: float | np.ndarray, chip: ChipSpec, cool: CoolingTierSpec) -> float | np.ndarray:
-    """Compute in-row or sidecar CDUs matching Excel ROUNDUP/ROUND semantics."""
+    """Size catalog or sidecar CDUs and floor the Tier 1 fallback rack allowance."""
     needs_ret = chip.rack_it_kw > cool.max_rack_kw_native
     if cool.tier_id >= 3 or (cool.tier_id == 1 and needs_ret):
         if chip.racks_per_cdu > 0:
             return np.ceil(racks / chip.racks_per_cdu - 1e-12)
         if cool.tier_id == 1 and needs_ret:
-            racks_per_rdhx = max(1.0, float(round(1800.0 / chip.rack_it_kw)))
-            return np.ceil(racks / racks_per_rdhx - 1e-12)
+            racks_per_unit = math.floor(PHYSICS.retrofit_cdu_rating_kw / chip.rack_it_kw)
+            if racks_per_unit > 0:
+                return np.ceil(racks / racks_per_unit)
         return np.zeros_like(racks) if isinstance(racks, np.ndarray) else 0.0
     if cool.tier_id == 2 and chip.racks_per_cdu > 0:
         return np.ceil(racks * PHYSICS.tier_b_sidecar_per_rack - 1e-12)

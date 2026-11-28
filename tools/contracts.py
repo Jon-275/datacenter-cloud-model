@@ -108,6 +108,7 @@ class PhysicsConstants:
     inrow_cdu_rating_mw: float = 1.80
     unit_econ_utility_mw_norm: float = 100.0
     tier1_retrofit_pue_credit: float = 0.08
+    retrofit_cdu_rating_kw: float = 1800.0
     w45_min_inlet_c: float = 43.0
     w45_trim_chiller_pue_penalty: float = 0.06
     retrofit_capex_tier1_m_mw: float = 0.75

@@ -42,7 +42,8 @@ Every watt spent on chillers or fans reduces the utility power left for revenue-
 - **Rack pitch, CDUs and metered energy:**
   `Compute_Racks_per_MW = (1,000 * Compute_IT_Share) / Rack_IT_kW`
   `Metered_MWh[q] = Active_IT_MW[q] * Blended_Utilization[q] * Thermal_Load_Factor * Effective_PUE * 2,190`
-  Standard `600 mm` [EIA racks](glossary.md#eia-rack) use `1.00x` width vs. `1.25x` on `750 mm` [OCP ORW](glossary.md#ocp-orw) racks (`AMD Helios`). Networking adds `14%` racks; Tier B [L2A sidecars](glossary.md#l2a) add `35%` rack slots; Tiers 3-4 size `1.80 MW` in-row [CDUs](glossary.md#cdu).
+  Standard `600 mm` [EIA racks](glossary.md#eia-rack) use `1.00x` width vs. `1.25x` on `750 mm` [OCP ORW](glossary.md#ocp-orw) racks (`AMD Helios`). Networking adds `14%` racks; Tier B [L2A sidecars](glossary.md#l2a) add `35%` rack slots. Tiers 3-4 use the catalog in-row [CDU](glossary.md#cdu) count.
+- **Tier 1 retrofit sizing.** When the catalog has no rack count per cooling unit, the model uses a 1,800 kW fallback unit. Divide that rating by the rack's kW and round down to whole racks per unit. Divide the rack-equivalent count by that allowance and round up to units. At 144 kW, a unit serves at most 12 racks. A single rack above the rating produces a cooling sizing failure in Checks. Capacity & Power and Unit Economics use the same physical count. Retrofit costs still use the per-MW allowances.
 - **Deal 1 example (`Unit Economics` Row 9):** At `114.0 MW` facility utility power and `1.14` PUE (`GB300 NVL72`), `100.00 MW` reaches IT racks (`638` racks and 44,536 billable GPUs after `3%` [RMA](glossary.md#rma) spares).
 
 <a id="po-to-cash-to-rfs-timing-and-depreciation-cohorts"></a>

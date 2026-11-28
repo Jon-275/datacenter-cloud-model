@@ -383,6 +383,8 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
     ws_sp.cell(36, 3, f"=IF(AND({a_map['has_opco']}=1,MAX(C28,D28)>C35),0.18,0)")
     ws_sp.cell(36, 4, "=IF(D28>C35,0.18,0)")
     ws_sp.cell(42, 3, "=IF(C28>C35,0.18,0)")
+    ws_sp.cell(43, 3, f"=INDEX(T6:T14,{g1})")
+    ws_sp.cell(43, 4, f"=INDEX(T6:T14,{g2})")
     ws_sp.cell(
         37,
         3,
@@ -409,6 +411,9 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
         "cool_end_r": 22,
         "chips_per_rack": "'Chip & Cooling Specs'!$C$26",
         "rack_it_kw": "'Chip & Cooling Specs'!$C$27",
+        "rack_it_kw_g2": "'Chip & Cooling Specs'!$D$27",
+        "racks_per_cdu": "'Chip & Cooling Specs'!$C$43",
+        "racks_per_cdu_g2": "'Chip & Cooling Specs'!$D$43",
         "infer_lf": "'Chip & Cooling Specs'!$C$29",
         "racks_per_mw": "'Chip & Cooling Specs'!$C$30",
         "needs_retrofit": "'Chip & Cooling Specs'!$C$32",

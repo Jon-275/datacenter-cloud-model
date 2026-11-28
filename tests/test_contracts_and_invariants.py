@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fractions import Fraction
+import math
 from pathlib import Path
 import sys
 import unittest
@@ -1034,6 +1036,74 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         vals = broken.evaluate(self.literals15)
         accounting = self.reg15.cell("checks", "chk_12_status")
         self.assertEqual(vals[(accounting.sheet, accounting.coord)], "FAIL")
+
+    def test_unknown_air_retrofit_spacing_respects_unit_thermal_capacity(self) -> None:
+        """Reconcile exact and near-midpoint rack layouts to whole thermal units."""
+        a, s, c, u = (self.ref15[key] for key in ("assump", "specs", "cap", "unit"))
+        catalog_cell = ("Chip & Cooling Specs", f"F{s['chip_start_r']}")
+        cap_sheet, unit_sheet = "Capacity & Power", "Unit Economics"
+        q12 = q_col(12)
+        capacity = (cap_sheet, f"{q12}{c['cdus']}")
+        racks_cell = (cap_sheet, f"{q12}{c['compute_racks']}")
+        unit_row = int(u["tbl_start_r"])
+        settings = {
+            ("Inputs", f"E{a['primary_chip_id_row']}"): 1,
+            ("Inputs", f"E{a['cooling_tier_id_row']}"): 1,
+            ("Inputs", f"E{a['enable_yr6_refresh_row']}"): 0,
+        }
+        for rack_kw, max_racks, expected_units in (
+            (143.99, 12, 51),
+            (144.0, 12, 51),
+            (150.0, 12, 49),
+            (150.01, 11, 54),
+        ):
+            with self.subTest(rack_kw=rack_kw):
+                vals = self.compiled15.evaluate(self.literals15 | settings | {catalog_cell: rack_kw})
+                self.assertLessEqual(rack_kw * max_racks, 1800)
+                self.assertGreater(rack_kw * (max_racks + 1), 1800)
+                self.assertEqual(vals[capacity], expected_units)
+                rack_equivalents = vals[racks_cell]
+                self.assertLessEqual(rack_equivalents, expected_units * max_racks)
+                self.assertGreater(rack_equivalents, (expected_units - 1) * max_racks)
+                design_kw = replace(model_data.get_chip(1), rack_it_kw=rack_kw)
+                units = model_data.cdu_count_for_racks(rack_equivalents, design_kw, model_data.get_cooling(1))
+                self.assertEqual(units, expected_units)
+                unit_racks = vals[(unit_sheet, f"F{unit_row}")]
+                unit_cdus = math.ceil(unit_racks / max_racks)
+                whitespace = (unit_racks * 1.14 + unit_cdus) * model_data.get_cooling(1).whitespace_sqft_rack
+                self.assertAlmostEqual(vals[(unit_sheet, f"G{unit_row}")], whitespace, places=7)
+
+        at_limit = self.compiled15.evaluate(self.literals15 | settings | {catalog_cell: 1800.0})
+        self.assertEqual(at_limit[capacity], math.ceil(at_limit[racks_cell]))
+        self.assertEqual(at_limit[("Checks", "D13")], "AUTO-RETROFIT")
+        beyond_limit = self.compiled15.evaluate(self.literals15 | settings | {catalog_cell: 1800.01})
+        self.assertEqual(beyond_limit[capacity], 0)
+        self.assertEqual(beyond_limit[("Checks", "D13")], "FAIL")
+        self.assertIn("Rack exceeds modeled CDU rating", beyond_limit[("Checks", "E13")])
+        self.assertIn("Cooling sizing failure", beyond_limit[("Summary", "B5")])
+        self.assertIn("Cooling sizing failure", beyond_limit[("Summary", "B148")])
+        design_over_limit = replace(model_data.get_chip(1), rack_it_kw=1800.01)
+        self.assertEqual(model_data.cdu_count_for_racks(49, design_over_limit, model_data.get_cooling(1)), 0)
+
+        # After every hall refreshes, the same bounds apply to its Gen-2 layout.
+        refresh_settings = {
+            ("Inputs", f"E{a['primary_chip_id_row']}"): 4,
+            ("Inputs", f"E{a['refresh_chip_id_row']}"): 1,
+            ("Inputs", f"E{a['enable_yr6_refresh_row']}"): 1,
+        }
+        refreshed = self.compiled15.evaluate(self.literals15 | settings | refresh_settings | {catalog_cell: 143.99})
+        self.assertEqual(refreshed[(cap_sheet, f"{q_col(40)}{c['cdus']}")], 51)
+        both = self.compiled15.evaluate(
+            self.literals15
+            | settings
+            | {
+                ("Inputs", f"E{a['refresh_chip_id_row']}"): 1,
+                ("Inputs", f"E{a['enable_yr6_refresh_row']}"): 1,
+                catalog_cell: 1800.01,
+            }
+        )
+        self.assertEqual(both[("Checks", "D13")], "FAIL")
+        self.assertIn("Gen-1 from Q3 / Gen-2 from Q23", both[("Checks", "E13")])
 
     def test_engineering_checks_use_deployed_generation_and_show_first_affected_quarter(self) -> None:
         """Warn for a selected heavy refresh only when the model actually deploys it."""

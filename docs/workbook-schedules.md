@@ -35,7 +35,7 @@ This schedule tracks air review assumptions, generator emissions estimates and t
 This schedule steps each campus phase online from its effective [RFS](glossary.md#rfs) quarter. It converts utility power into IT megawatts, racks, cooling units, floor space, billable chips, and tokens.
 
 - **Power and cooling load:** tracks Gen-1 and Gen-2 [Critical IT MW](glossary.md#critical-it-mw) by phase and multiplies by `Effective PUE` to size [Provisioned Utility MW](glossary.md#provisioned-utility-mw).
-- **Racks, CDUs and floor area:** translates IT megawatts into compute racks, `1.80 MW` in-row `CDUs` (or Tier B `L2A` sidecars), network frames, IT [white space](glossary.md#white-space), and gross building square feet.
+- **Racks, cooling units and floor area.** Converts IT megawatts to compute racks and sizes cooling, network frames, IT [white space](glossary.md#white-space), and gross building area. The Tier 1 fallback uses whole racks within each 1,800 kW unit. Checks flags unsupported rack power.
 - **Billable chips, energy and tokens:** subtracts the hot-spare [RMA](glossary.md#rma) buffer to count billable chips, then computes [Metered MWh](glossary.md#metered-mwh) and quarterly token output.
 
 <a id="capex-and-da"></a>

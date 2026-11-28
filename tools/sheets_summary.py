@@ -474,7 +474,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="Model integrity: "&IF({chk_fail_ref}>0,"AUDIT FAIL ("&{chk_fail_ref}&")","PASS")'
         f'&"  •  DSCR: "&{dscr_text}'
         f'&"  •  Debt yield advisory: "&{debt_yield_text}'
-        f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
+        f'&IF({chk_retro_stat}="FAIL","  •  Cooling sizing failure",'
+        f'IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT",""))'
         f'&IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED","")'
         f'&IF({chk_host_stat}="FAIL","  •  Host lease gap","")'
     )
