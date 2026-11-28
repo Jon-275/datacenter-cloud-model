@@ -992,6 +992,65 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             f_str = str(ws_ts[f"{col_l}{bs_chk_r}"].value)
             self.assertNotIn("MAX(", f_str.upper())
 
+    def test_engineering_checks_use_deployed_generation_and_show_first_affected_quarter(self) -> None:
+        """Warn for a selected heavy refresh only when the model actually deploys it."""
+        a = self.ref15["assump"]
+        s, x, c = self.ref15["specs"], self.ref15["capex"], self.ref15["cap"]
+        spec = {"primary_chip_id": 1, "refresh_chip_id": 5, "cooling_tier_id": 1, "enable_yr6_refresh": 1}
+        cases = (
+            ("refresh", 1, spec, "Gen-2 from Q23", True, True),
+            ("refresh off", 1, {**spec, "enable_yr6_refresh": 0}, "", False, False),
+            ("past horizon", 1, {**spec, "contract_term_qtrs": 40}, "", False, False),
+            (
+                "refresh in last quarter",
+                1,
+                {**spec, "phase1_rfs_q": 32, "phase2_mw": 0, "phase3_mw": 0, "contract_term_qtrs": 8},
+                "Gen-2 from Q40",
+                True,
+                True,
+            ),
+            ("host lease already expired", 2, {**spec, "colo_lease_term_qtrs": 20}, "", False, False),
+            (
+                "both generations",
+                1,
+                {**spec, "primary_chip_id": 5},
+                "Gen-1 from Q3 / Gen-2 from Q23",
+                True,
+                True,
+            ),
+            (
+                "landlord design",
+                4,
+                {**spec, "primary_chip_id": 5, "phase1_rfs_q": 2},
+                "Tenant design from Q2",
+                True,
+                True,
+            ),
+        )
+        for name, deal_id, overrides, reason, cooling, slab in cases:
+            with self.subTest(case=name):
+                col = get_column_letter(4 + deal_id)
+                changes = {("Inputs", f"{col}{a[f'{key}_row']}"): val for key, val in overrides.items()}
+                vals = self.compiled15.evaluate(self.literals15 | changes | {("Inputs", "C4"): deal_id})
+                self.assertEqual(vals[("Checks", "D13")], "AUTO-RETROFIT" if cooling else "PASS")
+                self.assertEqual(vals[("Checks", "D14")], "SLAB-UPGRADED" if slab else "PASS")
+                for cell, affected in (("E13", cooling), ("E14", slab)):
+                    if affected:
+                        self.assertEqual(vals[("Checks", cell)], reason)
+                    else:
+                        self.assertNotIn("Gen-2 from", str(vals[("Checks", cell)]))
+                for cell in ("B5", "B75", "B148"):
+                    self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling)
+                    self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
+                self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
+                if name == "refresh":
+                    self.assertEqual(vals[strip_ref_coord(s["rack_it_kw"])], 32)
+                    self.assertEqual(vals[strip_ref_coord(s["rack_it_kw_g2"])], 210)
+                    self.assertAlmostEqual(vals[strip_ref_coord(s["repower_m_mw"])], 1.7383125)
+                if name in ("refresh off", "past horizon"):
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
+                    self.assertEqual(max(extract_q_vec(vals, "Capacity & Power", c["g2_tot_mw"])), 0)
+
     def test_domain_p2_02_cross_architecture_yr6_refresh_pue_and_sidecar_parity(self) -> None:
         a = self.ref15["assump"]
         s = self.ref15["specs"]

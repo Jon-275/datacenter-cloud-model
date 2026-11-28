@@ -513,9 +513,9 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Structural Slab Reinforcement CapEx (Gen-1 & Refresh-Gated)",
         "$M / MW",
         f"=IF(AND({a['has_propco']}=1,OR({g1_over_expr},{g2_over_expr})),0.18,0)",
-        None,
+        f"=IF(AND({a['has_propco']}=1,{g2_over_expr}),0.18,0)",
         FMT_CURR_2,
-        "Dual kg & kN/m2 check; Gen-2 gated on Enable Refresh = 1",
+        "Combined allowance in C. Refresh allowance in D if enabled.",
     )
     add_res(
         "g1_slab_upg_m_mw",
