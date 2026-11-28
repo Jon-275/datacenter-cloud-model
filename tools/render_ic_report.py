@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import argparse
 from contextlib import ExitStack
+from collections.abc import Callable
 from dataclasses import dataclass
+import logging
 import math
 import os
 from pathlib import Path
 import re
 import shutil
-from tempfile import TemporaryDirectory, mkdtemp
+from tempfile import mkdtemp
 from typing import Any
 from zipfile import ZipFile
 import zlib
@@ -1617,13 +1619,13 @@ def render_ic_pdf_and_previews(
     images_dir = images_dir.resolve()
     pdf_path.parent.mkdir(parents=True, exist_ok=True)
     images_dir.mkdir(parents=True, exist_ok=True)
-    with (
-        TemporaryDirectory(prefix=".report-staging-", dir=pdf_path.parent) as pdf_staging,
-        TemporaryDirectory(prefix=".preview-staging-", dir=images_dir) as preview_staging,
-    ):
-        staged_pdf = Path(pdf_staging) / pdf_path.name
+    with ExitStack() as cleanup:
+        pdf_staging = Path(mkdtemp(prefix=".report-staging-", dir=pdf_path.parent))
+        cleanup.callback(_remove_report_scratch, pdf_staging, shutil.rmtree)
+        staged_previews = Path(mkdtemp(prefix=".preview-staging-", dir=images_dir))
+        cleanup.callback(_remove_report_scratch, staged_previews, shutil.rmtree)
+        staged_pdf = pdf_staging / pdf_path.name
         staged_pdf.write_bytes(pdf_bytes)
-        staged_previews = Path(preview_staging)
         _render_previews(pdf_bytes, summary_pages, chart1, staged_previews)
         _promote_report_bundle(pdf_path, images_dir, staged_pdf, staged_previews)
 
@@ -1660,6 +1662,14 @@ def _render_previews(
         sdoc.close()
 
 
+def _remove_report_scratch(path: Path, remove: Callable[[Path], None]) -> None:
+    """Report cleanup problems without changing the outcome of file publication."""
+    try:
+        remove(path)
+    except OSError as error:
+        logging.getLogger(__name__).warning("Report cleanup at %s failed: %s", path, error)
+
+
 def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, staged_previews: Path) -> None:
     """Replace all six completed files and restore the prior set on recoverable failure."""
     previews = (*PAGE_PNG_NAMES, "social-preview.png")
@@ -1674,7 +1684,7 @@ def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, s
                 lock.mkdir()
             except FileExistsError as error:
                 raise RuntimeError(f"Report output is busy at {lock.parent}") from error
-            ownership.callback(lock.rmdir)
+            ownership.callback(_remove_report_scratch, lock, Path.rmdir)
 
         backup_locations: dict[Path, Path] = {}
         previous: dict[Path, Path | None] = {}
@@ -1716,7 +1726,7 @@ def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, s
         finally:
             if not keep_recovery:
                 for location in backup_locations.values():
-                    shutil.rmtree(location)
+                    _remove_report_scratch(location, shutil.rmtree)
 
 
 def main(argv: list[str] | None = None) -> int:

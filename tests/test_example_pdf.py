@@ -9,6 +9,7 @@ import math
 import os
 from pathlib import Path
 import re
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 from unicodedata import normalize
@@ -657,6 +658,30 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             self.assertEqual({path: path.read_bytes() for path in previous}, previous)
             self.assertEqual(list(images.iterdir()), [images / "summary.png"])
             self.assertEqual({item.name for item in directory.iterdir()}, {"images", "report.pdf"})
+
+    def test_committed_report_reports_cleanup_problem_without_failing_publication(self) -> None:
+        """A housekeeping fault after commit reports recovery details and keeps the new generation."""
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary).resolve()
+            pdf = directory / "report.pdf"
+            pdf.write_bytes(b"old pdf")
+            images = directory / "images"
+            original_rmtree = shutil.rmtree
+
+            def deny_recovery_cleanup(path: Path, *args: object, **kwargs: object) -> None:
+                """Fail cleanup only for the renderer's recovery directory."""
+                if Path(path).name.startswith(".report-recovery-"):
+                    raise PermissionError("cleanup denied")
+                original_rmtree(path, *args, **kwargs)
+
+            with (
+                patch("render_ic_report.shutil.rmtree", side_effect=deny_recovery_cleanup),
+                self.assertLogs("render_ic_report", level="WARNING") as receipt,
+            ):
+                render_ic_pdf_and_previews(self.xlsx_path, pdf, images)
+            self.assertTrue(pdf.read_bytes().startswith(b"%PDF-1.7"))
+            self.assertEqual({item.name for item in images.iterdir()}, {*PAGE_PNG_NAMES, "social-preview.png"})
+            self.assertIn("cleanup denied", " ".join(receipt.output))
 
     def test_numeric_text_display_preserves_numeric_identity(self) -> None:
         """Accept equivalent formatting without changing value or sign."""
