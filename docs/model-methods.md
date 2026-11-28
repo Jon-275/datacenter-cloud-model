@@ -25,7 +25,7 @@ Spreadsheet models become circular when loan interest depends on ending debt tha
 3. **Beginning-of-quarter loan interest and draws:** **Debt & Preferred** computes construction [IDC](glossary.md#idc) and cash interest on **beginning-of-quarter** balances (`Beginning_Debt * Quarterly_Rate`), sizing [PropCo](glossary.md#propco), GPU [DDTL](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) draws directly.
 4. **Depreciation, revenue and operating costs:** **CapEx & D&A** adds capitalized `IDC` to building basis and runs book and [IRS MACRS](glossary.md#macrs) tax D&A; **Revenue & RPO** and **OpEx & Leases** compute revenue, [RPO](glossary.md#rpo) backlog, metered power, and [ASC 842](glossary.md#asc-842) leases.
 5. **Minimum cash cure and excess cash sweep:** **Three Statements** checks pre-equity cash (`Beginning_Cash + CFO + CFI + Debt_Preferred_CFF`). Shortfalls below `Min_Cash_Buffer` trigger common equity cures, while post-stabilization surpluses above `Cash_Sweep_Threshold` sweep to distributions (`Assets = Liabilities + Equity`).
-6. **Valuation, corporate roll-up and checks:** **Valuation & Returns**, **Corporate Roll-Up**, **Summary**, and **Checks** compute [IRRs](glossary.md#irr), [NPVs](glossary.md#npv), [MOICs](glossary.md#moic), multi-site consolidation, and `CHK-01..CHK-13` (plus `ADV-01` and `CTX-SIG`).
+6. **Valuation, corporate roll-up and checks:** **Valuation & Returns**, **Corporate Roll-Up**, **Summary**, and **Checks** compute [IRRs](glossary.md#irr), [NPVs](glossary.md#npv), [MOICs](glossary.md#moic), multi-site consolidation, and `CHK-01..CHK-14` (plus `ADV-01` and `CTX-SIG`).
 
 <a id="thermodynamic-pue-ashrae-w45-inlet-gate-and-structural-checks"></a>
 <a id="physical-power-cooling-compatibility-and-structural-coupling"></a>
@@ -81,7 +81,7 @@ Upfront customer prepayments work like interest-free construction funding: cash 
 - **Bookings and RPO (`CHK-04`):** Signed at `MAX(1, RFS - 1)`:
   `TCV_Booking = Billable_Tranche_Chips * Committed_Share * 2,190 * Effective_Committed_Rate * Contract_Quarters`
   `Ending_RPO[q] = Beginning_RPO[q] + New_Bookings[q] - Recognized_Committed_Revenue[q]` (split into **Current RPO `24m`** and long-term).
-- **Prepayments (`CHK-05`) and receivables (`DSO`):** Upfront cash equals `GAAP_IT_Additions * Committed_Share * Customer_Prepay_%` and amortizes evenly across `Contract_Quarters` from `RFS` (deducting any unamortized `Q40` balance at exit). Accounts Receivable scales strictly off unpaid cash-billed revenue (`MAX(0, Total_Revenue - Prepay_Amortization) * AR_Days / 91.25`).
+- **Prepayments (`CHK-05`) and receivables (`DSO`):** Upfront cash equals `GAAP_IT_Additions * Committed_Share * Customer_Prepay_%` and amortizes evenly across `Contract_Quarters` from `RFS` (deducting any unamortized `Q40` balance at exit). In leased halls, prepayments are recognized only in covered service quarters. Accounts Receivable scales strictly off unpaid cash-billed revenue (`MAX(0, Total_Revenue - Prepay_Amortization) * AR_Days / 91.25`).
 
 <a id="asc-842-colocation-lease-accounting"></a>
 
@@ -90,6 +90,8 @@ Upfront customer prepayments work like interest-free construction funding: cash 
 A multi-year data-hall lease commits the operator to fixed cash payments even when no building loan is drawn. Before hall handover (`RFS`), signed leases appear in off-balance-sheet disclosures; at `RFS`, their discounted present value moves onto the Balance Sheet.
 
 - **Pre-RFS to active amortization (`Mode 2`):** Signed pre-RFS halls disclose undiscounted [uncommenced leases](glossary.md#uncommenced-lease). At `RFS`, escalated rent discounted at `q_disc = ASC842_Discount_Rate / 4` books equally to `Operating Lease ROU Asset` and `Operating Lease Liability`. Active quarters accrue `(Beg_Lease_Liab + New_ROU_Add) * q_disc` interest and reconcile cash rent in `CFO` via `ROU_Amortization - Lease_Principal_Repayment`.
+- **Lease coverage and extension.** Each leased hall operates from its RFS quarter through the last quarter covered by its configured term. Enter a longer term to model an agreed continuous extension at the configured rent and escalation. Once coverage ends, earned compute revenue and prepayment recognition stop for that hall. The workbook retains booked obligations, cash receipts, scheduled hardware purchases, and debt. Check `CHK-14` flags compute commitments beyond the host lease. Evaluate a replacement hall or customer settlement separately.
+- **Exit.** An expired hall contributes no continuing earnings. If a hall expires during the final forecast year or at the Q40 exit, the multiple uses annualized Q40 EBITDA from halls covered entering Q41. It removes the exiting hall's contribution and retains fixed overhead. If no halls have coverage entering Q41, the model assigns no continuing enterprise value. Open customer prepayments in a lease-gap case remain a deduction in the equity exit waterfall.
 
 <a id="gpu-ddtl-and-preferred-moic-floor"></a>
 

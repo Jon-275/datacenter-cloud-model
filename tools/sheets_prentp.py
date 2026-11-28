@@ -46,7 +46,6 @@ from xl_styles import (
 SH_INPUTS = "Inputs"
 SH_PRENTP = "Pre-NTP & Queue Security"
 SH_SPECS = "Chip & Cooling Specs"
-SH_CAP = "Capacity & Power"
 
 
 def _deal_val(key: str, deal_idx_1: int) -> int | float:
@@ -72,10 +71,8 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ref["prentp"] = p
     a = ref["assump"]
     s = ref["specs"]
-    c = ref["cap"]
     q_in = qsheet(SH_INPUTS)
     q_pr = qsheet(SH_PRENTP)
-    q_cap = qsheet(SH_CAP)
     qi = f"${reg.q_header_row(SH_PRENTP)}" if reg is not None else "$5"
 
     r = 6
@@ -527,6 +524,11 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p1m, p2m, p3m = f"({dcc}*{a['phase1_mw']})", f"({dcc}*{a['phase2_mw']})", f"({dcc}*{a['phase3_mw']})"
     bq = a["build_quarters"]
     init_mw_expr = f"(IF({p1q}<=40,{p1m},0)+IF({p2q}<=40,{p2m},0)+IF({p3q}<=40,{p3m},0))"
+
+    def ready_mw(col: str) -> str:
+        """Compute RFS capacity to date for the commitments' own release schedule."""
+        return f"(IF({col}{qi}>={p1q},{p1m},0)+IF({col}{qi}>={p2q},{p2m},0)+IF({col}{qi}>={p3q},{p3m},0))"
+
     last_rfs_expr = a["last_active_rfs_q"]
     rel_cut_expr = f"({last_rfs_expr}+MAX(1,{p['release_qtrs']}))"
     pre_sec_mw = f"(({p['study_crd_mw']}+{p['sub_upg_mw']})*{hp}+{p['lease_sec_mw']})*{a['scen_capex_mult']}"
@@ -539,8 +541,8 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "$M",
         "Pre-RFS queue/upgrade security + Post-RFS ESA collateral",
         lambda q, cl, pl: (
-            f"=MAX(0,{init_mw_expr}-{q_cap}!{cl}{c['active_it_mw']})*{pre_sec_mw}"
-            f"+IF({cl}{qi}<{rel_cut_expr},{q_cap}!{cl}{c['active_it_mw']}*{post_sec_mw},0)"
+            f"=MAX(0,{init_mw_expr}-{ready_mw(cl)})*{pre_sec_mw}"
+            f"+IF({cl}{qi}<{rel_cut_expr},{ready_mw(cl)}*{post_sec_mw},0)"
         ),
         FMT_CURR_M,
         "end",

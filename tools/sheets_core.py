@@ -650,7 +650,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Colocation Lease Term (ASC 842)",
         "Quarters",
         FMT_INT,
-        "40 quarters = 10-year colocation lease (Mode 2)",
+        "Contiguous host coverage from each hall's RFS. Extend only for contracted coverage.",
     )
     add_inp(
         "asc842_discount_rate",

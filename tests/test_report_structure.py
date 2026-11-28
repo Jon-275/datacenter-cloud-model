@@ -552,7 +552,9 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
         ),
         agg="end",
     )
+    ws_cp.cell(10, 3, 0)
     ref["cap"] = {
+        "host_lease_gap": 10,
         "active_it_mw": c_it,
         "utility_mw": c_util,
         "compute_racks": c_racks,
