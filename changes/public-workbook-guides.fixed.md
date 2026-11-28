@@ -1,1 +1,0 @@
-- Serve approved workbook guides on GitHub Pages and correct the operating-mode and assumption cell references.

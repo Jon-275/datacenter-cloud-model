@@ -1,1 +1,0 @@
-- Verify project and sponsor IRRs against the quarterly cash flows. Recover a unique root when the spreadsheet solver returns an inaccurate rate, and show why IRR is unavailable when the root cannot be confirmed.

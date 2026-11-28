@@ -18,6 +18,43 @@ All notable changes to this project are documented in this file.
 
 ### Security
 
+## [0.2.1] - 2026-11-27
+
+### Breaking changes
+
+
+### Added
+
+- Verify the exact public Pages deployment after publishing and retain a receipt with the approved manifest digest.
+
+
+### Changed
+
+- Label Explorer Base Case comparisons, show lender and engineering decisions separately, explain debt yield's sizing and advisory roles, and display the active workbook release by the download.
+- Activate the published v0.2.0 workbook, report, previews, and guides on GitHub Pages.
+
+
+### Fixed
+
+- Exclude zero-capacity phase dates from financing, collateral release and contract expiry checks.
+- Label modeled generator emissions and lead times as planning estimates. Require site air review separately from the collateral and accounting check.
+- Size fallback cooling units with whole racks within each unit's modeled power rating. Flag rack power above the unit rating for engineering review.
+- Stop leased compute capacity and earned revenue at host lease expiry. Flag uncovered compute commitments and preserve their outstanding obligations in the workbook.
+- End contracted GPU debt payments by the last compute contract quarter and show when a one-quarter term has no eligible term loan.
+- Verify project and sponsor IRRs against the quarterly cash flows. Recover a unique root when the spreadsheet solver returns an inaccurate rate, and show why IRR is unavailable when the root cannot be confirmed.
+- Isolate workbook staging so concurrent builds can finish safely and a failed build preserves the previous output.
+- Serve approved workbook guides on GitHub Pages and correct the operating-mode and assumption cell references.
+- Report cooling and slab adjustments for deployed hardware. Show the affected equipment and its first active quarter in Checks.
+- Verify saved Summary formulas against current inputs before exporting the PDF and previews.
+- Apply the workbook's input rules in Python. Reject unknown fields, invalid selectors, out-of-range values, and campuses without active capacity before calculation.
+- Stage the PDF and previews together and preserve the prior report files if generation or promotion fails.
+- **Verify tracked release artifacts.** Compare the workbook, tagged PDF, and all five previews byte for byte with two clean builds in the canonical CI environment.
+
+
+### Security
+
+- **Verify synthetic defaults on every editable sheet.** Compare workbook inputs and editable coordinates with a clean build before release. Private local copies can still use custom values.
+
 ## [0.2.0] - 2026-11-27
 
 

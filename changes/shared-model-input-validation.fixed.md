@@ -1,1 +1,0 @@
-- Apply the workbook's input rules in Python. Reject unknown fields, invalid selectors, out-of-range values, and campuses without active capacity before calculation.

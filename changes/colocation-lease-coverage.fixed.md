@@ -1,1 +1,0 @@
-- Stop leased compute capacity and earned revenue at host lease expiry. Flag uncovered compute commitments and preserve their outstanding obligations in the workbook.

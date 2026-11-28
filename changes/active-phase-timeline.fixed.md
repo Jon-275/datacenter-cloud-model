@@ -1,1 +1,0 @@
-- Exclude zero-capacity phase dates from financing, collateral release and contract expiry checks.
