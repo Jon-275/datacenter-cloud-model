@@ -175,3 +175,13 @@ The workbook and tagged report share fiscal-year and accelerator labels, source 
 Calc exported four portrait pages in six Letter cases and one A4 delay case. The full case and audit context and all assumption values remained visible. In the changed-floor case, all ten floor points read 1.70x. In the all-equity case, all ten annual slots were blank and their fiscal labels carried an asterisk.
 
 Excel for Mac 16.115.2 matched 380 chart slots and 135 live Summary cells across five cases. Its three chart anchors fit the intended page sections, and each chart used one value axis. The Excel chart API returns zero for formula-blank inputs. The annual categories flag those periods and the report shows `N/A` in the annual table. Mac Excel exported four portrait Letter pages in each of the base, delayed retrofit, combined lender review, and all-equity cases. All 16 pages were inspected. The fourth pages retained the full context and audit lines. The base export SHA-256 is `cdb3f2f8cb95314e35615371ecbbc9a3cb28528f63c23a71e9eb4a656a391cd0`.
+
+## Supporting-sheet navigation
+
+Workbook SHA-256 `9e2b2c0e9745710251728326f9fd8ae8e1902759dc863ec4b2f74c49c03aebc8`. Two builds matched the tracked workbook. The tagged PDF and all five previews reproduced byte for byte from the candidate.
+
+Mac Excel 16.115.2 followed all 79 sheet links to their expected cells. Calc 26.8.3.1 imported all 79 link destinations and reached those cells through its native controller. The Calc check used controller selection. Physical link clicks were outside its scope.
+
+Capacity & Power opened with all 40 quarterly columns hidden in both apps. Each native outline opened all 40 columns and returned to the annual view on the protected sheet. The annual and quarterly values were preserved. Use outline level `2` before selecting **Quarterly**. The other seven schedules open with their quarterly columns visible.
+
+Both apps exported four portrait Letter Summary pages with complete scenario context and audit text. The base native Excel PDF SHA-256 is `1f993e8ce54907c868ce3330808bf246dc0314d203831091b1234083ed446a15`. The base native Calc PDF SHA-256 is `8a3599c2a03c8cf8a586261d036e56c53a7f35a283233c402543cf8572910863`. Windows remains unverified. The participant study and release qualification are tracked separately.

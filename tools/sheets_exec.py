@@ -19,7 +19,6 @@ from sheets_summary import (
     FILL_RPT_HEAD,
     FONT_DTL_SUB,
     FONT_DTL_TITLE,
-    FONT_NAV_HEAD,
     FONT_NAV_NOTE,
     FONT_NOTE_ARIAL,
     FONT_P4_VAL,
@@ -29,6 +28,7 @@ from sheets_summary import (
     SUMMARY_PRINT_AREA,
     _active_deal_expressions,
     _get_or_create_sheet,
+    _lender_result_text,
     _merge_write,
     _qsh,
     _reset_sheet_registry,
@@ -36,6 +36,7 @@ from sheets_summary import (
     _sref,
     build_dashboard_sheet,
 )
+from workbook_navigation import active_case_caption
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
@@ -136,13 +137,15 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
         1,
         r,
         5,
-        "3. Paste-Guard Domain Validation Sub-Checks (100% WorkbookRegistry.editable_ranges -> CHK-11)",
+        "3. Details for pasted input checks",
         font=FONT_RPT_SEC,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_SUB,
     )
     ws.row_dimensions[r].height = 22
     reg.register_section("Checks", "Paste-Guard Sub-Checks", r)
+    _set_link(ws, f"B{bounds_chk_row}", "Check pasted inputs", f"'Checks'!A{r}", "Find the affected input range")
+    ws.cell(bounds_chk_row, 2).border = BORDER_GRID
     r += 1
 
     ws.row_dimensions[r].height = 20
@@ -207,14 +210,9 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws.column_dimensions[col_l].width = w_val
 
     ws.row_dimensions[1].height = 26
-    ws.row_dimensions[2].height = 18
+    ws.row_dimensions[2].height = 34
     ws.row_dimensions[3].height = 20
-    ws.cell(1, 1, "Checks — Master Model Reconciliation, Physics & Lender Covenant Audit").font = FONT_DTL_TITLE
-    ws.cell(
-        2,
-        1,
-        "Automated 40-quarter accounting identities, engineering compatibility flags, covenant headroom & input paste guard.",
-    ).font = FONT_DTL_SUB
+    ws.cell(1, 1, "Checks").font = FONT_DTL_TITLE
 
     _set_link(ws, "A3", "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary")
     _set_link(ws, "C3", "← Back to Appendix", "Appendix!B3", "Return to Appendix schedule index")
@@ -243,7 +241,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         1,
         4,
         5,
-        "1. Master Accounting, Physical Engineering, Covenant & Input Bounds Gates (CHK-01 .. CHK-11)",
+        "1. Model integrity, engineering, and lending",
         font=FONT_RPT_SEC,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_SUB,
@@ -253,10 +251,10 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[5].height = 22
     for ci, txt in (
         (1, "Check #"),
-        (2, "Audit / Integrity Control"),
-        (3, "Metric / Variance"),
+        (2, "Check or diagnostic link"),
+        (3, "Actual"),
         (4, "Status"),
-        (5, "Verification Rule & Institutional Scope"),
+        (5, "Rule or target"),
     ):
         hc = ws.cell(5, ci, txt)
         hc.font = FONT_RPT_THEAD
@@ -477,12 +475,32 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     slab_chk_row = chk_rows_by_code["CHK-09"]
     dscr_chk_row = chk_rows_by_code["CHK-10"]
     bounds_chk_row = chk_rows_by_code["CHK-11"]
+    _set_link(
+        ws,
+        f"B{dscr_chk_row}",
+        "Required debt coverage (DSCR)",
+        f"{sh_db}!A{d['tot_debt_svc']}",
+        "Trace cash available and debt service",
+    )
+    ws.cell(dscr_chk_row, 2).border = BORDER_GRID
+    ws.cell(
+        dscr_chk_row, 5
+    ).value = (
+        f'=IF({dscr_exempt},"No material debt service","Minimum "&TEXT({min_dscr},"0.00x"))&" | Years 3 to 6 combined"'
+    )
 
     # Row 17: Covenant Advisory Memo — Stabilized Year-3 Debt Yield
     dy_row = r
     ws.row_dimensions[dy_row].height = 20
     write_cell(ws, dy_row, 1, "ADV-01", align=ALIGN_CENTER, border=BORDER_GRID)
-    write_cell(ws, dy_row, 2, "Year 3 Q4 Debt Yield Advisory", bold=True, border=BORDER_GRID)
+    _set_link(
+        ws,
+        f"B{dy_row}",
+        "Debt yield advisory",
+        f"{sh_db}!A{d['debt_yield']}",
+        "Trace annualized EBITDA and ending debt",
+    )
+    ws.cell(dy_row, 2).border = BORDER_GRID
     write_cell(ws, dy_row, 3, f"={sh_db}!{q12_l}{d['debt_yield']}", num_fmt=FMT_PCT, border=BORDER_GRID)
     write_cell(
         ws,
@@ -493,7 +511,11 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         align=ALIGN_CENTER,
         border=BORDER_GRID,
     )
-    cn_dy = ws.cell(dy_row, 5, "Annualized Year-3 Q4 EBITDA / Ending Debt vs. Minimum Debt Yield Target")
+    cn_dy = ws.cell(
+        dy_row,
+        5,
+        f'=IF({debt_yield_exempt},"No material debt balance","Target "&TEXT({min_dy},"0.00%"))&" | Year 3 Q4"',
+    )
     cn_dy.font = FONT_NOTE_ARIAL
     cn_dy.border = BORDER_GRID
     r += 1
@@ -540,6 +562,25 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     cn_m.fill = FILL_SUBTOTAL
     cn_m.border = BORDER_TOTAL
     r += 1
+
+    dscr_text = _lender_result_text(
+        f"D{dscr_chk_row}", f"C{dscr_chk_row}", min_dscr, "0.00x", dscr_exempt, "no material debt service"
+    )
+    dy_text = _lender_result_text(
+        f"D{dy_row}", f"C{dy_row}", min_dy, "0.00%", debt_yield_exempt, "no material debt balance"
+    )
+    _merge_write(
+        ws,
+        2,
+        1,
+        2,
+        5,
+        f'="Model integrity: "&IF(C{master_row}=0,"PASS","AUDIT FAIL")'
+        f'&"   |   Required DSCR: "&{dscr_text}&"   |   Debt yield advisory: "&{dy_text}',
+        font=FONT_DTL_SUB,
+        align=ALIGN_L_WRAP,
+        fill=FILL_RPT_BAND,
+    )
 
     # Row 19: Canonical Active Context Signature
     sig_row = r
@@ -729,26 +770,18 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.column_dimensions["B"].width = 15.5
     for ci in range(3, 8):
         ws.column_dimensions[get_column_letter(ci)].width = 15.5
-    ws.column_dimensions["H"].width = 4.0
-    ws.column_dimensions["I"].width = 33.0
 
     ws.row_dimensions[1].height = 26
     ws.row_dimensions[2].height = 18
-    ws.row_dimensions[3].height = 8
-    ws.cell(1, 1, "Sensitivities — Dynamic Multi-Variable Scenario Matrices").font = FONT_DTL_TITLE
-    ws.cell(
-        2,
-        1,
-        "100% formula-driven stress tables across silicon SKUs, SLAs, rental rates, useful lives, build cost, cooling MEP & power.",
-    ).font = FONT_DTL_SUB
-
+    ws.row_dimensions[3].height = 22
+    ws.cell(1, 1, "Sensitivity tests").font = FONT_DTL_TITLE
     a = ref["assump"]
+    _merge_write(ws, 2, 1, 2, 7, active_case_caption(a), font=FONT_DTL_SUB)
     s = ref["specs"]
     u = ref["unit"]
 
     sh_sp = _qsh(wb, "Chip & Cooling Specs")
     sh_ue = _qsh(wb, "Unit Economics")
-    deal_sel, deal_lbl = _active_deal_expressions(wb, a)
 
     cs = int(s["chip_start_r"])
     us = int(u["tbl_start_r"])
@@ -876,7 +909,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[r].height = 21
     rates = (3.50, 4.50, 5.45, 6.50, 7.50)
     utils = (0.65, 0.75, 0.85, 0.90, 0.95)
-    for ci, htxt in ((1, "Committed Rate \\ Fleet Util ->"), (2, "Implied $/MW-yr @ 90%")):
+    for ci, htxt in ((1, "Committed Rate \\ Fleet Util ->"), (2, "Revenue $M/MW-yr")):
         hc = ws.cell(r, ci, htxt)
         hc.font = FONT_RPT_THEAD
         hc.fill = FILL_RPT_HEAD
@@ -1119,27 +1152,29 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("sensitivities", "m4_top_left", "Sensitivities", "C", m4_start_r, editable=False)
         reg.register_cell("sensitivities", "m5_top_left", "Sensitivities", "C", m5_start_r, editable=False)
 
-    # Right-hand navigation block in Col I (Cols A..G hold matrices; Col H is gutter)
-    ws.cell(1, 9, "On this sheet").font = FONT_NAV_HEAD
-    ws.cell(1, 9).alignment = ALIGN_LEFT
-    _set_link(ws, "I2", "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary")
-    c_sctx = ws.cell(3, 9, f'="Deal "&{deal_sel}&": "&{deal_lbl}')
-    c_sctx.font = FONT_NAV_NOTE
-    c_sctx.alignment = ALIGN_L_WRAP
-
-    mat_jumps = [
-        (4, "1. Chip SKU x Workload SLA", f"Sensitivities!A{m1_sec_r}"),
-        (5, "2. Rate x Fleet Utilization", f"Sensitivities!A{m2_sec_r}"),
-        (6, "3. GPU Life x Debt Spread", f"Sensitivities!A{m3_sec_r}"),
-        (7, "4. Build Cost x NNN Rent", f"Sensitivities!A{m4_sec_r}"),
-        (8, "5. Cooling Tier x Power Tariff", f"Sensitivities!A{m5_sec_r}"),
-        (9, "Margin Sensitivity Chart", f"Sensitivities!A{chart_start_row}"),
-    ]
-    for mr, mlbl, mloc in mat_jumps:
-        _set_link(ws, f"I{mr}", mlbl, mloc, f"Jump to {mlbl}")
-    c_edit = ws.cell(11, 9, "Blue axis headers on Matrices 2–5 are editable.")
-    c_edit.font = FONT_NAV_NOTE
-    c_edit.alignment = ALIGN_L_WRAP
+    ref.setdefault("builder_navigation", set()).add(ws.title)
+    _set_link(ws, "A3", "Summary", "Summary!B3", "Return to Summary")
+    for col, label, target in (
+        ("B", "Chip & work", m1_sec_r + 1),
+        ("C", "Rate & use", m2_sec_r),
+        ("D", "Life & debt", m3_sec_r),
+        ("E", "Build & rent", m4_sec_r),
+        ("F", "Cooling & power", m5_sec_r),
+        ("G", "Margin chart", chart_start_row),
+    ):
+        _set_link(ws, f"{col}3", label, f"Sensitivities!A{target}", f"Open {label.lower()}")
+    for row, note in (
+        (m1_end_r + 1, "Holds the active cooling, campus and utilization settings."),
+        (
+            m2_end_r + 1,
+            "Rental revenue assumes 90% use. For tokens, rates index the active token price at active inference use.",
+        ),
+        (m3_end_r + 1, "Holds the active price, site, power and overhead assumptions."),
+        (m4_end_r + 1, "Compares a standalone landlord case at the active staff and property costs."),
+        (m5_end_r + 1, "Holds the active fleet and varies cooling and power. Blue axes in tests 2 to 5 are editable."),
+    ):
+        ws.row_dimensions[row].height = 18
+        _merge_write(ws, row, 1, row, 7, note, font=FONT_NAV_NOTE)
 
     ref["sensitivities"] = {
         "m1_sec_r": m1_sec_r,

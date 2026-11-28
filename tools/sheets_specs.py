@@ -9,9 +9,12 @@ from openpyxl.utils import get_column_letter
 
 from contracts import ValidationRule, WorkbookRegistry, qsheet
 from model_data import CHIP_CATALOG, COOLING_TIERS
+from start_here import _set_internal_link
+from workbook_navigation import active_case_caption
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_LEFT,
     BORDER_GRID,
     BORDER_HDR,
     FILL_COL_HDR,
@@ -23,6 +26,7 @@ from xl_styles import (
     FMT_PCT,
     FMT_PCT_2,
     FONT_NOTE,
+    FONT_SUBTITLE,
     FONT_TBL_HDR,
     HT_DATA_ROW,
     HT_TBL_HDR,
@@ -47,19 +51,14 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     reg: WorkbookRegistry | None = ref.get("reg")
     q_sp = qsheet(SH_SPECS)
 
-    style_banner(
-        ws,
-        "Accelerator Token Performance & Facility Cooling Reference Library",
-        "Engineering-to-finance specs across 9 chip architectures & 4 cooling tiers — drives space, slab, PUE, CapEx & token output",
-        32,
-    )
+    style_banner(ws, "Chip and cooling specs", "Check hardware fit for the active case.", 32)
     ws.freeze_panes = "D6"
 
     s_map: dict[str, Any] = {}
     ref["specs"] = s_map
     a = ref["assump"]
 
-    add_section_row(ws, 4, "1. Accelerator & Rack Architecture Catalog (SKUs 1-9)", 32, reg=reg)
+    add_section_row(ws, 4, "1. Accelerator and rack catalog", 32, reg=reg)
     chip_headers = [
         "SKU",
         "Code",
@@ -172,7 +171,7 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Section 2: Facility Cooling Tiers (Rows 17..22; Col L = Slab Rating kN/m2 preserving Cols D..K)
     set_row_height(ws, 15, 8.0)
     set_row_height(ws, 16, 8.0)
-    add_section_row(ws, 17, "2. Facility Cooling Architecture Tiers (Tiers 1-4)", 12, reg=reg)
+    add_section_row(ws, 17, "2. Facility cooling tiers", 12, reg=reg)
     cool_headers = [
         "Tier",
         "Code",
@@ -227,9 +226,7 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Section 3: Resolved Active Hardware, Cooling, Physics & Non-Circular Debt Sizing
     set_row_height(ws, 23, 8.0)
-    add_section_row(
-        ws, 24, "3. Resolved Active Hardware (Gen-1 & Gen-2), Thermodynamic PUE & PropCo Debt Sizing", 10, reg=reg
-    )
+    add_section_row(ws, 24, "3. Active rack fit, power and sizing", 10, reg=reg)
     set_row_height(ws, 25, HT_TBL_HDR)
     for c_i, txt in [
         (1, "Resolved Parameter"),
@@ -672,6 +669,25 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "MIN(Max LTC, 1-Pref-5%, Debt Yield Cap, Min DSCR Cap)",
         bold=True,
     )
+
+    ws.merge_cells("D1:F1")
+    ws.merge_cells("D2:F2")
+    ws["D1"] = active_case_caption(a)
+    ws["D2"] = "Blue catalog values are editable in your copy."
+    for coord in ("D1", "D2"):
+        ws[coord].font = FONT_SUBTITLE
+        ws[coord].alignment = ALIGN_WRAP_LEFT
+
+    ref.setdefault("builder_navigation", set()).add(ws.title)
+    for coord, label, location, tip in (
+        ("A3", "Check active rack fit", f"{q_sp}!A24", "Review cooling and structural fit for the active hardware"),
+        ("B3", "Summary", f"{qsheet('Summary')}!B3", "Return to the active-case summary"),
+        ("C3", "Accelerator catalog", f"{q_sp}!A6", "Review the nine accelerator and rack specifications"),
+        ("D3", "Cooling tiers", f"{q_sp}!A17", "Review the four facility cooling specifications"),
+        ("E3", "Edit inputs", f"{qsheet('Inputs')}!C4", "Change the active deal or scenario"),
+        ("F3", "Unit costs", f"{qsheet('Unit Economics')}!A17", "Review cost and pricing for the selected accelerator"),
+    ):
+        _set_internal_link(ws, coord, label, location, tip)
 
     ws.column_dimensions["A"].width = 40
     ws.column_dimensions["B"].width = 15

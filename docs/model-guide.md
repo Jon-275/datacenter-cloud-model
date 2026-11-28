@@ -66,6 +66,8 @@ Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 s
 
 ## Unit Economics
 
+On the rebuilt workbook, **Active costs and price** opens the selected case. **Compare accelerators** and **Token costs** open the two comparison views. Return to **Summary** or open **Rack fit** from the same controls.
+
 **Unit Economics** places all nine accelerators on the active campus utility power envelope (`MAX(1, Total Planned Campus MW)`) so you can compare hourly cluster costs, deployed chip counts, and token serving floors at your exact project scale.
 
 - **Cross-SKU table (`Section 1`):** scales all 9 [SKUs](glossary.md#sku) to the active campus utility power envelope, converting [PUE](glossary.md#pue), rack `kW`, [OCP ORW](glossary.md#ocp-orw) rack width, [CDU](glossary.md#cdu) slots, and [BOM](glossary.md#bom) into billable chips, CapEx, `$/Chip-hr` TCO, `M Tok/s`, and `$/1M` token cost.
@@ -84,6 +86,8 @@ Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 s
 
 ## Sensitivities
 
+Use the links above the five tests and read the note below each grid for the assumptions held fixed. In token mode, the rental-rate axis indexes the active token price. The adjacent revenue column is in millions of dollars per megawatt-year.
+
 **Sensitivities** shows how margins, unit costs, and yields move across five live formula-driven 2D matrices (plus a margin chart stacked below):
 
 1. **Chip Architecture (`9 SKUs`) x Workload SLA (`4 Profiles`)** -> All-In Serving Cost (`$/1M Blended Tokens`).
@@ -95,6 +99,8 @@ Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 s
 <a id="corporate-roll-up"></a>
 
 ## Corporate Roll-Up
+
+The opening row shows managed and consolidated critical IT capacity for the same forecast year. **Checks** takes you to the portfolio check covering capacity stages, letter-of-credit limits and the tax loss balance.
 
 **Corporate Roll-Up** scales `1` to `N` variable-size data centers across regional clusters (`Wholly-Owned`, consolidated [VIEs](glossary.md#asc-810-vie), and off-balance-sheet [Equity-Method JVs](glossary.md#asc-323)), then layers on parent [HoldCo](glossary.md#holdco) L/Cs, convertible notes, and tax loss carryforwards.
 

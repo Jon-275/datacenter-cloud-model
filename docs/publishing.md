@@ -16,7 +16,7 @@ Every workbook view, printed summary page, and web table follows three design st
 ### 2. Visual encoding and decluttering (`data-to-ink ratio`)
 - **Accurate visual channels:** Use position and length encodings (zero-baseline bar and column charts for comparisons; line series for 10-year trajectories). Never use 3D charts, gauges, dual-pie charts, or truncated bar baselines.
 - **Eliminate chart clutter:** Use horizontal Arial tick labels, direct unit titles (`$M`, `%`, `$/1M Tokens`), muted light gridlines, and descriptive alt text; stack native Excel charts **below** source tables so time-series columns never collide.
-- **Progressive disclosure:** Highlight primary return and cost drivers in teal on `Summary` Page 4 and `Inputs`, and keep quarterly detail (`Cols O:BB`) inside collapsible Excel Column Group `[1]`.
+- **Progressive disclosure:** Highlight primary return and cost drivers in teal on `Summary` Page 4 and `Inputs`, and keep quarterly detail (`Cols O:BB`) in the schedule outline. The rebuilt Capacity & Power sheet opens at outline level `1` for the annual view.
 
 ### 3. Colorblind-safe semantics and accessibility
 - **Never rely on color alone:** Roughly `9%` of men and `0.5%` of women have color-vision deficiency. Every status indicator pairs high-contrast semantic fill/text (`>= 4.5:1` WCAG 2.2 AA) with explicit words (`PASS`, `ALL CHECKS PASS`, `AUTO-RETROFIT`, `SLAB-UPGRADED`, `REVIEW`, `FAIL`).

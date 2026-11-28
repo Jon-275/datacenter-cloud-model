@@ -10,7 +10,7 @@ Executives, deal desks, and external lenders need immediate orientation (`Start 
 
 ## How to apply
 
-- Keep `Start Here` selected on open (`tabSelected="1"`) with one-click jumps to `Inputs`, `Summary`, and `Appendix`, and place uniform `On this sheet` navigation blocks and stacked-below charts on working tabs.
+- Keep `Start Here` selected on open (`tabSelected="1"`) with one-click jumps to `Inputs`, `Summary`, and `Appendix`, and put consistent navigation controls in the first view of supporting sheets. Keep charts below the data tables.
 - Constrain `Summary` print geometry to 4 portrait pages (`Cols B:I`, non-printing navigation rail in `Col K`), with Page 4 echoing active `Inputs` cells via live formulas, and reconcile `docs/examples/datacenter-ic-example.pdf` cell-for-cell against cached `Summary` values.
 - Keep `README.md` and `docs/` user-first and ordered strictly by workbook tab sequence, verified by `tests/test_docs_and_claims.py`.
 - Build `site/index.html` and `site/explorer.html` with pure HTML5 and CSS3—zero `<script>` tags, zero external web fonts, zero analytics, WCAG 2.2 AA contrast/reflow, and SHA-256 parity on packaged downloads.

@@ -9,9 +9,11 @@ from openpyxl.utils import get_column_letter
 
 from contracts import ValidationRule, WorkbookRegistry, qsheet
 from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO
+from start_here import _set_internal_link
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_LEFT,
     BORDER_GRID,
     BORDER_HDR,
     BORDER_TOTAL,
@@ -27,6 +29,7 @@ from xl_styles import (
     FMT_PCT,
     FMT_PCT_2,
     FONT_NOTE,
+    FONT_SUBTITLE,
     FONT_TBL_HDR,
     HT_DATA_ROW,
     HT_INPUT_ROW,
@@ -88,12 +91,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     """Build Tab 7 'Corporate Roll-Up' with 5-Cluster Portfolio Builder, HoldCo Platform & 10-Yr Roll-Up."""
     ws = wb.create_sheet(SH_CORP)
     reg: WorkbookRegistry | None = ref.get("reg")
-    style_banner(
-        ws,
-        "Corporate Multi-Campus Portfolio & HoldCo Platform Roll-Up",
-        "Modular 1..N campus scaling (Wholly-Owned, Consolidated VIE & Equity-Method JV) + HoldCo L/Cs, Converts & Federal NOL Shield",
-        COL_FY_END,
-    )
+    style_banner(ws, "Corporate Roll-Up", "", COL_FY_END)
     ws.freeze_panes = "E6"
     ref.setdefault("freeze_panes", {})[SH_CORP] = "E6"
 
@@ -127,13 +125,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Section 1: Modular Multi-Campus Portfolio Builder (Slots 1..8, 1..N DCs x Variable MW/DC)
     # ------------------------------------------------------------------
     r = 4
-    add_section_row(
-        ws,
-        r,
-        "1. Modular Regional Cluster & Data Center Builder (Scale 1..N Data Centers x Variable MW; Disable Slots 2-5 for Single-Site Collapse)",
-        COL_FY_END,
-        reg=reg,
-    )
+    add_section_row(ws, r, "1. Configure campuses", COL_FY_END, reg=reg)
     r += 1
 
     set_row_height(ws, r, HT_TBL_HDR)
@@ -355,13 +347,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Section 2: Corporate HoldCo Overhead, L/C Treasury, Convert & NOL Inputs
     # ------------------------------------------------------------------
-    add_section_row(
-        ws,
-        r,
-        "2. Corporate HoldCo Platform Overhead, Revolving L/C Escrow Facility, Convertible Debt & Tax/NOL Inputs",
-        COL_FY_END,
-        reg=reg,
-    )
+    holdco_section = r
+    add_section_row(ws, r, "2. Set HoldCo assumptions", COL_FY_END, reg=reg)
     r += 1
 
     hc_defs = [
@@ -630,10 +617,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Build Section 5 FIRST so we have exact row numbers for the 6x10 tables
     # ------------------------------------------------------------------
-    r5 = write_corp_10y_header(
-        sec5_hdr_row,
-        "5. Standardized 100 MW Archetype Reference Profiles (Archetype 0 = Exact Active Link; 1..5 = Live Stress-Linked Deals)",
-    )
+    r5 = write_corp_10y_header(sec5_hdr_row, "5. Compare 100 MW archetypes")
+    cr["navigation_rows"] = (slot_rows[0], holdco_section, sec3_hdr_row, sec4_hdr_row, sec5_hdr_row)
     sec5_group_start = r5
 
     # Metrics needed per Archetype (0..5), each is a contiguous 6-row block (row 0 = Active Link, rows 1..5 = Deals 1..5):
@@ -977,10 +962,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Section 3: 5-Stage Corporate Capacity Funnel (MW)
     # ------------------------------------------------------------------
-    r3 = write_corp_10y_header(
-        sec3_hdr_row,
-        "3. Corporate 5-Stage Megawatt Capacity Funnel (Pipeline -> Pre-NTP Queue -> Pre-Build -> Under Construction -> Active IT MW)",
-    )
+    r3 = write_corp_10y_header(sec3_hdr_row, "3. Review capacity by stage")
     pt_r = cr["port_tot_row"]
 
     r3 = write_corp_row(
@@ -1073,10 +1055,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Section 4: Consolidated Corporate P&L, HoldCo L/Cs, NOLs & Returns
     # ------------------------------------------------------------------
-    r4 = write_corp_10y_header(
-        sec4_hdr_row,
-        "4. Consolidated Corporate Financial Roll-Up, HoldCo L/C Escrow Release, Federal NOL Shield & Platform Returns",
-    )
+    r4 = write_corp_10y_header(sec4_hdr_row, "4. Review financial results")
 
     r4 = write_corp_row(
         r4,
@@ -1398,3 +1377,46 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Clarify Col D note on row r_exit_eq: Col D holds Corporate Levered Equity NPV ($M)!
     ws.cell(r_exit_eq, 3, "Col D = Corporate Equity NPV (@ Ke); Cols E:N = Annual Equity CF").font = FONT_NOTE
     set_row_height(ws, r_exit_eq + 1, 8.0)
+
+
+def finalize_corporate_navigation(wb: Workbook, ref: dict[str, Any]) -> None:
+    """Show portfolio capacity and link to the reconciliation after Checks has been built."""
+    ws = wb[SH_CORP]
+    ref.setdefault("builder_navigation", set()).add(ws.title)
+    corp = ref["corp"]
+    check = ref["reg"].cell("checks", "chk_13_status")
+    campuses, holdco, capacity, financials, archetypes = corp["navigation_rows"]
+    last_year = fy_col(10)
+    year_label = f"{last_year}{capacity + 1}"
+    corp_sheet = qsheet(ws.title)
+    for address, label, target in (
+        ("A3", "Back to Summary", "'Summary'!B3"),
+        ("B3", "Campuses", f"{corp_sheet}!A{campuses}"),
+        ("C3", "HoldCo assumptions", f"{corp_sheet}!A{holdco}"),
+        ("D3", "Checks", f"{qsheet(check.sheet)}!A{check.row}"),
+        ("E3", "Capacity", f"{corp_sheet}!A{capacity}"),
+        ("F3", "Results", f"{corp_sheet}!A{financials}"),
+        ("G3", "Archetypes", f"{corp_sheet}!A{archetypes}"),
+    ):
+        _set_internal_link(ws, address, label, target, label)
+    ws.merge_cells("C2:D2")
+    ws.merge_cells("E2:G2")
+    set_row_height(ws, 2, 28.0)
+    set_row_height(ws, 3, 20.0)
+    for col, label, key in ((1, "managed IT", "s5_managed_mw"), (3, "consolidated IT", "s5_cons_mw")):
+        write_cell(
+            ws,
+            2,
+            col,
+            f'={year_label}&" {label}: "&TEXT({last_year}{corp[key]},"#,##0.0")&" MW"',
+            align=ALIGN_WRAP_LEFT,
+            font=FONT_SUBTITLE,
+        )
+    write_cell(
+        ws,
+        2,
+        5,
+        f'="Funnel, L/C and NOL check: "&{check.abs_ref}',
+        align=ALIGN_WRAP_LEFT,
+        font=FONT_SUBTITLE,
+    )

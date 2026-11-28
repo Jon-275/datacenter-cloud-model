@@ -1,6 +1,6 @@
 # Calculation schedules
 
-Tabs `9` through `16` sit to the right of **Appendix** and use the same 54-column layout: Line Item, Unit, and Driver (`Cols A:C`), 10-Year Total or Ending Balance (`Col D`), annual `FY2027E-FY2036E` totals (`Cols E:N`), and `40` quarterly columns (`Cols O:BB`, `Q1'27` to `Q4'36`). Collapse Column Group `[1]` above `Cols O:BB` in Excel whenever you want to read a schedule as a compact 10-year annual table. Tab `17` (**Checks**) verifies all schedules in one place.
+Tabs `9` through `16` sit to the right of **Appendix** and use the same 54-column layout: Line Item, Unit, and Driver (`Cols A:C`), 10-Year Total or Ending Balance (`Col D`), annual `FY2027E-FY2036E` totals (`Cols E:N`), and `40` quarterly columns (`Cols O:BB`, `Q1'27` to `Q4'36`). In the rebuilt workbook, use **Annual** and **Quarterly** at the top of each schedule. **Capacity & Power** opens with annual columns visible. Choose outline level `2` in Excel or Calc to show the quarters, then select **Quarterly**. Choose level `1` to return to the annual view. The other schedules open with quarters visible. Tab `17` (**Checks**) verifies all schedules in one place.
 
 [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
 
@@ -109,12 +109,12 @@ Checks use the full precision of each ratio and threshold. Summary marks values 
 
 | Check code | What it verifies | Action if flagged (`REVIEW`, `AUTO-*`, or `FAIL`) |
 | --- | --- | --- |
-| `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Check custom formula edits on `Three Statements` (always `PASS` on protected sheets). |
+| `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Trace a failed result to its row on `Three Statements` and review the active inputs. |
 | `CHK-04` .. `CHK-07` | `RPO`, `Deferred Revenue`, Net `PP&E` + `ARO` roll-forwards, and `Utility MW = IT MW x PUE` | Verify contract term (`1..40` qtrs) and RFS quarter (`1..32`) bounds on `Inputs`. |
-| `CHK-08` & `CHK-09` | Rack `kW` vs. cooling limit (`AUTO-RETROFIT`) and rack weight vs. slab rating (`SLAB-UPGRADED`) | Informational flags: upgrade Cooling Tier on `Inputs!C11` or keep the automatic retrofit CapEx. |
+| `CHK-08` & `CHK-09` | Rack `kW` vs. cooling limit (`AUTO-RETROFIT`) and rack weight vs. slab rating (`SLAB-UPGRADED`) | Informational flags: edit Cooling Tier in the selected deal column on `Inputs` row 11 or keep the automatic retrofit CapEx. |
 | `CHK-10` | Required DSCR compares total Years 3–6 cash available for debt service with total debt service for those years. | Check the actual ratio against the active floor in `Inputs!C96`. |
 | `ADV-01` | Separate debt-yield advisory compares annualized Year 3 Q4 EBITDA divided by ending debt with its target. | Review the achieved yield against the active target in `Inputs!C97`. An advisory review leaves the master verdict intact. |
 | `CHK-11` | Paste guard checking all editable blue cells against valid domain bounds across input tabs | Fix any pasted out-of-range value on `Inputs`, `Tab 9`, `Tab 7`, `Chip & Cooling Specs`, or `Sensitivities`. |
-| `CHK-12` | Backup generator `NOx` emissions vs. statutory cap (`100` or `250 tpy`) and `MPT`/`ESA` roll-forward | On `Pre-NTP & Queue Security`, set `D12 = 1` (`Tier-4 SCR`) or `3` (`HV Grid`), or cut test hours (`E14:I14`). |
-| `CHK-13` | Corporate 5-stage MW funnel conservation, HoldCo L/C limit, and `80%` Federal `NOL` cap | Check enabled cluster MW, stake percentages (`0%-100%`), and HoldCo L/C / `NOL` inputs on `Corporate Roll-Up`. |
+| `CHK-12` | Backup generator `NOx` emissions vs. statutory cap (`100` or `250 tpy`) and `MPT`/`ESA` roll-forward | On `Pre-NTP & Queue Security`, edit the selected deal on row 12. Choose `1` (`Tier-4 SCR`) or `3` (`HV Grid`), or cut test hours in that deal column on row 14. |
+| `CHK-13` | Corporate 5-stage MW funnel conservation, HoldCo L/C limit, and a nonnegative Federal `NOL` balance | Check enabled cluster MW, stake percentages (`0%-100%`), and HoldCo L/C / `NOL` inputs on `Corporate Roll-Up`. |
 | `CTX-SIG` | Scenario context in `Checks!C19` and Summary page 4. It lists the schema, deal, mode, stress, hardware, cooling, useful life and capacity. | Use the page-four assumptions to check the values used in the report. Release checksums identify the published files. |

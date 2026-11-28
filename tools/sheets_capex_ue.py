@@ -9,9 +9,12 @@ from openpyxl.utils import get_column_letter
 
 from contracts import ValidationRule, WorkbookRegistry, qsheet
 from model_data import CHIP_CATALOG
+from start_here import _set_internal_link
+from workbook_navigation import active_case_caption
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_LEFT,
     BORDER_GRID,
     BORDER_HDR,
     FILL_COL_HDR,
@@ -23,6 +26,7 @@ from xl_styles import (
     FMT_DEC_2,
     FMT_INT,
     FMT_PCT,
+    FONT_SUBTITLE,
     FONT_TBL_HDR,
     HT_DATA_ROW,
     HT_TBL_HDR,
@@ -53,7 +57,7 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     setup_timeseries_headers(
         ws,
         "Physical Capacity, Space, Cooling & Metered Power Schedule",
-        "Quarterly physics-to-finance engine: Utility MW -> PUE -> Critical IT MW -> Racks, CDUs & SqFt -> Billable Chips -> Metered MWh & Tokens",
+        "When can capacity go live? Open outline level 2 to show quarters, then select Quarterly. Level 1 returns to annual.",
         reg=reg,
     )
     c_map: dict[str, int] = {}
@@ -1096,21 +1100,14 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     q_sp = qsheet(SH_SPECS)
     q_un = qsheet(SH_UNIT)
 
-    style_banner(
-        ws,
-        "All-In $/GPU-Hour TCO, Cross-Architecture Tokenomics & Pareto SLA Matrix",
-        "Separates fixed 24x7 slot cost ($/slot-hr / util) from active metered power ($/active-hr & Joules/Token) across 9 SKUs & 4 SLAs",
-        16,
-    )
+    style_banner(ws, "Unit economics", "Compare accelerator costs at active campus power.", 16)
     ws.freeze_panes = "C6"
     u_map: dict[str, Any] = {}
     ref["unit"] = u_map
     a = ref["assump"]
     s = ref["specs"]
 
-    add_section_row(
-        ws, 4, "1. Cross-Architecture Unit Economics Matrix (Scaled to Active Campus Utility MW Envelope)", 16, reg=reg
-    )
+    add_section_row(ws, 4, "1. Accelerator reference at active utility power", 16, reg=reg)
     hdrs = [
         "SKU",
         "Architecture Platform",
@@ -1300,7 +1297,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Section 2: Active Selected Architecture Deal-Desk Summary & Thermodynamic Identity
     set_row_height(ws, 15, 8.0)
     set_row_height(ws, 16, 8.0)
-    add_section_row(ws, 17, "2. Active Selected Architecture — Unit Economics & Power Breakdown", 8, reg=reg)
+    add_section_row(ws, 17, "2. Active costs, price and power", 8, reg=reg)
     g1 = a["primary_chip_id"]
 
     sr = 18
@@ -1451,7 +1448,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_section_row(
         ws,
         sr,
-        "3. Four-Regime Throughput vs. Interactivity Pareto SLA Matrix (Tok/s/Chip & All-In $/1M Tokens)",
+        "3. Token speed and cost by workload",
         10,
         reg=reg,
     )
@@ -1512,6 +1509,30 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 fill=FILL_ZEBRA if wl_i in (2, 4) else None,
                 border=BORDER_GRID,
             )
+
+    ws.merge_cells("C1:F1")
+    ws.merge_cells("C2:F2")
+    ws.merge_cells("C3:D3")
+    ws["C1"] = active_case_caption(a)
+    ws["C2"] = (
+        f'=IF({a["has_opco"]}=0,"Tenant chip costs are a reference. See Summary for rent.",'
+        f'IF({a["is_token_mode"]}=1,"Token case. Cost and price per million tokens.",'
+        '"Rental case. Cost and rate per chip-hour."))'
+    )
+    for coord in ("C1", "C2"):
+        ws[coord].font = FONT_SUBTITLE
+        ws[coord].alignment = ALIGN_WRAP_LEFT
+
+    ref.setdefault("builder_navigation", set()).add(ws.title)
+    for coord, label, location, tip in (
+        ("A3", "Summary", f"{qsheet('Summary')}!B3", "Return to the active-case summary"),
+        ("B3", "Active costs and price", f"{q_un}!A17", "Review cost and pricing for the selected accelerator"),
+        ("C3", "Compare accelerators", f"{q_un}!A6", "Compare reference accelerators at active campus power"),
+        ("E3", "Token costs", f"{q_un}!A{pareto_start - 2}", "Compare throughput and cost by token workload"),
+        ("F3", "Rack fit", f"{q_sp}!A24", "Review cooling and structural fit for the active hardware"),
+        ("G3", "Edit inputs", f"{qsheet('Inputs')}!C4", "Change the active deal or scenario"),
+    ):
+        _set_internal_link(ws, coord, label, location, tip)
 
     u_map["pareto_start_r"] = str(pareto_start)
     u_map["pareto_end_r"] = str(pareto_start + len(CHIP_CATALOG) - 1)

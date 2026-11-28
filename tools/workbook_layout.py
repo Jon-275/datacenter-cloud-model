@@ -381,7 +381,7 @@ def _apply_working_navigation(
     if sheet_data is None:
         return
 
-    if sheet_name in ("Inputs", "Summary"):
+    if sheet_name in ("Inputs", "Summary") or sheet_name in ref.get("builder_navigation", ()):
         # The sheet builders own the labels, links and column widths.
         _upsert_hyperlinks(sroot, {}, valid_sheets)
         return
@@ -444,6 +444,15 @@ def _apply_working_navigation(
                 if app_cell not in existing_r3_text:
                     _set_inline_str(sheet_data, app_cell, "Back to Appendix", nav_styles["link"], min_ht=20.0)
             explicit_links[app_cell] = "'Appendix'!B3"
+
+        if sheet_name in SCHEDULE_OUTLINE_TABS and sheet_name in reg.ts_q_idx_row:
+            detail_row = reg.q_header_row(sheet_name) + 1
+            if sheet_name == "Pre-NTP & Queue Security" and "prentp" in ref:
+                detail_row = int(ref["prentp"]["gross_sec"])
+            for address, label, col in (("B3", "Annual", "E"), ("D3", "Quarterly", "O")):
+                if address not in existing_r3_text and address not in explicit_links:
+                    _set_inline_str(sheet_data, address, label, nav_styles["link"])
+                    explicit_links[address] = f"{qsheet(sheet_name)}!{col}{detail_row}"
 
         _upsert_hyperlinks(sroot, explicit_links, valid_sheets)
         return
@@ -663,13 +672,19 @@ def _apply_outlines(
         sheet_fmt.set("outlineLevelRow", "1")
 
     if has_col_outline:
-        # Quarterly columns O..BB (columns 15..54), expanded by default
+        # Capacity pilots an annual-first display. Other schedules open with both periods visible.
+        annual_first = sheet_name == "Capacity & Power"
         for c_idx in range(15, 55):
             entry = col_map.setdefault(c_idx, {"width": "11.5", "customWidth": "1"})
             entry["outlineLevel"] = "1"
-            entry.pop("hidden", None)
+            if annual_first:
+                entry["hidden"] = "1"
+            else:
+                entry.pop("hidden", None)
             entry.pop("collapsed", None)
-        if 14 in col_map:
+        if annual_first:
+            col_map.setdefault(14, {})["collapsed"] = "1"
+        elif 14 in col_map:
             col_map[14].pop("collapsed", None)
         sheet_fmt.set("outlineLevelCol", "1")
 

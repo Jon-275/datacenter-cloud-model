@@ -1252,6 +1252,46 @@ class ReportStructureTests(unittest.TestCase):
         self.assertIn("Model integrity: PASS", banner_val)
         self.assertIn("Failed Gates: 0", banner_val)
 
+    def test_supporting_schedule_links_stay_inside_frozen_controls(self) -> None:
+        """Expose the annual and quarterly views from the same fixed header on each detail sheet."""
+        for sheet in TAB_ORDER[TAB_ORDER.index("Appendix") + 1 : -1]:
+            with self.subTest(sheet=sheet):
+                ws = self.wb[sheet]
+                row = 36 if sheet == "Pre-NTP & Queue Security" else 6
+                expected = {
+                    "A3": "'Summary'!B3",
+                    "B3": f"'{sheet}'!E{row}",
+                    "C3": "'Appendix'!B3",
+                    "D3": f"'{sheet}'!O{row}",
+                }
+                self.assertEqual(ws.freeze_panes, "E6")
+                self.assertTrue(ws.protection.sheet)
+                for address, location in expected.items():
+                    link = ws[address].hyperlink
+                    self.assertIsNotNone(link, f"Missing route {sheet}!{address}")
+                    self.assertEqual(link.location, location)
+                    self.assertIsNone(link.target)
+
+    def test_supporting_first_view_uses_live_context_and_owning_diagnostics(self) -> None:
+        """Keep working-sheet routes and decision summaries attached to their own sources."""
+        routes = {
+            "Checks": {"B15": "'Debt & Preferred'!A34", "B17": "'Debt & Preferred'!A37"},
+            "Unit Economics": {"B3": "'Unit Economics'!A17", "F3": "'Chip & Cooling Specs'!A24"},
+            "Chip & Cooling Specs": {"A3": "'Chip & Cooling Specs'!A24", "F3": "'Unit Economics'!A17"},
+            "Sensitivities": {"A3": "'Summary'!B3", "B3": "'Sensitivities'!A5"},
+            "Corporate Roll-Up": {"A3": "'Summary'!B3", "D3": "'Checks'!A43"},
+        }
+        for tab, links in routes.items():
+            for cell, target in links.items():
+                self.assertEqual(self.wb[tab][cell].hyperlink.location, target)
+        applied = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 3, ("Inputs", "C5"): 3})
+        for tab, cell in (("Unit Economics", "C1"), ("Chip & Cooling Specs", "D1"), ("Sensitivities", "A2")):
+            self.assertIn("Rubin", applied[(tab, cell)])
+            self.assertIn("Downside Case", applied[(tab, cell)])
+        self.assertIn("1,200.0 MW", self.base_vals[("Corporate Roll-Up", "A2")])
+        self.assertIn("800.0 MW", self.base_vals[("Corporate Roll-Up", "C2")])
+        self.assertIn("Required DSCR: PASS (2.55x vs 1.25x)", self.base_vals[("Checks", "A2")])
+
     def test_summary_four_page_print_bounds_and_manual_row_breaks(self) -> None:
         ws = self.wb["Summary"]
         sum_meta: dict[str, object] = self.ref["summary"]  # type: ignore[assignment]
