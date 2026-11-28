@@ -308,7 +308,10 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "pref_moic_floor": (">= 1.00x", "Minimum multiple on invested preferred capital at Q40 exit waterfall."),
     "ddtl_advance_rate": ("0%..100%", "GPU SPV DDTL advance rate against net unprepaid IT hardware CapEx."),
     "ddtl_spread_bps": (">= 0", "GPU DDTL credit spread in basis points over SOFR."),
-    "ddtl_amort_qtrs": ("1..40", "Cohort straight-line principal repayment quarters inside RPO contract life."),
+    "ddtl_amort_qtrs": (
+        "1..40",
+        "Requested GPU principal installments after the draw. In Modes 1 and 2 they end by the last contract quarter.",
+    ),
     "debt_upfront_fee_pct": ("0%..100%", "Capitalized arrangement and structuring fee paid on debt draws."),
     "fee_amort_qtrs": ("1..80", "Straight-line non-cash amortization window for debt issuance fees."),
     "corp_tax_rate": ("0%..100%", "Blended federal and state statutory corporate income tax rate."),
