@@ -8,6 +8,14 @@ from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from contracts import WorkbookRegistry, qsheet
+from irr_policy import (
+    BISECTION_STEPS,
+    COEFFICIENT_TOL,
+    MAX_PERIOD_FACTOR,
+    MIN_PERIOD_FACTOR,
+    RESIDUAL_TOL,
+    coefficient_weights,
+)
 from xl_styles import (
     ALIGN_CENTER,
     BORDER_GRID,
@@ -2496,9 +2504,116 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
 
-def _annualized_irr(cash_flows: str) -> str:
-    """Retry a failed default solve with a negative quarterly guess."""
-    return f'=IFERROR((1+IRR({cash_flows}))^4-1,IFERROR((1+IRR({cash_flows},-0.05))^4-1,"N/A"))'
+def _write_irr_solver(ws: Worksheet, start: int, cash_row: int) -> tuple[str, str]:
+    """Build bounded periodic IRR verification using only portable scalar formulas."""
+    size = 40
+    cash = [f"{q_col(i + 1)}{cash_row}" for i in range(size)]
+    abs_row = start + 1
+    magnitudes = [f"{q_col(i + 1)}{abs_row}" for i in range(size)]
+    flows = f"{cash[0]}:{cash[-1]}"
+    abs_flows = f"{magnitudes[0]}:{magnitudes[-1]}"
+    meta = start + 6
+    raw, at_zero, positive, negative, root_count, reverse, seed, retry, checked, fallback, bracket, resolved, status = (
+        f"${col}${meta}" for col in "BCDEFGHIJKLMN"
+    )
+
+    def advance(value: str, prior: str) -> str:
+        """Encode both the prior nonzero sign and accumulated changes in one cell."""
+        return (
+            f"IF({value}=0,{prior},IF({value}>0,MAX(1,ABS({prior})+IF({prior}<0,1,0)),"
+            f"-MAX(1,ABS({prior})+IF({prior}>0,1,0))))"
+        )
+
+    def weighted_sum(refs: list[str], weights: list[tuple[int, float]]) -> str:
+        """Build a scalar weighted sum without Excel-specific array evaluation."""
+        return "+".join(f"{refs[i]}*{weight:.17g}" for i, weight in weights)
+
+    for i in range(size):
+        column = 15 + i
+        previous = q_col(i) if i else ""
+        ws.cell(start, column, "=" + advance(cash[i], f"{previous}{start}" if i else "0"))
+        ws.cell(abs_row, column, f"=ABS({cash[i]})")
+        for side, coef_row, state_row, boundary in (
+            ("positive", start + 2, start + 4, size - 1),
+            ("negative", start + 3, start + 5, 0),
+        ):
+            weights = coefficient_weights(size, i, side)
+            coefficient = f"{q_col(i + 1)}{coef_row}"
+            value = weighted_sum(cash, weights)
+            scale = weighted_sum(magnitudes, weights)
+            skip = f"OR({raw}<2,{at_zero}=0)" if i == boundary else f"{raw}<2"
+            ws.cell(coef_row, column, f"=IF({skip},0,{value})")
+            prior = f"{previous}{state_row}" if i else "0"
+            uncertain = f"ABS({coefficient})<({scale})*{COEFFICIENT_TOL}"
+            ws.cell(
+                state_row,
+                column,
+                f"=IF({skip},{prior},IF(OR({prior}=99,{uncertain}),99,{advance(coefficient, prior)}))",
+            )
+
+    last_sign = f"{q_col(size)}{start}"
+    ws[raw] = f"=MAX(0,ABS({last_sign})-1)"
+    ws[at_zero] = f"=SUM({flows})"
+    for cell, count_row in ((positive, start + 4), (negative, start + 5)):
+        final = f"{q_col(size)}{count_row}"
+        ws[cell] = f"=IF({final}=99,99,MAX(0,ABS({final})-1))"
+
+    degree = [(i, float(i)) for i in range(1, size)]
+    derivative = weighted_sum(cash, degree)
+    slope_scale = weighted_sum(magnitudes, degree)
+    ws[root_count] = (
+        f"=IF({raw}<2,{raw},IF(OR({positive}>1,{negative}>1),99,"
+        f"IF({at_zero}<>0,{positive}+{negative},"
+        f"IF(ABS({derivative})>({slope_scale})*{COEFFICIENT_TOL},{positive}+{negative}+1,99))))"
+    )
+    ws[reverse] = f"=IF({raw}=1,OR(AND({at_zero}<0,{last_sign}>0),AND({at_zero}>0,{last_sign}<0)),{negative}=1)"
+
+    limit_residual, bounded = (f"${col}${meta}" for col in ("A", "O"))
+
+    def polynomial_at(factor: str) -> str:
+        """Use forward or reversed powers to keep every evaluated term finite."""
+        normal = "+".join(f"{cell}*{factor}^{j}" for j, cell in enumerate(cash))
+        mirrored = "+".join(f"{cell}*{factor}^{j}" for j, cell in enumerate(reversed(cash)))
+        return f"IF({reverse},{mirrored},{normal})"
+
+    def valid(rate: str) -> str:
+        """Check that a numeric engine claim actually zeros the 40 cash flows."""
+        return (
+            f"IFERROR(IF(ISNUMBER({rate}),IF(AND(1+{rate}>={MIN_PERIOD_FACTOR},1+{rate}<={MAX_PERIOD_FACTOR}),"
+            f"ABS(NPV({rate},{flows}))<=NPV({rate},{abs_flows})*{RESIDUAL_TOL},FALSE),FALSE),FALSE)"
+        )
+
+    attempt = f"AND({root_count}=1,{at_zero}<>0)"
+    ws[seed] = f'=IF({attempt},IFERROR(IRR({flows}),""),"")'
+    ws[retry] = f'=IF({valid(seed)},{seed},IF({attempt},IFERROR(IRR({flows},-0.05),""),""))'
+    ws[checked] = f'=IF({valid(retry)},{retry},"")'
+    ws[fallback] = f"=AND({attempt},NOT(ISNUMBER({checked})))"
+    ws[limit_residual] = f"=IF({fallback},{polynomial_at(str(MIN_PERIOD_FACTOR))},0)"
+    ws[bounded] = f"=AND({fallback},OR({limit_residual}=0,({limit_residual}>0)<>({at_zero}>0)))"
+
+    for i in range(BISECTION_STEPS):
+        row = start + 7 + i
+        lower, upper = (str(MIN_PERIOD_FACTOR), "1") if i == 0 else (f"F{row - 1}", f"G{row - 1}")
+        midpoint = f"D{row}"
+        residual = f"E{row}"
+        ws[midpoint] = f"=IF({bounded},({lower}+{upper})/2,0)"
+        ws[residual] = f"=IF({bounded},{polynomial_at(midpoint)},0)"
+        upper_side = f"OR({residual}=0,({residual}>0)=({at_zero}>0))"
+        ws[f"F{row}"] = f"=IF({bounded},IF({upper_side},{lower},{midpoint}),0)"
+        ws[f"G{row}"] = f"=IF({bounded},IF({upper_side},{midpoint},{upper}),0)"
+    mid = f"((F{row}+G{row})/2)"
+    ws[bracket] = f'=IF({bounded},IF({reverse},{mid}-1,1/{mid}-1),"")'
+    ws[resolved] = (
+        f'=IF({root_count}<>1,"",IF({at_zero}=0,0,IF(ISNUMBER({checked}),{checked},IF({valid(bracket)},{bracket},""))))'
+    )
+    ws[status] = (
+        f'=IF({root_count}=0,IF(SUM({abs_flows})=0,"No cash flows","No IRR root"),IF({root_count}=99,"IRR roots unresolved",'
+        f'IF({root_count}>1,"Multiple IRR roots",IF(ISNUMBER({resolved}),"Verified",'
+        f'IF(NOT({bounded}),"IRR outside supported range","IRR solver unresolved")))))'
+    )
+    for row in range(start, start + 7 + BISECTION_STEPS):
+        ws.row_dimensions[row].hidden = True
+    return f'=IF(ISNUMBER({resolved}),(1+{resolved})^4-1,"N/A")', status
 
 
 def _write_lease_exit_memo(ws: Worksheet, row: int, ref: dict[str, Any]) -> str:
@@ -2801,9 +2916,25 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     y3_noi = f"{q_fin}!{fy_col(3)}{f['site_noi']}"
 
+    irr_notes = r + 16
+    solver_start = irr_notes + 3
+    project_irr, project_irr_status = _write_irr_solver(ws, solver_start, v["unlev_tot_cf"])
+    sponsor_irr, sponsor_irr_status = _write_irr_solver(ws, solver_start + 7 + BISECTION_STEPS, v["lev_tot_cf"])
+    add_section_row(ws, irr_notes, "4. Return Solver Status", 8, reg=reg)
+    for offset, key, label, status in (
+        (1, "unlev_irr_status", "Project IRR", project_irr_status),
+        (2, "lev_irr_status", "Sponsor equity IRR", sponsor_irr_status),
+    ):
+        target = irr_notes + offset
+        write_cell(ws, target, 1, label, bold=True, border=BORDER_GRID)
+        write_cell(ws, target, 3, "NPV and MOIC remain available when IRR is N/A.", border=BORDER_GRID).font = FONT_NOTE
+        write_cell(ws, target, 4, f"={status}", border=BORDER_GRID)
+        if reg is not None:
+            reg.register_cell("val", key, SH_VAL, "D", target, editable=False)
+
     # Note: setup_timeseries_headers / write_ts_row places the 40-quarter 10-Yr Total (=SUM(O:BB)) in Column D; Q1..Q40 are Columns O..BB.
     kpis = [
-        ("unlev_irr", "Unlevered Project IRR (Annualized)", "%", _annualized_irr(q_rng_u), FMT_PCT),
+        ("unlev_irr", "Unlevered Project IRR (Annualized)", "%", project_irr, FMT_PCT),
         ("unlev_npv", "Unlevered Project NPV (@ WACC)", "$M", f"=NPV({q_wacc},{q_rng_u})", FMT_CURR_M),
         (
             "unlev_moic",
@@ -2812,7 +2943,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']})/(-D{v['unlev_capex']}),0)",
             FMT_MULT,
         ),
-        ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", _annualized_irr(q_rng_l), FMT_PCT),
+        ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", sponsor_irr, FMT_PCT),
         ("lev_npv", "Levered Sponsor Equity NPV (@ Ke)", "$M", f"=NPV({q_ke},{q_rng_l})", FMT_CURR_M),
         (
             "lev_moic",

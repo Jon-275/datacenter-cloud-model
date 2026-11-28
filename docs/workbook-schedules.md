@@ -101,6 +101,8 @@ This schedule builds the unlevered project and levered common equity cash-flow w
 - **Cash-flow waterfalls (`Section 1`):** builds 40-quarter Unlevered Project `FCFF` and Levered Sponsor Common `FCFE`, settling `Q40` Terminal Value, `Restricted Cash` release, `ARO` liabilities, debt payoff, unearned `Deferred Revenue`, and the Preferred `1.80x` floor.
 - **Return metrics (`Section 2`):** reports annualized Unlevered and Levered `IRR`, `NPV` (`@ WACC` and `@ Ke`), `MOIC`, Year-3 `Site NOI` [Yield on Cost](glossary.md#yoc), [Development Spread](glossary.md#development-spread), and cash payback years.
 
+- **Return Solver Status (Section 4).** Check this section for a project or sponsor IRR shown as `N/A`. It reports whether the cash flows have no root, more than one root, or no verified solution. Use NPV and MOIC alongside the status.
+
 <a id="checks"></a>
 
 ## Checks: how to audit a status flag
