@@ -7,6 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.chart.axis import ChartLines
+from openpyxl.chart.data_source import AxDataSource, StrRef
 from openpyxl.chart.series import SeriesLabel
 from openpyxl.chart.shapes import GraphicalProperties
 from openpyxl.chart.text import RichText, Text
@@ -25,6 +26,7 @@ from openpyxl.utils.cell import column_index_from_string, coordinate_from_string
 from openpyxl.worksheet.worksheet import Worksheet
 
 from model_data import CHIP_CATALOG
+from report_spec import REPORT_CHARTS, SOURCE_COL, ReportChart
 
 
 INK = "182C42"
@@ -255,21 +257,42 @@ def _build_tco_stack_vs_rate_chart(
     return bar
 
 
+def _build_summary_chart(ws: Worksheet, spec: ReportChart) -> BarChart:
+    """Plot the shared Summary source rows with one value axis and explicit categories."""
+    chart = BarChart(type="col", grouping="stacked" if spec.stacked else "clustered", gapWidth=110)
+    if spec.stacked:
+        chart.overlap = 100
+    chart.display_blanks = "gap"
+    _set_chart_title(chart, spec.title)
+    _style_axes_and_legend(chart, y_num_fmt=spec.axis_format)
+    line = LineChart()
+    end_col = SOURCE_COL + spec.count - 1
+    categories = str(Reference(ws, min_col=SOURCE_COL, max_col=end_col, min_row=spec.row, max_row=spec.row))
+    for row, series in enumerate(spec.series, start=spec.row + 1):
+        owner = chart if series.kind == "bar" else line
+        owner.add_data(Reference(ws, min_col=SOURCE_COL, max_col=end_col, min_row=row, max_row=row), from_rows=True)
+        entry = owner.series[-1]
+        entry.title = SeriesLabel(v=series.label)
+        entry.cat = AxDataSource(strRef=StrRef(f=categories))
+        if series.kind == "bar":
+            _color_bar_series(entry, series.color)
+        else:
+            is_floor = series.kind == "floor"
+            _color_line_series(entry, series.color, dashed=is_floor, marker_symbol="none" if is_floor else "diamond")
+    if line.series:
+        chart += line
+    return chart
+
+
 def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
     """Attach native stacked-below charts across Summary, Unit Economics, and Sensitivities."""
     _install_alt_text_serializer()
     placed: list[dict[str, Any]] = []
 
-    f_map = ref.get("fin", {})
-    v_map = ref.get("val", {})
-    d_map = ref.get("debt", {})
     u_map = ref.get("unit", {})
     s_map = ref.get("specs", {})
     sens_map = ref.get("sensitivities", {})
 
-    ws_ts = _sheet_or_none(wb, "Three Statements")
-    ws_val = _sheet_or_none(wb, "Valuation & Returns")
-    ws_debt = _sheet_or_none(wb, "Debt & Preferred")
     ws_ue = _sheet_or_none(wb, "Unit Economics")
     ws_specs = _sheet_or_none(wb, "Chip & Cooling Specs")
     ws_sum = _sheet_or_none(wb, "Summary")
@@ -280,132 +303,17 @@ def add_all_charts(wb: Workbook, ref: dict[str, Any]) -> list[dict[str, Any]]:
     c_start_r = int(s_map.get("chip_start_r", 6))
     c_end_r = int(s_map.get("chip_end_r", c_start_r + len(CHIP_CATALOG) - 1))
 
-    # 1. Summary Charts 1..3 (B25:I36, B59:I72, B95:I108)
-    if ws_sum is not None:
+    # Test harnesses that build only summary cells can omit the report source block.
+    if ws_sum is not None and ws_sum.cell(REPORT_CHARTS[0].row, SOURCE_COL).value is not None:
         ws_sum._charts.clear()  # type: ignore[attr-defined]
-
-        if ws_ts is not None and ws_val is not None:
-            rev_r = int(f_map.get("rev", 7))
-            ebitda_r = int(f_map.get("adj_ebitda", 19))
-            cum_cf_r = int(v_map.get("cum_lev_cf", 15))
-
-            ch1 = BarChart()
-            ch1.type = "col"
-            ch1.grouping = "clustered"
-            ch1.gapWidth = 125
-            _set_chart_title(ch1, "Annual revenue, adjusted EBITDA and cumulative sponsor cash flow ($M)")
-
-            ch1.add_data(
-                Reference(ws_ts, min_col=5, max_col=14, min_row=rev_r, max_row=rev_r),
-                from_rows=True,
-                titles_from_data=False,
-            )
-            ch1.series[0].title = SeriesLabel(v="Total GAAP Revenue ($M)")
-            _color_bar_series(ch1.series[0], INK)
-
-            ch1_ebitda = BarChart()
-            ch1_ebitda.add_data(
-                Reference(ws_ts, min_col=5, max_col=14, min_row=ebitda_r, max_row=ebitda_r),
-                from_rows=True,
-                titles_from_data=False,
-            )
-            ch1.series.append(ch1_ebitda.series[0])
-            ch1.series[1].title = SeriesLabel(v="Adjusted EBITDA ($M)")
-            _color_bar_series(ch1.series[1], TEAL)
-
-            ch1.set_categories(Reference(ws_ts, min_col=5, max_col=14, min_row=4, max_row=4))
-            _style_axes_and_legend(ch1, y_num_fmt="$#,##0")
-
-            lch1 = LineChart()
-            lch1.add_data(
-                Reference(ws_val, min_col=5, max_col=14, min_row=cum_cf_r, max_row=cum_cf_r),
-                from_rows=True,
-                titles_from_data=False,
-            )
-            lch1.series[0].title = SeriesLabel(v="Cumulative Sponsor Cash Flow ($M)")
-            _color_line_series(lch1.series[0], BLUE, marker_symbol="circle")
-            _style_secondary_y_axis(lch1, y_num_fmt="$#,##0")
-            ch1 += lch1
-
+        for spec in REPORT_CHARTS:
             placed.append(
                 _attach_chart(
                     ws_sum,
-                    ch1,
-                    "B25",
-                    "I36",
-                    shape_name="Summary Financial Trajectory Chart",
-                    alt_text=(
-                        "Combo column and line chart showing 10-year annual GAAP revenue, Adjusted EBITDA, "
-                        "and cumulative levered sponsor cash flow ($M) from FY2027E through FY2036E."
-                    ),
-                )
-            )
-
-        if ws_ue is not None:
-            ch2 = _build_tco_stack_vs_rate_chart(
-                ws_ue,
-                ws_specs,
-                u_start_r=u_start_r,
-                u_end_r=u_end_r,
-                c_start_r=c_start_r,
-                c_end_r=c_end_r,
-                title_text="Accelerator benchmark: cost and committed rate per chip-hour",
-            )
-            placed.append(
-                _attach_chart(
-                    ws_sum,
-                    ch2,
-                    "B59",
-                    "I72",
-                    shape_name="Summary Unit TCO Stack Chart",
-                    alt_text=(
-                        "Stacked column and marker chart comparing hardware depreciation, facility/power/ops, "
-                        "and debt interest per chip-hour against committed rental rates across 9 accelerator SKUs."
-                    ),
-                )
-            )
-
-        if ws_debt is not None:
-            debt_end_r = int(d_map.get("tot_debt_end", 32))
-            dscr_r = int(d_map.get("dscr", 36))
-
-            ch3 = BarChart()
-            ch3.type = "col"
-            ch3.grouping = "clustered"
-            ch3.gapWidth = 135
-            _set_chart_title(ch3, "Year-end debt balances and annual DSCR")
-            ch3.add_data(
-                Reference(ws_debt, min_col=5, max_col=14, min_row=debt_end_r, max_row=debt_end_r),
-                from_rows=True,
-                titles_from_data=False,
-            )
-            ch3.series[0].title = SeriesLabel(v="Ending Senior + SPV Debt ($M)")
-            _color_bar_series(ch3.series[0], SLATE_LIGHT)
-            ch3.set_categories(Reference(ws_debt, min_col=5, max_col=14, min_row=4, max_row=4))
-            _style_axes_and_legend(ch3, y_num_fmt="$#,##0")
-
-            lch3 = LineChart()
-            lch3.add_data(
-                Reference(ws_debt, min_col=5, max_col=14, min_row=dscr_r, max_row=dscr_r),
-                from_rows=True,
-                titles_from_data=False,
-            )
-            lch3.series[0].title = SeriesLabel(v="Consolidated DSCR (x)")
-            _color_line_series(lch3.series[0], TEAL, marker_symbol="circle")
-            _style_secondary_y_axis(lch3, y_num_fmt='0.00"x"')
-            ch3 += lch3
-
-            placed.append(
-                _attach_chart(
-                    ws_sum,
-                    ch3,
-                    "B95",
-                    "I108",
-                    shape_name="Summary Debt & DSCR Chart",
-                    alt_text=(
-                        "Combo column and line chart tracking ending senior PropCo plus GPU DDTL debt ($M) "
-                        "and consolidated annual DSCR coverage (x) across FY2027E to FY2036E."
-                    ),
+                    _build_summary_chart(ws_sum, spec),
+                    *spec.anchor,
+                    shape_name=spec.title,
+                    alt_text=spec.alt_text,
                 )
             )
 

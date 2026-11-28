@@ -58,7 +58,7 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 | 3. Funding and covenants | How much capital is needed, and where is coverage tight? | Sources and uses, required [DSCR](glossary.md#dscr) over Years 3–6, and the separate Year 3 Q4 [debt-yield advisory](glossary.md#debt-yield). |
 | 4. Assumptions and checks | Which inputs produced these numbers? | Active capacity, schedule, hardware, pricing and debt settings, followed by the full audit context and verdict. |
 
-These page headings describe the rebuilt repository workbook. Each page shows its deal and scenario. Open **Checks** for the underlying calculations and verdicts in either workbook.
+These page headings describe the rebuilt repository workbook. Each page shows its deal and scenario. The rebuilt workbook and tagged PDF use the same annual revenue and EBITDA, reference accelerator costs and rates, and annual DSCR with the active floor. Asterisks mark years without material debt service. Open **Checks** for the underlying calculations and verdicts in either workbook.
 
 ### Print the four-page report
 

@@ -20,6 +20,7 @@ from PIL.PngImagePlugin import PngInfo
 import pypdfium2 as pdfium
 
 from excel_eval import evaluate_workbook_dict, load_workbook_cells
+from report_spec import REPORT_CHARTS, SOURCE_COL
 from sheets_summary import SUMMARY_STATUS_ROWS
 
 
@@ -62,7 +63,6 @@ C_NAVY = (0x18 / 255.0, 0x2C / 255.0, 0x42 / 255.0)
 C_TEAL = (0x12 / 255.0, 0x67 / 255.0, 0x61 / 255.0)
 C_BLUE = (0x13 / 255.0, 0x5A / 255.0, 0x9C / 255.0)
 C_SLATE = (0x3E / 255.0, 0x68 / 255.0, 0x6A / 255.0)
-C_STEEL = (0x48 / 255.0, 0x61 / 255.0, 0x7A / 255.0)
 C_GRAY = (0x71 / 255.0, 0x80 / 255.0, 0x90 / 255.0)
 C_MUTED = (0x45 / 255.0, 0x5A / 255.0, 0x6C / 255.0)
 C_AMBER = (0xB4 / 255.0, 0x53 / 255.0, 0x09 / 255.0)
@@ -424,21 +424,17 @@ class ChartSpec:
     subtitle: str
     alt_text: str
     categories: tuple[str, ...]
-    bar_series: tuple[tuple[str, tuple[float, ...], tuple[float, float, float]], ...]
+    bar_series: tuple[tuple[str, tuple[float | None, ...], tuple[float, float, float]], ...]
     stacked: bool
-    line_label: str
-    line_values: tuple[float, ...]
-    line_color: tuple[float, float, float]
-    line_right_axis: bool
     y_prefix: str
     y_suffix: str
-    focal_cat_idx: int | None = None
+    line_label: str = ""
+    line_values: tuple[float, ...] = ()
+    line_color: tuple[float, float, float] = C_NAVY
     ref_line_val: float | None = None
     ref_line_label: str = ""
     ref_line_color: tuple[float, float, float] = C_AMBER
     mark_gaps: bool = False
-    callout_idx: int | None = None
-    callout_text: str = ""
 
 
 class _ContentStream:
@@ -842,225 +838,79 @@ def _parse_summary_pages(
     return summary_name, col_x, pages_out
 
 
-def _require_sheet(wb: Any, name: str) -> Any:
-    if name not in wb.sheetnames:
-        raise ValueError(f"Missing required worksheet {name!r} in workbook")
-    return wb[name]
+def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tuple[ChartSpec, ...]:
+    """Read the same ordered Summary cells and render labels used by the live workbook charts."""
+    ws = wb["Summary"]
 
+    def chart_cell(row: int, col: int) -> Any:
+        """Read a chart cell from the workbook cache or independent evaluation."""
+        cell = ws.cell(row, col)
+        value = cell.value
+        if value is None and fallback is not None:
+            value = fallback.get(("Summary", cell.coordinate))
+        return _validate_scalar(value, f"Summary!{cell.coordinate}")
 
-def _num_val(ws: Any, sheet_name: str, r_idx: int, c_idx: int, fallback: dict[tuple[str, str], Any] | None) -> float:
-    coord = f"{get_column_letter(c_idx)}{r_idx}"
-    loc = f"{sheet_name}!{coord}"
-    v = ws.cell(r_idx, c_idx).value
-    if v is None and fallback is not None:
-        v = fallback.get((sheet_name, coord))
-    _validate_scalar(v, loc)
-    if v is None or isinstance(v, (bool, str)) or not isinstance(v, (int, float)):
-        raise ValueError(f"Missing or non-numeric chart cell value at {loc}: {v!r}")
-    return float(v)
+    charts: list[ChartSpec] = []
+    for chart in REPORT_CHARTS:
+        cols = range(SOURCE_COL, SOURCE_COL + chart.count)
+        categories: list[str] = []
+        for col in cols:
+            label = chart_cell(chart.row, col)
+            if not isinstance(label, str) or not label.strip() or label in categories:
+                raise ValueError(f"{chart.title}: invalid category at Summary!{get_column_letter(col)}{chart.row}")
+            categories.append(label)
 
+        bars: list[tuple[str, tuple[float | None, ...], tuple[float, float, float]]] = []
+        line_label, line_color = "", C_NAVY
+        line_values: tuple[float, ...] = ()
+        floor_label, floor_color = "", C_AMBER
+        floor: float | None = None
+        for row, series in enumerate(chart.series, chart.row + 1):
+            red, green, blue = bytes.fromhex(series.color)
+            color = (red / 255.0, green / 255.0, blue / 255.0)
+            values: list[float | None] = []
+            for col in cols:
+                value = chart_cell(row, col)
+                gap = series.allow_missing and categories[col - SOURCE_COL].endswith("*")
+                if gap and value in (None, ""):
+                    values.append(None)
+                elif not gap and isinstance(value, (int, float)) and not isinstance(value, bool):
+                    values.append(float(value))
+                else:
+                    loc = f"Summary!{get_column_letter(col)}{row}"
+                    raise ValueError(f"{series.label}: invalid chart value or period marker at {loc}: {value!r}")
+            if series.kind == "bar":
+                bars.append((series.label, tuple(values), color))
+            elif series.kind == "line":
+                line_label, line_color = series.label, color
+                line_values = tuple(v for v in values if v is not None)
+            elif series.kind == "floor":
+                floor = values[0]
+                if floor is None or floor <= 0 or any(value != floor for value in values):
+                    loc = f"Summary!{get_column_letter(SOURCE_COL)}{row}"
+                    raise ValueError(f"{series.label}: floor must be positive and constant over the chart at {loc}")
+                floor_label, floor_color = series.label, color
 
-def _find_row_by_keywords(
-    ws: Any,
-    sheet_name: str,
-    fallback: dict[tuple[str, str], Any] | None,
-    include: tuple[str, ...],
-    exclude: tuple[str, ...] = (),
-) -> int | None:
-    for r_idx in range(1, ws.max_row + 1):
-        raw = ws.cell(r_idx, 1).value
-        if raw is None and fallback is not None:
-            raw = fallback.get((sheet_name, f"A{r_idx}"))
-        _validate_scalar(raw, f"{sheet_name}!A{r_idx}")
-        if not isinstance(raw, str):
-            continue
-        low = raw.lower()
-        if all(k in low for k in include) and not any(bad in low for bad in exclude):
-            return r_idx
-    return None
-
-
-def _require_row_by_keywords(
-    ws: Any,
-    sheet_name: str,
-    fallback: dict[tuple[str, str], Any] | None,
-    include: tuple[str, ...],
-    exclude: tuple[str, ...] = (),
-) -> int:
-    row_idx = _find_row_by_keywords(ws, sheet_name, fallback, include, exclude)
-    if row_idx is None:
-        raise ValueError(f"Required chart row matching {include!r} (excluding {exclude!r}) missing on {sheet_name!r}")
-    return row_idx
-
-
-def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tuple[ChartSpec, ChartSpec, ChartSpec]:
-    fy_cats = tuple(f"FY{27 + i}" for i in range(10))
-
-    # --- Page 1 Chart: Three Statements (Revenue, Adjusted EBITDA, Burdened GP) ---
-    ws_fin = _require_sheet(wb, "Three Statements")
-    fin_name = ws_fin.title
-    r_rev = _require_row_by_keywords(ws_fin, fin_name, fallback, ("revenue",), ("%", "deferred", "cost"))
-    r_ebitda = _require_row_by_keywords(ws_fin, fin_name, fallback, ("adjusted ebitda",), ("%", "margin"))
-    r_bgp = _require_row_by_keywords(ws_fin, fin_name, fallback, ("burdened", "gross profit"), ("%",))
-    rev_vals = tuple(_num_val(ws_fin, fin_name, r_rev, 5 + i, fallback) for i in range(10))
-    ebitda_vals = tuple(_num_val(ws_fin, fin_name, r_ebitda, 5 + i, fallback) for i in range(10))
-    bgp_vals = tuple(_num_val(ws_fin, fin_name, r_bgp, 5 + i, fallback) for i in range(10))
-
-    # Active chip SKU and the same editable floor used by the lender check.
-    ws_in = _require_sheet(wb, "Inputs")
-    r_dscr_in = _require_row_by_keywords(ws_in, "Inputs", fallback, ("minimum", "dscr"))
-    min_dscr_floor = _num_val(ws_in, "Inputs", r_dscr_in, 3, fallback)
-    if min_dscr_floor <= 0:
-        raise ValueError("The lender DSCR floor must be positive")
-    focal_sku_idx: int | None = 3
-    r_sku_in = _find_row_by_keywords(ws_in, "Inputs", fallback, ("primary", "chip")) or _find_row_by_keywords(
-        ws_in, "Inputs", fallback, ("accelerator", "sku")
-    )
-    if r_sku_in is not None:
-        try:
-            sku_raw = int(round(_num_val(ws_in, "Inputs", r_sku_in, 3, fallback)))
-            if 1 <= sku_raw <= 9:
-                focal_sku_idx = sku_raw - 1
-        except ValueError:
-            pass
-
-    y3_ebitda = ebitda_vals[2] if len(ebitda_vals) >= 3 else max(ebitda_vals, default=0.0)
-    y3_rev = rev_vals[2] if len(rev_vals) >= 3 else max(rev_vals, default=1.0)
-    chart1 = ChartSpec(
-        title="Annual revenue, adjusted EBITDA and burdened gross profit ($M)",
-        subtitle="Annual GAAP Revenue, Adjusted EBITDA, and Burdened Gross Profit ($M)",
-        alt_text="Page 1 combo chart of 10-year annual GAAP revenue, adjusted EBITDA, and burdened gross profit in millions of dollars.",
-        categories=fy_cats,
-        bar_series=(
-            ("GAAP Revenue", rev_vals, C_NAVY),
-            ("Adjusted EBITDA", ebitda_vals, C_TEAL),
-        ),
-        stacked=False,
-        line_label="Burdened GP",
-        line_values=bgp_vals,
-        line_color=C_AMBER,
-        line_right_axis=False,
-        y_prefix="$",
-        y_suffix="M",
-        callout_idx=2,
-        callout_text=f"FY29: ${y3_rev:,.0f}M Rev / ${y3_ebitda:,.0f}M EBITDA",
-    )
-
-    # --- Page 2 Chart: Unit Economics (9-SKU $/Chip-hr TCO Stack vs Committed Rate) ---
-    ws_ue = _require_sheet(wb, "Unit Economics")
-    ue_name = ws_ue.title
-    col_hw: int | None = None
-    col_fp: int | None = None
-    col_int: int | None = None
-    col_rate: int | None = None
-    for hr in range(1, min(12, ws_ue.max_row + 1)):
-        row_txts = {cc: str(ws_ue.cell(hr, cc).value or "").lower() for cc in range(1, min(22, ws_ue.max_column + 1))}
-        if any("hw d&a" in t for t in row_txts.values()):
-            for cc, t in row_txts.items():
-                if "hw d&a" in t:
-                    col_hw = cc
-                elif ("fac" in t or "pwr" in t) and "$/hr" in t:
-                    col_fp = cc
-                elif "int" in t and "$/hr" in t:
-                    col_int = cc
-                elif "commit" in t and "$/hr" in t:
-                    col_rate = cc
-            break
-
-    if col_hw is None or col_fp is None or col_int is None or col_rate is None:
-        raise ValueError(
-            f"Missing required 9-SKU cost columns on {ue_name!r} "
-            f"(hw={col_hw}, fac_pwr={col_fp}, debt_int={col_int}, commit_rate={col_rate})"
+        charts.append(
+            ChartSpec(
+                title=chart.title,
+                subtitle=chart.caption,
+                alt_text=chart.alt_text,
+                categories=tuple(categories),
+                bar_series=tuple(bars),
+                stacked=chart.stacked,
+                y_prefix=chart.axis_prefix,
+                y_suffix=chart.axis_suffix,
+                line_label=line_label,
+                line_values=line_values,
+                line_color=line_color,
+                ref_line_val=floor,
+                ref_line_label=floor_label,
+                ref_line_color=floor_color,
+                mark_gaps=any(series.allow_missing for series in chart.series),
+            )
         )
-
-    sku_labels: list[str] = []
-    hw_list: list[float] = []
-    fp_list: list[float] = []
-    in_list: list[float] = []
-    rate_list: list[float] = []
-    short_sku = ("H200", "B200", "GB200", "GB300", "Rubin", "MI355X", "Helios", "TPUv7", "Trn3")
-    for r_idx in range(4, min(25, ws_ue.max_row + 1)):
-        raw_sku = ws_ue.cell(r_idx, 1).value
-        if raw_sku is None and fallback is not None:
-            raw_sku = fallback.get((ue_name, f"A{r_idx}"))
-        _validate_scalar(raw_sku, f"{ue_name}!A{r_idx}")
-        if not isinstance(raw_sku, (int, float)) or isinstance(raw_sku, bool):
-            continue
-        sku_v = float(raw_sku)
-        if 1 <= round(sku_v) <= 9 and abs(sku_v - round(sku_v)) < 1e-6 and len(sku_labels) < 9:
-            idx_s = int(round(sku_v)) - 1
-            sku_labels.append(short_sku[idx_s])
-            hw_list.append(_num_val(ws_ue, ue_name, r_idx, col_hw, fallback))
-            fp_list.append(_num_val(ws_ue, ue_name, r_idx, col_fp, fallback))
-            in_list.append(_num_val(ws_ue, ue_name, r_idx, col_int, fallback))
-            rate_list.append(_num_val(ws_ue, ue_name, r_idx, col_rate, fallback))
-
-    if len(sku_labels) != 9:
-        raise ValueError(f"Expected 9 accelerator SKUs on {ue_name!r}, found {len(sku_labels)}")
-
-    f_idx = focal_sku_idx if (focal_sku_idx is not None and 0 <= focal_sku_idx < len(sku_labels)) else 3
-    act_tco = hw_list[f_idx] + fp_list[f_idx] + in_list[f_idx]
-    chart2 = ChartSpec(
-        title="Accelerator benchmark: cost and committed rate per chip-hour",
-        subtitle="Stacked $/Chip-hr Cost vs. Market Committed Rate (Active Deal SKU Highlighted vs. Muted Peers)",
-        alt_text="Page 2 stacked bar and line chart comparing hardware depreciation, facility and power cost, and allocated debt interest per chip-hour against committed contract rates across nine accelerator architectures.",
-        categories=tuple(sku_labels),
-        bar_series=(
-            ("HW D&A", tuple(hw_list), C_NAVY),
-            ("Fac+Pwr+Ops", tuple(fp_list), C_TEAL),
-            ("Debt Int", tuple(in_list), C_BLUE),
-        ),
-        stacked=True,
-        line_label="Commit Rate",
-        line_values=tuple(rate_list),
-        line_color=C_BLUE,
-        line_right_axis=False,
-        y_prefix="$",
-        y_suffix="",
-        focal_cat_idx=f_idx,
-        callout_idx=f_idx,
-        callout_text=f"${act_tco:.2f} TCO",
-    )
-
-    # --- Page 3 Chart: Debt & Preferred (Stacked Ending Capital + DSCR Line) ---
-    ws_debt = _require_sheet(wb, "Debt & Preferred")
-    d_name = ws_debt.title
-    r_prop = _require_row_by_keywords(ws_debt, d_name, fallback, ("ending propco",))
-    r_ddtl = _require_row_by_keywords(ws_debt, d_name, fallback, ("ending gpu ddtl",))
-    r_pref = _require_row_by_keywords(ws_debt, d_name, fallback, ("ending accreted preferred",))
-    r_dscr = _require_row_by_keywords(ws_debt, d_name, fallback, ("dscr",))
-    prop_vals = tuple(_num_val(ws_debt, d_name, r_prop, 5 + i, fallback) for i in range(10))
-    ddtl_vals = tuple(_num_val(ws_debt, d_name, r_ddtl, 5 + i, fallback) for i in range(10))
-    pref_vals = tuple(_num_val(ws_debt, d_name, r_pref, 5 + i, fallback) for i in range(10))
-    dscr_vals = tuple(_num_val(ws_debt, d_name, r_dscr, 5 + i, fallback) for i in range(10))
-
-    stack_totals = [prop_vals[i] + ddtl_vals[i] + pref_vals[i] for i in range(10)]
-    peak_idx = max(range(10), key=lambda i: stack_totals[i])
-    peak_cap = stack_totals[peak_idx]
-    chart3 = ChartSpec(
-        title="Year-end debt and preferred equity balances with annual DSCR",
-        subtitle="Ending PropCo Debt, GPU DDTL & Preferred ($M), with Annual DSCR and Floor Reference",
-        alt_text="Page 3 stacked bar and line chart showing ending PropCo senior debt, GPU DDTL SPV debt, and preferred equity balances alongside consolidated debt service coverage ratios and minimum covenant floor across ten fiscal years.",
-        categories=fy_cats,
-        bar_series=(
-            ("PropCo Debt", prop_vals, C_NAVY),
-            ("GPU DDTL", ddtl_vals, C_BLUE),
-            ("Preferred", pref_vals, C_STEEL),
-        ),
-        stacked=True,
-        line_label="DSCR (x)",
-        line_values=dscr_vals,
-        line_color=C_TEAL,
-        line_right_axis=True,
-        y_prefix="$",
-        y_suffix="M",
-        ref_line_val=min_dscr_floor,
-        ref_line_label=f"{min_dscr_floor:.2f}x Floor",
-        callout_idx=peak_idx,
-        callout_text=f"Peak ${peak_cap:,.0f}M",
-    )
-
-    return chart1, chart2, chart3
+    return tuple(charts)
 
 
 def _nice_axis_max(raw_max: float) -> tuple[float, int]:
@@ -1113,7 +963,7 @@ def _draw_chart_panel(
         leg_x += measure_text_pt(label, bold=False, size=7.4) + 22.0
 
     plot_x0 = X_LEFT + 44.0
-    plot_x1 = X_RIGHT - (38.0 if spec.line_right_axis else 12.0)
+    plot_x1 = X_RIGHT - 12.0
     plot_w = plot_x1 - plot_x0
     plot_y0 = panel_bottom + 18.0
     plot_y1 = panel_top - 48.0
@@ -1129,11 +979,8 @@ def _draw_chart_panel(
         bar_vals = [v for _, vals, _ in spec.bar_series for v in vals if v is not None]
         raw_max = max(bar_vals, default=0.0)
         raw_min = min(bar_vals, default=0.0)
-    raw_left_max = raw_max
-    raw_left_min = min(0.0, raw_min)
-    if not spec.line_right_axis:
-        raw_left_max = max(raw_left_max, max(spec.line_values, default=0.0), spec.ref_line_val or 0.0)
-        raw_left_min = min(raw_left_min, min(spec.line_values, default=0.0))
+    raw_left_max = max(raw_max, max(spec.line_values, default=0.0), spec.ref_line_val or 0.0)
+    raw_left_min = min(0.0, raw_min, min(spec.line_values, default=0.0))
 
     y_pos_max, base_steps = _nice_axis_max(max(raw_left_max, abs(raw_left_min)))
     step_val = y_pos_max / base_steps
@@ -1148,24 +995,6 @@ def _draw_chart_panel(
         y_min = 0.0
     y_span = max(1e-9, y_max - y_min)
     zero_y = plot_y0 + (-y_min / y_span) * plot_h
-
-    raw_r_min = min(0.0, min(spec.line_values, default=0.0)) if spec.line_right_axis else 0.0
-    if spec.line_right_axis:
-        raw_r_max = max(0.0, max(spec.line_values, default=1.0), spec.ref_line_val or 0.0)
-        r_pos_max, _ = _nice_axis_max(max(raw_r_max, abs(raw_r_min), 1.0))
-        if raw_r_min < -1e-9:
-            r_unit = r_pos_max / max(1, base_steps)
-            r_neg_steps = min(max(1, n_steps - 1), max(1, math.ceil((abs(raw_r_min) * 1.08) / r_unit)))
-            r_pos_steps = max(1, n_steps - r_neg_steps)
-            r_step = max(r_unit, (raw_r_max * 1.08) / r_pos_steps if raw_r_max > 0 else r_unit)
-            r_min = -r_neg_steps * r_step
-            r_max = r_pos_steps * r_step
-        else:
-            r_min = 0.0
-            r_max = r_pos_max
-    else:
-        r_min, r_max = y_min, y_max
-    r_span = max(1e-9, r_max - r_min)
 
     # Horizontal gridlines & axis tick labels
     for step in range(n_steps + 1):
@@ -1182,11 +1011,6 @@ def _draw_chart_panel(
             t_lbl = f"{sign_s}{spec.y_prefix}{abs_tick:,.2f}{spec.y_suffix}"
         tw = measure_text_pt(t_lbl, bold=False, size=7.1)
         cs.text(plot_x0 - 4.0 - tw, gy - 2.0, t_lbl, bold=False, size=7.1, rgb=C_MUTED)
-
-        if spec.line_right_axis:
-            r_val = r_min + frac * r_span
-            r_lbl = f"{r_val:.1f}x"
-            cs.text(plot_x1 + 4.0, gy - 2.0, r_lbl, bold=False, size=6.2, rgb=spec.line_color)
 
     slot_w = plot_w / n_cats
     group_w = slot_w * 0.62
@@ -1219,7 +1043,7 @@ def _draw_chart_panel(
         cs.text(cx - cat_w / 2.0, plot_y0 - 11.0, category, bold=False, size=size, rgb=C_NAVY)
 
     if spec.ref_line_val is not None:
-        ref_y = plot_y0 + (spec.ref_line_val - r_min) / r_span * plot_h
+        ref_y = plot_y0 + (spec.ref_line_val - y_min) / y_span * plot_h
         x = plot_x0
         while x < plot_x1 - 0.5:
             cs.line(x, ref_y, min(plot_x1, x + 5.0), ref_y, spec.ref_line_color, width=0.95)
@@ -1227,7 +1051,7 @@ def _draw_chart_panel(
 
     if spec.line_values:
         pts = [
-            (plot_x0 + (i + 0.5) * slot_w, plot_y0 + (v - r_min) / r_span * plot_h)
+            (plot_x0 + (i + 0.5) * slot_w, plot_y0 + (v - y_min) / y_span * plot_h)
             for i, v in enumerate(spec.line_values)
         ]
         cs.polyline(pts, spec.line_color, width=1.6)
@@ -1652,12 +1476,12 @@ def _build_social_preview_pdf(
     rev_bar_rgb = (0.45, 0.78, 0.92)
     leg_y = ry + rh - 28.0
     cs.rect_fill(rx + 12.0, leg_y, 8.0, 5.5, rev_bar_rgb)
-    cs.text(rx + 23.0, leg_y, "GAAP Revenue", bold=False, size=6.8, rgb=(0.82, 0.89, 0.92))
+    cs.text(rx + 23.0, leg_y, chart1.bar_series[0][0], bold=False, size=6.8, rgb=(0.82, 0.89, 0.92))
     cs.rect_fill(rx + 104.0, leg_y, 8.0, 5.5, C_SOCIAL_MINT)
-    cs.text(rx + 115.0, leg_y, "Adjusted EBITDA", bold=False, size=6.8, rgb=(0.82, 0.89, 0.92))
+    cs.text(rx + 115.0, leg_y, chart1.bar_series[1][0], bold=False, size=6.8, rgb=(0.82, 0.89, 0.92))
 
-    rev_v = chart1.bar_series[0][1]
-    eb_v = chart1.bar_series[1][1]
+    rev_v = tuple(v for v in chart1.bar_series[0][1] if v is not None)
+    eb_v = tuple(v for v in chart1.bar_series[1][1] if v is not None)
     ymax = max(max(rev_v, default=1.0), max(eb_v, default=0.0), 1.0) * 1.12
     ymin = min(0.0, min(rev_v, default=0.0), min(eb_v, default=0.0)) * 1.12
     yspan = max(1e-9, ymax - ymin)

@@ -1464,7 +1464,9 @@ class ReportStructureTests(unittest.TestCase):
         cash = self.compiled.evaluate({**self.literals, ("Inputs", "E93"): 0, ("Inputs", "E102"): 0})
         for row in (88, 89, 91):
             self.assertTrue(all(cash[("Summary", f"{col}{row}")] == "N/A" for col in "EFGHI"))
-        self.assertTrue(all(cash[("Summary", f"{col}17")] == "" for col in "NOPQRSTUVW"))
+        for idx, col in enumerate("NOPQRSTUVW", 2027):
+            self.assertEqual(cash[("Summary", f"{col}16")], f"FY{idx}E*")
+            self.assertEqual(cash[("Summary", f"{col}17")], "")
         summary = self.wb["Summary"]
         for row in (114, 116, 117, 118, 119, 127, 134, 137, 139, 140, 146):
             self.assertGreaterEqual(summary.row_dimensions[row].height, 22)
@@ -1473,20 +1475,31 @@ class ReportStructureTests(unittest.TestCase):
         raised = self.compiled.evaluate({**self.literals, ("Inputs", "E96"): 1.70})
         self.assertTrue(all(raised[("Summary", f"{col}18")] == 1.70 for col in "NOPQRSTUVW"))
 
-    def test_summary_chart_titles_describe_the_series_without_static_conclusions(self) -> None:
-        """A chart title should remain true for all scenario inputs."""
-        titles = []
-        for chart in self.wb["Summary"]._charts:
-            titles.append("".join(run.t for paragraph in chart.title.tx.rich.p for run in paragraph.r))
-        self.assertEqual(
-            titles,
-            [
-                "Annual revenue, adjusted EBITDA and cumulative sponsor cash flow ($M)",
-                "Accelerator benchmark: cost and committed rate per chip-hour",
-                "Year-end debt balances and annual DSCR",
-            ],
+    def test_summary_charts_share_print_data_and_use_a_single_axis(self) -> None:
+        """Verify native chart values, categories and the floor point to the shared report data."""
+        regressions = (
+            ("Annual revenue and adjusted EBITDA ($M)", 4, "W", 2),
+            ("Reference accelerator costs and committed rates ($/chip-hour)", 9, "V", 4),
+            ("Annual DSCR and Years 3-6 floor (x)", 16, "W", 2),
         )
-        self.assertNotIn("GB300 lowers", self.base_vals[("Summary", "B58")])
+        ws = self.wb["Summary"]
+        for chart, (title, row, final_col, count) in zip(ws._charts, regressions, strict=True):
+            with self.subTest(title=title):
+                self.assertEqual("".join(run.t for p in chart.title.tx.rich.p for run in p.r), title)
+                self.assertEqual(len({layer.y_axis.axId for layer in chart._charts}), 1)
+                series = [entry for layer in chart._charts for entry in layer.series]
+                self.assertEqual(len(series), count)
+                for idx, entry in enumerate(series, start=row + 1):
+                    self.assertEqual(entry.cat.strRef.f, f"'Summary'!$N${row}:${final_col}${row}")
+                    self.assertEqual(entry.val.numRef.f, f"'Summary'!$N${idx}:${final_col}${idx}")
+                    self.assertEqual(entry.title.v, ws.cell(idx, 13).value)
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+        vals = self.base_vals
+        floor = reg.cell("inputs", "propco_min_dscr_cov")
+        self.assertEqual(vals[("Summary", "N18")], vals[(floor.sheet, floor.coord)])
+        self.assertEqual(vals[("Summary", "W18")], vals[(floor.sheet, floor.coord)])
+        self.assertNotIn("GB300 lowers", vals[("Summary", "B58")])
 
     def test_page4_decisions_record_covers_all_inputs_with_live_formulas(self) -> None:
         ws_sum = self.wb["Summary"]
@@ -1843,14 +1856,13 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_charts_stacked_below_tables_with_arial_horizontal_ticks_and_alt_text(self) -> None:
         ws_sum = self.wb["Summary"]
-        ws_sum_c = self.wb_charts["Summary"]
         ws_ue_c = self.wb_charts["Unit Economics"]
         ws_sens_c = self.wb_charts["Sensitivities"]
 
         ws_corp_c = self.wb_charts["Corporate Roll-Up"]
         ws_pr_c = self.wb_charts["Pre-NTP & Queue Security"]
 
-        self.assertEqual(len(ws_sum_c._charts), 3)  # type: ignore[attr-defined]
+        self.assertEqual(len(ws_sum._charts), 3)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_ue_c._charts), 2)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_sens_c._charts), 1)  # type: ignore[attr-defined]
         self.assertEqual(len(ws_corp_c._charts), 1)  # type: ignore[attr-defined]
