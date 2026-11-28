@@ -237,6 +237,16 @@ Use whole-number codes in selector rows:
 | 124 | Electricity Tariff Multiplier | x | 1.00x | > 0 | All | Uses the scenario selected in C5. |
 | 125 | Debt Credit Spread Delta | bps | 0.0 | -500..1000 | All | Uses the scenario selected in C5. |
 | 126 | Post-Contract Secondary Rate Delta | % | 0.0% | -50%..50% | All | Uses the scenario selected in C5. |
+
+<a id="active-construction-timeline"></a>
+
+## Active construction timeline
+
+**Rows 129-129.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 129 | Last Active Phase Ready-for-Service Quarter | Qtr # | 8 | Calculated | All | Latest delayed date among positive-capacity phases. Zero means no active phase. |
 <!-- END SYNC:INPUTS_DICTIONARY -->
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)

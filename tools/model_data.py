@@ -738,6 +738,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         dc_count * float(inp["phase2_mw"]),
         dc_count * float(inp["phase3_mw"]),
     ]
+    last_rfs_q = max((quarter for mw, quarter in zip(phase_mws, rfs_qs, strict=True) if mw > 0), default=0)
     total_campus_mw = sum(phase_mws)
     refresh_rfs_qs = [rq + contract_q for rq in rfs_qs]
 
@@ -1220,7 +1221,6 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     ddtl_beg, ddtl_draw, ddtl_repay, ddtl_end, ddtl_cash_int_m = z(), z(), z(), z(), z()
     debt_fees_paid, unamort_fees_beg, fee_amort_m, unamort_fees_end = z(), z(), z(), z()
 
-    last_rfs_q = max(rfs_qs)
     eff_tot_campus_mw = max(0.001, total_campus_mw)
 
     for q in range(N_QUARTERS):

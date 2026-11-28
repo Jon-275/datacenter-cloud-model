@@ -1298,6 +1298,19 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(a_map["eff_p2_rfs_q_row"], 3).value = f"=C{a_map['phase2_rfs_q_row']}+{delay_local}"
     ws.cell(a_map["eff_p3_rfs_q_row"], 3).value = f"=C{a_map['phase3_rfs_q_row']}+{delay_local}"
 
+    # Append the shared financing boundary without moving any existing editable rows.
+    active_dates = [f"IF(C{a_map[f'phase{i}_mw_row']}>0,C{a_map[f'eff_p{i}_rfs_q_row']},0)" for i in range(1, 4)]
+    r += 1
+    sec("9. Active Construction Timeline")
+    add_calc(
+        "last_active_rfs_q",
+        "Last Active Phase Ready-for-Service Quarter",
+        "Qtr #",
+        f"=MAX({','.join(active_dates)})",
+        FMT_INT,
+        "Latest delayed date among positive-capacity phases. Zero means no active phase.",
+    )
+
     ov_r = a_map["commit_rate_override_hr_row"]
     g1_r = a_map["primary_chip_id_row"]
     g2_r = a_map["refresh_chip_id_row"]
