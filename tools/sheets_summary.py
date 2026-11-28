@@ -1362,6 +1362,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         font=FONT_RPT_RIBBON,
     )
 
+    ddtl_am_q = _sref(wb, s, "eff_ddtl_amort_q", "Chip & Cooling Specs")
+
     def ar(key: str, fallback: str | None = None) -> str:
         return _sref(wb, a, key, "Inputs", fallback)
 
@@ -1673,8 +1675,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Site Ops Staff ($M/MW-yr)",
             f"={ar('dc_ops_staff_mw_yr')}",
             FMT_CURR_2,
-            "GPU DDTL Adv, Spread & Amort",
-            f'=IF({has_op}=1,TEXT({ar("ddtl_advance_rate")},"0%")&" / "&TEXT({ar("ddtl_spread_bps")},"0")&"bp / "&{ar("ddtl_amort_qtrs")}&"Q","N/A")',
+            "GPU Debt Adv, Spread & Amort",
+            (
+                f'=IF({has_op}=0,"N/A",IF({ar("ddtl_advance_rate")}=0,"No GPU loan requested",'
+                f'IF({ddtl_am_q}=0,"No GPU loan for 1Q term",TEXT({ar("ddtl_advance_rate")},"0%")'
+                f'&" / "&TEXT({ar("ddtl_spread_bps")},"0")&"bp / "&{ddtl_am_q}&"Q"'
+                f'&IF({ddtl_am_q}<{ar("ddtl_amort_qtrs")}," of "&{ar("ddtl_amort_qtrs")}&"Q",""))))'
+            ),
             None,
         ),
         (
