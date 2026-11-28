@@ -17,7 +17,7 @@ TOOLS_DIR = ROOT / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from openpyxl import Workbook  # noqa: E402
+from openpyxl import Workbook, load_workbook  # noqa: E402
 
 from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, build_from_source, sha256_file, verify_site_html  # noqa: E402
 from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
@@ -279,6 +279,27 @@ class SiteAndExplorerTests(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 verify_site_html(strict_out)
+
+    def test_public_edit_directions_point_at_unlocked_input_cells(self) -> None:
+        """Direct readers to the actual editable selectors and driver rows."""
+        home = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
+        self.assertIn("Choose a reference deal in <code>Inputs!C4</code>", home)
+        self.assertIn("<code>Inputs!E8:I8</code>", home)
+        self.assertNotIn("Inputs!C8", home)
+        self.assertIn("Inputs!E23:I28", methods)
+        self.assertIn("Inputs!E51`, `E56", methods)
+        self.assertIn("Inputs!E15`, `E58", methods)
+        workbook = load_workbook(ROOT / "workbook/datacenter-neocloud-model.xlsx")
+        try:
+            inputs = workbook["Inputs"]
+            for address in ("C4", "C5", "E8", "F8", "G8", "H8", "I8", "E15", "E28", "E51", "E56", "E58"):
+                self.assertFalse(inputs[address].protection.locked, address)
+            self.assertTrue(inputs["C8"].protection.locked)
+            for row, term in ((28, "Phase 3"), (51, "Committed Rate"), (56, "Prepayment"), (58, "Retention")):
+                self.assertIn(term, str(inputs[f"A{row}"].value))
+        finally:
+            workbook.close()
 
     def test_explorer_reconciles_five_deals_nine_chips_and_four_cooling_tiers(self) -> None:
         """Verify zero drift on `export_web_fixtures.py --check --sync-docs` and 1:1 Explorer table reconciliation."""

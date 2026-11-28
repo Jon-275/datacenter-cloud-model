@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from build_site import SITE_SOURCES, build, build_from_source  # noqa: E402
-from check_public_release import verify_github, verify_release_downloads  # noqa: E402
+from check_public_release import PAGES, verify_github, verify_pages, verify_release_downloads  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
 
 
@@ -231,6 +231,126 @@ class ManifestTests(unittest.TestCase):
         candidate.write_text(json.dumps(payload), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "links to different bytes"):
             build_from_source(output, candidate, root=self.root)
+
+    def test_candidate_serves_pinned_public_guides_and_preserves_rollback(self) -> None:
+        """Publish the six guides only on opt-in and compare every Page without credentials."""
+        for guide in (ROOT / "docs").glob("*.md"):
+            shutil.copyfile(guide, self.root / "docs" / guide.name)
+        git = ["git", "-C", str(self.root)]
+        home = self.root / "site/index.html"
+        marker = '<meta name="datacenter-public-guides" content="v1">'
+
+        def commit(message: str) -> str:
+            """Write a revision to the disposable Git fixture."""
+            subprocess.run([*git, "add", "."], check=True, timeout=10)
+            subprocess.run(
+                [
+                    *git,
+                    "-c",
+                    "user.name=Fixture Maintainer",
+                    "-c",
+                    "user.email=fixtures@example.com",
+                    "commit",
+                    "-qm",
+                    message,
+                ],
+                check=True,
+                timeout=10,
+            )
+            return subprocess.check_output([*git, "rev-parse", "HEAD"], text=True, timeout=10).strip()
+
+        home.write_text(home.read_text(encoding="utf-8").replace(marker, ""), encoding="utf-8")
+        subprocess.run([*git, "init", "-q"], check=True, timeout=10)
+        legacy = commit("Legacy source")
+        output = self.work / "site"
+        self.payload["source_commit"] = self.payload["guides_revision"] = legacy
+        self.path.write_text(json.dumps(self.payload), encoding="utf-8")
+        build_from_source(output, self.path, root=self.root)
+        old_files = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+
+        home.write_text(
+            home.read_text(encoding="utf-8").replace("<head>", f"<head>\n  {marker}"),
+            encoding="utf-8",
+        )
+        source = commit("Opt in to static guides")
+        quick_start = self.root / "docs/getting-started.md"
+        quick_start.write_text(
+            quick_start.read_text(encoding="utf-8") + "\nPinned guide revision proof.\n", encoding="utf-8"
+        )
+        approved = commit("Approve guide revision")
+        quick_start.write_text("# Pending guide\n", encoding="utf-8")
+
+        candidate = self.work / "candidate.json"
+        payload = {**self.payload, "source_commit": source, "guides_revision": approved}
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        build_from_source(output, candidate, root=self.root, reviewed_ref=approved)
+        published = {
+            "index.html",
+            "getting-started.html",
+            "glossary.html",
+            "model-guide.html",
+            "input-reference.html",
+            "model-methods.html",
+        }
+        self.assertEqual({p.name for p in (output / "guides").iterdir()}, published)
+        self.assertEqual((output / WORKBOOK).read_bytes(), old_files[Path(WORKBOOK)])
+        for name in ("index.html", "explorer.html"):
+            text = (output / name).read_text(encoding="utf-8")
+            self.assertIn('href="guides/index.html"', text)
+            self.assertNotIn("/blob/", text)
+        quick = (output / "guides/getting-started.html").read_text(encoding="utf-8")
+        self.assertIn("Pinned guide revision proof.", quick)
+        self.assertNotIn("Pending guide", quick)
+        self.assertIn('href="../downloads/datacenter-neocloud-model.xlsx"', quick)
+        self.assertIn("Excel for Windows is unverified.", (output / "index.html").read_text(encoding="utf-8"))
+        scope = (output / "guides/model-guide.html").read_text(encoding="utf-8")
+        self.assertIn('id="items-to-estimate-separately"', scope)
+        glossary = (output / "guides/glossary.html").read_text(encoding="utf-8")
+        self.assertIn('id="acv"', glossary)
+        self.assertIn('tabindex="0"', glossary)
+        self.assertNotIn("workbook-schedules", glossary)
+
+        def download(command: list[str], **_kwargs: object) -> None:
+            """Serve staging bytes from a fake anonymous Pages endpoint."""
+            self.assertIn("--disable", command)
+            self.assertEqual(command[command.index("--proto") + 1], "=https")
+            relative = command[-1].removeprefix(f"{PAGES}/") or "index.html"
+            Path(command[command.index("--output") + 1]).write_bytes((output / relative).read_bytes())
+
+        with patch("check_public_release.subprocess.run", side_effect=download) as curl:
+            verify_pages(output, read_manifest(candidate.read_bytes()))
+        urls = {call.args[0][-1] for call in curl.call_args_list}
+        self.assertTrue({f"{PAGES}/guides/{name}" for name in published} <= urls)
+
+        candidate_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+        quick_start.write_text(
+            "# Quick start\n\n[Download the workbook][sample]\n\n"
+            "[sample]: ../workbook/datacenter-neocloud-model.xlsx?raw=1\n",
+            encoding="utf-8",
+        )
+        (self.root / ARTIFACT_SOURCES[WORKBOOK]).write_bytes(b"Unapproved workbook bytes")
+        mismatched_revision = commit("A reference-style link names a different workbook")
+        candidate.write_text(json.dumps({**payload, "guides_revision": mismatched_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "links to different bytes for workbook"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=mismatched_revision)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
+        quick_start.write_text("# Quick start\n\n[Missing guide](future-guide.md)\n", encoding="utf-8")
+        bad_revision = commit("A guide references an unpublished destination")
+        candidate.write_text(json.dumps({**payload, "guides_revision": bad_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Unapproved local target"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=bad_revision)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
+        build_from_source(output, self.path, root=self.root)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()},
+            old_files,
+        )
 
 
 if __name__ == "__main__":

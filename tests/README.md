@@ -27,7 +27,18 @@ Compile all 17 sheets, verify zero circularity and zero formula errors, inject c
 .venv/bin/python tools/build_site.py
 ```
 
-`tools/build_workbook.py` strips personal `docProps` fields and writes sorted zip entries with fixed timestamps so two clean builds from the same commit produce identical `SHA-256` hashes.
+`tools/build_workbook.py` strips personal `docProps` fields and writes sorted zip entries with fixed timestamps. CI verifies exact hashes from two clean builds in the same environment.
+
+### Prepare the tracked candidate for CI
+
+Use the **Model & Formula Checks** job on GitHub Actions as the source for tracked workbook, report, and preview files. The job runs on Ubuntu 24.04 x64 with the system Python 3.12 interpreter and dependencies from `uv.lock`. Local builds are useful for testing. System math and rendering libraries can change cached IRR digits or preview pixels across platforms.
+
+When a source change legitimately changes the artifacts, prepare a local candidate, sync its web fixtures, and push the PR. If the tracked hashes differ, the job fails and uploads `canonical-generated-artifacts` after both hosted builds match and pass the privacy audit.
+
+1. Open the run for the exact PR commit that generated the candidate. Confirm that the failure names the tracked artifact comparison and that earlier checks succeeded.
+2. Download `canonical-generated-artifacts` into a fresh directory. The archive preserves the repository paths for the workbook, PDF, and five previews.
+3. Inspect the expected changes to the workbook and report. Copy the seven files to the matching paths and run `.venv/bin/python tools/export_web_fixtures.py --sync-docs` against the copied workbook. Review the resulting diff.
+4. Push the updated candidate through the same PR. The job must pass the comparison against both clean builds before merge. Keep the active release manifest pinned until the separate release procedure in the [publishing guide](../docs/publishing.md#cut-a-verified-github-release).
 
 ## Run automated verification gates
 

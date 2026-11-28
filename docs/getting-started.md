@@ -8,7 +8,7 @@ Run five quick tests on the preloaded reference cases to see how modular data ce
 
 Open `datacenter-neocloud-model.xlsx` in desktop Excel and set calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). The workbook uses standard formulas and requires no macros. The [desktop verification results](development/desktop-verification.md) cover Mac Excel and Calc limitations. Windows remains unverified.
 
-Save a separate local copy before changing cells. In v0.2.0, choose **Edit assumptions** on **Start Here** or open the **Inputs** tab. Choose **Review the sample** to open Summary before making any edits.
+Save a separate local copy before changing cells. Choose **Edit assumptions** on **Start Here** or open the **Inputs** tab. Choose **Review the sample** to open Summary before making any edits.
 
 ## 2. Check the baseline summary and modular sizing (`Inputs` -> `Summary`)
 
@@ -30,7 +30,7 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 | Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & Avg DSCR | Check status |
 | --- | --- | --- | --- | --- | --- | --- |
 | **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.79/chip-hr TCO / $5.45/hr rate | 89.2% GAAP / 55.8% Burdened | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | `ALL CHECKS PASS` |
-| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.45/hr rate | 82.5% GAAP / 54.5% Burdened | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | `ALL CHECKS PASS` |
+| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.45/hr rate | 82.5% GAAP / 54.5% Burdened | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | `REVIEW HOST SLAB` |
 | **3: Rubin Token Factory** | 3: Full-Stack Token Factory, Tier 4: ASHRAE W45 DLC | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% Burdened | 49.7% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x | `ALL CHECKS PASS` |
 | **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% GAAP / 42.1% Burdened | 20.0% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | `ALL CHECKS PASS` |
 | **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.28/chip-hr TCO / $5.45/hr rate | 89.0% GAAP / 47.3% Burdened | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` |
@@ -51,7 +51,7 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
 Reset `Inputs!C4 = 1`, `Inputs!C5 = 1`, and open **Pre-NTP & Queue Security** (`Tab 9`, right after **Appendix**):
 
-1. **Check air permits and critical path (`Rows 8-19`):** Tier-4 [SCR](glossary.md#scr) backup engines (`D12 = 1`) keep annual [NOx](glossary.md#nox) at `3.7` tons/yr (`D15`), well below the `100` tons/yr [Title V](glossary.md#title-v) cap (`D16`). High-voltage transformer delivery (`D11 = 8` quarters) sets the pre-build lead time (`D18`).
+1. **Read the emissions screen and critical path (`Rows 8-19`):** The example estimates `3.7` tons/yr of [NOx](glossary.md#nox) (`D15`) and compares it with a synthetic `100` tons/yr threshold (`D16`). Review the site's actual threshold and emissions basis separately. High-voltage transformer delivery (`D11 = 8` quarters) sets the pre-build lead time (`D18`).
 2. **Swap cash escrows for Standby L/Cs (`Row 23`):** In `Q1'27`, Deal 1 requires `$48.0M` of queue, substation, and retail [ESA](glossary.md#esa) security (`O36`). At the `65%` default [Standby L/C](glossary.md#standby-lc) share (`E23 = 65%`), `$31.2M` is posted via L/Cs (`O37`) and `$16.8M` sits in [Restricted Cash](glossary.md#restricted-cash) (`O38`), requiring `$1,040.4M` of Sponsor Common Equity (`54.1%` Levered IRR).
 3. Set `E23` to `0%` (all cash) and Sponsor Equity rises to `$1,058.3M` (`53.1%` Levered IRR). Set `E23` to `100%` (all L/Cs) and Sponsor Equity drops to `$1,030.7M` (`54.6%` Levered IRR). Restore `E23 = 65%`.
 

@@ -60,19 +60,19 @@ Plain-English definitions for the commercial, permitting, engineering, silicon, 
 | <a id="nsps-iiii"></a>**NSPS Subpart IIII** | Stationary Diesel Engine Rule | Federal EPA emission standard (`40 CFR Part 60`) governing standby diesel generators. | `Pre-NTP & Queue Security` |
 | <a id="ntp"></a>**NTP** | Notice to Proceed | Milestone when permits, land, and power agreements clear so physical construction can start. | `Pre-NTP & Queue Security`, `Corporate Roll-Up` |
 | <a id="nyiso"></a>**NYISO** | New York Independent System Operator | Grid operator managing wholesale electricity and transmission interconnections in New York. | Benchmarks |
-| <a id="pbr"></a>**PBR** | Permit-by-Rule | Fast-track state air permit (~2 quarters) available when emissions stay well below major-source caps. | `Pre-NTP & Queue Security` |
+| <a id="pbr"></a>**PBR** | Permit-by-Rule | State air permitting process for qualifying sources. Eligibility and review timing depend on the jurisdiction. | `Pre-NTP & Queue Security` |
 | <a id="pgrr115"></a>**PGRR115 / SB 6** | Texas Large-Load Grid Rules | ERCOT planning rules and Texas law setting study fees and security for `>=75 MW` loads. | `Pre-NTP & Queue Security` |
 | <a id="pjm"></a>**PJM** | PJM Interconnection | Largest U.S. regional grid operator, covering Virginia's Data Center Alley, Ohio, and Pennsylvania. | `Pre-NTP & Queue Security` |
 | <a id="pre-ntp"></a>**Pre-NTP** | Pre-Construction Phase | Development stage before construction starts, covering land control, air permits, queue studies, and transformer slots. | `Pre-NTP & Queue Security` |
-| <a id="psd"></a>**PSD** | Prevention of Significant Deterioration | Long-lead (`12-24` month) major-source air permit triggered at `>=250` tons per year of emissions. | `Pre-NTP & Queue Security` |
+| <a id="psd"></a>**PSD** | Prevention of Significant Deterioration | Preconstruction review for certain new or modified major sources. Applicability depends on the pollutant and location. [EPA overview](https://www.epa.gov/nsr/prevention-significant-deterioration-basic-information) | `Pre-NTP & Queue Security` |
 | <a id="puc"></a>**PUC** | Public Utility Commission | State regulator approving retail data center power tariffs and collateral rules. | `Pre-NTP & Queue Security` |
 | <a id="rfs"></a>**RFS** | Ready for Service | Quarter when a data hall is energized, commissioned, and handed over to start earning revenue. | `Inputs`, `Capacity & Power` |
 | <a id="rice"></a>**RICE** | Reciprocating Internal Combustion Engine | Stationary diesel or natural-gas backup generator engine regulated under EPA air rules. | `Pre-NTP & Queue Security` |
 | <a id="s-curve"></a>**S-Curve** | Construction Spend Schedule | Quarterly distribution of land, shell, and electrical build outlays ahead of hall energization. | `CapEx & D&A` |
-| <a id="scr"></a>**SCR** | Selective Catalytic Reduction | Urea exhaust after-treatment (`Tier-4 Final`) that cuts diesel generator `NOx` emissions by roughly `90%`. | `Pre-NTP & Queue Security` |
-| <a id="synthetic-minor"></a>**Synthetic Minor** | Capped Minor Air Permit | Air permit that avoids slow Title V review by legally capping backup runtime and `NOx` below `100 tpy`. | `Pre-NTP & Queue Security` |
-| <a id="title-v"></a>**Title V** | Clean Air Act Operating Permit | Federal major-source air permit triggered once potential facility `NOx` reaches `100` tons per year. | `Pre-NTP & Queue Security` |
-| <a id="tpy"></a>**tpy** | Tons per Year | Annual mass of air pollutants (`2,000 lb/ton`) used to test statutory EPA permit ceilings. | `Pre-NTP & Queue Security` |
+| <a id="scr"></a>**SCR** | Selective Catalytic Reduction | Exhaust treatment that reduces nitrogen oxides. Use the supplier's emissions data and the site's operating assumptions. | `Pre-NTP & Queue Security` |
+| <a id="synthetic-minor"></a>**Synthetic Minor** | Enforceable Emissions Limits | A source with enforceable limits on its potential emissions. Confirm the applicable limits and operating conditions for the site. | `Pre-NTP & Queue Security` |
+| <a id="title-v"></a>**Title V** | Clean Air Act Operating Permit | Operating permit program for major sources and some other facilities. Applicability depends on the source and location. [EPA criteria](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit) | `Pre-NTP & Queue Security` |
+| <a id="tpy"></a>**tpy** | Tons per Year | Annual mass of emitted pollutants in short tons of `2,000 lb` each. | `Pre-NTP & Queue Security` |
 
 ---
 
