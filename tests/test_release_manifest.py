@@ -30,8 +30,9 @@ class ManifestTests(unittest.TestCase):
         self.root = self.work / "repo"
         self.path = self.root / "site" / MANIFEST_NAME
         self.path.parent.mkdir(parents=True)
-        shutil.copyfile(ROOT / "site" / MANIFEST_NAME, self.path)
-        self.payload = json.loads(self.path.read_text(encoding="utf-8"))
+        self.payload = json.loads((ROOT / "site" / MANIFEST_NAME).read_text(encoding="utf-8"))
+        self.payload["platforms"] = {platform: {"status": "unverified"} for platform in self.payload["platforms"]}
+        self.path.write_text(json.dumps(self.payload), encoding="utf-8")
         for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
             target = self.root / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -54,6 +55,26 @@ class ManifestTests(unittest.TestCase):
         lines = (output / "downloads" / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
         for relative, digest in self.payload["artifacts"].items():
             self.assertIn(f"{digest}  {Path(relative).name}", lines)
+
+    def test_verified_mac_and_calc_preserve_unverified_windows(self) -> None:
+        """Render mixed platform statuses for the same workbook."""
+        evidence = {
+            "status": "verified",
+            "date": "2026-11-27",
+            "evidence": "https://example.com/synthetic-test",
+            "workbook_sha256": self.payload["artifacts"][WORKBOOK],
+        }
+        self.payload["platforms"].update(
+            excel_macos={**evidence, "build": "16.115.2"},
+            libreoffice_calc={**evidence, "build": "26.8.3.1"},
+        )
+        self.path.write_text(json.dumps(self.payload), encoding="utf-8")
+        output = self.work / "verified"
+        build(output, root=self.root)
+        home = (output / "index.html").read_text(encoding="utf-8")
+        self.assertIn("Excel for Mac is verified on 2026-11-27 (16.115.2).", home)
+        self.assertIn("LibreOffice Calc is verified on 2026-11-27 (26.8.3.1).", home)
+        self.assertIn("Excel for Windows is unverified.", home)
 
     def test_invalid_or_stale_inputs_keep_previous_build(self) -> None:
         """Reject modified, missing, or unknowable inputs before site activation."""
