@@ -153,3 +153,15 @@ Both native exports contained four portrait Letter pages. The generated PDF and 
 | Excel 30 warm selector edits and Summary reads | 8.13 s | 8.27 s |
 
 The paired Calc runs alternated exact workbook copies and captured 180 warm edits per workbook. The Excel batch measures automation calls and live Summary reads with automatic calculation enabled. Excel was already open with other workbooks. The measurements do not include separate Excel process starts or save timings. The measurements are engineering timings. The five-participant first-use study is still pending, and Excel for Windows remains unverified. The GitHub Pages release continues to serve its pinned downloads.
+
+## Summary layout candidate
+
+This verification covers the rebuilt repository workbook, the tagged report, and native portrait Letter exports. The layout carries the active deal and scenario on all four pages. It uses the active operating mode to choose the cost and price units. The required Years 3–6 coverage test and Year 3 Q4 debt-yield advisory remain separate.
+
+| Rebuilt layout artifact | SHA-256 |
+| --- | --- |
+| Workbook | `0c89db2ff1c78567a0d7578b78b1d77946080bf1001becdf983117185beae068` |
+| Tagged example PDF | `f0261e6d21afbbd8b1aaef14593f13f22698d2403e9f1516d5ab7555bcb7675c` |
+| Native Calc Letter PDF | `035c459702339f5a393b7e87b159f0aea9a8096d3eab22683ec6ebcdac27f19a` |
+
+Calc 26.8.3.1 exported four portrait Letter pages. The active case appears on each page, and the printed assumptions include the full stress, capacity, preferred financing, and terminal value entries. The fourth page retains separate context and audit lines. The tagged report has four bookmarks in page order. Final native chart and plot evidence is for the separate shared-chart build. Windows remains unverified.

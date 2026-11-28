@@ -10,7 +10,7 @@ Every workbook view, printed summary page, and web table follows three design st
 
 ### 1. Clear hierarchy and cognitive limits
 - **Lead with key results (`60-second rule`):** Page 1 of `Summary` (`Summary!B5`) and `site/index.html` show check status, project and equity [IRRs](glossary.md#irr), and unit [TCO](glossary.md#tco) vs. contracted rate before presenting multi-year tables.
-- **Respect working-memory limits (`<= 7` headline KPIs, `<= 4` navigation groups):** Keep headline KPI blocks to `5-7` metrics paired with explicit benchmarks (`TCO` vs. `Rate`, `DSCR` vs. `1.25x` covenant floor), and group navigation links into `3-4` clear options.
+- **Lead with four measures or fewer.** Pair costs with prices in the same units. Pair DSCR with the active floor. Group related links into three or four clear tasks.
 - **Open sections with a plain-English summary:** Start each tab and method section with a direct summary sentence rather than mechanical template labels.
 
 ### 2. Visual encoding and decluttering (`data-to-ink ratio`)

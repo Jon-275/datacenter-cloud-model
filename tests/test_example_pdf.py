@@ -175,6 +175,26 @@ def verify_pdf_and_workbook_reconciliation(xlsx_path: Path, pdf_path: Path) -> N
     if len(reader.outline) != 4:
         raise AssertionError(f"Expected 4 /Outlines bookmarks, got {len(reader.outline)}")
 
+    for index, bookmark in enumerate(reader.outline):
+        if reader.get_destination_page_number(bookmark) != index:
+            raise AssertionError(f"Bookmark {index + 1} does not target its page")
+
+    tree = root_obj["/StructTreeRoot"]
+    sections = tree["/K"][0].get_object()["/K"]
+    parents = tree["/ParentTree"]["/Nums"]
+    for index, (page, node) in enumerate(zip(reader.pages, sections, strict=True)):
+        roles = ("/H1", "/Table", "/Figure") if index < 3 else ("/H1", "/Table")
+        children = node.get_object()["/K"]
+        if page["/StructParents"] != index or parents[2 * index] != index or parents[2 * index + 1] != children:
+            raise AssertionError(f"Page {index + 1} has inconsistent tagged-content parent references")
+        stream = page.get_contents().get_data()
+        for mcid, (role, ref) in enumerate(zip(roles, children, strict=True)):
+            item = ref.get_object()
+            if item["/S"] != role or item["/K"] != mcid or item.raw_get("/Pg") != page.indirect_reference:
+                raise AssertionError(f"Page {index + 1} has an invalid reading-order entry for {role}")
+            if f"{role} <</MCID {mcid}>> BDC".encode("ascii") not in stream:
+                raise AssertionError(f"Page {index + 1} is missing marked content for {role}")
+
     # Walk full PDF object graph to verify structure tags (/Document, /Sect, /Table, /Figure /Alt) & forbidden keys
     struct_roles: Counter[str] = Counter()
     figure_alts: list[str] = []
@@ -296,8 +316,20 @@ def verify_pdf_and_workbook_reconciliation(xlsx_path: Path, pdf_path: Path) -> N
 
             expected_counter = Counter(tok for s in expected_strings for tok in _tokens(s))
 
-            # Table crop band (above chart on Pages 1-3, above footer on Page 4)
-            tbl_bottom_top = 588.0 if p_idx < 3 else 760.0
+            # Locate the chart panel geometrically, separately from the report body above it.
+            chart_top = 760.0
+            if p_idx < 3:
+                panels = [
+                    rect
+                    for rect in page.rects
+                    if (round(float(rect["x0"])), round(float(rect["x1"])), round(float(rect["bottom"])))
+                    == (28, 584, 754)
+                    and float(rect["height"]) >= 150.0
+                ]
+                if len(panels) != 1:
+                    raise AssertionError(f"Page {page_num} should have one chart panel above the footer")
+                chart_top = float(panels[0]["top"])
+            tbl_bottom_top = chart_top - 1.0
             tbl_text = page.crop((0, 0, 612, tbl_bottom_top)).extract_text(x_tolerance=1) or ""
             actual_tbl_counter = Counter(_tokens(tbl_text))
             missing = expected_counter - actual_tbl_counter
@@ -310,7 +342,7 @@ def verify_pdf_and_workbook_reconciliation(xlsx_path: Path, pdf_path: Path) -> N
             # Verify vector chart geometry (< 0.5 pt bar accuracy & < 0.25 pt polyline accuracy) on Pages 1..3
             if p_idx < 3:
                 spec = expected_charts[p_idx]
-                chart_crop = page.crop((0, 590, 612, 756))
+                chart_crop = page.crop((0, chart_top - 0.5, 612, 756))
                 # Plot horizontal gridlines are lines wider than 400 pt inside the chart plot box
                 h_lines = [
                     ln for ln in chart_crop.lines if 400.0 <= float(ln["width"]) <= 530.0 and float(ln["height"]) < 0.05
