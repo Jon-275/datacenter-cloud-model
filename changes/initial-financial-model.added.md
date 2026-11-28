@@ -1,1 +1,0 @@
-- **13-sheet Data Center, Neocloud & Compute Financial Model.** Adds the 40-quarter `.xlsx` compiler (`tools/`), 9-platform accelerator and 4-tier cooling physics catalogs, three-statement and lender covenant schedules, topological formula evaluator (`excel_eval.py`), 12-scenario verification suite (`tests/verify_workbook.py`), and benchmark documentation (`docs/`).

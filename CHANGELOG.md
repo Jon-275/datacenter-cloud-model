@@ -3,3 +3,71 @@
 All notable changes to this project are documented in this file.
 
 ## [Unreleased]
+
+### Breaking changes
+
+
+### Added
+
+
+### Changed
+
+
+### Fixed
+
+
+### Security
+
+## [0.2.0] - 2026-11-27
+
+
+### Breaking changes
+
+
+### Added
+
+- **Versioned ModelContracts/v1 and symbolic WorkbookRegistry.** Adds tools/contracts.py (DEAL_PRESETS, active ScenarioSnapshot digests, and WorkbookRegistry) with unit tests.
+- **Modular multi-campus Corporate Portfolio Engine and lazy AST evaluation.** Adds `tools/corporate_engine.py` (`1..N` regional clusters across Wholly-Owned, Consolidated VIE w/ NCI, and Equity-Method JV modes, HoldCo L/C escrow substitution, convertible notes, and `IRC Sec. 172` `80%` NOL cap), ADR `0005`, and `O(1)` lazy `INDEX`/`CHOOSE`/`SUM` evaluation in `tools/excel_eval.py`.
+- **Project council, architecture decisions, and enterprise delivery blueprint.** Adds the 9-role / 5-reviewer `devloop` council (`devloop/council/*.md`), 4 architecture decision records (`docs/decisions/0001..0004-*.md`), `.github/workflows/council.yml`, stacked-PR and doc-test execution in `.github/workflows/ci.yml`, `ModelContracts/v1` and enterprise governance specifications (`docs/development/`), and `tests/test_council_health.py`.
+- Add Apache-2.0 license, synthetic-reproduction GitHub issue templates, locked PDF/PNG verification dependencies, and atomic/non-complex formula evaluation guards.
+- **13-sheet Data Center, Neocloud & Compute Financial Model.** Adds the 40-quarter `.xlsx` compiler (`tools/`), 9-platform accelerator and 4-tier cooling physics catalogs, three-statement and lender covenant schedules, topological formula evaluator (`excel_eval.py`), 12-scenario verification suite (`tests/verify_workbook.py`), and benchmark documentation (`docs/`).
+- Compare published GitHub release assets and Pages files against the approved local build.
+- Add Start Here/Appendix builders, native openpyxl stacked chart helpers, and single-pass OOXML layout, validation, and passwordless protection modules.
+- **Pre-compiled AST Excel formula evaluator.** Upgrades tools/excel_eval.py with string concatenation, TEXT/ISBLANK/COUNTA/SUMPRODUCT, deterministic zip output, and CompiledWorkbook AST evaluation.
+- Add enterprise .xlsx/.pdf/.png privacy gate, deterministic 4-page Tagged PDF 1.7 IC report renderer, PNG previews, and independent vector-bar reconciliation tests.
+- Pin the site workbook, report, previews, and guides to a reviewed release manifest. Check staged and live files against the same approved bundle.
+- Add structural, chart, ECMA-376 OOXML layout, data-validation, and passwordless sheet-protection regression suites against the 15-tab workbook.
+- Add zero-JS WCAG 2.2 AA static showcase website, cell-reconciled Deal and Chip Explorer, 5-pillar documentation/claims verifier, and Tier-1 CI artifact parity gates.
+- Author tab-ordered user-first and maintainer documentation suite for the 15-tab model, input dictionary, methodology, schedules, and release publishing.
+- Migrate the workbook to the 15-tab decision-first architecture with 5-deal x 4-stress Inputs, 4-page IC Summary, EC-01..EC-10 accounting and physics parity, and 144-state invariant tests.
+- **17-tab `ModelContracts/v2` workbook with `Pre-NTP & Queue Security` and `Corporate Roll-Up`.** Adds Appendix Tab 9 (`Pre-NTP & Queue Security`: EPA Title V / Tier-4 SCR `NOx` physics, FERC/ISO & retail `ESA` collateral, `Standby L/C` vs. `Restricted Cash`, `HV MPT` slot deposits, `ASC 805-50` connection rights, and `ASC 410-20` `ARO` accretion) and Tab 7 (`Corporate Roll-Up`), re-renders the 4-page Tagged IC PDF and static Explorer, and grounds `[1]..[37]` SEC EDGAR and FERC/PJM/ERCOT citations.
+
+
+### Changed
+
+- Add `Data Centers (N)` and variable `MW / Data Center` scaling to `Corporate Roll-Up` (`corporate_engine.py` & `sheets_corporate.py`), rewrite the `README.md` summary in a logical structure, rename the site link to `"Open the website"`, and standardize website and documentation phrasing on `"No macros required"`.
+- Add a plain-language glossary (`docs/glossary.md`) covering all model acronyms and domain terms, reorganize the documentation suite around the six designed workflows with row-level Tab 7 and Tab 9 input dictionaries, and enforce glossary coverage, audience boundaries, and sentence-length clarity in `tests/test_docs_and_claims.py`.
+- Simplify `docs/model-methods.md`, `docs/requirements-and-benchmarks.md`, `docs/development/enhancement-plan.md`, and `tests/README.md` in plain language, align all four `ModelContracts/v2` accounting/check rules, and deduplicate repeated 17-tab walkthrough prose while preserving `[1]..[37]` primary citations.
+- Incorporate cognitive-load chunking (`4`-role Guided Safari router and `Top-10` 80/20 input shortlist), Business Model Canvas and MECE return-driver framing, `Decision supported` user stories across all 17 tab guides, `Intuition -> Equation -> Deal 1 Worked Check` methodology structure, `Setup -> Change -> Decision Takeaway` walkthrough storytelling, and automated CI visual/story design checks with remediation hints.
+- Format `## Sources` in `docs/requirements-and-benchmarks.md` as a proper Markdown numbered list (`1.` through `37.`, one clickable reference per line) so entries do not collapse into a single paragraph.
+- Fix GitHub workbook download links (`?raw=1`), remove the internal Wave-2 architecture record from user documentation, and rewrite guides in natural human-written prose with automated link and terminology checks.
+- Run size checks separately so adding or removing a label leaves model, doctor, and changelog verdicts intact.
+- Make campus and portfolio sizing modular across `1` to `N` data centers and variable megawatt capacities (`Inputs` `campus_dc_count` + per-DC phase MW, `Unit Economics` active campus envelope, `Sensitivities` dynamic campus CapEx, and `Corporate Roll-Up` `Data Centers (N)` x `MW / DC` columns), rewrite the `README.md` top summary in a logical order, rename the site link to `"Open the website"`, and standardize on `"No macros required"`.
+- Replace informal wording across the workbook, four-page summary PDF, and static website with institutional financial terminology, highlight the exact Top 10 primary drivers in high-contrast teal on Summary Page 4 (`[Top 10]`), and replace the dead `/releases` link on `site/index.html`.
+- Remove `[Top 10]` row tags and `Top 10` header labels across the workbook (`Inputs` and `Summary` Page 4), four-page PDF/PNGs, website, and documentation while keeping the clean mint-teal visual highlight on the primary drivers.
+- Use the shared repository drift check to validate generated files independently of pull request label events.
+- Add a 4-role Guided Safari router and 4-operating-mode Business Model Canvas table to `site/index.html`, and add `Decision Takeaway` callouts, baseline focal shading, and inline cost bars (`All-In $/hr` and `TCO $/1M Tok`) to `site/explorer.html`.
+- Align Summary and tagged PDF chart labels, values, fiscal periods, units, and the active DSCR floor.
+- Clarify the four-page Summary and tagged report with active case context, mode-specific economics, and a readable audit record.
+- Bring underwriting, capital, and portfolio navigation into the first view and pilot annual-first Capacity & Power on protected sheets.
+- Apply cognitive-load chunking, `80/20` Top-10 driver highlighting, BLUF takeaway titles, `Decision Takeaway` callout banners, active-SKU preattentive bar focus, `1.25x` lender-floor reference lines, and an 8th native Pre-NTP collateral chart across `workbook/datacenter-neocloud-model.xlsx`, `docs/examples/datacenter-ic-example.pdf`, and `docs/images/*.png`.
+- Simplify Start Here and make the active deal, scenario, and editable source columns clear on Inputs.
+
+
+### Fixed
+
+- Retry downside IRR calculations with a negative quarterly guess, show unavailable returns explicitly, and give the scenario signature its own printable Summary row.
+- Show model integrity, required DSCR, debt-yield advice and engineering adjustments separately in the workbook report. Use chart titles that describe the plotted values, and keep Summary print instructions separate from workbook links.
+
+
+### Security

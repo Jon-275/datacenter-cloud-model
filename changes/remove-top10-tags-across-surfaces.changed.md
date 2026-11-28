@@ -1,1 +1,0 @@
-Remove `[Top 10]` row tags and `Top 10` header labels across the workbook (`Inputs` and `Summary` Page 4), four-page PDF/PNGs, website, and documentation while keeping the clean mint-teal visual highlight on the primary drivers.

@@ -1,1 +1,0 @@
-Replace informal wording across the workbook, four-page summary PDF, and static website with institutional financial terminology, highlight the exact Top 10 primary drivers in high-contrast teal on Summary Page 4 (`[Top 10]`), and replace the dead `/releases` link on `site/index.html`.

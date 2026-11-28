@@ -1,1 +1,0 @@
-Format `## Sources` in `docs/requirements-and-benchmarks.md` as a proper Markdown numbered list (`1.` through `37.`, one clickable reference per line) so entries do not collapse into a single paragraph.

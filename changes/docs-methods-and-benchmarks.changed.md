@@ -1,1 +1,0 @@
-Simplify `docs/model-methods.md`, `docs/requirements-and-benchmarks.md`, `docs/development/enhancement-plan.md`, and `tests/README.md` in plain language, align all four `ModelContracts/v2` accounting/check rules, and deduplicate repeated 17-tab walkthrough prose while preserving `[1]..[37]` primary citations.
