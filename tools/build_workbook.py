@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from tempfile import mkstemp
 from typing import Any
 
 from openpyxl import Workbook
@@ -44,6 +44,7 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
     wb = Workbook()
+    candidate: Path | None = None
     try:
         wb.remove(wb.active)
 
@@ -85,19 +86,24 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
             s.views.sheetView[0].tabSelected = idx == 0
         wb.active = 0
 
-        with TemporaryDirectory(prefix=f".{output_path.name}.", dir=output_path.parent) as temp:
-            candidate = Path(temp) / output_path.name
-            wb.save(candidate)
-
-            # 6. Single-pass OOXML navigation, print setup, validation and protection
-            apply_post_save_layout(candidate, ref)
-
-            # 7. Evaluate and verify all formulas before replacing the destination
-            values = evaluate_and_inject_cached_values(candidate)
-            os.replace(candidate, output_path)
-            return values
-    finally:
+        descriptor, temporary_name = mkstemp(prefix=f".{output_path.name}.", suffix=".xlsx", dir=output_path.parent)
+        candidate = Path(temporary_name)
+        os.close(descriptor)
+        wb.save(candidate)
         wb.close()
+
+        # 6. Single-pass OOXML navigation, print setup, validation and protection
+        apply_post_save_layout(candidate, ref)
+
+        # 7. Verify all formulas before the final operation commits the new workbook.
+        values = evaluate_and_inject_cached_values(candidate)
+        os.replace(candidate, output_path)
+        return values
+    except BaseException:
+        wb.close()
+        if candidate is not None:
+            candidate.unlink(missing_ok=True)
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:
