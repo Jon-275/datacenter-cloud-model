@@ -225,13 +225,17 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
 
         guide.write_text(
-            "## Items to estimate separately\n[Workbook](../workbook/datacenter-neocloud-model.xlsx?raw=1)\n"
+            "# Workbook guide\n\n"
+            "## Items to estimate separately\n\n"
+            "[Workbook](../workbook/datacenter-neocloud-model.xlsx?raw=1)\n",
+            encoding="utf-8",
         )
         (self.root / ARTIFACT_SOURCES[WORKBOOK]).write_bytes(b"unapproved guide workbook")
         payload["guides_revision"] = commit("Guide points to candidate workbook bytes")
         candidate.write_text(json.dumps(payload), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "links to different bytes"):
             build_from_source(output, candidate, root=self.root)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
 
     def test_candidate_serves_pinned_public_guides_and_preserves_rollback(self) -> None:
         """Publish the six guides only on opt-in and compare every Page without credentials."""
