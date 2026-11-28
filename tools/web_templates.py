@@ -705,7 +705,11 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         stat_col = (
             "`ALL CHECKS PASS`"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
-            else ", ".join(f"`{fl}`" for fl in (d.cooling_flag, d.slab_flag, d.dscr_flag) if fl != "PASS")
+            else ", ".join(
+                "Host slab review" if flag == "REVIEW HOST SLAB" else f"`{flag}`"
+                for flag in (d.cooling_flag, d.slab_flag, d.dscr_flag)
+                if flag != "PASS"
+            )
         )
         lines.append(
             f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} |"

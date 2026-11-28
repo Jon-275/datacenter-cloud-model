@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from build_site import SITE_SOURCES, build, build_from_source  # noqa: E402
-from check_public_release import PAGES, verify_github, verify_pages, verify_release_downloads  # noqa: E402
+from check_public_release import PAGES, PagesContentMismatch, verify_github, verify_pages, verify_release_downloads  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
+from verify_pages_deploy import DeploymentIdentity, verify_deployment  # noqa: E402
 
 
 class ManifestTests(unittest.TestCase):
@@ -321,6 +322,13 @@ class ManifestTests(unittest.TestCase):
             verify_pages(output, read_manifest(candidate.read_bytes()))
         urls = {call.args[0][-1] for call in curl.call_args_list}
         self.assertTrue({f"{PAGES}/guides/{name}" for name in published} <= urls)
+        with (
+            patch("check_public_release.monotonic", return_value=120),
+            patch("check_public_release.subprocess.run") as curl,
+        ):
+            with self.assertRaisesRegex(TimeoutError, "deadline"):
+                verify_pages(output, read_manifest(candidate.read_bytes()), deadline=120)
+        curl.assert_not_called()
 
         candidate_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
         quick_start.write_text(
@@ -351,6 +359,92 @@ class ManifestTests(unittest.TestCase):
             {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()},
             old_files,
         )
+
+
+class PagesDeploymentTests(unittest.TestCase):
+    """Prove deployment receipt identities, convergence, and closed failures."""
+
+    def setUp(self) -> None:
+        """Create a lightweight staged manifest fixture for the retry tests."""
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.site = Path(temp.name)
+        self.manifest = self.site / "downloads" / MANIFEST_NAME
+        self.manifest.parent.mkdir()
+        shutil.copyfile(ROOT / "site" / MANIFEST_NAME, self.manifest)
+        self.receipt = self.site / "receipt.json"
+        self.identity = DeploymentIdentity("e" * 40, 8421, 2, 3, f"{PAGES}/")
+
+    def test_transient_drift_and_transport_retry_with_one_deadline(self) -> None:
+        """Allow convergence, then record both deployed and approved manifest identities."""
+        responses = [PagesContentMismatch("prior site"), subprocess.CalledProcessError(22, ["curl"]), None]
+        with (
+            patch("verify_pages_deploy.verify_pages", side_effect=responses) as probe,
+            patch("verify_pages_deploy.sleep") as wait,
+            patch("verify_pages_deploy.monotonic", return_value=25),
+        ):
+            verify_deployment(self.site, self.receipt, self.identity)
+        self.assertEqual(probe.call_count, 3)
+        self.assertEqual([call.args[0] for call in wait.call_args_list], [5, 10])
+        self.assertEqual({call.kwargs["deadline"] for call in probe.call_args_list}, {145})
+        saved = json.loads(self.receipt.read_text(encoding="utf-8"))
+        manifest = read_manifest(self.manifest.read_bytes())
+        self.assertEqual(saved["deployment_revision"], "e" * 40)
+        self.assertEqual(saved["workflow_run_id"], 8421)
+        self.assertEqual(saved["deployment_attempt"], 2)
+        self.assertEqual(saved["verification_attempt"], 3)
+        self.assertEqual(saved["manifest_sha256"], sha256_file(self.manifest))
+        self.assertEqual(saved["source_commit"], manifest.source_commit)
+        self.assertEqual(saved["guides_revision"], manifest.guides_revision)
+        self.assertEqual(saved["release_tag"], manifest.release_tag)
+        self.assertEqual(saved["checks"], 3)
+        self.assertEqual(saved["status"], "verified")
+
+    def test_persistent_or_terminal_failure_keeps_last_error(self) -> None:
+        """Surface unresolved bytes and avoid retrying invalid inputs or credentials."""
+        cases = (
+            (PagesContentMismatch("unresolved byte drift"), 4, [5, 10, 20]),
+            (ValueError("staged file does not match"), 1, []),
+            (subprocess.CalledProcessError(60, ["curl"]), 1, []),
+        )
+        for issue, attempts, waits in cases:
+            with (
+                self.subTest(issue=issue),
+                patch("verify_pages_deploy.verify_pages", side_effect=issue) as probe,
+                patch("verify_pages_deploy.sleep") as wait,
+            ):
+                with self.assertRaises(type(issue)) as raised:
+                    verify_deployment(self.site, self.receipt, self.identity)
+                self.assertIs(raised.exception, issue)
+                self.assertEqual(probe.call_count, attempts)
+                self.assertEqual([call.args[0] for call in wait.call_args_list], waits)
+                saved = json.loads(self.receipt.read_text(encoding="utf-8"))
+                self.assertEqual(saved["checks"], attempts)
+                self.assertEqual(saved["status"], "failed")
+                self.assertEqual(saved["error"], str(issue))
+
+    def test_wrong_public_url_fails_before_any_remote_read(self) -> None:
+        """Keep even a misconfigured deployment within the fixed Pages origin."""
+        wrong = DeploymentIdentity("e" * 40, 8421, 2, 3, "https://elsewhere.invalid/")
+        with patch("verify_pages_deploy.verify_pages") as probe:
+            with self.assertRaisesRegex(ValueError, "deployment URL"):
+                verify_deployment(self.site, self.receipt, wrong)
+        probe.assert_not_called()
+
+    def test_retry_delay_cannot_extend_verification_deadline(self) -> None:
+        """Keep the final observed failure when the budget cannot fit another retry."""
+        issue = PagesContentMismatch("last observed file disagrees")
+        with (
+            patch("verify_pages_deploy.verify_pages", side_effect=issue) as probe,
+            patch("verify_pages_deploy.sleep") as wait,
+            patch("verify_pages_deploy.monotonic", side_effect=[25, 143]),
+        ):
+            with self.assertRaises(PagesContentMismatch) as raised:
+                verify_deployment(self.site, self.receipt, self.identity)
+        self.assertIs(raised.exception, issue)
+        probe.assert_called_once()
+        wait.assert_not_called()
+        self.assertEqual(json.loads(self.receipt.read_text(encoding="utf-8"))["status"], "failed")
 
 
 if __name__ == "__main__":

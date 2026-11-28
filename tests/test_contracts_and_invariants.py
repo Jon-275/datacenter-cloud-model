@@ -1135,7 +1135,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 for cell in ("B5", "B75", "B148"):
                     self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling)
                     self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
-                note = vals[("Summary", "B111")]
+                note = vals[("Summary", "F111")]
                 if cooling:
                     self.assertIn(f"Cooling: {reason}", note)
                 if slab:
@@ -1170,7 +1170,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         for cell in ("B5", "B75", "B148"):
             self.assertIn("Slab: REVIEW HOST", vals[("Summary", cell)])
             self.assertNotIn("SLAB-UPGRADED", vals[("Summary", cell)])
-        self.assertIn("Slab: Gen-2 from Q22", vals[("Summary", "B111")])
+        self.assertIn("Slab: Gen-2 from Q22", vals[("Summary", "F111")])
         self._assert_full_parity(vals, model_data.run_model(overrides, 2), ctx="host slab review")
 
     def test_domain_p2_02_cross_architecture_yr6_refresh_pue_and_sidecar_parity(self) -> None:
