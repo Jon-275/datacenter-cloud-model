@@ -125,7 +125,11 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     has_inputs_reg = any(sh == "Inputs" and rule is not None for sh, _sq, rule in reg.editable_ranges)
     fallback_inp_f = checks_meta.get("fallback_paste_guard_formula")
-    if "Inputs" in present_sheets and not has_inputs_reg and isinstance(fallback_inp_f, str):
+    capacity_check = "Active phase capacity"
+    if has_inputs_reg:
+        last_active_rfs = _sref(wb, ref["assump"], "last_active_rfs_q", "Inputs")
+        chunks.insert(0, (capacity_check, f"=IF({last_active_rfs}>0,0,1)"))
+    elif "Inputs" in present_sheets and isinstance(fallback_inp_f, str):
         chunks.insert(0, ("Inputs Active Bounds Guard", fallback_inp_f))
     if not chunks:
         return
@@ -171,7 +175,12 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 2, pg_lbl, border=BORDER_GRID)
         write_cell(ws, r, 3, pg_formula, num_fmt=FMT_INT, border=BORDER_GRID)
         write_cell(ws, r, 4, f'=IF(C{r}=0,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-        cn = ws.cell(r, 5, "Counts out-of-range, non-numeric, or non-integer pasted values")
+        note = (
+            "Set positive capacity on at least one phase"
+            if pg_lbl == capacity_check
+            else "Counts out-of-range, non-numeric, or non-integer pasted values"
+        )
+        cn = ws.cell(r, 5, note)
         cn.font = FONT_NOTE_ARIAL
         cn.border = BORDER_GRID
         reg.register_cell("checks", f"pg_{idx_pg:02d}_val", "Checks", "C", r, editable=False)
@@ -189,7 +198,7 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(
         bounds_chk_row,
         5,
-        "0 = 100% of Inputs, Pre-NTP, Corporate Roll-Up, Specs & Sensitivities editable cells within valid bounds",
+        "0 = At least one active phase and all editable inputs within valid bounds",
     )
     checks_meta["pg_start_row"] = pg_start_row
     checks_meta["pg_end_row"] = pg_end_row
@@ -266,10 +275,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     q9_l, q24_l = q_col(9), q_col(24)
 
     min_cash = _sref(wb, a, "min_cash_buffer_m", "Inputs")
-    eff_p3_q = _sref(wb, a, "eff_p3_rfs_q", "Inputs")
-    eff_p1_q = _sref(wb, a, "eff_p1_rfs_q", "Inputs", eff_p3_q)
-    eff_p2_q = _sref(wb, a, "eff_p2_rfs_q", "Inputs", eff_p3_q)
-    last_rfs_q_chk = f"MAX({eff_p1_q},{eff_p2_q},{eff_p3_q})"
+    last_rfs_q_chk = _sref(wb, a, "last_active_rfs_q", "Inputs")
     yr6_ref = _sref(wb, a, "enable_yr6_refresh", "Inputs")
     ct_q = _sref(wb, a, "contract_term_qtrs", "Inputs")
     min_dscr = _sref(wb, a, "propco_min_dscr_cov", "Inputs")
@@ -291,7 +297,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
     # Post-expiry horizon threshold: final active contract quarter across Gen-1 / Gen-2
-    final_contract_q = f"({last_rfs_q_chk}+IF({yr6_ref}=1,2,1)*{ct_q}-1)"
+    final_contract_q = f"IF({last_rfs_q_chk}>0,{last_rfs_q_chk}+IF({yr6_ref}=1,2,1)*{ct_q}-1,0)"
 
     # Input paste-guard violation counter (0 when all active inputs are within valid domain bounds)
     op_mode = _sref(wb, a, "operating_mode", "Inputs")

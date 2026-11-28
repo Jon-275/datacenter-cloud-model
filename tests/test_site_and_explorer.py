@@ -250,6 +250,7 @@ class SiteAndExplorerTests(unittest.TestCase):
 
             payload = json.loads(active_manifest.read_bytes())
             payload["artifacts"] = {name: sha256_file(staged / source) for name, source in ARTIFACT_SOURCES.items()}
+            payload["platforms"] = {name: {"status": "unverified"} for name in payload["platforms"]}
             (staged / "site" / MANIFEST_NAME).write_text(json.dumps(payload), encoding="utf-8")
             strict_out = tmp_path / "strict_site"
             strict_hashes = build(strict_out, root=staged, allow_missing_pdf=False)

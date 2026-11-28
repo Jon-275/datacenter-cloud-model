@@ -278,6 +278,8 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
     add_calc_inp("eff_p1_rfs_q", f"=C{a_map['phase1_rfs_q_row']}+{sc_del_cell}")
     add_calc_inp("eff_p2_rfs_q", f"=C{a_map['phase2_rfs_q_row']}+{sc_del_cell}")
     add_calc_inp("eff_p3_rfs_q", f"=C{a_map['phase3_rfs_q_row']}+{sc_del_cell}")
+    active_dates = [f"IF(C{a_map[f'phase{i}_mw_row']}>0,C{a_map[f'eff_p{i}_rfs_q_row']},0)" for i in range(1, 4)]
+    add_calc_inp("last_active_rfs_q", f"=MAX({','.join(active_dates)})")
     add_calc_inp(
         "eff_sales_tax_mult",
         f"=1+C{a_map['sales_tax_rate_row']}*(1-C{a_map['dc_tax_exemption_pct_row']})",
@@ -1687,13 +1689,15 @@ class ReportStructureTests(unittest.TestCase):
         self.assertEqual(vals_bad[("Checks", master_c)], "AUDIT FAIL")
         self.assertIn("AUDIT FAIL", str(vals_bad[("Summary", "B5")]))
 
-        # 3. Post-expiry zero check passes cleanly on 28-qtr contract with Yr-6 refresh OFF,
-        # and FAILS if zombie Deferred Revenue / RPO remains at Q40 even when In - Out == End!
+        # 3. Post-expiry checks use the single active Q2 phase and ignore the unused Q32 dates.
         ct_r = int(a_map["contract_term_qtrs_row"])  # type: ignore[arg-type]
         ref_r = int(a_map["enable_yr6_refresh_row"])  # type: ignore[arg-type]
         mut_exp = dict(self.literals)
-        mut_exp[("Inputs", f"E{ct_r}")] = 28
+        mut_exp[("Inputs", f"E{ct_r}")] = 20
         mut_exp[("Inputs", f"E{ref_r}")] = 0
+        for phase, mw, date in ((1, 25, 2), (2, 0, 32), (3, 0, 32)):
+            mut_exp[("Inputs", f"E{a_map[f'phase{phase}_mw_row']}")] = mw
+            mut_exp[("Inputs", f"E{a_map[f'phase{phase}_rfs_q_row']}")] = date
         vals_exp = self.compiled.evaluate(mut_exp)
         self.assertEqual(vals_exp[("Checks", "D9")], "PASS")
         self.assertEqual(vals_exp[("Checks", "D10")], "PASS")
@@ -1701,12 +1705,13 @@ class ReportStructureTests(unittest.TestCase):
         mut_zombie_f = dict(self.formulas)
         rv_map: dict[str, int] = self.ref["rev"]  # type: ignore[assignment]
         fin_map: dict[str, int] = self.ref["fin"]  # type: ignore[assignment]
-        # Inject $50M zombie Q40 DefRev while shifting D{prepay_in} by +$50M so naive roll-forward == 0
-        mut_zombie_f[("Revenue & RPO", f"{q_col(40)}{rv_map['def_end']}")] = "=50"
-        mut_zombie_f[("Revenue & RPO", f"D{rv_map['prepay_in']}")] = (
-            f"=SUM(E{rv_map['prepay_in']}:N{rv_map['prepay_in']})+50"
-        )
+        # Hold both roll-forwards in balance while leaving a residual beyond the contract term.
+        for closing, inflow in (("def_end", "prepay_in"), ("rpo_end", "rpo_book")):
+            mut_zombie_f[("Revenue & RPO", f"{q_col(40)}{rv_map[closing]}")] = "=1"
+            key = ("Revenue & RPO", f"D{rv_map[inflow]}")
+            mut_zombie_f[key] += "+1"
         vals_zomb, _ = evaluate_workbook_dict(mut_exp, mut_zombie_f, self.valid_sheets)
+        self.assertEqual(vals_zomb[("Checks", "D9")], "FAIL")
         self.assertEqual(vals_zomb[("Checks", "D10")], "FAIL")
         self.assertEqual(vals_zomb[("Checks", master_c)], "AUDIT FAIL")
 
