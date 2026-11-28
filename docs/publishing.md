@@ -77,7 +77,9 @@ mkdir -p scratch
 3. For each verified platform, record the build, date, HTTPS evidence link, and exact workbook digest under its `platforms` entry. Rebuild the candidate site after any manifest update. Retain the unverified state where evidence is missing.
 4. Attach the contents of `scratch/release-site/downloads/` and the report PNGs from `scratch/release-site/assets/` to the release at the reviewed source commit. The release uses flat filenames. The supplied `SHA256SUMS.txt` covers the workbook, PDF, license, and all five previews in that flat layout.
 5. Run `.venv/bin/python tools/check_public_release.py --site scratch/release-site --github` after publishing. The check uses the authenticated GitHub CLI to resolve the tag, confirm the exact attachment list, and redownload each asset. Keep the previous site active until this succeeds.
-6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. After Pages deploys, rebuild with the active manifest and run `.venv/bin/python tools/check_public_release.py --github --pages` to check the deployed pages, metadata, and assets against that build.
+6. Open a separate activation PR replacing `site/release-manifest.json` with `scratch/candidate.json`. On `main`, **Verify deployed Pages** rebuilds the exact deployment commit and compares the live files, including public guides. Allow up to two minutes for the anonymous check and CDN retries. Check the Actions run summary or its Pages verification receipt for the deployment commit, workflow attempt, and manifest digest. The job fails if differences remain.
+
+For a manual follow-up, rebuild with the active manifest and run `.venv/bin/python tools/check_public_release.py --github --pages` to check the hosted release and site against that build.
 
 To roll back, restore the prior active manifest through a PR and verify Pages against that build. The prior artifact and guide commits remain available in Git. Leave published tags and release assets intact.
 
