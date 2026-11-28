@@ -330,7 +330,11 @@ class SiteAndExplorerTests(unittest.TestCase):
             min_dscr = case[("Inputs", f"C{dscr_min}")]
             min_dy = case[("Inputs", f"C{dy_min}")]
             engineering = [case[("Checks", f"D{checks[key]}")] for key in ("CHK-08", "CHK-09")]
-            flags = [flag for flag in engineering if flag != "PASS"]
+            public_labels = {
+                "REVIEW HOST SLAB": "Host slab review",
+                "REVIEW TENANT COOLING": "Tenant cooling review",
+            }
+            flags = [public_labels.get(flag, flag) for flag in engineering if flag != "PASS"]
             self.assertEqual(rows["Required DSCR (Years 3–6)"][column], f"{dscr} Min {min_dscr:.2f}x")
             self.assertEqual(rows["Debt yield advisory (Year 3 Q4)"][column], f"{dy} Target {min_dy:.2%}")
             self.assertEqual(rows["Engineering adjustments"][column], " ".join(flags) or "No adjustments")
