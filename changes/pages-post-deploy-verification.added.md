@@ -1,0 +1,1 @@
+- Verify the exact public Pages deployment after publishing and retain a receipt with the approved manifest digest.
