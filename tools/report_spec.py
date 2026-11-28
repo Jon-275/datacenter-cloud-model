@@ -7,7 +7,7 @@ from typing import Literal
 
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import WorkbookRegistry, qsheet
+from contracts import ACCOUNTING, WorkbookRegistry, qsheet
 from xl_styles import fy_col
 
 SOURCE_COL = 14
@@ -111,7 +111,7 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
             (financial.row + 1, f"={rev}"),
             (financial.row + 2, f"={ebitda}"),
             (coverage.row, f"={debt_sheet}!{col}{debt_header}"),
-            (coverage.row + 1, f'=IF({service}>0.05,{dscr},"")'),
+            (coverage.row + 1, f'=IF({service}>{ACCOUNTING.dscr_min_debt_svc_m},{dscr},"")'),
             (coverage.row + 2, f"={floor}"),
         ):
             ws.cell(row, SOURCE_COL + i, binding)
