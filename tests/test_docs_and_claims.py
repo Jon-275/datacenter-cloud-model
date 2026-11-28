@@ -320,6 +320,27 @@ class DocsAndClaimsTests(unittest.TestCase):
             with patch(f"{__name__}.ROOT", checkout):
                 self._assert_markdown_and_site_links()
 
+    def test_schedule_and_glossary_separate_air_review_from_accounting(self) -> None:
+        """Keep synthetic air screening and statutory site review distinct from CHK-12."""
+        schedules = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
+        rows = schedules.splitlines()
+        accounting = next(row for row in rows if row.startswith("| `CHK-12`"))
+        advisory = next((row for row in rows if row.startswith("| `ADV-02`")), "")
+        with self.subTest(surface="accounting check"):
+            self.assertIn("utility escrow", accounting.lower())
+            self.assertIn("transformer deposits", accounting.lower())
+            self.assertNotIn("emissions", accounting.lower())
+        with self.subTest(surface="site air review"):
+            self.assertIn("site air review", advisory.lower())
+            self.assertIn("synthetic", advisory.lower())
+            self.assertNotIn("permits, grid queue deposits, and transformer slots cleared", schedules.lower())
+        glossary = (ROOT / "docs" / "glossary.md").read_text(encoding="utf-8").splitlines()
+        for term in ("pbr", "psd"):
+            with self.subTest(term=term):
+                definition = next(row for row in glossary if f'id="{term}"' in row)
+                self.assertRegex(definition, r"(?i)(site|jurisdiction|permitting authority)")
+                self.assertNotRegex(definition, r"(?i)(quarter|month|250)")
+
     def test_pillar2_documented_tabs_match_workbook_order(self) -> None:
         """Verify documented tab tables, guide sections, and schedule sections match `TAB_ORDER`."""
         self.assertEqual(len(TAB_ORDER), 17)
