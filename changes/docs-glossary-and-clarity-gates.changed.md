@@ -1,1 +1,0 @@
-Add a plain-language glossary (`docs/glossary.md`) covering all model acronyms and domain terms, reorganize the documentation suite around the six designed workflows with row-level Tab 7 and Tab 9 input dictionaries, and enforce glossary coverage, audience boundaries, and sentence-length clarity in `tests/test_docs_and_claims.py`.

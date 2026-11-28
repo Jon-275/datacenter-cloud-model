@@ -1,1 +1,0 @@
-Add a 4-role Guided Safari router and 4-operating-mode Business Model Canvas table to `site/index.html`, and add `Decision Takeaway` callouts, baseline focal shading, and inline cost bars (`All-In $/hr` and `TCO $/1M Tok`) to `site/explorer.html`.

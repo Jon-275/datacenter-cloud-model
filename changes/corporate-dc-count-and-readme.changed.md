@@ -1,1 +1,0 @@
-Add `Data Centers (N)` and variable `MW / Data Center` scaling to `Corporate Roll-Up` (`corporate_engine.py` & `sheets_corporate.py`), rewrite the `README.md` summary in a logical structure, rename the site link to `"Open the website"`, and standardize website and documentation phrasing on `"No macros required"`.

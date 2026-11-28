@@ -15,6 +15,8 @@ Every tagged release records four sign-offs on the release pull request:
 | **Enterprise Security & IT Owner** | Verifies macro-free `.xlsx` packaging, stripped metadata, synthetic-only inputs, and desktop compatibility. | `check_workbook_privacy.py --tracked` passes with zero external links, `/JS`, or `/URI` entries. |
 | **UX & First-Use Lead** | Runs layout, protection, accessibility, and 5-participant first-use usability checks. | `test_workbook_layout.py`, `test_workbook_protection.py`, and first-use scorecard pass. |
 
+The v0.2.0 participant study uses the published workbook under the [release sequencing decision](../decisions/0006-v020-first-use-sequencing.md). The release review records the technical exit evidence and the pending scorecard.
+
 ## 2. Deterministic release artifacts and SHA-256 chain of custody
 
 1. **Macro-free `.xlsx` distribution:** Pure OOXML `.xlsx` files (with `fullCalcOnLoad="1"` and cached `<v>` values) avoid VBA `vbaProject.bin` attack surface and IT macro blocks while keeping every formula visible.

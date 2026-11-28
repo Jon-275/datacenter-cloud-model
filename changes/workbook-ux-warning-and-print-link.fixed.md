@@ -1,1 +1,0 @@
-Show model integrity, required DSCR, debt-yield advice and engineering adjustments separately in the workbook report. Use chart titles that describe the plotted values, and keep Summary print instructions separate from workbook links.

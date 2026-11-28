@@ -4,7 +4,7 @@
 
 ## November 27, 2026
 
-We tested the exact synthetic workbook served by GitHub Pages on Apple Silicon macOS 26.7.3 (25G342). The live manifest and the downloaded workbook and report matched the approved source at `75be49e9c17ad2914faafe9605ca8a6a90d2121c`. The manifest has no release tag. [Workbook download](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx) · [Published PDF](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)
+We tested the exact synthetic workbook served by GitHub Pages on Apple Silicon macOS 26.7.3 (25G342). The live manifest and the downloaded workbook and report matched the approved source at `75be49e9c17ad2914faafe9605ca8a6a90d2121c`. That manifest had no release tag. [Earlier workbook](https://github.com/Jon-275/datacenter-cloud-model/blob/75be49e9c17ad2914faafe9605ca8a6a90d2121c/workbook/datacenter-neocloud-model.xlsx) · [Earlier report](https://github.com/Jon-275/datacenter-cloud-model/blob/75be49e9c17ad2914faafe9605ca8a6a90d2121c/docs/examples/datacenter-ic-example.pdf)
 
 | Artifact | SHA-256 |
 | --- | --- |
@@ -53,7 +53,7 @@ The release manifest stays unverified for all three platforms. Qualification req
 
 ## Rebuilt candidate, November 27, 2026
 
-We repeated the desktop checks on the rebuilt synthetic workbook on the same Apple Silicon Mac and application builds listed above. Each app opened on **Start Here**. This evidence applies to the workbook below. The public download still points to the earlier snapshot, whose platform statuses in the release manifest remain unverified. Excel for Windows was unverified for both artifacts.
+We repeated the desktop checks on the rebuilt synthetic workbook on the same Apple Silicon Mac and application builds listed above. Each app opened on **Start Here**. This evidence applies to the workbook below. At the time, the public download pointed to the earlier snapshot, and its manifest listed all platforms as unverified. Excel for Windows was unverified for both artifacts.
 
 | Rebuilt artifact | SHA-256 |
 | --- | --- |
@@ -89,7 +89,7 @@ We also changed only the Summary paper size to A4 on a disposable copy. Calc pro
 
 ## Workbook UX candidate
 
-November 27, 2026. We tested the rebuilt synthetic workbook on the same Apple Silicon Mac and app builds listed above. The changes separate model integrity, required DSCR, the debt-yield advisory, and engineering adjustments. The public download remains pinned to the earlier workbook. Windows remains unverified, and this run covers Letter paper.
+November 27, 2026. We tested the rebuilt synthetic workbook on the same Apple Silicon Mac and app builds listed above. The changes separate model integrity, required DSCR, the debt-yield advisory, and engineering adjustments. At the time, the public download pointed to the earlier workbook. Windows remains unverified, and this run covers Letter paper.
 
 | Rebuilt artifact | SHA-256 |
 | --- | --- |
@@ -152,7 +152,7 @@ Both native exports contained four portrait Letter pages. The generated PDF and 
 | Calc four-page Letter export, median of six | 67.61 ms | 64.54 ms |
 | Excel 30 warm selector edits and Summary reads | 8.13 s | 8.27 s |
 
-The paired Calc runs alternated exact workbook copies and captured 180 warm edits per workbook. The Excel batch measures automation calls and live Summary reads with automatic calculation enabled. Excel was already open with other workbooks. The measurements do not include separate Excel process starts or save timings. The measurements are engineering timings. The five-participant first-use study is still pending, and Excel for Windows remains unverified. The GitHub Pages release continues to serve its pinned downloads.
+The paired Calc runs alternated exact workbook copies and captured 180 warm edits per workbook. The Excel batch measures automation calls and live Summary reads with automatic calculation enabled. Excel was already open with other workbooks. The measurements do not include separate Excel process starts or save timings. The measurements are engineering timings. The five-participant first-use study is still pending, and Excel for Windows remains unverified. At the time of this run, GitHub Pages served the earlier pinned downloads.
 
 ## Summary layout candidate
 
@@ -170,7 +170,7 @@ Calc 26.8.3.1 exported four portrait Letter pages. The active case appears on ea
 
 Workbook SHA-256 `0b9997a8682411cfa8b44c1f708936d9532733985cf4e3943d83e6979265fa0e`. Tagged PDF SHA-256 `2fe0eb31791b730b829296f15f4d0e2c8d461f18bc49cc2597800dc0e9c17440`. Calc base Letter PDF SHA-256 `2569cb292b4f51b846f24d8fb6e5e6a01561b099ec300d512aefeeca3066a83f`.
 
-The workbook and tagged report share fiscal-year and accelerator labels, source values, units and the active DSCR floor. The floor applies to the combined Years 3–6 test. An asterisk marks each year without material debt service. The independent checks use the owning schedules to verify the chart values and PDF positions. Windows remains unverified and the public Pages bundle stays pinned.
+The workbook and tagged report share fiscal-year and accelerator labels, source values, units and the active DSCR floor. The floor applies to the combined Years 3–6 test. An asterisk marks each year without material debt service. The independent checks use the owning schedules to verify the chart values and PDF positions. Windows remained unverified during this run. The public bundle was still the earlier pinned snapshot.
 
 Calc exported four portrait pages in six Letter cases and one A4 delay case. The full case and audit context and all assumption values remained visible. In the changed-floor case, all ten floor points read 1.70x. In the all-equity case, all ten annual slots were blank and their fiscal labels carried an asterisk.
 
@@ -185,3 +185,27 @@ Mac Excel 16.115.2 followed all 79 sheet links to their expected cells. Calc 26.
 Capacity & Power opened with all 40 quarterly columns hidden in both apps. Each native outline opened all 40 columns and returned to the annual view on the protected sheet. The annual and quarterly values were preserved. Use outline level `2` before selecting **Quarterly**. The other seven schedules open with their quarterly columns visible.
 
 Both apps exported four portrait Letter Summary pages with complete scenario context and audit text. The base native Excel PDF SHA-256 is `1f993e8ce54907c868ce3330808bf246dc0314d203831091b1234083ed446a15`. The base native Calc PDF SHA-256 is `8a3599c2a03c8cf8a586261d036e56c53a7f35a283233c402543cf8572910863`. Windows remains unverified. The participant study and release qualification are tracked separately.
+
+## Release v0.2.0 desktop qualification
+
+November 27, 2026. The exact release workbook SHA-256 is `9e2b2c0e9745710251728326f9fd8ae8e1902759dc863ec4b2f74c49c03aebc8`. The tagged four-page PDF SHA-256 is `2fe0eb31791b730b829296f15f4d0e2c8d461f18bc49cc2597800dc0e9c17440`. Two clean builds reproduced those artifacts and all five previews byte for byte. The checks used synthetic copies on Apple Silicon macOS 26.7.3 (25G342).
+
+| Application | Tested build | Native print scope | Representative base Letter PDF SHA-256 |
+| --- | --- | --- | --- |
+| Excel for Mac | 16.115.2 | Nine four-page portrait Letter exports | `7ad96fd1f7fb7b1396a0e4141bcd5c5135ef3a174f2c39c376a9e57f0b26e3f6` |
+| LibreOffice Calc for Mac | 26.8.3.1, build `861effc5289d539f15c4c18d1ba8579ffd78728b` | Ten four-page portrait Letter exports and one four-page A4 delay export | `cc24c58daf6fe1ca431057ebc15a6940d68549fcb28b774cdeac4fffa17473b9` |
+| Excel for Windows | Unverified | No run | — |
+
+The exports retained the active case, the full assumptions, and both audit lines. The checks included combined and isolated lender warnings, pasted invalid values simulated through direct entry, the delayed retrofit, the landlord case, and unavailable project and equity returns. Excel also printed the restored base case. Calc checked 836 chart slots, including intentional blanks, against the owning schedules. Both apps verified the protected 40-quarter outline. Excel followed all 79 supporting links. Calc verified the 79 imported destinations through its native controller.
+
+Matched engineering timings compared the preceding chart-aligned candidate with the v0.2.0 workbook. The open test uses a fresh workbook copy in an already-running app. Each Calc open uses a fresh profile. Excel warm times include the automation call and the live Summary read. Save and export results are descriptive with three samples per workbook and app.
+
+| Native measurement | Excel prior | Excel v0.2.0 | Calc prior | Calc v0.2.0 |
+| --- | ---: | ---: | ---: | ---: |
+| Workbook open median, 10 each | 1,419.33 ms | 1,437.86 ms | 1,584.51 ms | 1,561.28 ms |
+| Warm edit and recalculate median | 767.62 ms | 771.74 ms | 22.00 ms | 23.23 ms |
+| Warm edit and recalculate p95 | 807.04 ms | 809.62 ms | 27.83 ms | 29.40 ms |
+| Disposable save median | 402.28 ms | 375.86 ms | 321.04 ms | 341.90 ms |
+| Four-page Letter export median | 187.56 ms | 183.24 ms | 70.42 ms | 64.45 ms |
+
+The warm tests used 60 Excel edits and 90 Calc edits per workbook. The five-participant study will use v0.2.0 after publication. The participant scorecard and keyboard-only usability results are pending. [Release sequencing decision](../decisions/0006-v020-first-use-sequencing.md)
