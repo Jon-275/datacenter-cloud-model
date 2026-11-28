@@ -22,9 +22,9 @@ from typing import Any
 import numpy as np
 import numpy_financial as npf
 
-from contracts import ACCOUNTING, DEAL_PRESETS, ContractValidationError
+from contracts import ACCOUNTING, ContractValidationError
 from model_data import N_QUARTERS, run_model
-from model_input_rules import validate_model_input
+from model_input_rules import RULE_CORPORATE_ARCHETYPE, validate_model_input, validate_numeric_input
 
 
 CONSOLIDATION_WHOLLY_OWNED = 1
@@ -39,7 +39,7 @@ class CampusSlotSpec:
     slot_id: int
     name: str
     enabled: int = 1
-    archetype_id: int = 1  # 0 = Active Deal, 1..5 = Reference Deals 1..5
+    archetype_id: int | float = 1  # 0 = Active Deal, 1..5 = Reference Deals 1..5
     target_it_mw: float = 100.0  # Total cluster MW (or per-DC MW when mw_per_dc is omitted and dc_count > 1)
     ntp_start_year: int = 1  # 1..10 (maps to ntp_start_qtr = (year - 1) * 4 + 1 unless overridden)
     ntp_start_qtr: int | None = None  # Optional 1..40 quarter-granular start override
@@ -179,8 +179,7 @@ def _shift_40q(arr: np.ndarray, start_qtr: int, scale: float) -> np.ndarray:
 def validate_slot(slot: CampusSlotSpec) -> None:
     if slot.enabled not in (0, 1):
         raise ContractValidationError(f"slot.enabled must be 0 or 1, got {slot.enabled!r}")
-    if not 0 <= int(slot.archetype_id) <= len(DEAL_PRESETS):
-        raise ContractValidationError(f"slot.archetype_id must be 0..{len(DEAL_PRESETS)}, got {slot.archetype_id!r}")
+    validate_numeric_input(RULE_CORPORATE_ARCHETYPE, slot.archetype_id, name="slot.archetype_id")
     if int(slot.dc_count) < 1:
         raise ContractValidationError(f"slot.dc_count must be >= 1, got {slot.dc_count!r}")
     if slot.effective_it_mw < 0.0:
@@ -254,7 +253,7 @@ def run_corporate_portfolio(
         if slot.enabled == 0 or tot_slot_mw <= 0.0:
             continue
 
-        deal_id = selected_deal if int(slot.archetype_id) == 0 else int(slot.archetype_id)
+        deal_id = int(slot.archetype_id) or selected_deal
         if not slot.overrides and deal_id in base_cache:
             m_base = base_cache[deal_id]
         else:

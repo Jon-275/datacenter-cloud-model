@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 import sys
 import unittest
@@ -82,6 +83,29 @@ class ContractsAndRegistryTests(unittest.TestCase):
         """A worksheet audit failure for zero active capacity also fails in Python."""
         with self.assertRaisesRegex(ContractValidationError, "positive capacity"):
             run_model({"phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0}, deal_id=1)
+
+    def test_input_normalization_retains_exact_numeric_boundaries(self) -> None:
+        """Compare the supplied rational to the exact boundary before normalization."""
+        resolved = resolve_inputs(
+            {
+                "wacc": Fraction(1, 100),
+                "cost_of_equity": Fraction(1, 2),
+                "phase1_mw": Decimal("5.125"),
+                "campus_dc_count": Fraction(3),
+            }
+        )
+        self.assertEqual(resolved["wacc"], 0.01)
+        self.assertEqual(resolved["cost_of_equity"], 0.50)
+        self.assertEqual(resolved["phase1_mw"], 5.125)
+        self.assertEqual(resolved["campus_dc_count"], 3)
+        with self.assertRaisesRegex(ContractValidationError, "wacc"):
+            resolve_inputs({"wacc": Fraction(10**30 - 1, 10**32)})
+
+    def test_input_normalization_rejects_underflow_to_zero(self) -> None:
+        """A nonzero input must retain its sign and nonzero value in the model."""
+        for key in ("exit_ebitda_mult", "phase1_mw"):
+            with self.subTest(key=key), self.assertRaisesRegex(ContractValidationError, key):
+                resolve_inputs({key: Decimal("1e-1000")})
 
     def test_tab_order_and_colors_match_17_tab_architecture(self) -> None:
         self.assertEqual(len(TAB_ORDER), 17)

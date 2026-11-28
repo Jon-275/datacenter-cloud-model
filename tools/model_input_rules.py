@@ -1,15 +1,23 @@
-"""Shared numeric rules for workbook and Python campus-model inputs."""
+"""Shared numeric rules for workbook and Python model inputs."""
 
 from __future__ import annotations
 
 from decimal import Decimal
+from fractions import Fraction
 import math
-from numbers import Real
+from numbers import Rational, Real
 
 from contracts import ContractValidationError, ValidationRule
 
 
 RULE_DEAL_ID = ValidationRule("whole", "between", "1", "5", "Choose reference deal 1, 2, 3, 4, or 5.")
+RULE_CORPORATE_ARCHETYPE = ValidationRule(
+    "whole",
+    "between",
+    "0",
+    "5",
+    "Choose Archetype 0 (Active Single-Campus Exact Link) or Reference Archetype 1..5.",
+)
 RULE_SCEN_ID = ValidationRule(
     "whole", "between", "1", "4", "Choose Scenario 1 (Base), 2 (Upside), 3 (Downside), or 4 (6-Mo Delay)."
 )
@@ -193,9 +201,13 @@ def validate_model_input(key: str, value: object, *, label: str | None = None) -
     rule = MODEL_INPUT_RULES.get(key)
     if rule is None:
         raise ContractValidationError(f"Unknown model input {key!r}")
+    return validate_numeric_input(rule, value, name=label or key)
+
+
+def validate_numeric_input(rule: ValidationRule, value: object, *, name: str) -> int | float:
+    """Enforce a numeric workbook rule before returning a model-native number."""
     if rule.kind not in ("decimal", "whole"):
-        raise RuntimeError(f"Unsupported model validation kind for {key}: {rule.kind}")
-    name = label or key
+        raise RuntimeError(f"Unsupported model validation kind for {name}: {rule.kind}")
     if isinstance(value, bool) or not isinstance(value, (Real, Decimal)):
         raise ContractValidationError(f"{name} must be a number. {rule.error_msg}")
     try:
@@ -204,10 +216,17 @@ def validate_model_input(key: str, value: object, *, label: str | None = None) -
         raise ContractValidationError(f"{name} must be finite. {rule.error_msg}") from error
     if not math.isfinite(number):
         raise ContractValidationError(f"{name} must be finite. {rule.error_msg}")
+    if number == 0 and value != 0:
+        raise ContractValidationError(f"{name} is too close to zero to represent as a model input. {rule.error_msg}")
     if rule.kind == "whole" and value != int(value):
         raise ContractValidationError(f"{name} must be a whole number. {rule.error_msg}")
 
-    parse_bound = Decimal if isinstance(value, Decimal) else float
+    if isinstance(value, Decimal):
+        parse_bound = Decimal
+    elif isinstance(value, Rational):
+        parse_bound = Fraction
+    else:
+        parse_bound = float
     minimum = parse_bound(rule.formula1)
     if rule.operator == "between" and rule.formula2 is not None:
         valid = minimum <= value <= parse_bound(rule.formula2)
@@ -216,7 +235,7 @@ def validate_model_input(key: str, value: object, *, label: str | None = None) -
     elif rule.operator == "greaterThan":
         valid = value > minimum
     else:
-        raise RuntimeError(f"Unsupported model validation bounds for {key}: {rule.operator}")
+        raise RuntimeError(f"Unsupported model validation bounds for {name}: {rule.operator}")
     if not valid:
         raise ContractValidationError(f"{name} is outside its allowed range. {rule.error_msg}")
     return int(number) if rule.kind == "whole" else number

@@ -38,6 +38,21 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
         with self.assertRaisesRegex(ContractValidationError, "scenario_id"):
             compute_parametric_archetype_10y(deal_id=2, scenario_id=2.5)
 
+    def test_corporate_archetype_requires_a_whole_numeric_selector(self) -> None:
+        """Apply the same zero-or-reference-deal domain as the corporate worksheet."""
+        for invalid in (1.5, "2", True, float("inf"), -1, 6):
+            with (
+                self.subTest(archetype_id=invalid),
+                self.assertRaisesRegex(ContractValidationError, "slot.archetype_id"),
+            ):
+                run_corporate_portfolio((CampusSlotSpec(slot_id=1, name="Fictional", archetype_id=invalid),))
+
+        active = (CampusSlotSpec(slot_id=1, name="Fictional", archetype_id=0.0),)
+        fixed = (CampusSlotSpec(slot_id=1, name="Fictional", archetype_id=2.0),)
+        active_result = run_corporate_portfolio(active, active_deal_id=2)
+        fixed_result = run_corporate_portfolio(fixed, active_deal_id=1)
+        np.testing.assert_array_equal(active_result["corp_total_rev_m"], fixed_result["corp_total_rev_m"])
+
     def test_single_campus_collapse_parity_between_run_model_and_corporate_engine(self) -> None:
         single_slot = (CampusSlotSpec(slot_id=1, name="Single", archetype_id=0, target_it_mw=100.0, pipeline_mult=0.0),)
         zero_hc = HoldCoConfig(
