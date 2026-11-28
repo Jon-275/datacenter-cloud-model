@@ -44,10 +44,10 @@ DEFAULT_SUMMARY_BREAKS: tuple[int, int, int] = (36, 72, 108)
 FOOTER_LEFT_TEXT = "Modular Data Center & Cloud Financial Model"
 
 PAGE_BOOKMARKS: tuple[str, ...] = (
-    "1. Financial Summary & Returns",
-    "2. Unit Economics & Workload Costs",
-    "3. Capital Stack & Lender Covenants",
-    "4. Active Model Assumptions",
+    "1. Decision and returns",
+    "2. Unit economics",
+    "3. Funding and covenants",
+    "4. Assumptions and checks",
 )
 
 PAGE_PNG_NAMES: tuple[str, ...] = (
@@ -435,6 +435,8 @@ class ChartSpec:
     focal_cat_idx: int | None = None
     ref_line_val: float | None = None
     ref_line_label: str = ""
+    ref_line_color: tuple[float, float, float] = C_AMBER
+    mark_gaps: bool = False
     callout_idx: int | None = None
     callout_text: str = ""
 
@@ -1089,49 +1091,48 @@ def _draw_chart_panel(
     cs.line(X_LEFT, panel_top, X_RIGHT, panel_top, C_NAVY, width=0.8)
     cs.line(X_LEFT, panel_bottom, X_RIGHT, panel_bottom, C_GRID, width=0.5)
 
-    # Chart title & legend on top row of panel
-    cs.text(X_LEFT + 6.0, panel_top - 12.0, spec.title, bold=True, size=8.0, rgb=C_NAVY)
-    cs.text(X_LEFT + 6.0, panel_top - 21.0, spec.subtitle, bold=False, size=6.5, rgb=C_MUTED)
-
-    # Legend items top-right
-    leg_x = X_RIGHT - 6.0
-    all_leg: list[tuple[str, tuple[float, float, float], str]] = [
-        (lbl, clr, "bar") for lbl, _, clr in spec.bar_series
-    ] + [(spec.line_label, spec.line_color, "line")]
-    if spec.ref_line_val is not None and spec.ref_line_label:
-        all_leg.append((spec.ref_line_label, C_AMBER, "dash"))
-    for lbl, clr, kind_l in reversed(all_leg):
-        tw = measure_text_pt(lbl, bold=False, size=6.4)
-        leg_x -= tw
-        cs.text(leg_x, panel_top - 12.0, lbl, bold=False, size=6.4, rgb=C_NAVY)
-        leg_x -= 10.5
-        if kind_l == "bar":
-            cs.rect_fill(leg_x, panel_top - 11.5, 7.8, 5.5, clr)
-        elif kind_l == "dash":
-            cs.line(leg_x, panel_top - 9.0, leg_x + 3.4, panel_top - 9.0, clr, width=1.4)
-            cs.line(leg_x + 5.2, panel_top - 9.0, leg_x + 8.6, panel_top - 9.0, clr, width=1.4)
+    # Put the legend on its own line, leaving the full width for the title and explanatory caption.
+    cs.text(X_LEFT + 6.0, panel_top - 12.0, spec.title, bold=True, size=9.5, rgb=C_NAVY)
+    cs.text(X_LEFT + 6.0, panel_top - 38.0, spec.subtitle, bold=False, size=7.4, rgb=C_MUTED)
+    leg_x = X_LEFT + 6.0
+    leg_y = panel_top - 25.0
+    legend = [(label, color, "bar") for label, _, color in spec.bar_series]
+    if spec.line_values:
+        legend.append((spec.line_label, spec.line_color, "line"))
+    if spec.ref_line_val is not None:
+        legend.append((spec.ref_line_label, spec.ref_line_color, "dash"))
+    for label, color, kind in legend:
+        if kind == "bar":
+            cs.rect_fill(leg_x, leg_y + 0.3, 7.8, 5.5, color)
+        elif kind == "dash":
+            cs.line(leg_x, leg_y + 2.6, leg_x + 3.4, leg_y + 2.6, color, width=1.4)
+            cs.line(leg_x + 5.2, leg_y + 2.6, leg_x + 8.6, leg_y + 2.6, color, width=1.4)
         else:
-            cs.line(leg_x, panel_top - 9.0, leg_x + 8.5, panel_top - 9.0, clr, width=1.8)
-        leg_x -= 7.0
+            cs.line(leg_x, leg_y + 2.6, leg_x + 8.5, leg_y + 2.6, color, width=1.8)
+        cs.text(leg_x + 11.0, leg_y, label, bold=False, size=7.4, rgb=C_NAVY)
+        leg_x += measure_text_pt(label, bold=False, size=7.4) + 22.0
 
     plot_x0 = X_LEFT + 44.0
     plot_x1 = X_RIGHT - (38.0 if spec.line_right_axis else 12.0)
     plot_w = plot_x1 - plot_x0
     plot_y0 = panel_bottom + 18.0
-    plot_y1 = panel_top - 30.0
+    plot_y1 = panel_top - 48.0
     plot_h = plot_y1 - plot_y0
 
     n_cats = len(spec.categories)
     if spec.stacked:
-        pos_totals = [sum(max(0.0, series[1][i]) for series in spec.bar_series) for i in range(n_cats)]
-        neg_totals = [sum(min(0.0, series[1][i]) for series in spec.bar_series) for i in range(n_cats)]
-        raw_left_max = max(pos_totals, default=1.0)
-        raw_left_min = min(0.0, min(neg_totals, default=0.0))
+        pos_totals = [sum(max(0.0, series[1][i] or 0.0) for series in spec.bar_series) for i in range(n_cats)]
+        neg_totals = [sum(min(0.0, series[1][i] or 0.0) for series in spec.bar_series) for i in range(n_cats)]
+        raw_max = max(pos_totals, default=0.0)
+        raw_min = min(neg_totals, default=0.0)
     else:
-        raw_left_max = max((v for _, vals, _ in spec.bar_series for v in vals), default=1.0)
-        raw_left_min = min(0.0, min((v for _, vals, _ in spec.bar_series for v in vals), default=0.0))
+        bar_vals = [v for _, vals, _ in spec.bar_series for v in vals if v is not None]
+        raw_max = max(bar_vals, default=0.0)
+        raw_min = min(bar_vals, default=0.0)
+    raw_left_max = raw_max
+    raw_left_min = min(0.0, raw_min)
     if not spec.line_right_axis:
-        raw_left_max = max(raw_left_max, max(spec.line_values, default=0.0))
+        raw_left_max = max(raw_left_max, max(spec.line_values, default=0.0), spec.ref_line_val or 0.0)
         raw_left_min = min(raw_left_min, min(spec.line_values, default=0.0))
 
     y_pos_max, base_steps = _nice_axis_max(max(raw_left_max, abs(raw_left_min)))
@@ -1179,108 +1180,57 @@ def _draw_chart_panel(
             t_lbl = f"{sign_s}{spec.y_prefix}{abs_tick:,.0f}{spec.y_suffix}"
         else:
             t_lbl = f"{sign_s}{spec.y_prefix}{abs_tick:,.2f}{spec.y_suffix}"
-        tw = measure_text_pt(t_lbl, bold=False, size=6.2)
-        cs.text(plot_x0 - 4.0 - tw, gy - 2.0, t_lbl, bold=False, size=6.2, rgb=C_MUTED)
+        tw = measure_text_pt(t_lbl, bold=False, size=7.1)
+        cs.text(plot_x0 - 4.0 - tw, gy - 2.0, t_lbl, bold=False, size=7.1, rgb=C_MUTED)
 
         if spec.line_right_axis:
             r_val = r_min + frac * r_span
             r_lbl = f"{r_val:.1f}x"
             cs.text(plot_x1 + 4.0, gy - 2.0, r_lbl, bold=False, size=6.2, rgb=spec.line_color)
 
-    slot_w = plot_w / max(1, n_cats)
+    slot_w = plot_w / n_cats
     group_w = slot_w * 0.62
-
-    # Muted contextual slates when focal_cat_idx highlights one bar stack against peers
-    muted_stack_palette: tuple[tuple[float, float, float], ...] = (
-        (0.54, 0.62, 0.69),
-        (0.67, 0.74, 0.80),
-        (0.78, 0.83, 0.88),
-    )
-
-    # Draw bars (upward from zero_y when >= 0, downward from zero_y when < 0)
-    bar_tops: list[float] = [zero_y for _ in range(n_cats)]
-    for i, cat in enumerate(spec.categories):
+    for i, category in enumerate(spec.categories):
         cx = plot_x0 + (i + 0.5) * slot_w
-        is_muted_peer = spec.focal_cat_idx is not None and i != spec.focal_cat_idx
-        is_focal_cat = spec.focal_cat_idx is not None and i == spec.focal_cat_idx
-        if spec.stacked:
-            pos_base = zero_y
-            neg_base = zero_y
-            bx = cx - group_w / 2.0
-            for s_idx, (_, vals, clr) in enumerate(spec.bar_series):
-                v_i = vals[i]
-                bh = (abs(v_i) / y_span) * plot_h
-                use_clr = muted_stack_palette[s_idx % len(muted_stack_palette)] if is_muted_peer else clr
-                if bh > 0.0:
-                    if v_i >= 0.0:
-                        cs.rect_fill(bx, pos_base, group_w, bh, use_clr)
-                        pos_base += bh
-                    else:
-                        neg_base -= bh
-                        cs.rect_fill(bx, neg_base, group_w, bh, use_clr)
-            bar_tops[i] = pos_base
-        else:
-            n_b = len(spec.bar_series)
-            sub_w = group_w / max(1, n_b)
-            start_bx = cx - group_w / 2.0
-            max_by = zero_y
-            for s_idx, (_, vals, clr) in enumerate(spec.bar_series):
-                v_i = vals[i]
-                bh = (abs(v_i) / y_span) * plot_h
-                use_clr = muted_stack_palette[s_idx % len(muted_stack_palette)] if is_muted_peer else clr
-                if bh > 0.0:
-                    by_start = zero_y if v_i >= 0.0 else (zero_y - bh)
-                    cs.rect_fill(start_bx + s_idx * sub_w, by_start, sub_w * 0.92, bh, use_clr)
-                    max_by = max(max_by, by_start + bh)
-            bar_tops[i] = max_by
+        start_bx = cx - group_w / 2.0
+        pos_base = neg_base = zero_y
+        bar_width = group_w if spec.stacked else group_w / len(spec.bar_series)
+        for index, (_, values, color) in enumerate(spec.bar_series):
+            value = values[i]
+            if value is None:
+                continue
+            if value == 0.0:
+                if spec.mark_gaps:
+                    cs.line(cx - 3.0, zero_y, cx + 3.0, zero_y, color, width=1.35)
+                continue
+            bh = abs(value) / y_span * plot_h
+            if spec.stacked:
+                bottom = pos_base if value > 0 else neg_base - bh
+                cs.rect_fill(start_bx, bottom, bar_width, bh, color)
+                if value > 0:
+                    pos_base += bh
+                else:
+                    neg_base -= bh
+            else:
+                bottom = zero_y if value > 0 else zero_y - bh
+                cs.rect_fill(start_bx + index * bar_width, bottom, bar_width * 0.92, bh, color)
+        size = 7.4
+        cat_w = measure_text_pt(category, bold=False, size=size)
+        cs.text(cx - cat_w / 2.0, plot_y0 - 11.0, category, bold=False, size=size, rgb=C_NAVY)
 
-        cat_w = measure_text_pt(cat, bold=is_focal_cat, size=6.5 if is_focal_cat else 6.3)
-        cs.text(
-            cx - cat_w / 2.0,
-            plot_y0 - 10.0,
-            cat,
-            bold=is_focal_cat,
-            size=6.5 if is_focal_cat else 6.3,
-            rgb=C_TEAL if is_focal_cat else C_NAVY,
-        )
-
-    # Optional dashed reference threshold line (e.g., 1.25x DSCR lender covenant floor)
     if spec.ref_line_val is not None:
-        ref_frac = (
-            ((spec.ref_line_val - r_min) / r_span) if spec.line_right_axis else ((spec.ref_line_val - y_min) / y_span)
-        )
-        if 0.0 <= ref_frac <= 1.0:
-            ref_y = plot_y0 + ref_frac * plot_h
-            dx = plot_x0
-            while dx < plot_x1 - 0.5:
-                seg_end = min(plot_x1, dx + 5.0)
-                cs.line(dx, ref_y, seg_end, ref_y, C_AMBER, width=0.95)
-                dx += 8.5
+        ref_y = plot_y0 + (spec.ref_line_val - r_min) / r_span * plot_h
+        x = plot_x0
+        while x < plot_x1 - 0.5:
+            cs.line(x, ref_y, min(plot_x1, x + 5.0), ref_y, spec.ref_line_color, width=0.95)
+            x += 8.5
 
-    # Draw combo polyline
-    pts = [
-        (
-            plot_x0 + (i + 0.5) * slot_w,
-            plot_y0 + (((v - r_min) / r_span) if spec.line_right_axis else ((v - y_min) / y_span)) * plot_h,
-        )
-        for i, v in enumerate(spec.line_values)
-    ]
-    cs.polyline(pts, spec.line_color, width=1.6)
-
-    # Optional direct data callout annotation on focal/peak bar
-    if spec.callout_idx is not None and 0 <= spec.callout_idx < n_cats and spec.callout_text:
-        c_idx_slot = spec.callout_idx
-        cx_call = plot_x0 + (c_idx_slot + 0.5) * slot_w
-        bar_top_y = bar_tops[c_idx_slot]
-        line_pt_y = pts[c_idx_slot][1] if c_idx_slot < len(pts) else zero_y
-        # Place right above bar top when well below polyline; otherwise clear above both
-        if line_pt_y - bar_top_y >= 11.0:
-            lbl_y = bar_top_y + 2.4
-        else:
-            lbl_y = min(plot_y1 - 4.0, max(bar_top_y, line_pt_y) + 3.0)
-        ct_w = measure_text_pt(spec.callout_text, bold=True, size=5.9)
-        ct_x = max(plot_x0 + 1.0, min(plot_x1 - ct_w - 1.0, cx_call - ct_w / 2.0))
-        cs.text(ct_x, lbl_y, spec.callout_text, bold=True, size=5.9, rgb=C_NAVY)
+    if spec.line_values:
+        pts = [
+            (plot_x0 + (i + 0.5) * slot_w, plot_y0 + (v - r_min) / r_span * plot_h)
+            for i, v in enumerate(spec.line_values)
+        ]
+        cs.polyline(pts, spec.line_color, width=1.6)
 
     cs.raw("EMC")
 
@@ -1304,13 +1254,11 @@ def _render_page_stream(
 
     # Compute base weights per row so all rows fit comfortably inside avail_h
     base_heights: list[float] = []
-    base_font_sizes: list[float] = []
     wrapped_per_row: list[list[tuple[SummaryCellSpan, list[str], float]]] = []
 
     for r_obj in rows:
         if r_obj.kind == "spacer":
             base_heights.append(8.5 if chart is not None else 4.5)
-            base_font_sizes.append(0.0)
             wrapped_per_row.append([])
             continue
 
@@ -1347,7 +1295,6 @@ def _render_page_stream(
         if max_lines >= 2:
             base_h += 8.0
         base_heights.append(base_h)
-        base_font_sizes.append(target_fs)
         wrapped_per_row.append(row_wrapped)
 
     tot_req_h = sum(base_heights) if base_heights else 1.0
@@ -1451,7 +1398,7 @@ def _render_page_stream(
         cs.raw("/H1 <</MCID 0>> BDC EMC /Table <</MCID 1>> BDC EMC")
 
     if chart is not None:
-        _draw_chart_panel(cs, chart, panel_bottom=38.0, panel_top=200.0)
+        _draw_chart_panel(cs, chart, panel_bottom=38.0, panel_top=min(320.0, cur_y - 12.0))
 
     # Pagination footer wrapped as PDF Artifact
     cs.raw("/Artifact BMC")

@@ -1448,6 +1448,31 @@ class ReportStructureTests(unittest.TestCase):
             self.assertIn("Print", self.wb["Summary"][address].value)
             self.assertIsNone(self.wb["Summary"][address].hyperlink)
 
+    def test_summary_case_labels_and_report_sources_follow_active_inputs(self) -> None:
+        """Both renderers can use one data block without changing model calculations."""
+        token = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 3, ("Inputs", "C5"): 3})
+        for row in (2, 37, 73, 109):
+            context = token[("Summary", f"B{row}")]
+            self.assertIn("Rubin", context)
+            self.assertIn("Downside Case", context)
+        for headline, detail in ((10, 45), (11, 46)):
+            self.assertEqual(token[("Summary", f"D{headline}")], "$/1M Tok")
+            self.assertEqual(token[("Summary", f"E{headline}")], token[("Summary", f"E{detail}")])
+        self.assertEqual(
+            [token[("Summary", f"B{r}")] for r in range(52, 58)], ["H200", "B200", "GB300", "Rubin", "Helios", "TPU v7"]
+        )
+        cash = self.compiled.evaluate({**self.literals, ("Inputs", "E93"): 0, ("Inputs", "E102"): 0})
+        for row in (88, 89, 91):
+            self.assertTrue(all(cash[("Summary", f"{col}{row}")] == "N/A" for col in "EFGHI"))
+        self.assertTrue(all(cash[("Summary", f"{col}17")] == "" for col in "NOPQRSTUVW"))
+        summary = self.wb["Summary"]
+        for row in (114, 116, 117, 118, 119, 127, 134, 137, 139, 140, 146):
+            self.assertGreaterEqual(summary.row_dimensions[row].height, 22)
+            self.assertTrue(summary[f"E{row}"].alignment.wrap_text)
+            self.assertTrue(summary[f"I{row}"].alignment.wrap_text)
+        raised = self.compiled.evaluate({**self.literals, ("Inputs", "E96"): 1.70})
+        self.assertTrue(all(raised[("Summary", f"{col}18")] == 1.70 for col in "NOPQRSTUVW"))
+
     def test_summary_chart_titles_describe_the_series_without_static_conclusions(self) -> None:
         """A chart title should remain true for all scenario inputs."""
         titles = []

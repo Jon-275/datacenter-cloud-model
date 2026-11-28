@@ -53,10 +53,12 @@ Sponsor Equity IRR & NPV (Summary, Valuation & Returns)
 
 | Page | Question answered | Key metrics |
 | --- | --- | --- |
-| 1. Financial summary | Does the project meet return targets? | Check banner (`Summary!B5`), Unlevered & Levered [IRR](glossary.md#irr), [NPV](glossary.md#npv), [MOIC](glossary.md#moic), payback, unit [TCO](glossary.md#tco), 10-yr cash chart. |
-| 2. Unit economics | Do contracted prices cover full hardware-burdened cost? | `$/Chip-hr` TCO breakdown, `$/1M` token margin, GAAP vs. [Burdened Compute GM](glossary.md#burdened-gm), breakeven utilization, 9-chip table. |
-| 3. Capital & covenants | Does the project meet the required debt coverage floor? | Sources and uses, [DSCR](glossary.md#dscr) for Years 3–6, the separate Year 3 Q4 [Debt Yield](glossary.md#debt-yield) advisory, and [RPO](glossary.md#rpo)-to-DDTL coverage. |
-| 4. Key assumptions | Which inputs produced these numbers? | Active capacity, schedule, hardware, pricing and debt settings, plus the scenario context and check results. |
+| 1. Decision and returns | How does this case perform, and what needs review? | Project and equity [IRR](glossary.md#irr), case pricing, and separate integrity and lender results. |
+| 2. Unit economics | What drives margin for the active operating mode? | Chip-hour cost and rate, token cost and price, or landlord rent. The accelerator comparison uses the active assumptions as a reference. |
+| 3. Funding and covenants | How much capital is needed, and where is coverage tight? | Sources and uses, required [DSCR](glossary.md#dscr) over Years 3–6, and the separate Year 3 Q4 [debt-yield advisory](glossary.md#debt-yield). |
+| 4. Assumptions and checks | Which inputs produced these numbers? | Active capacity, schedule, hardware, pricing and debt settings, followed by the full audit context and verdict. |
+
+These page headings describe the rebuilt repository workbook. Each page shows its deal and scenario. Open **Checks** for the underlying calculations and verdicts in either workbook.
 
 ### Print the four-page report
 
