@@ -70,8 +70,8 @@ REPORT_CHARTS = (
     ),
     ReportChart(
         title="Annual DSCR and Years 3-6 floor (x)",
-        caption="Annual coverage is context. The required test combines Years 3-6.",
-        alt_text="Annual debt service coverage from FY2027E to FY2036E on one multiple scale. Blank years have no material debt service. The dashed floor applies to the combined Years 3-6 covenant.",
+        caption="* No material debt service. The required covenant combines Years 3-6.",
+        alt_text="Annual debt service coverage from FY2027E to FY2036E on one multiple scale. Asterisks identify years without material debt service. The dashed floor applies to the combined Years 3-6 covenant.",
         anchor=("B95", "I108"),
         row=16,
         count=10,
@@ -106,12 +106,13 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
         ebitda = reg.ts_ref("fin", "adj_ebitda", col)
         dscr = reg.ts_ref("debt", "dscr", col)
         service = reg.ts_ref("debt", "tot_debt_svc", col)
+        has_service = f"{service}>{ACCOUNTING.dscr_min_debt_svc_m}"
         for row, binding in (
             (financial.row, f"={fin_sheet}!{col}{fin_header}"),
             (financial.row + 1, f"={rev}"),
             (financial.row + 2, f"={ebitda}"),
-            (coverage.row, f"={debt_sheet}!{col}{debt_header}"),
-            (coverage.row + 1, f'=IF({service}>{ACCOUNTING.dscr_min_debt_svc_m},{dscr},"")'),
+            (coverage.row, f'={debt_sheet}!{col}{debt_header}&IF({has_service},"","*")'),
+            (coverage.row + 1, f'=IF({has_service},{dscr},"")'),
             (coverage.row + 2, f"={floor}"),
         ):
             ws.cell(row, SOURCE_COL + i, binding)

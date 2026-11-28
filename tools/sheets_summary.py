@@ -1308,7 +1308,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[94].height = 22
     p3_takeaway = (
         "Summary: The required test divides Years 3–6 cash available by cash debt service. "
-        "Annual DSCR is N/A without material debt service."
+        "An asterisk marks years without material debt service."
     )
     _merge_write(
         ws,

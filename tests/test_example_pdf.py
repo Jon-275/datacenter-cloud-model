@@ -16,6 +16,7 @@ from zipfile import ZipFile
 
 from lxml import etree as ET
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils.cell import get_column_letter
 import pdfplumber
 from PIL import Image
 from pypdf import PdfReader
@@ -26,6 +27,7 @@ for p in (ROOT / "tools", ROOT / "tests"):
     if str(p) not in sys.path:
         sys.path.insert(0, str(p))
 
+from build_workbook import build_model_workbook  # noqa: E402
 from check_workbook_privacy import PrivacyAuditError, audit_pdf_privacy, audit_png_privacy  # noqa: E402
 from render_ic_report import (  # noqa: E402
     C_AMBER,
@@ -44,7 +46,6 @@ from render_ic_report import (  # noqa: E402
     render_ic_pdf_and_previews,
 )
 from test_workbook_layout import (  # noqa: E402
-    build_synthetic_15tab_workbook,
     integrated_release_workbook,
 )
 from workbook_layout import MAIN_NS, REL_NS, SAFE_XML_PARSER  # noqa: E402
@@ -52,11 +53,11 @@ from workbook_layout import MAIN_NS, REL_NS, SAFE_XML_PARSER  # noqa: E402
 
 @dataclass(frozen=True)
 class _ExpectedChartData:
-    n_cats: int
-    bar_series: tuple[tuple[float, ...], ...]
-    stacked: bool
-    line_values: tuple[float, ...]
-    line_right_axis: bool
+    categories: tuple[str, ...]
+    bar_series: tuple[tuple[float | None, ...], ...]
+    stacked: bool = False
+    line_values: tuple[float, ...] = ()
+    floor: float | None = None
 
 
 def _tokens(text: str) -> list[str]:
@@ -101,19 +102,10 @@ def _independent_workbook_charts(xlsx_path: Path) -> tuple[_ExpectedChartData, _
             ws_ts = wb["Three Statements"]
             r_rev = _find_exact_or_prefix_row(ws_ts, "Total Revenue")
             r_ebitda = _find_exact_or_prefix_row(ws_ts, "Adjusted EBITDA")
-            r_bgp = _find_exact_or_prefix_row(
-                ws_ts, "True Burdened Compute Gross Profit", prefix="True Burdened Compute Gross Profit"
-            )
+            fy = tuple(ws_ts.cell(4, i).value for i in range(5, 15))
             rev_s = tuple(_cell_float(ws_ts, r_rev, 5 + i) for i in range(10))
             eb_s = tuple(_cell_float(ws_ts, r_ebitda, 5 + i) for i in range(10))
-            bgp_s = tuple(_cell_float(ws_ts, r_bgp, 5 + i) for i in range(10))
-            c1 = _ExpectedChartData(
-                n_cats=10,
-                bar_series=(rev_s, eb_s),
-                stacked=False,
-                line_values=bgp_s,
-                line_right_axis=False,
-            )
+            c1 = _ExpectedChartData(fy, (rev_s, eb_s))
 
             ws_ue = wb["Unit Economics"]
             hdr_map = {str(ws_ue.cell(5, c).value or "").strip(): c for c in range(1, ws_ue.max_column + 1)}
@@ -125,30 +117,23 @@ def _independent_workbook_charts(xlsx_path: Path) -> tuple[_ExpectedChartData, _
             fp_s = tuple(_cell_float(ws_ue, 6 + i, c_fp) for i in range(9))
             in_s = tuple(_cell_float(ws_ue, 6 + i, c_in) for i in range(9))
             rt_s = tuple(_cell_float(ws_ue, 6 + i, c_rt) for i in range(9))
-            c2 = _ExpectedChartData(
-                n_cats=9,
-                bar_series=(hw_s, fp_s, in_s),
-                stacked=True,
-                line_values=rt_s,
-                line_right_axis=False,
-            )
+            skus = ("H200", "B200", "GB200", "GB300", "Rubin", "MI355X", "Helios", "TPU v7", "Trainium3")
+            c2 = _ExpectedChartData(skus, (hw_s, fp_s, in_s), stacked=True, line_values=rt_s)
 
-            ws_dp = wb["Debt & Preferred"]
-            r_prop = _find_exact_or_prefix_row(ws_dp, "Ending PropCo Facility Debt")
-            r_ddtl = _find_exact_or_prefix_row(ws_dp, "Ending GPU DDTL SPV Debt")
-            r_pref = _find_exact_or_prefix_row(ws_dp, "Ending Accreted Preferred Equity Balance")
-            r_dscr = _find_exact_or_prefix_row(ws_dp, "Consolidated Debt Service Coverage Ratio (DSCR)")
-            prop_s = tuple(_cell_float(ws_dp, r_prop, 5 + i) for i in range(10))
-            ddtl_s = tuple(_cell_float(ws_dp, r_ddtl, 5 + i) for i in range(10))
-            pref_s = tuple(_cell_float(ws_dp, r_pref, 5 + i) for i in range(10))
-            dscr_s = tuple(_cell_float(ws_dp, r_dscr, 5 + i) for i in range(10))
-            c3 = _ExpectedChartData(
-                n_cats=10,
-                bar_series=(prop_s, ddtl_s, pref_s),
-                stacked=True,
-                line_values=dscr_s,
-                line_right_axis=True,
+            ws_debt = wb["Debt & Preferred"]
+            debt_years = tuple(ws_debt.cell(4, i).value for i in range(5, 15))
+            dscr_row = _find_exact_or_prefix_row(ws_debt, "Consolidated Debt Service Coverage Ratio (DSCR)")
+            service_row = _find_exact_or_prefix_row(ws_debt, "Total Cash Debt Service (P + I)")
+            dscr = tuple(
+                _cell_float(ws_debt, dscr_row, col) if _cell_float(ws_debt, service_row, col) > 0.05 else None
+                for col in range(5, 15)
             )
+            inputs = wb["Inputs"]
+            floor_row = _find_exact_or_prefix_row(inputs, "Lender Minimum DSCR Covenant & Sizing Target")
+            coverage_years = tuple(
+                f"{year}*" if ratio is None else year for year, ratio in zip(debt_years, dscr, strict=True)
+            )
+            c3 = _ExpectedChartData(coverage_years, (dscr,), floor=_cell_float(inputs, floor_row, 3))
             return c1, c2, c3
         finally:
             wb.close()
@@ -356,32 +341,40 @@ def verify_pdf_and_workbook_reconciliation(xlsx_path: Path, pdf_path: Path) -> N
                 plot_h = y_zero_grid - y_top_grid
                 plot_x0 = float(min(ln["x0"] for ln in h_lines))
                 plot_x1 = float(max(ln["x1"] for ln in h_lines))
-                slot_w = (plot_x1 - plot_x0) / spec.n_cats
+                count = len(spec.categories)
+                slot_w = (plot_x1 - plot_x0) / count
+                chart_words = chart_crop.extract_text() or ""
+                for label in spec.categories:
+                    if label not in chart_words:
+                        raise AssertionError(f"Page {page_num} is missing chart category {label!r}")
 
                 if spec.stacked:
-                    raw_max = max((sum(s[i] for s in spec.bar_series) for i in range(spec.n_cats)), default=1.0)
+                    raw_max = max(sum(s[i] or 0.0 for s in spec.bar_series) for i in range(count))
                 else:
-                    raw_max = max((v for vals in spec.bar_series for v in vals), default=1.0)
-                if not spec.line_right_axis:
-                    raw_max = max(raw_max, max(spec.line_values, default=0.0))
-                y_max = _independent_axis_max(raw_max)
-                r_max = _independent_axis_max(max(spec.line_values, default=1.0)) if spec.line_right_axis else y_max
+                    raw_max = max((v for option in spec.bar_series for v in option if v is not None), default=0.0)
+                y_max = _independent_axis_max(max(raw_max, max(spec.line_values, default=0.0), spec.floor or 0.0))
 
-                # Check combo polyline vertices in page.curves
-                curves = [c["pts"] for c in chart_crop.curves if len(c["pts"]) == spec.n_cats]
-                if len(curves) != 1:
-                    raise AssertionError(
-                        f"Expected 1 {spec.n_cats}-point vector polyline on Page {page_num}, got {len(curves)}"
+                curves = [c["pts"] for c in chart_crop.curves if len(c["pts"]) == count]
+                if len(curves) != int(bool(spec.line_values)):
+                    raise AssertionError(f"Page {page_num} has an unexpected {count}-point vector polyline")
+                if spec.line_values:
+                    pts = curves[0]
+                    max_line_delta = max(
+                        abs(float(pts[i][1]) - (y_zero_grid - spec.line_values[i] / y_max * plot_h))
+                        for i in range(count)
                     )
-                pts = curves[0]
-                denom = r_max if spec.line_right_axis else y_max
-                max_line_delta = max(
-                    abs(float(pts[i][1]) - (y_zero_grid - (max(0.0, spec.line_values[i]) / denom) * plot_h))
-                    for i in range(spec.n_cats)
-                )
-                if max_line_delta >= 0.25:
-                    raise AssertionError(f"Page {page_num} polyline delta {max_line_delta:.4f} pt >= 0.25 pt")
+                    if max_line_delta >= 0.25:
+                        raise AssertionError(f"Page {page_num} polyline delta {max_line_delta:.4f} pt >= 0.25 pt")
 
+                if spec.floor is not None:
+                    floor_y = y_zero_grid - spec.floor / y_max * plot_h
+                    floor_segments = [
+                        seg
+                        for seg in chart_crop.lines
+                        if abs(float(seg["top"]) - floor_y) < 0.25 and 4.5 <= float(seg["width"]) <= 5.1
+                    ]
+                    if len(floor_segments) < 10:
+                        raise AssertionError(f"Page {page_num} has no dashed floor at the active value {spec.floor}")
                 # Check EVERY vector bar rectangle height and vertical span inside the plot area
                 bar_rects = [
                     rc
@@ -393,22 +386,22 @@ def verify_pdf_and_workbook_reconciliation(xlsx_path: Path, pdf_path: Path) -> N
                     and float(rc["top"]) >= y_top_grid - 0.5
                     and float(rc["bottom"]) <= y_zero_grid + 0.5
                 ]
-                expected_bar_count = sum(1 for vals in spec.bar_series for v in vals if v > 0)
+                expected_bar_count = sum(1 for vals in spec.bar_series for v in vals if v is not None and v > 0)
                 if len(bar_rects) != expected_bar_count:
                     raise AssertionError(
                         f"Page {page_num} bar rect count {len(bar_rects)} != expected {expected_bar_count}"
                     )
 
-                by_slot: dict[int, list[dict[str, float]]] = {i: [] for i in range(spec.n_cats)}
+                by_slot: dict[int, list[dict[str, float]]] = {i: [] for i in range(count)}
                 for rc in bar_rects:
                     cx = 0.5 * (float(rc["x0"]) + float(rc["x1"]))
                     slot_i = int((cx - plot_x0) / slot_w)
-                    if not 0 <= slot_i < spec.n_cats:
+                    if not 0 <= slot_i < count:
                         raise AssertionError(f"Page {page_num} bar rect center {cx:.2f} outside plot slots")
                     by_slot[slot_i].append(rc)
 
-                for cat_i in range(spec.n_cats):
-                    exp_pos = [vals[cat_i] for vals in spec.bar_series if vals[cat_i] > 0]
+                for cat_i in range(count):
+                    exp_pos = [vals[cat_i] for vals in spec.bar_series if vals[cat_i] is not None and vals[cat_i] > 0]
                     slot_rects = by_slot[cat_i]
                     if len(slot_rects) != len(exp_pos):
                         raise AssertionError(
@@ -470,7 +463,7 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
         cls.xlsx_path = base / "synthetic-model.xlsx"
         cls.pdf_path = base / "datacenter-ic-example.pdf"
         cls.images_dir = base / "images"
-        build_synthetic_15tab_workbook(cls.xlsx_path)
+        build_model_workbook(cls.xlsx_path)
         render_ic_pdf_and_previews(cls.xlsx_path, cls.pdf_path, cls.images_dir)
 
     @classmethod
@@ -488,20 +481,25 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
 
     def test_covenant_chart_title_and_reference_use_the_active_floor(self) -> None:
         """A changed floor stays a reference on the annual chart, with no implied covenant verdict."""
+        from report_spec import REPORT_CHARTS, SOURCE_COL
+
         workbook = load_workbook(self.xlsx_path, data_only=True)
         try:
-            inputs = workbook["Inputs"]
-            label = next(c for c in inputs["A"] if c.value == "Lender Minimum DSCR Covenant & Sizing Target")
-            inputs.cell(label.row, 3).value = 6.25
+            summary = workbook["Summary"]
+            definition = REPORT_CHARTS[2]
+            for col in range(SOURCE_COL, SOURCE_COL + definition.count):
+                summary.cell(definition.row + 1, col).value = None
+                summary.cell(definition.row + 2, col).value = 6.25
+            summary.cell(definition.row + 1, SOURCE_COL).value = 0.0
             chart = _extract_charts(workbook, None)[2]
-            self.assertEqual(chart.title, "Year-end debt and preferred equity balances with annual DSCR")
+            self.assertEqual(chart.title, definition.title)
             self.assertEqual(chart.ref_line_val, 6.25)
-            self.assertEqual(chart.ref_line_label, "6.25x Floor")
+            self.assertEqual(chart.bar_series[0][1], (0.0, *(None for _ in range(definition.count - 1))))
             stream = _ContentStream()
             _draw_chart_panel(stream, chart)
             self.assertTrue(any(op.startswith("0.950 w") for op in stream.ops), "Missing dashed floor on the plot")
-            label.value = "Missing threshold"
-            with self.assertRaisesRegex(ValueError, "Required chart row.+minimum.+dscr"):
+            summary.cell(definition.row + 2, SOURCE_COL).value = 6.30
+            with self.assertRaisesRegex(ValueError, "floor"):
                 _extract_charts(workbook, None)
         finally:
             workbook.close()
@@ -550,24 +548,18 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             finally:
                 wb.close()
         exp_c1 = _independent_workbook_charts(self.xlsx_path)[0]
-        from render_ic_report import C_AMBER, C_NAVY, C_TEAL, ChartSpec
-
         social_pdf = _build_social_preview_pdf(
             summary_pages,
             ChartSpec(
                 title="10-Year Financial Profile ($M)",
                 subtitle="",
                 alt_text="",
-                categories=tuple(f"FY{27 + i}" for i in range(10)),
+                categories=exp_c1.categories,
                 bar_series=(
                     ("GAAP Revenue", exp_c1.bar_series[0], C_NAVY),
                     ("Adjusted EBITDA", exp_c1.bar_series[1], C_TEAL),
                 ),
                 stacked=False,
-                line_label="Burdened GP",
-                line_values=exp_c1.line_values,
-                line_color=C_AMBER,
-                line_right_axis=False,
                 y_prefix="$",
                 y_suffix="M",
             ),
@@ -590,7 +582,7 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             )
 
     def test_adversarial_mutated_chart_bar_value_fails_reconciliation(self) -> None:
-        # Mutate FY28E GAAP Revenue (Three Statements!F6, not shown in Summary's FY27/FY29/FY31 table!)
+        # Mutate FY28E GAAP Revenue (Three Statements!F7, not shown in Summary's FY27/FY29/FY31 table!)
         with TemporaryDirectory() as tmpdir:
             drifted_bar_xlsx = Path(tmpdir) / "drifted_bar.xlsx"
             with ZipFile(self.xlsx_path, "r") as zin:
@@ -603,10 +595,10 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             )
             ts_part = ts_tgt.lstrip("/") if ts_tgt.startswith("/") else f"xl/{ts_tgt}"
             sroot = ET.fromstring(entries[ts_part], SAFE_XML_PARSER)
-            f6_v = sroot.find(f".//{MAIN_NS}c[@r='F6']/{MAIN_NS}v")
-            self.assertIsNotNone(f6_v)
-            assert f6_v is not None
-            f6_v.text = "25.0"
+            f7_v = sroot.find(f".//{MAIN_NS}c[@r='F7']/{MAIN_NS}v")
+            self.assertIsNotNone(f7_v)
+            assert f7_v is not None
+            f7_v.text = "25.0"
             entries[ts_part] = ET.tostring(sroot, encoding="UTF-8", xml_declaration=True)
             with ZipFile(drifted_bar_xlsx, "w") as zout:
                 for k, v in sorted(entries.items()):
@@ -664,28 +656,27 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing required worksheet"):
                 render_ic_pdf_and_previews(blank_xlsx, td / "blank.pdf", td / "imgs_blank")
 
-            # 4. Missing chart row on Three Statements raises ValueError (no `or 19` fallback)
+            # 4. Missing chart source is a named error rather than a default series.
+            from report_spec import REPORT_CHARTS, SOURCE_COL
+
             no_ebitda_xlsx = td / "no_ebitda.xlsx"
-            ts_tgt = next(
-                rt[s.get(REL_NS + "id")] for s in wb_xml.find(MAIN_NS + "sheets") if s.get("name") == "Three Statements"
-            )
-            ts_part = ts_tgt.lstrip("/") if ts_tgt.startswith("/") else f"xl/{ts_tgt}"
-            # Rename Adjusted EBITDA label in sharedStrings or worksheet XML
             mut_no_eb = dict(entries)
-            if "xl/sharedStrings.xml" in mut_no_eb:
-                mut_no_eb["xl/sharedStrings.xml"] = mut_no_eb["xl/sharedStrings.xml"].replace(
-                    b"Adjusted EBITDA", b"Removed Metric"
-                )
-            mut_no_eb[ts_part] = mut_no_eb[ts_part].replace(b"Adjusted EBITDA", b"Removed Metric")
+            sroot = ET.fromstring(entries[sum_part], SAFE_XML_PARSER)
+            target = sroot.find(f".//{MAIN_NS}c[@r='{get_column_letter(SOURCE_COL)}{REPORT_CHARTS[0].row + 2}']")
+            assert target is not None
+            target.getparent().remove(target)
+            mut_no_eb[sum_part] = ET.tostring(sroot, encoding="UTF-8", xml_declaration=True)
             with ZipFile(no_ebitda_xlsx, "w") as zout:
                 for k, v in sorted(mut_no_eb.items()):
                     zout.writestr(k, v)
-            with self.assertRaisesRegex(ValueError, "Required chart row"):
+            with self.assertRaisesRegex(ValueError, "Adjusted EBITDA.+Summary!"):
                 render_ic_pdf_and_previews(no_ebitda_xlsx, td / "no_eb.pdf", td / "imgs_no_eb")
 
             # 5. Uncached Summary raises ValueError unless allow_uncached_fallback=True
             uncached_xlsx = td / "uncached.xlsx"
-            build_synthetic_15tab_workbook(uncached_xlsx, inject_cache=False)
+            uncached = load_workbook(self.xlsx_path)
+            uncached.save(uncached_xlsx)
+            uncached.close()
             with self.assertRaisesRegex(ValueError, "missing cached <v>"):
                 render_ic_pdf_and_previews(uncached_xlsx, td / "uncached.pdf", td / "imgs_uncached")
             render_ic_pdf_and_previews(
@@ -781,7 +772,6 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             line_label="Burdened GP",
             line_values=(-15.0, 60.0),
             line_color=C_AMBER,
-            line_right_axis=False,
             y_prefix="$",
             y_suffix="M",
         )
@@ -799,25 +789,6 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
         # Negative FY27 EBITDA bar must start strictly lower than positive FY27 Revenue bar
         fy27_rev_bar, fy27_eb_bar = plot_bars[0], plot_bars[1]
         self.assertLess(fy27_eb_bar[1], fy27_rev_bar[1])
-
-        # Non-negative left-axis bars paired with negative right-axis DSCR must render cleanly without UnboundLocalError
-        right_neg_spec = ChartSpec(
-            title="Capital Balances & Negative Stress DSCR",
-            subtitle="Positive debt bars with negative right-axis DSCR",
-            alt_text="Right-axis negative line test.",
-            categories=("FY27", "FY28"),
-            bar_series=(("PropCo Debt", (400.0, 380.0), C_NAVY),),
-            stacked=True,
-            line_label="DSCR (x)",
-            line_values=(-0.4, 1.8),
-            line_color=C_TEAL,
-            line_right_axis=True,
-            y_prefix="$",
-            y_suffix="M",
-        )
-        cs_r = _ContentStream()
-        _draw_chart_panel(cs_r, right_neg_spec)
-        self.assertIn("x)", cs_r.encode().decode("latin1"))
 
 
 if __name__ == "__main__":
