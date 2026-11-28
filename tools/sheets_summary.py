@@ -347,6 +347,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     chk_dy_val = _sref(wb, cov, "debt_yield_val_cell", "Checks")
     chk_retro_stat = _sref(wb, cov, "retrofit_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$13")
     chk_slab_stat = _sref(wb, cov, "slab_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$14")
+    chk_host_stat = _sref(wb, cov, "host_lease_status_cell", "Checks")
     chk_sig_ref = _sref(wb, cov, "context_sig_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$19")
     chk_bs_val = _sref(wb, cov, "bs_val_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$6")
 
@@ -475,6 +476,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'&"  •  Debt yield advisory: "&{debt_yield_text}'
         f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
         f'&IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED","")'
+        f'&IF({chk_host_stat}="FAIL","  •  Host lease gap","")'
     )
     _merge_write(
         ws,

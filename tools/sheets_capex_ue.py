@@ -73,14 +73,20 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p1m_tot = f"({dcc}*{a['phase1_mw']})"
     p2m_tot = f"({dcc}*{a['phase2_mw']})"
     p3m_tot = f"({dcc}*{a['phase3_mw']})"
+    lease_term = f"MAX(1,{a['colo_lease_term_qtrs']})"
+    leased_mode = a["is_leased_colo"]
+
+    def active_phase(quarter: str, rfs: str, phase_mw: str) -> str:
+        """Return capacity within its service window and, when leased, its host term."""
+        return f"=IF(AND({quarter}>={rfs},OR({leased_mode}=0,{quarter}<{rfs}+{lease_term})),{phase_mw},0)"
 
     c_map["p1_mw"] = write_ts_row(
         ws,
         r,
         "Phase 1 Active Critical IT Capacity",
         "MW",
-        "Live from Effective Phase 1 RFS",
-        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p1_rfs_q']},{p1m_tot},0)",
+        "Live from RFS while the host lease covers service",
+        lambda q, cl, pl: active_phase(f"{cl}{qi}", a["eff_p1_rfs_q"], p1m_tot),
         FMT_DEC_1,
         "end",
         reg=reg,
@@ -93,8 +99,8 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Phase 2 Active Critical IT Capacity",
         "MW",
-        "Live from Effective Phase 2 RFS",
-        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p2_rfs_q']},{p2m_tot},0)",
+        "Live from RFS while the host lease covers service",
+        lambda q, cl, pl: active_phase(f"{cl}{qi}", a["eff_p2_rfs_q"], p2m_tot),
         FMT_DEC_1,
         "end",
         reg=reg,
@@ -107,8 +113,8 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Phase 3 Active Critical IT Capacity",
         "MW",
-        "Live from Effective Phase 3 RFS",
-        lambda q, cl, pl: f"=IF({cl}{qi}>={a['eff_p3_rfs_q']},{p3m_tot},0)",
+        "Live from RFS while the host lease covers service",
+        lambda q, cl, pl: active_phase(f"{cl}{qi}", a["eff_p3_rfs_q"], p3m_tot),
         FMT_DEC_1,
         "end",
         reg=reg,
@@ -151,9 +157,9 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active within initial contract window",
         lambda q, cl, pl: (
             f"=IF({has_op}=0,0,"
-            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']},{cl}{qi}<{a['eff_p1_rfs_q']}+{ct_q}),{p1m_tot},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']},{cl}{qi}<{a['eff_p2_rfs_q']}+{ct_q}),{p2m_tot},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']},{cl}{qi}<{a['eff_p3_rfs_q']}+{ct_q}),{p3m_tot},0))"
+            f"IF({cl}{qi}<{a['eff_p1_rfs_q']}+{ct_q},{cl}{c_map['p1_mw']},0)"
+            f"+IF({cl}{qi}<{a['eff_p2_rfs_q']}+{ct_q},{cl}{c_map['p2_mw']},0)"
+            f"+IF({cl}{qi}<{a['eff_p3_rfs_q']}+{ct_q},{cl}{c_map['p3_mw']},0))"
         ),
         FMT_DEC_1,
         "end",
@@ -248,9 +254,9 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Refresh contract window",
         lambda q, cl, pl: (
             f"=IF(OR({has_op}=0,{ref_on}=0),0,"
-            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p1_rfs_q']}+2*{ct_q}),{p1m_tot},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p2_rfs_q']}+2*{ct_q}),{p2m_tot},0)"
-            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p3_rfs_q']}+2*{ct_q}),{p3m_tot},0))"
+            f"IF(AND({cl}{qi}>={a['eff_p1_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p1_rfs_q']}+2*{ct_q}),{cl}{c_map['p1_mw']},0)"
+            f"+IF(AND({cl}{qi}>={a['eff_p2_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p2_rfs_q']}+2*{ct_q}),{cl}{c_map['p2_mw']},0)"
+            f"+IF(AND({cl}{qi}>={a['eff_p3_rfs_q']}+{ct_q},{cl}{qi}<{a['eff_p3_rfs_q']}+2*{ct_q}),{cl}{c_map['p3_mw']},0))"
         ),
         FMT_DEC_1,
         "end",
@@ -550,6 +556,24 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ns="cap",
         key="tokens_bn",
     )
+
+    r += 2
+    positive_phase_dates = [f"IF({a[f'phase{i}_mw']}>0,{a[f'eff_p{i}_rfs_q']},41)" for i in range(1, 4)]
+    first = f"MIN({','.join(positive_phase_dates)})"
+    required_term = f"({ct_q}*IF(AND({ref_on}=1,{first}+{ct_q}<=40),2,1))"
+    write_cell(ws, r, 1, "Host Lease Coverage Gap")
+    write_cell(ws, r, 2, "Quarters")
+    write_cell(
+        ws,
+        r,
+        3,
+        f"=IF(AND({leased_mode}=1,{a['committed_share']}>0,{first}<=40),MAX(0,{required_term}-{lease_term}),0)",
+        num_fmt=FMT_INT,
+    )
+    ws.cell(r, 4, "Compute commitments extend past the configured host lease")
+    if reg is not None:
+        reg.register_cell("cap", "host_lease_gap", SH_CAP, "C", r, editable=False)
+    c_map["host_lease_gap"] = r
 
 
 def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:

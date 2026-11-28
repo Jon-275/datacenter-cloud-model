@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from openpyxl import Workbook
+from openpyxl.worksheet.worksheet import Worksheet
 
 from contracts import WorkbookRegistry, qsheet
 from xl_styles import (
@@ -403,6 +404,26 @@ def build_opex_leases_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
 
+def _rental_revenue_terms(
+    a: dict[str, str], s: dict[str, str], g1_in: str, g1_post: str, g2_in: str, g2_post: str, spot_util: str
+) -> tuple[str, str]:
+    """Build the committed and spot revenue expressions for a set of rental cohorts."""
+    g1_chips_per_mw = f"({s['racks_per_mw']}*{s['chips_per_rack']}*(1-{a['rma_spare_buffer']}))"
+    g2_chips_per_mw = f"({s['racks_per_mw_g2']}*{s['chips_per_rack_g2']}*(1-{a['rma_spare_buffer']}))"
+    sec_ret = f"MIN(0.95,MAX(0.20,{a['secondary_rate_retain']}+{a['scen_retain_delta']}))"
+    committed = (
+        f"({g1_in}*{g1_chips_per_mw}*{a['eff_g1_commit_rate_hr']}"
+        f"+{g2_in}*{g2_chips_per_mw}*{a['eff_g2_commit_rate_hr']})*{a['committed_share']}*2190/1000000"
+    )
+    spot = (
+        f"(({g1_in}*{g1_chips_per_mw}*{s['spot_rate_hr']}*{a['scen_price_mult']}"
+        f"+{g2_in}*{g2_chips_per_mw}*{s['spot_rate_hr_g2']}*{a['scen_price_mult']})*(1-{a['committed_share']})"
+        f"+({g1_post}*{g1_chips_per_mw}*{a['eff_g1_commit_rate_hr']}"
+        f"+{g2_post}*{g2_chips_per_mw}*{a['eff_g2_commit_rate_hr']})*{sec_ret})*{spot_util}*2190/1000000"
+    )
+    return committed, spot
+
+
 def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws = wb.create_sheet(SH_REV)
     reg: WorkbookRegistry | None = ref.get("reg")
@@ -486,7 +507,15 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     r += 1
     g1_chips_per_mw = f"({s['racks_per_mw']}*{s['chips_per_rack']}*(1-{a['rma_spare_buffer']}))"
     g2_chips_per_mw = f"({s['racks_per_mw_g2']}*{s['chips_per_rack_g2']}*(1-{a['rma_spare_buffer']}))"
-    sec_ret = f"MIN(0.95,MAX(0.20,{a['secondary_rate_retain']}+{a['scen_retain_delta']}))"
+
+    def rental_revenue_f(cl: str, stream: int) -> str:
+        """Apply the shared rental expressions to the current quarter."""
+        terms = _rental_revenue_terms(
+            a,
+            s,
+            *(f"{q_cap}!{cl}{c[key]}" for key in ("g1_in_mw", "g1_post_mw", "g2_in_mw", "g2_post_mw", "spot_util")),
+        )
+        return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,{terms[stream]})"
 
     rv["comm_rev"] = write_ts_row(
         ws,
@@ -494,12 +523,7 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Committed Take-or-Pay Compute Revenue",
         "$M",
         "Contracted Gen-1 & Gen-2 chips x 2,190h x Eff Committed Rate",
-        lambda q, cl, pl: (
-            f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,("
-            f"{q_cap}!{cl}{c['g1_in_mw']}*{g1_chips_per_mw}*{a['eff_g1_commit_rate_hr']}"
-            f"+{q_cap}!{cl}{c['g2_in_mw']}*{g2_chips_per_mw}*{a['eff_g2_commit_rate_hr']})"
-            f"*{a['committed_share']}*2190/1000000)"
-        ),
+        lambda q, cl, pl: rental_revenue_f(cl, 0),
         FMT_CURR_M,
         "sum",
         reg=reg,
@@ -513,12 +537,7 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "On-Demand / Spot & Secondary-Life Compute Revenue",
         "$M",
         "Spot pool + post-contract secondary fleet revenue",
-        lambda q, cl, pl: (
-            f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,("
-            f"({q_cap}!{cl}{c['g1_in_mw']}*{g1_chips_per_mw}*{s['spot_rate_hr']}*{a['scen_price_mult']}+{q_cap}!{cl}{c['g2_in_mw']}*{g2_chips_per_mw}*{s['spot_rate_hr_g2']}*{a['scen_price_mult']})*(1-{a['committed_share']})"
-            f"+({q_cap}!{cl}{c['g1_post_mw']}*{g1_chips_per_mw}*{a['eff_g1_commit_rate_hr']}+{q_cap}!{cl}{c['g2_post_mw']}*{g2_chips_per_mw}*{a['eff_g2_commit_rate_hr']})*{sec_ret})"
-            f"*{q_cap}!{cl}{c['spot_util']}*2190/1000000)"
-        ),
+        lambda q, cl, pl: rental_revenue_f(cl, 1),
         FMT_CURR_M,
         "sum",
         reg=reg,
@@ -689,23 +708,14 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             it_src = f"{q_capex}!{q_col(q1 + 1)}{x['tot_it_add']}"
         return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,{it_src}*{a['committed_share']}*{a['customer_prepay_pct']})"
 
-    r1_prepay_expr = (
-        f"IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,"
-        f"{q_capex}!O{x['tot_it_add']}*{a['committed_share']}*{a['customer_prepay_pct']})"
-    )
-
-    def prepay_amort_f(q1: int, _cl: str, _pl: str | None) -> str:
-        ct_q_safe = f"MAX(1,{ct_q})"
-        if q1 == 1:
-            return f"={r1_prepay_expr}/{ct_q_safe}"
-        terms = [
-            f"IF({q1}<={ct_q},{r1_prepay_expr},0)",
-            f"IF({q1 - 1}<={ct_q},MAX(0,O{rv['prepay_in']}-{r1_prepay_expr}),0)",
-        ]
-        for past_q in range(2, q1):
-            lag = q1 - past_q
-            terms.append(f"IF({lag}<={ct_q},{q_col(past_q)}{rv['prepay_in']},0)")
-        return f"=({'+'.join(terms)})/{ct_q_safe}"
+    def prepay_amort_f(_q1: int, cl: str, _pl: str | None) -> str:
+        """Recognize prepayments only against a covered contract service quarter."""
+        return (
+            f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,"
+            f"({q_cap}!{cl}{c['g1_in_mw']}*{s['it_capex_per_mw']}"
+            f"+{q_cap}!{cl}{c['g2_in_mw']}*{s['it_capex_per_mw_g2']})"
+            f"*{a['committed_share']}*{a['customer_prepay_pct']}/MAX(1,{ct_q}))"
+        )
 
     for pkey in ("def_beg", "prepay_in", "prepay_amort", "def_end", "cash_billed_rev"):
         rv[pkey] = r
@@ -2491,6 +2501,105 @@ def _annualized_irr(cash_flows: str) -> str:
     return f'=IFERROR((1+IRR({cash_flows}))^4-1,IFERROR((1+IRR({cash_flows},-0.05))^4-1,"N/A"))'
 
 
+def _write_lease_exit_memo(ws: Worksheet, row: int, ref: dict[str, Any]) -> str:
+    """Show which leased operations support going-concern value at the Q40 exit."""
+    reg: WorkbookRegistry | None = ref.get("reg")
+    a, s, c, o, f = (ref[key] for key in ("assump", "specs", "cap", "opex", "fin"))
+    q_cap, q_opex, q_fin = (qsheet(name) for name in (SH_CAP, SH_OPEX, SH_FIN))
+    q40 = q_col(40)
+    y10_ebitda = f"{q_fin}!{fy_col(10)}{f['adj_ebitda']}"
+    q37 = q_col(37)
+    expired_in_y10 = ",".join(
+        f"{q_cap}!{q40}{c[f'p{i}_mw']}<MAX({q_cap}!{q37}{c[f'p{i}_mw']}:{q40}{c[f'p{i}_mw']})" for i in range(1, 4)
+    )
+    term = f"MAX(1,{a['colo_lease_term_qtrs']})"
+    expiring_mw = (
+        "SUM("
+        + ",".join(f"IF({a[f'eff_p{i}_rfs_q']}+{term}=41,{q_cap}!{q40}{c[f'p{i}_mw']},0)" for i in range(1, 4))
+        + ")"
+    )
+    expiring_mw_f = expiring_mw
+    expiring_mw = f"D{row + 1}"
+    active_mw = f"{q_cap}!{q40}{c['active_it_mw']}"
+    last_ebitda = f"{q_fin}!{q40}{f['adj_ebitda']}"
+    # A uniform lease term gives all Q40-ending halls the same operating age and revenue bucket.
+    age = f"({term}-1)"
+    contract = a["contract_term_qtrs"]
+    gen2 = f"AND({a['enable_yr6_refresh']}=1,{age}>={contract})"
+    in_contract = f"{age}<IF({gen2},2,1)*{contract}"
+    g1_in = f"IF(AND(NOT({gen2}),{in_contract}),{expiring_mw},0)"
+    g1_post = f"IF(AND(NOT({gen2}),NOT({in_contract})),{expiring_mw},0)"
+    g2_in = f"IF(AND({gen2},{in_contract}),{expiring_mw},0)"
+    g2_post = f"IF(AND({gen2},NOT({in_contract})),{expiring_mw},0)"
+    committed, spot = _rental_revenue_terms(a, s, g1_in, g1_post, g2_in, g2_post, f"{q_cap}!{q40}{c['spot_util']}")
+    generation_power = (
+        f"IF({gen2},(0.65*{s['train_lf_g2']}+0.35*{s['infer_lf_g2']})*{s['eff_pue_g2']},"
+        f"(0.65*{s['train_lf']}+0.35*{s['infer_lf']})*{s['eff_pue']})"
+    )
+    lost_power_water = (
+        f"{expiring_mw}*{generation_power}*{q_cap}!{q40}{c['blended_util']}*2190"
+        f"*({q_opex}!{q40}{o['power_rate']}+{a['water_chem_mwh']})/1000000"
+    )
+    lost_rma = f"{expiring_mw}*IF({gen2},{s['it_capex_per_mw_g2']},{s['it_capex_per_mw']})*{a['rma_maint_pct_it']}/4"
+    lost_rent_staff = f"{expiring_mw}/{active_mw}*({q_opex}!{q40}{o['colo_rent']}+{q_opex}!{q40}{o['dc_staff']})"
+    lost_revenue = f"{committed}+{spot}"
+    lost_cost = (
+        f"D{row + 2}*({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']})"
+        f"+{lost_power_water}+{lost_rma}+{lost_rent_staff}"
+    )
+    leased_exit_earnings = (
+        f"IF({active_mw}<={expiring_mw},0,"
+        f"IF({expiring_mw}>0,4*({last_ebitda}-D{row + 2}+D{row + 3}),"
+        f"IF(OR({expired_in_y10}),4*{last_ebitda},{y10_ebitda})))"
+    )
+
+    add_section_row(ws, row, "3. Leased Colocation Exit Coverage (Mode 2)", 8, reg=reg)
+    memo = (
+        (
+            "exit_expiring_mw",
+            "Capacity with lease ending at Q40 exit",
+            "MW",
+            "Operating in Q40; uncovered in Q41",
+            expiring_mw_f,
+            FMT_DEC_1,
+        ),
+        (
+            "exit_lost_revenue",
+            "Q40 revenue of those halls",
+            "$M",
+            "Committed and spot revenue by generation",
+            lost_revenue,
+            FMT_CURR_M,
+        ),
+        (
+            "exit_lost_cost",
+            "Q40 variable costs of those halls",
+            "$M",
+            "Rent, staffing, RMA, utilities and revenue-linked costs",
+            f"IF({expiring_mw}>0,{lost_cost},0)",
+            FMT_CURR_M,
+        ),
+        (
+            "exit_covered_earnings",
+            "Continuing earnings used at exit",
+            "$M",
+            "Retains fixed overhead. Values only halls covered entering Q41.",
+            leased_exit_earnings,
+            FMT_CURR_M,
+        ),
+    )
+    for offset, (key, label, units, note, expression, fmt) in enumerate(memo, start=1):
+        target = row + offset
+        set_row_height(ws, target, HT_DATA_ROW)
+        write_cell(ws, target, 1, label, bold=True, border=BORDER_GRID)
+        write_cell(ws, target, 2, units, align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(ws, target, 3, note, border=BORDER_GRID).font = FONT_NOTE
+        write_cell(ws, target, 4, f"=IF({a['is_leased_colo']}=1,{expression},0)", num_fmt=fmt, border=BORDER_GRID)
+        if reg is not None:
+            reg.register_cell("val", key, SH_VAL, "D", target, editable=False)
+    return f"$D${row + len(memo)}"
+
+
 def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws = wb.create_sheet(SH_VAL)
     reg: WorkbookRegistry | None = ref.get("reg")
@@ -2560,15 +2669,10 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     r += 1
 
     y10_noi = f"{q_fin}!{fy_col(10)}{f['site_noi']}"
-    y10_ebitda = f"{q_fin}!{fy_col(10)}{f['adj_ebitda']}"
     q40 = q_col(40)
     salvage_expr = (
         f"({q_capex}!{q40}{x['fac_ppe_end']}*0.80"
         f"+({q_cap}!{q40}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+{q_cap}!{q40}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['hw_salvage_pct']})"
-    )
-    term_ev_expr = (
-        f"IF({a['terminal_method']}=2,{salvage_expr},"
-        f"IF({a['is_pure_propco']}=1,{y10_noi}/MAX(0.001,{a['exit_cap_rate']}),{y10_ebitda}*{a['exit_ebitda_mult']}))"
     )
     exit_restr_aro = (
         f"+{q_fin}!{q40}{f['bs_restr_cash']}-{q_fin}!{q40}{f['bs_aro_liab']}"
@@ -2576,19 +2680,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         else ""
     )
 
-    v["term_ev_row"] = write_ts_row(
-        ws,
-        r,
-        "Terminal Enterprise Value at Q40 Exit",
-        "$M",
-        "Exit Cap Rate (PropCo), EV/EBITDA (OpCo), or Salvage",
-        lambda q, cl, pl: f"={term_ev_expr}" if q == 40 else "=0",
-        FMT_CURR_M,
-        "sum",
-        reg=reg,
-        ns="val",
-        key="term_ev_row",
-    )
+    v["term_ev_row"] = r
     r += 1
     v["unlev_tot_cf"] = write_ts_row(
         ws,
@@ -2644,7 +2736,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"IF({q_debt}!D{d['pref_draw']}>0,"
         f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
     )
-    def_rev_exit = f"IF({a['terminal_method']}=1,{q_rev}!{q40}{rv['def_end']},0)"
+    def_rev_exit = f"IF(OR({a['terminal_method']}=1,{q_cap}!C{c['host_lease_gap']}>0),{q_rev}!{q40}{rv['def_end']},0)"
     net_eq_exit = (
         f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_restr_aro}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff})"
@@ -2762,3 +2854,24 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         if reg is not None:
             reg.register_cell("val", k_id, SH_VAL, "D", r, editable=False)
         r += 1
+
+    leased_exit_earnings = _write_lease_exit_memo(ws, r + 1, ref)
+    y10_ebitda = f"{q_fin}!{fy_col(10)}{f['adj_ebitda']}"
+    term_ev_expr = (
+        f"IF({a['terminal_method']}=2,{salvage_expr},"
+        f"IF({a['is_pure_propco']}=1,{y10_noi}/MAX(0.001,{a['exit_cap_rate']}),"
+        f"IF({a['is_leased_colo']}=1,{leased_exit_earnings},{y10_ebitda})*{a['exit_ebitda_mult']}))"
+    )
+    write_ts_row(
+        ws,
+        v["term_ev_row"],
+        "Terminal Enterprise Value at Q40 Exit",
+        "$M",
+        "Exit Cap Rate (PropCo), EV/EBITDA (OpCo), or Salvage",
+        lambda q, cl, pl: f"={term_ev_expr}" if q == 40 else "=0",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="val",
+        key="term_ev_row",
+    )
