@@ -476,7 +476,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="Model integrity: "&IF({chk_fail_ref}>0,"AUDIT FAIL ("&{chk_fail_ref}&")","PASS")'
         f'&"  •  DSCR: "&{dscr_text}'
         f'&"  •  Debt yield advisory: "&{debt_yield_text}'
-        f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
+        f'&IF({chk_retro_stat}="REVIEW TENANT COOLING","  •  Tenant cooling review",'
+        f'IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT",""))'
         f'&IF({chk_slab_stat}="REVIEW HOST SLAB","  •  Slab: REVIEW HOST",'
         f'IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED",""))'
         f'&IF({chk_host_stat}="FAIL","  •  Host lease gap","")'
@@ -1357,12 +1358,12 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active Model Assumptions",
         font=FONT_RPT_PAGE_TITLE,
     )
-    report_retrofit = f'{chk_retro_stat}="AUTO-RETROFIT"'
+    report_cooling = f'OR({chk_retro_stat}="AUTO-RETROFIT",{chk_retro_stat}="REVIEW TENANT COOLING")'
     report_slab = f'OR({chk_slab_stat}="SLAB-UPGRADED",{chk_slab_stat}="REVIEW HOST SLAB")'
     engineering_note = (
-        f"=IF(OR({report_retrofit},{report_slab}),"
-        f'IF({report_retrofit},"Cooling: "&{chk_retro_detail},"")'
-        f'&IF(AND({report_retrofit},{report_slab}),"  •  ","")'
+        f"=IF(OR({report_cooling},{report_slab}),"
+        f'IF({report_cooling},"Cooling: "&{chk_retro_detail},"")'
+        f'&IF(AND({report_cooling},{report_slab}),"  •  ","")'
         f'&IF({report_slab},"Slab: "&{chk_slab_detail},""),'
         '"Shading highlights the assumptions with the most impact on returns and unit costs.")'
     )

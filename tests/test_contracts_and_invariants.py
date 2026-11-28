@@ -1076,13 +1076,25 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 True,
                 True,
             ),
+            ("landlord design within limit", 4, spec, "", False, False),
+            (
+                "landlord design outside forecast",
+                4,
+                {**spec, "primary_chip_id": 5, "phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0},
+                "",
+                False,
+                False,
+            ),
         )
         for name, deal_id, overrides, reason, cooling, slab in cases:
             with self.subTest(case=name):
                 col = get_column_letter(4 + deal_id)
                 changes = {("Inputs", f"{col}{a[f'{key}_row']}"): val for key, val in overrides.items()}
                 vals = self.compiled15.evaluate(self.literals15 | changes | {("Inputs", "C4"): deal_id})
-                self.assertEqual(vals[("Checks", "D13")], "AUTO-RETROFIT" if cooling else "PASS")
+                if cooling and deal_id == 4:
+                    self.assertEqual(vals[("Checks", "D13")], "REVIEW TENANT COOLING")
+                else:
+                    self.assertEqual(vals[("Checks", "D13")], "AUTO-RETROFIT" if cooling else "PASS")
                 self.assertEqual(vals[("Checks", "D14")], "SLAB-UPGRADED" if slab else "PASS")
                 for cell, affected in (("E13", cooling), ("E14", slab)):
                     if affected:
@@ -1090,7 +1102,8 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     else:
                         self.assertNotIn("Gen-2 from", str(vals[("Checks", cell)]))
                 for cell in ("B5", "B75", "B148"):
-                    self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling)
+                    self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling and deal_id != 4)
+                    self.assertEqual("Tenant cooling review" in vals[("Summary", cell)], cooling and deal_id == 4)
                     self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
                 note = vals[("Summary", "B111")]
                 if cooling:
@@ -1105,6 +1118,11 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 if name in ("refresh off", "past horizon"):
                     self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
                     self.assertEqual(max(extract_q_vec(vals, "Capacity & Power", c["g2_tot_mw"])), 0)
+                if name == "landlord design":
+                    self.assertEqual(vals[strip_ref_coord(s["retrofit_m_mw"])], 0.75)
+                    self.assertAlmostEqual(vals[strip_ref_coord(s["eff_pue"])], 1.30)
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g1_add']}")], 0)
+                    self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
 
     def test_lease_refresh_requires_host_slab_review_without_sponsor_capex(self) -> None:
         """A real leased-fleet rating breach stays visible without assuming sponsor work."""
