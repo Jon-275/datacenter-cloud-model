@@ -10,9 +10,9 @@ Sound financial analysis separates fixed physical and statutory rules from the c
 
 | Fixed physical or statutory facts | Forecast assumptions to stress-test |
 | --- | --- |
-| `1 MW = 1,000 kW`; `2,190 hrs/quarter`; `1 MWh = 3.6 x 10^9 Joules`. | **Energization schedule (`Inputs!E23:I27`, `C5 = 4`):** grid and transformer delays push revenue out while `IDC` accrues. |
-| `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E50`, `E55`):** set `RPO` coverage, `DDTL` loan size, and upfront common cash. |
-| EPA Title V major-source review starts at `100 tpy` of `NOx` (`250 tpy` for `PSD`). | **Post-contract GPU value (`Inputs!E15`, `E57`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
+| `1 MW = 1,000 kW`; `2,190 hrs/quarter`; `1 MWh = 3.6 x 10^9 Joules`. | **Energization schedule (`Inputs!E23:I28`, `C5 = 4`):** grid and transformer delays push revenue out while `IDC` accrues. |
+| `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E51`, `E56`):** set `RPO` coverage, `DDTL` loan size, and upfront common cash. |
+| The workbook's `NOx` screen uses a synthetic `100 tpy` comparison. Confirm the applicable [EPA threshold](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit) and emissions basis for the site. | **Post-contract GPU value (`Inputs!E15`, `E58`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
 | IRS `MACRS` depreciates shells over `39 yrs`, `MEP` over `15 yrs`, and IT over `5 yrs` (separate from `4/5/6-yr` GAAP book life). | **GAAP GPU useful life (`Inputs!E12`):** shifts Burdened Gross Margin by `~1,400 bps` without changing cash taxes. |
 | Federal `NOL` carryforwards shelter at most `80%` of positive annual taxable income (`IRC Sec. 172`). | **Token mix & SLA speed (`Inputs!E13`, `E66:I71`):** decode share, cache hit rate, and latency targets drive `$/1M` API margins. |
 
