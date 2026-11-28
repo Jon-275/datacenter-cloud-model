@@ -27,10 +27,16 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.12'
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v7.0.3
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+      - name: Install locked website dependencies
+        run: uv sync --locked --only-group site
       - name: Build and verify links and download hashes
         run: |
-          python -m unittest discover -s tests -p 'test_release_manifest.py'
-          python tools/build_site.py --reviewed-ref origin/main
+          .venv/bin/python -m unittest discover -s tests -p 'test_release_manifest.py'
+          .venv/bin/python tools/build_site.py --reviewed-ref origin/main
           test -z "$(git status --porcelain)"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'

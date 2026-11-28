@@ -120,6 +120,13 @@ def read_manifest(raw: bytes) -> ReleaseManifest:
     return ReleaseManifest(data["source_commit"], data["guides_revision"], tag, artifacts, platforms)
 
 
+def markdown_heading_anchor(heading: str) -> str:
+    """Normalize an ATX heading into a GitHub-style anchor before duplicate numbering."""
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading)
+    text = unescape(re.sub(r"[*_`~]", "", text)).strip().lower()
+    return re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text))
+
+
 def markdown_anchors(raw: str) -> set[str]:
     """Collect explicit anchors and GitHub ATX heading slugs outside code and comments."""
     raw = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
@@ -127,9 +134,7 @@ def markdown_anchors(raw: str) -> set[str]:
     anchors = set(re.findall(r'<a\s+[^>]*?(?:id|name)=["\']([^"\']+)["\']', raw, flags=re.IGNORECASE))
     counts: dict[str, int] = {}
     for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*$", raw, flags=re.MULTILINE):
-        text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading)
-        text = unescape(re.sub(r"[*_`~]", "", text)).strip().lower()
-        base = re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text))
+        base = markdown_heading_anchor(heading)
         if base:
             count = counts.get(base, 0)
             anchors.add(f"{base}-{count}" if count else base)

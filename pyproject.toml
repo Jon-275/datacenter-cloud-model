@@ -19,6 +19,10 @@ dev = [
     "pdfplumber>=0.11.0",
     "ruff>=0.8.0",
 ]
+site = ["markdown-it-py>=4.3.0"]
+
+[tool.uv]
+default-groups = ["dev", "site"]
 
 [tool.ruff]
 line-length = 120

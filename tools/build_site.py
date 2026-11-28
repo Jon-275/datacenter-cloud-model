@@ -15,6 +15,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
+from public_guides import PUBLIC_GUIDES, render_public_guides
 from release_manifest import (
     ARTIFACT_SOURCES,
     CHECKSUMS_NAME,
@@ -34,7 +35,7 @@ from release_manifest import (
 ROOT = Path(__file__).resolve().parents[1]
 SITE_MARKER = ".datacenter-model-site"
 SITE_HTML_FILES: tuple[str, ...] = ("index.html", "explorer.html")
-SITE_STATIC_FILES: tuple[str, ...] = ("index.html", "explorer.html", "styles.css")
+SITE_STATIC_FILES: tuple[str, ...] = (*SITE_HTML_FILES, "styles.css")
 SITE_SOURCES = tuple(f"site/{name}" for name in (*SITE_STATIC_FILES, "favicon.svg"))
 FORBIDDEN_HTML_TAGS: frozenset[str] = frozenset(
     {"script", "style", "base", "form", "input", "textarea", "select", "iframe", "object", "embed"}
@@ -59,6 +60,7 @@ class _SiteAuditParser(HTMLParser):
         self.duplicate_ids: list[str] = []
         self.references: list[tuple[str, str, str, dict[str, str]]] = []
         self.violations: list[str] = []
+        self.public_guides = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_l = tag.lower()
@@ -79,6 +81,10 @@ class _SiteAuditParser(HTMLParser):
 
         if tag_l == "meta" and "http-equiv" in attr_map:
             self.violations.append(f"{self.source_name}: forbidden <meta http-equiv=...> directive")
+        if tag_l == "meta" and attr_map.get("name") == "datacenter-public-guides":
+            if self.public_guides or attr_map.get("content") != "v1":
+                self.violations.append(f"{self.source_name}: invalid public guide format marker")
+            self.public_guides = True
 
         if "style" in attr_map:
             style_low = attr_map["style"].lower()
@@ -134,6 +140,11 @@ def _audit_css_and_svg_assets(output: Path) -> None:
                 raise ValueError(f"{rel_name}: forbidden external href in SVG")
 
 
+def guide_html_files(output: Path) -> tuple[str, ...]:
+    """List all six guide routes if the output includes the public guide section."""
+    return tuple(PUBLIC_GUIDES.values()) if (output / "guides").is_dir() else ()
+
+
 def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) -> None:
     """Parse generated HTML/CSS/SVG assets and assert zero forbidden constructs and 100% local link validity."""
     output = output.resolve()
@@ -141,7 +152,7 @@ def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) 
     _audit_css_and_svg_assets(output)
 
     parsers: dict[Path, _SiteAuditParser] = {}
-    for html_name in SITE_HTML_FILES:
+    for html_name in (*SITE_HTML_FILES, *guide_html_files(output)):
         cand = output / html_name
         if cand.is_symlink():
             raise ValueError(f"Symlink forbidden for HTML entry: {cand}")
@@ -237,7 +248,9 @@ def _render_compatibility(html: str, manifest: ReleaseManifest) -> str:
     return html
 
 
-def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -> dict[str, str]:
+def build(
+    output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False, guide_pages: dict[str, str] | None = None
+) -> dict[str, str]:
     """Stage static site into a sibling temp dir, verify HTML/CSS/SVG & hashes, and atomically swap into `output`."""
     root = root.resolve()
     output = output.resolve()
@@ -273,12 +286,23 @@ def build(output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False) -
             if not src_file.is_file():
                 raise FileNotFoundError(f"Missing site source file: {src_file}")
             if manifest is not None and name in SITE_HTML_FILES:
-                html = pin_guides(src_file.read_text(encoding="utf-8"), manifest.guides_revision)
+                html = src_file.read_text(encoding="utf-8")
+                if guide_pages:
+                    for source, public in PUBLIC_GUIDES.items():
+                        html = html.replace(f"{GUIDE_PREFIX}main/docs/{source}", public)
+                else:
+                    html = pin_guides(html, manifest.guides_revision)
                 if name == "index.html":
                     html = _render_compatibility(html, manifest)
                 (stage_dir / name).write_text(html, encoding="utf-8")
             else:
                 shutil.copy2(src_file, stage_dir / name)
+        if guide_pages:
+            if guide_pages.keys() != set(PUBLIC_GUIDES.values()):
+                raise ValueError("Public guide pages do not match the approved inventory")
+            (stage_dir / "guides").mkdir()
+            for name, page in guide_pages.items():
+                (stage_dir / name).write_text(page, encoding="utf-8")
 
         assets = stage_dir / "assets"
         assets.mkdir(exist_ok=True)
@@ -382,29 +406,45 @@ def build_from_source(
     with TemporaryDirectory() as temporary:
         snapshot = Path(temporary)
         guides: set[tuple[str, str]] = set()
+        public_guides = False
         for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
             destination = snapshot / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
             blob = git_blob(root, manifest.source_commit, relative)
             destination.write_bytes(blob)
-            if relative in ("site/index.html", "site/explorer.html"):
+            if relative.removeprefix("site/") in SITE_HTML_FILES:
                 parser = _SiteAuditParser(relative)
                 parser.feed(blob.decode("utf-8"))
+                if parser.violations:
+                    raise ValueError("; ".join(parser.violations))
+                if relative == "site/index.html":
+                    public_guides = parser.public_guides
                 prefix = f"{GUIDE_PREFIX}main/docs/"
                 for _, attribute, href, _ in parser.references:
                     if attribute == "href" and href.startswith(prefix):
                         target = urlsplit(href.removeprefix(prefix))
                         guides.add((unquote(target.path), unquote(target.fragment)))
+        if public_guides:
+            if any(guide not in PUBLIC_GUIDES for guide, _ in guides):
+                raise ValueError("A site guide link points outside the public guide inventory")
+            guides.update((name, "") for name in PUBLIC_GUIDES)
+        markdown_docs: dict[str, str] = {}
         for guide, fragment in sorted(guides):
             path = f"docs/{guide}"
-            markdown = git_blob(root, manifest.guides_revision, path).decode("utf-8")
+            if guide not in markdown_docs:
+                markdown_docs[guide] = git_blob(root, manifest.guides_revision, path).decode("utf-8")
+            markdown = markdown_docs[guide]
             if fragment and fragment not in markdown_anchors(markdown):
                 raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
-            for link in re.findall(r"\]\(([^\s)]+)", markdown):
+
+        rendered = render_public_guides(markdown_docs) if public_guides else {}
+        for guide, markdown in markdown_docs.items():
+            links = sorted(rendered[guide].source_links) if public_guides else re.findall(r"\]\(([^\s)]+)", markdown)
+            for link in links:
                 url = urlsplit(link)
                 if url.scheme or url.netloc:
                     continue
-                linked_path = normpath(join(dirname(path), unquote(url.path)))
+                linked_path = normpath(join(dirname(f"docs/{guide}"), unquote(url.path)))
                 for name, source in ARTIFACT_SOURCES.items():
                     if (
                         linked_path == source
@@ -413,7 +453,8 @@ def build_from_source(
                     ):
                         raise ValueError(f"Pinned guide {guide} links to different bytes for {source}")
         (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
-        return build(output, root=snapshot)
+        pages = {PUBLIC_GUIDES[guide]: page.html for guide, page in rendered.items()}
+        return build(output, root=snapshot, guide_pages=pages)
 
 
 def main() -> None:
