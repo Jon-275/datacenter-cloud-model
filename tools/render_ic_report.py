@@ -871,13 +871,14 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
             values: list[float | None] = []
             for col in cols:
                 value = chart_cell(row, col)
-                if series.allow_missing and (value is None or value == ""):
+                gap = series.allow_missing and categories[col - SOURCE_COL].endswith("*")
+                if gap and value in (None, ""):
                     values.append(None)
-                elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                elif not gap and isinstance(value, (int, float)) and not isinstance(value, bool):
                     values.append(float(value))
                 else:
                     loc = f"Summary!{get_column_letter(col)}{row}"
-                    raise ValueError(f"{series.label}: missing or non-numeric chart value at {loc}: {value!r}")
+                    raise ValueError(f"{series.label}: invalid chart value or period marker at {loc}: {value!r}")
             if series.kind == "bar":
                 bars.append((series.label, tuple(values), color))
             elif series.kind == "line":

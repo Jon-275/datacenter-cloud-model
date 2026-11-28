@@ -168,14 +168,10 @@ Calc 26.8.3.1 exported four portrait Letter pages. The active case appears on ea
 
 ## Aligned Summary charts
 
-| Rebuilt chart artifact | SHA-256 |
-| --- | --- |
-| Workbook | `0b9997a8682411cfa8b44c1f708936d9532733985cf4e3943d83e6979265fa0e` |
-| Tagged example PDF | `2fe0eb31791b730b829296f15f4d0e2c8d461f18bc49cc2597800dc0e9c17440` |
-| Calc base Letter PDF | `2569cb292b4f51b846f24d8fb6e5e6a01561b099ec300d512aefeeca3066a83f` |
+Workbook SHA-256 `0b9997a8682411cfa8b44c1f708936d9532733985cf4e3943d83e6979265fa0e`. Tagged PDF SHA-256 `2fe0eb31791b730b829296f15f4d0e2c8d461f18bc49cc2597800dc0e9c17440`. Calc base Letter PDF SHA-256 `2569cb292b4f51b846f24d8fb6e5e6a01561b099ec300d512aefeeca3066a83f`.
 
 The workbook and tagged report share fiscal-year and accelerator labels, source values, units and the active DSCR floor. The floor applies to the combined Years 3–6 test. An asterisk marks each year without material debt service. The independent checks use the owning schedules to verify the chart values and PDF positions. Windows remains unverified and the public Pages bundle stays pinned.
 
 Calc exported four portrait pages in six Letter cases and one A4 delay case. The full case and audit context and all assumption values remained visible. In the changed-floor case, all ten floor points read 1.70x. In the all-equity case, all ten annual slots were blank and their fiscal labels carried an asterisk.
 
-Excel for Mac 16.115.2 matched 380 chart slots and 135 live Summary cells across five cases. Its three chart anchors fit the intended page sections, and each chart used one value axis. Excel coerces blank chart inputs to zero internally. The annual categories flag those periods and the report shows `N/A` in the annual table. Native Excel print output is pending because the desktop session is locked.
+Excel for Mac 16.115.2 matched 380 chart slots and 135 live Summary cells across five cases. Its three chart anchors fit the intended page sections, and each chart used one value axis. The Excel chart API returns zero for formula-blank inputs. The annual categories flag those periods and the report shows `N/A` in the annual table. Native Excel print output is pending because the desktop session is locked.

@@ -491,6 +491,8 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
                 summary.cell(definition.row + 1, col).value = None
                 summary.cell(definition.row + 2, col).value = 6.25
             summary.cell(definition.row + 1, SOURCE_COL).value = 0.0
+            for col in range(SOURCE_COL + 1, SOURCE_COL + definition.count):
+                summary.cell(definition.row, col).value += "*"
             chart = _extract_charts(workbook, None)[2]
             self.assertEqual(chart.title, definition.title)
             self.assertEqual(chart.ref_line_val, 6.25)
@@ -498,6 +500,10 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             stream = _ContentStream()
             _draw_chart_panel(stream, chart)
             self.assertTrue(any(op.startswith("0.950 w") for op in stream.ops), "Missing dashed floor on the plot")
+            summary.cell(definition.row + 1, SOURCE_COL).value = None
+            with self.assertRaisesRegex(ValueError, "Annual DSCR.*Summary!N17"):
+                _extract_charts(workbook, None)
+            summary.cell(definition.row + 1, SOURCE_COL).value = 0.0
             summary.cell(definition.row + 2, SOURCE_COL).value = 6.30
             with self.assertRaisesRegex(ValueError, "floor"):
                 _extract_charts(workbook, None)
