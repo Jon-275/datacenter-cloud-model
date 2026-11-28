@@ -635,8 +635,9 @@ def render_explorer_html(fx: Any) -> str:
           </table>
         </div>
         <details class="drawer">
-          <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Deploying a rack above the hall's native kW limit sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <summary>Cooling and slab checks</summary>
+          <p><code>CHK-08 = AUTO-RETROFIT</code> flags racks above the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 

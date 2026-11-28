@@ -567,6 +567,19 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(hits, [], "Standing prose/attribution violations:\n" + "\n".join(hits))
         self.assertGreaterEqual(framework_brand_count, 0)
 
+    def test_cooling_claims_explain_when_the_tier_1_fallback_fails(self) -> None:
+        """Document the cooling limit in both the schedule guide and static explorer."""
+        schedules = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
+        sizing = next((row for row in schedules.splitlines() if row.startswith("| `CHK-08` |")), "")
+        with self.subTest(surface="schedule guide"):
+            self.assertIn("`FAIL`", sizing)
+            self.assertIn("1,800 kW", sizing)
+        explorer = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
+        with self.subTest(surface="site explorer"):
+            self.assertIn("<code>CHK-08 = FAIL</code>", explorer)
+            self.assertIn("1,800 kW", explorer)
+            self.assertNotIn("Deploying a rack above the hall's native kW limit sets", explorer)
+
     def test_pillar5_numerical_claims_match_workbook_cells(self) -> None:
         """Verify 50+ bound numerical claims and ensure zero unregistered numbers in answer keys."""
         fx = self.fixtures
