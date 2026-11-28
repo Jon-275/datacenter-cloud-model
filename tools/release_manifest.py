@@ -16,6 +16,7 @@ from urllib.parse import urlsplit
 MANIFEST_NAME = "release-manifest.json"
 CHECKSUMS_NAME = "SHA256SUMS.txt"
 GUIDE_PREFIX = "https://github.com/Jon-275/datacenter-cloud-model/blob/"
+RELEASE_LABEL_MARKER = "<!-- active-workbook-version -->"
 PLATFORMS = {"excel_macos", "excel_windows", "libreoffice_calc"}
 WORKBOOK = "downloads/datacenter-neocloud-model.xlsx"
 EXPECTED_REPORT_PNGS = (

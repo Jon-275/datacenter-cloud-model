@@ -848,7 +848,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp3_start, r - 1)
 
-    sec("7. Capital Markets, 4-Way Lender Covenants, Tax & Valuation Parameters", "Lender targets")
+    sec("7. Capital Markets, Loan Sizing, Tax & Valuation Parameters", "Lender targets")
     add_inp(
         "base_sofr",
         "Benchmark Reference Rate (SOFR)",
@@ -861,7 +861,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "PropCo Construction / Term Loan Max LTC",
         "%",
         FMT_PCT,
-        "Capped alongside Min Debt Yield & Min DSCR (Modes 1, 3, 4)",
+        "Uses debt yield and DSCR targets (Modes 1, 3, 4)",
     )
     add_inp(
         "propco_spread_bps",
@@ -882,14 +882,14 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Lender Minimum DSCR Covenant & Sizing Target",
         "x",
         FMT_MULT,
-        "1.25x minimum coverage threshold",
+        "Loan sizing and required DSCR floor (Years 3-6).",
     )
     add_inp(
         "propco_min_debt_yield",
-        "Lender Minimum Debt Yield Sizing & Covenant Target",
+        "Debt Yield Sizing and Advisory Target",
         "%",
         FMT_PCT_2,
-        "Stabilized Annualized EBITDA / Total Debt floor",
+        "Loan sizing and the Year 3 Q4 advisory target.",
     )
     grp4_start = r
     add_inp(
