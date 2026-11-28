@@ -411,6 +411,8 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
         "cool_end_r": 22,
         "chips_per_rack": "'Chip & Cooling Specs'!$C$26",
         "rack_it_kw": "'Chip & Cooling Specs'!$C$27",
+        "rack_it_kw_g2": "'Chip & Cooling Specs'!$D$27",
+        "max_native_kw": "'Chip & Cooling Specs'!$C$31",
         "infer_lf": "'Chip & Cooling Specs'!$C$29",
         "racks_per_mw": "'Chip & Cooling Specs'!$C$30",
         "needs_retrofit": "'Chip & Cooling Specs'!$C$32",
