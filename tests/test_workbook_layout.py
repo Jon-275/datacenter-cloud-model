@@ -844,7 +844,14 @@ class WorkbookLayoutTests(unittest.TestCase):
                         for c in sroot.iter(MAIN_NS + "c")
                         if "".join(c.itertext()).strip().lower() == "on this sheet"
                     ]
-                    self.assertTrue(nav_cells, f"Missing 'On this sheet' block on {wt}")
+                    links = {hl.get("ref"): hl.get("location") for hl in sroot.iter(MAIN_NS + "hyperlink")}
+                    if path == self.xlsx_path:
+                        self.assertTrue(nav_cells, f"Missing fallback navigation on {wt}")
+                    else:
+                        self.assertFalse(nav_cells, f"Duplicate far-right navigation on {wt}")
+                        self.assertIn(
+                            "'Summary'!B3", [target for address, target in links.items() if address in {"A3", "B3"}]
+                        )
 
                 # Post-Appendix schedules (Tabs 9..17) must have Row 3 back-links to Summary and Appendix
                 for sched in TAB_ORDER[app_idx + 1 :]:
@@ -907,7 +914,7 @@ class WorkbookLayoutTests(unittest.TestCase):
                 ]
                 self.assertTrue(grouped_rows)
 
-                # Tabs 9..16 must have quarterly column outlines on Cols O..BB (15..54) expanded by default
+                # Capacity pilots quarterly collapse while the other schedules open expanded.
                 for sched in TAB_ORDER[app_idx + 1 : -1]:
                     sroot = sheets_by_name[sched]
                     out_pr = sroot.find(f"{MAIN_NS}sheetPr/{MAIN_NS}outlinePr")
@@ -916,14 +923,19 @@ class WorkbookLayoutTests(unittest.TestCase):
                     self.assertEqual(out_pr.get("summaryRight"), "0")
                     self.assertEqual(out_pr.get("showOutlineSymbols"), "1")
 
+                    annual_first = sched == "Capacity & Power"
                     outlined_cols: set[int] = set()
+                    markers: set[int] = set()
                     for col_el in sroot.findall(f"{MAIN_NS}cols/{MAIN_NS}col"):
+                        if col_el.get("collapsed") == "1":
+                            markers.update(range(int(col_el.get("min")), int(col_el.get("max")) + 1))
                         if col_el.get("outlineLevel") == "1":
-                            self.assertNotIn(col_el.get("hidden"), ("1", "true"))
+                            self.assertEqual(col_el.get("hidden") == "1", annual_first)
                             self.assertNotIn(col_el.get("collapsed"), ("1", "true"))
                             for ci in range(int(col_el.get("min")), int(col_el.get("max")) + 1):
                                 outlined_cols.add(ci)
                     self.assertEqual(outlined_cols, set(range(15, 55)), f"Quarterly O:BB outline mismatch on {sched}")
+                    self.assertEqual(markers, {14} if annual_first else set())
 
     def test_summary_four_page_letter_portrait_print_configuration(self) -> None:
         for path in self._target_workbooks():

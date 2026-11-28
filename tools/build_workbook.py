@@ -12,7 +12,7 @@ from openpyxl import Workbook
 from contracts import TAB_ORDER as _CANONICAL_TABS, WorkbookRegistry
 from excel_eval import evaluate_and_inject_cached_values
 from report_spec import write_report_chart_sources
-from sheets_corporate import build_corporate_rollup_sheet
+from sheets_corporate import build_corporate_rollup_sheet, finalize_corporate_navigation
 from sheets_core import (
     build_assumptions_sheet,
     build_capacity_sheet,
@@ -70,6 +70,7 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
 
         # 3. Audit Checks, Appendix Divider, Printable 4-Page IC Summary & Sensitivities
         build_cover_checks_sheet(wb, ref)
+        finalize_corporate_navigation(wb, ref)
         build_appendix_sheet(wb, ref)
         build_dashboard_sheet(wb, ref)
         build_sensitivities_sheet(wb, ref)

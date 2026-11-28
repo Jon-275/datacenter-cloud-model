@@ -56,74 +56,74 @@ START_HERE_LINKS: dict[str, str] = {
     "B18": "'Corporate Roll-Up'!A1",
 }
 
-# Canonical 9 post-Appendix schedules (Tabs 9..17) grouped by underwriting question
+# Eight time-series schedules and the Checks sheet, grouped by question.
 APPENDIX_SCHEDULE_GROUPS: tuple[tuple[str, str, tuple[tuple[str, str, str], ...]], ...] = (
     (
-        "1. Pre-NTP Entitlements, Queue Collateral, Megawatt Ramp & Depreciation",
-        "Are air permits, ISO/RTO queue deposits, and HV transformer slots cleared ahead of NTP, and how fast do MW ramp?",
+        "1. Build and energize",
+        "What stands between the project and opening day?",
         (
             (
                 "Pre-NTP & Queue Security",
-                "Permitting, NOx, Queue & MPT Security",
-                "EPA Title V / Tier-4 SCR NOx physics, FERC 2023 & retail ESA escrows vs L/Cs, MPT slot deposits, ESA rights & AROs.",
+                "What must happen before construction?",
+                "Permit and grid requirements, queue collateral, and transformer deposits.",
             ),
             (
                 "Capacity & Power",
-                "40-Qtr Physical & Token Ramp",
-                "Utility MW, PUE, Critical IT MW, racks, CDUs, white-space SqFt, billable chips, MWh & token output.",
+                "When does capacity come online?",
+                "Utility and critical IT megawatts by phase, along with racks, cooling, and billable chips.",
             ),
             (
                 "CapEx & D&A",
-                "Construction S-Curves & Book/Tax D&A",
-                "Land/shell/MEP S-curves, capitalized IDC, vendor & MPT deposits, CapEx AP, 4/5/6-yr GPU D&A & MACRS tax D&A.",
+                "When do we spend and depreciate?",
+                "Construction and hardware spending, vendor deposits, book depreciation, and tax schedules.",
             ),
         ),
     ),
     (
-        "2. Commercial Backlog, Pricing Mix & Cost Structure",
-        "How do take-or-pay RPO contracts, prepayments, token APIs, metered power, and ASC 842 leases drive Site NOI?",
+        "2. Operate the campus",
+        "What drives revenue and operating cost?",
         (
             (
                 "Revenue & RPO",
-                "Rent, Compute, Token & RPO Waterfalls",
-                "PropCo NNN rent, committed/spot cluster revenue, token API pricing, RPO backlog & prepayment amortization.",
+                "Where does revenue come from?",
+                "Property rent, compute and token sales, contract backlog, and customer prepayments.",
             ),
             (
                 "OpEx & Leases",
-                "Site COGS, Corporate OpEx & ASC 842",
-                "Grid/BTM power, water/glycol, site ops, RMA spares, SRE/R&D/SG&A, and ASC 842 ROU lease liabilities.",
+                "What does the campus cost to run?",
+                "Power, site operations, overhead, and colocation lease balances.",
             ),
         ),
     ),
     (
-        "3. Capital Structure, Integrated Statements & Returns",
-        "How much senior PropCo and RPO-gated DDTL debt can the campus carry, and what are project and sponsor returns?",
+        "3. Finance and value the project",
+        "How does the project fund itself and earn a return?",
         (
             (
                 "Debt & Preferred",
-                "Senior PropCo Loan, GPU DDTL & Covenants",
-                "Construction-to-term facility debt, RPO-backed GPU DDTL SPV, preferred equity, CFADS, DSCR & Debt Yield.",
+                "How much debt can the project support?",
+                "Property and hardware loans, preferred equity, cash debt service, and lender ratios.",
             ),
             (
                 "Three Statements",
-                "GAAP & Burdened P&L, Cash Flow & Balance Sheet",
-                "Integrated 40-quarter / 10-FY income statement, cash flows, balance sheet (A = L+E) & REIT FFO/AFFO.",
+                "How do profit, cash, and assets tie?",
+                "Income statement, cash flow, balance sheet, and property cash metrics.",
             ),
             (
                 "Valuation & Returns",
-                "Project & Sponsor DCF Waterfalls",
-                "Unlevered project & levered common equity cash flows, exit valuation toggle, IRR, NPV, MOIC & YoC.",
+                "What does the project return?",
+                "Project and sponsor cash flows, exit value, and return metrics.",
             ),
         ),
     ),
     (
-        "4. Automated Reconciliation, Physics & Covenant Audit",
-        "Do all 40 quarters reconcile with zero circularity, physical cooling/slab compliance, and covenant headroom?",
+        "4. Check results",
+        "Which results need a closer look?",
         (
             (
                 "Checks",
-                "Model Integrity, Engineering & Lender Checks",
-                "Balance sheet identity, independent cash conservation, roll-forwards, retrofit/slab tags, DSCR & paste guard.",
+                "Which checks need attention?",
+                "Model integrity, engineering adjustments, debt coverage, debt yield, and pasted input checks.",
             ),
         ),
     ),
@@ -247,7 +247,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
 
 def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
-    """Build 'Appendix' (Tab 7) grouping Tabs 8..15 by underwriting question with live 'Checks' readout."""
+    """Index the eight schedules and Checks by question with a live status summary."""
     ws = _get_or_create_sheet(wb, "Appendix")
     ws.sheet_properties.tabColor = TAB_COLORS["Appendix"]
     ws.views.sheetView[0].showGridLines = False
@@ -273,16 +273,16 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[1].height = 10
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 34
-    ws.row_dimensions[4].height = 24
+    ws.row_dimensions[4].height = 29
     ws.row_dimensions[5].height = 28
-    ws.row_dimensions[6].height = 10
+    ws.row_dimensions[6].height = 21
 
     _merge_band(
         ws,
         2,
         2,
         9,
-        "SUPPORTING QUARTERLY & ANNUAL SCHEDULES (TABS 9–17)",
+        "SUPPORTING SCHEDULES AND CHECKS",
         font=FONT_KICKER,
         align=ALIGN_LEFT,
     )
@@ -291,7 +291,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         3,
         2,
         9,
-        "Appendix — Detailed Financial Schedules & Check Map",
+        "Trace the model",
         font=FONT_TITLE,
         align=ALIGN_LEFT,
     )
@@ -301,11 +301,11 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         9,
         (
-            "Each schedule below spans 10 fiscal years (FY2027E–FY2036E, Cols E:N) and 40 quarters "
-            "(Q1'27–Q4'36 (40 quarters), Cols O:BB). Select any schedule link to inspect cell-level formulas."
+            "The eight schedules show ten fiscal years in E:N and 40 quarters in O:BB. "
+            "Open Checks to review model, engineering, and lender results."
         ),
         font=FONT_CAPTION,
-        align=ALIGN_LEFT,
+        align=ALIGN_LEFT_WRAP,
     )
 
     fail_ref = _checks_cell_ref(ref, "fail_count", "C18")
@@ -334,12 +334,15 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         border=BORDER_BANNER,
     )
 
+    _set_internal_link(ws, "B6", "Back to Summary", "Summary!B3", "Review the investment summary")
+    _set_internal_link(ws, "C6", "Edit assumptions", "Inputs!C4", "Open the active deal and scenario inputs")
+
     # Table header row (Row 7)
     ws.row_dimensions[7].height = 24
-    ws.cell(7, 2, "Open Schedule").font = FONT_TBL_HEAD
+    ws.cell(7, 2, "Open sheet").font = FONT_TBL_HEAD
     ws.cell(7, 2).fill = FILL_HEAD
     ws.cell(7, 2).alignment = ALIGN_LEFT
-    ws.cell(7, 3, "Schedule Scope").font = FONT_TBL_HEAD
+    ws.cell(7, 3, "Question").font = FONT_TBL_HEAD
     ws.cell(7, 3).fill = FILL_HEAD
     ws.cell(7, 3).alignment = ALIGN_LEFT
     _merge_band(
@@ -347,7 +350,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         7,
         4,
         9,
-        "Key Outputs & Reconciliation Role",
+        "What you can check",
         font=FONT_TBL_HEAD,
         align=ALIGN_LEFT,
         fill=FILL_HEAD,
@@ -380,7 +383,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r += 1
 
         for idx, (tab_name, role_short, desc) in enumerate(items):
-            ws.row_dimensions[r].height = 26
+            ws.row_dimensions[r].height = 30
             row_fill = FILL_ALT if idx % 2 == 1 else None
             target_loc = f"{qsheet(tab_name)}!A1" if (" " in tab_name or "&" in tab_name) else f"{tab_name}!A1"
             link_coord = f"B{r}"
@@ -391,6 +394,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 target_loc,
                 f"Open {tab_name}",
             )
+            ws.cell(r, 2).alignment = ALIGN_LEFT_WRAP
             if row_fill is not None:
                 ws.cell(r, 2).fill = row_fill
             ws.cell(r, 2).border = BORDER_BOX
@@ -423,19 +427,16 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(2, 11, "On this sheet").font = FONT_SECTION
     ws.cell(2, 11).alignment = ALIGN_LEFT
     nav_items = [
-        (3, "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary"),
-        (4, "← Open Start Here", "'Start Here'!B3", "Return to Start Here guide"),
-        (5, "← Edit Deal Inputs", "Inputs!A1", "Edit assumptions & deal presets"),
-        (6, "Open Corporate Roll-Up →", "'Corporate Roll-Up'!A1", "Inspect multi-campus HoldCo roll-up"),
-        (7, "Open Unit Economics →", "'Unit Economics'!A1", "Inspect 9-SKU unit economics"),
-        (8, "Open Chip & Cooling Specs →", "'Chip & Cooling Specs'!A1", "Inspect silicon & cooling specs"),
-        (9, "Open Sensitivities →", "Sensitivities!A1", "Inspect 2D stress matrices"),
-        (10, "Open Master Checks →", "Checks!A1", "Inspect master audit & covenant gates"),
+        (3, "Open Start Here", "'Start Here'!B3", "Return to the workbook guide"),
+        (4, "Open Corporate Roll-Up", "'Corporate Roll-Up'!A1", "Review the portfolio"),
+        (5, "Open Unit Economics", "'Unit Economics'!A1", "Compare accelerator economics"),
+        (6, "Open Chip & Cooling Specs", "'Chip & Cooling Specs'!A1", "Review accelerator and cooling specifications"),
+        (7, "Open Sensitivities", "Sensitivities!A1", "Compare stress combinations"),
     ]
     for nav_r, lbl, loc, tip in nav_items:
         _set_internal_link(ws, f"K{nav_r}", lbl, loc, tip)
-    ws.cell(11, 11, "Read-only schedule index.").font = FONT_FOOTNOTE
-    ws.cell(11, 11).alignment = ALIGN_LEFT
+    ws.cell(8, 11, "Read-only schedule index.").font = FONT_FOOTNOTE
+    ws.cell(8, 11).alignment = ALIGN_LEFT
 
     ref["appendix"] = {
         "status_banner_cell": "B5",
