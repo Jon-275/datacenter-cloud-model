@@ -272,12 +272,12 @@ def _audit_styles_protection(styles_root: ET._Element) -> set[str]:
 
 def _decode_xml_cell(
     c_el: ET._Element, shared_strings: list[str], sheet_name: str
-) -> tuple[bool, float | bool | str | None]:
-    """Return whether a worksheet cell contains a formula and its literal value."""
+) -> tuple[str | None, float | bool | str | None]:
+    """Return the worksheet formula or its typed literal value."""
     coord = c_el.get("r", "?")
     f_el = c_el.find(MAIN_NS + "f")
     if f_el is not None:
-        return True, None
+        return f_el.text or "", None
 
     cell_t = c_el.get("t")
     v_el = c_el.find(MAIN_NS + "v")
@@ -285,14 +285,14 @@ def _decode_xml_cell(
     if cell_t == "s":
         if v_txt is None or not v_txt.isdigit() or int(v_txt) >= len(shared_strings):
             raise PrivacyAuditError(f"Invalid sharedString reference at {sheet_name}!{coord}")
-        return False, shared_strings[int(v_txt)]
+        return None, shared_strings[int(v_txt)]
     if cell_t == "inlineStr":
         is_el = c_el.find(MAIN_NS + "is")
-        return False, "" if is_el is None else "".join(is_el.itertext())
+        return None, "" if is_el is None else "".join(is_el.itertext())
     if cell_t == "str":
-        return False, v_txt or ""
+        return None, v_txt or ""
     if cell_t == "b":
-        return False, v_txt in ("1", "true")
+        return None, v_txt in ("1", "true")
     if cell_t == "e":
         raise PrivacyAuditError(f"Excel error cell at {sheet_name}!{coord}: {v_txt!r}")
     if v_el is not None and v_txt is not None and v_txt != "":
@@ -302,8 +302,8 @@ def _decode_xml_cell(
             raise PrivacyAuditError(f"Invalid numeric literal at {sheet_name}!{coord}: {v_txt!r}") from exc
         if not math.isfinite(num):
             raise PrivacyAuditError(f"Non-finite numeric literal at {sheet_name}!{coord}: {v_txt!r}")
-        return False, num
-    return False, None
+        return None, num
+    return None, None
 
 
 def _worksheet_parts(wb_root: ET._Element, wb_rels: ET._Element) -> dict[str, str]:
@@ -343,7 +343,7 @@ class _ReleaseCell(NamedTuple):
     """Editable status and typed value included in the synthetic comparison."""
 
     editable: bool
-    has_formula: bool
+    formula: str | None
     value: float | bool | str | None
 
 
@@ -360,15 +360,15 @@ def _release_cells(
         if not coord:
             continue
         editable = node.get("s", "0") in editable_styles
-        guarded_input = sheet == "Inputs" and coordinate_from_string(coord)[0] in ("E", "F", "G", "H", "I")
+        guarded_input = sheet == "Inputs" and coordinate_from_string(coord)[0] in ("C", "D", "E", "F", "G", "H", "I")
         if not editable and not guarded_input:
             continue
-        has_formula, value = _decode_xml_cell(node, shared_strings, sheet)
-        if editable or has_formula or value not in (None, ""):
+        formula, value = _decode_xml_cell(node, shared_strings, sheet)
+        if editable or formula is not None or value not in (None, ""):
             identity = (sheet, coord)
             if identity in cells:
                 raise PrivacyAuditError(f"Duplicate release cell at {sheet}!{coord}")
-            cells[identity] = _ReleaseCell(editable, has_formula, value)
+            cells[identity] = _ReleaseCell(editable, formula, value)
     return cells
 
 

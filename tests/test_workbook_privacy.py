@@ -197,6 +197,20 @@ class WorkbookPrivacyTests(unittest.TestCase):
                 with self.assertRaisesRegex(PrivacyAuditError, f"{expected}: {sheet_name}!{coord}"):
                     audit_workbook_privacy(candidate)
 
+    def test_release_requires_the_canonical_active_input_formula(self) -> None:
+        """A protected active value must continue to select its synthetic deal input."""
+        release = integrated_release_workbook()
+        assert release is not None
+        with TemporaryDirectory() as tmpdir:
+            part, root = self._sheet_part("Inputs", src_xlsx=release)
+            formula = root.find(f".//{MAIN_NS}c[@r='C8']/{MAIN_NS}f")
+            assert formula is not None
+            self.assertNotEqual(formula.text, "1")
+            formula.text = "1"
+            candidate = self._mutate_zip(tmpdir, {part: ET.tostring(root)}, src_xlsx=release)
+            with self.assertRaisesRegex(PrivacyAuditError, "Non-synthetic Inputs!C8"):
+                audit_workbook_privacy(candidate)
+
     def test_adversarial_nonsynthetic_inputs_strings_numbers_and_selectors_rejected(self) -> None:
         rel = integrated_release_workbook()
         self.assertIsNotNone(rel)
