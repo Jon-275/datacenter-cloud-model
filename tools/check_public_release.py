@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import subprocess
 from tempfile import TemporaryDirectory
+from time import monotonic
 
 from build_site import ROOT, SITE_STATIC_FILES, guide_html_files, verify_site_html
 from release_manifest import (
@@ -23,6 +24,10 @@ REPO = "Jon-275/datacenter-cloud-model"
 PAGES = "https://jon-275.github.io/datacenter-cloud-model"
 MANIFEST_PATH = f"downloads/{MANIFEST_NAME}"
 CHECKSUMS_PATH = f"downloads/{CHECKSUMS_NAME}"
+
+
+class PagesContentMismatch(ValueError):
+    """The live Pages response differs from the approved staging file."""
 
 
 def verify_staged_site(site: Path, manifest: ReleaseManifest) -> None:
@@ -82,21 +87,24 @@ def verify_github(site: Path, manifest: ReleaseManifest) -> None:
     print(f"Verified GitHub release {tag} at {commit}")
 
 
-def verify_pages(site: Path, manifest: ReleaseManifest) -> None:
+def verify_pages(site: Path, manifest: ReleaseManifest, *, deadline: float | None = None) -> None:
     """Compare the deployed Pages site and every release artifact to staged bytes."""
     verify_staged_site(site, manifest)
     verify_site_html(site)
     files = (
+        MANIFEST_PATH,
         *SITE_STATIC_FILES,
         *guide_html_files(site),
         "assets/favicon.svg",
         *manifest.artifacts,
-        MANIFEST_PATH,
         CHECKSUMS_PATH,
     )
     with TemporaryDirectory() as temporary:
         downloaded = Path(temporary) / "download"
         for relative in files:
+            remaining = 35 if deadline is None else min(35, deadline - monotonic())
+            if remaining <= 0:
+                raise TimeoutError(f"Pages verification deadline exceeded before fetching {relative}")
             staged = site / relative
             remote = "" if relative == "index.html" else relative
             subprocess.run(
@@ -114,7 +122,7 @@ def verify_pages(site: Path, manifest: ReleaseManifest) -> None:
                     "--connect-timeout",
                     "5",
                     "--max-time",
-                    "30",
+                    f"{max(0.001, min(30, remaining)):.3f}",
                     "--max-filesize",
                     str(staged.stat().st_size),
                     "--output",
@@ -122,10 +130,10 @@ def verify_pages(site: Path, manifest: ReleaseManifest) -> None:
                     f"{PAGES}/{remote}",
                 ],
                 check=True,
-                timeout=35,
+                timeout=remaining,
             )
             if not cmp(staged, downloaded, shallow=False):
-                raise ValueError(f"GitHub Pages differs from staging at {relative}")
+                raise PagesContentMismatch(f"GitHub Pages differs from staging at {relative}")
     print(f"Verified GitHub Pages against approved build at {site}")
 
 
