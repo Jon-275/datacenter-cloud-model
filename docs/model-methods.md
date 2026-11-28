@@ -109,6 +109,13 @@ Data halls last 30 years while GPUs turn over every 4 to 6 years. Project lender
 
 <a id="token-throughput-and-interactivity-pareto-math"></a>
 
+
+## Project and sponsor IRR verification
+
+Both return calculations use their own 40 quarterly cash flows. The model checks a proposed quarterly IRR by comparing its absolute discounted cash flow residual with the sum of the discounted absolute cash flows. The residual must be at most one part in 100 million. The model annualizes a verified rate as `(1 + quarterly rate)^4 - 1`.
+
+The model certifies one root using cash flow sign changes. When there is more than one sign change, it tests the discount polynomial separately on both sides of a zero return. If a calculation engine reports an inaccurate rate for a certified root, a bounded 44-step search retries from the cash flows. The numerical search accepts quarterly compounding factors from 0.01 to 100. A zero return can be valid. If the model finds multiple roots or cannot certify or resolve a single root, the report shows `N/A`. See **Return Solver Status** in **Valuation & Returns** for the reason. NPV and MOIC remain available.
+
 ## Token throughput, Pareto speed curves and Joules per token
 
 Streaming tokens faster to each user (`tok/s/user`) forces smaller batch sizes on the GPU, which lowers total chip throughput (`tok/s/chip`) and raises `$/1M` token cost. Rack-scale shared memory (`NVL72` and `UALink`) reduces that penalty on `1T+` Mixture-of-Experts models by keeping active weights inside one high-bandwidth domain.

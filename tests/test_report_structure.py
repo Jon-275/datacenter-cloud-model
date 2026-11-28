@@ -22,6 +22,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from build_workbook import build_model_workbook  # noqa: E402
 from contracts import DEAL_PRESETS, TAB_ORDER, WorkbookRegistry, qsheet  # noqa: E402
 from excel_eval import compile_workbook, evaluate_workbook_dict, load_workbook_cells, tokenize  # noqa: E402
+from irr_policy import annualized_irr  # noqa: E402
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS, SCENARIOS, run_model  # noqa: E402
 from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
 from sheets_core import (  # noqa: E402
@@ -1368,29 +1369,40 @@ class ReportStructureTests(unittest.TestCase):
                                 f"Merge {sname}!{area} discards non-empty cell {addr}={ws.cell(rr, cc).value!r}",
                             )
 
-    def test_native_irr_formulas_retry_negative_and_distinguish_no_solution_from_zero(self) -> None:
-        """A stalled default solve must retry, while a genuine zero stays numeric."""
+    def test_native_irr_rejects_a_false_root_and_preserves_zero_and_no_root(self) -> None:
+        """Check the solver against fixed cash flows with independently known outcomes."""
         reg = self.ref["reg"]
         assert isinstance(reg, WorkbookRegistry)
+        sheet = "Valuation & Returns"
         for result_id, cash_id in (("unlev_irr", "unlev_tot_cf"), ("lev_irr", "lev_tot_cf")):
             result = reg.cell("val", result_id)
-            with self.subTest(result=result):
-                result_key = (result.sheet, result.coord)
-                cash_row = reg.row("val", cash_id)
-                first = (result.sheet, f"{q_col(1)}{cash_row}")
-                second = (result.sheet, f"{q_col(2)}{cash_row}")
-                cash_range = f"{first[1]}:{q_col(40)}{cash_row}"
-                formula = self.formulas[result_key]
-                evaluate = compile_workbook({result_key: formula}, self.valid_sheets)
-                self.assertTrue(formula.startswith(f"=IFERROR((1+IRR({cash_range}))^4-1,"))
-                self.assertIn(f"IRR({cash_range},-0.05)", formula)
-                cash = {first: -100, second: 100}
-                with patch("excel_eval.npf.irr", side_effect=[float("nan"), -0.05]) as irr:
-                    self.assertAlmostEqual(evaluate.evaluate(cash)[result_key], 0.95**4 - 1)
-                    self.assertEqual(irr.call_count, 2)
-                self.assertEqual(evaluate.evaluate(cash)[result_key], 0.0)
-                cash[second] = -100
-                self.assertEqual(evaluate.evaluate(cash)[result_key], "N/A")
+            cash_row = reg.row("val", cash_id)
+            keys = [(sheet, f"{q_col(q)}{cash_row}") for q in range(1, 41)]
+            formulas = {key: value for key, value in self.formulas.items() if key not in keys}
+            evaluate = compile_workbook(formulas, self.valid_sheets)
+            status = reg.cell("val", f"{result_id}_status")
+            for cash, expected, expected_status in (
+                ((-100, 90), 0.9**4 - 1, "Verified"),
+                ((-100, 100), 0.0, "Verified"),
+                ((0, 0), "N/A", "No cash flows"),
+                ((-100, -100), "N/A", "No IRR root"),
+                ((-100, 210, -108), "N/A", "Multiple IRR roots"),
+                ((-100, 200, -99), "N/A", "Multiple IRR roots"),
+                ((-100, 200, -99.99999999), "N/A", "Multiple IRR roots"),
+                ((-100, 1.1), 0.011**4 - 1, "Verified"),
+                ((-100, 0.9), "N/A", "IRR outside supported range"),
+                ((-100, 220, -121), "N/A", "IRR roots unresolved"),
+            ):
+                with self.subTest(result=result_id, cash=cash):
+                    literals = self.literals | dict(zip(keys, [*cash, *([0] * (40 - len(cash)))], strict=True))
+                    with patch("excel_eval.npf.irr", return_value=-0.0026):
+                        values = evaluate.evaluate(literals)
+                    value = values[(sheet, result.coord)]
+                    self.assertEqual(values[(sheet, status.coord)], expected_status)
+                    if isinstance(expected, str):
+                        self.assertEqual(value, expected)
+                    else:
+                        self.assertAlmostEqual(value, expected, places=10)
 
         headline = compile_workbook({("Summary", "B3"): self.formulas[("Summary", "B3")]}, self.valid_sheets)
         project_irr = reg.cell("summary", "unlev_irr")
@@ -1399,6 +1411,53 @@ class ReportStructureTests(unittest.TestCase):
             {(project_irr.sheet, project_irr.coord): 0.0, (equity_irr.sheet, equity_irr.coord): "N/A"}
         )
         self.assertIn("N/A Equity IRR (0.0% Project)", shown[("Summary", "B3")])
+
+    def test_reference_irr_recovers_from_an_exception_and_respects_the_search_range(self) -> None:
+        """A failed polynomial solver still gives a verified bounded answer."""
+        with patch("irr_policy.npf.irr", side_effect=ValueError("No iterative result")):
+            rate = annualized_irr((-100, 130))
+            self.assertIsNotNone(rate)
+            assert rate is not None
+            self.assertAlmostEqual(rate, 1.3**4 - 1, places=10)
+            self.assertIsNone(annualized_irr((-1e200, 1e-200)))
+            self.assertIsNone(annualized_irr((0, 0)))
+            self.assertIsNone(annualized_irr((-100, 200, -99)))
+
+    def test_short_contract_and_low_price_irr_survive_an_invalid_engine_claim(self) -> None:
+        """Recreate the native divergence and compare both model implementations."""
+        short = {"E23": 25, "E24": 2, "E25": 0, "E26": 2, "E27": 0, "E28": 2, "E15": 0, "E55": 1}
+        short_overrides = {
+            "phase1_mw": 25,
+            "phase1_rfs_q": 2,
+            "phase2_mw": 0,
+            "phase2_rfs_q": 2,
+            "phase3_mw": 0,
+            "phase3_rfs_q": 2,
+            "enable_yr6_refresh": 0,
+            "contract_term_qtrs": 1,
+        }
+        expected = (
+            (short, short_overrides, -0.0230717979317346, -0.0448094069774019),
+            ({"E51": 0.10}, {"commit_rate_override_hr": 0.10}, -0.390291059247, "N/A"),
+        )
+        for edits, overrides, project, sponsor in expected:
+            with self.subTest(edits=edits):
+                with patch("excel_eval.npf.irr", return_value=-0.0026):
+                    vals = self.compiled.evaluate(self.literals | {("Inputs", k): v for k, v in edits.items()})
+                    reference = run_model(overrides, 1)
+                result = "Valuation & Returns"
+                self.assertAlmostEqual(reference["unlev_irr"], project, places=9)
+                if isinstance(sponsor, str):
+                    self.assertIsNone(reference["lev_irr"])
+                else:
+                    self.assertAlmostEqual(reference["lev_irr"], sponsor, places=9)
+                self.assertAlmostEqual(vals[(result, "D19")], project, places=9)
+                if isinstance(sponsor, str):
+                    self.assertEqual(vals[(result, "D22")], sponsor)
+                else:
+                    self.assertAlmostEqual(vals[(result, "D22")], sponsor, places=9)
+                    self.assertAlmostEqual(vals[(result, "D23")], -608.6623113016723, places=9)
+                    self.assertAlmostEqual(vals[(result, "D24")], 0.7182297025359257, places=9)
 
     def test_page4_signature_has_its_own_wrapped_print_row(self) -> None:
         """Keep the full signature and the verdict visible within the existing print area."""
