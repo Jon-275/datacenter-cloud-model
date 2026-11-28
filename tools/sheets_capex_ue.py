@@ -7,7 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import ValidationRule, WorkbookRegistry, qsheet
+from contracts import PHYSICS, ValidationRule, WorkbookRegistry, qsheet
 from model_data import CHIP_CATALOG
 from start_here import _set_internal_link
 from workbook_navigation import active_case_caption
@@ -49,6 +49,12 @@ SH_DEBT = "Debt & Preferred"
 SPEC_CHIP_START_ROW = 6
 SPEC_CHIP_END_ROW = SPEC_CHIP_START_ROW + len(CHIP_CATALOG) - 1
 RULE_NONNEG = ValidationRule("decimal", "greaterThanOrEqual", "0", None, "Enter zero or a positive amount.")
+
+
+def retrofit_cdu_count_formula(racks: str, rack_kw: str) -> str:
+    """Allocate whole racks to each fallback cooling unit at its nameplate rating."""
+    rating = PHYSICS.retrofit_cdu_rating_kw
+    return f"IF(OR({rack_kw}<=0,{rack_kw}>{rating}),0,ROUNDUP({racks}/INT({rating}/{rack_kw}),0))"
 
 
 def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
@@ -312,13 +318,13 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         cdu1 = (
             f"IF(OR({ct}>=3,AND({ct}=1,{g1_ret})),"
             f"IF({s['racks_per_cdu']}>0,ROUNDUP({g1_rk}/{s['racks_per_cdu']},0),"
-            f"IF(AND({ct}=1,{g1_ret}),ROUNDUP({g1_rk}/MAX(1,ROUND(1800/MAX(0.001,{s['rack_it_kw']}),0)),0),0)),"
+            f"IF(AND({ct}=1,{g1_ret}),{retrofit_cdu_count_formula(g1_rk, s['rack_it_kw'])},0)),"
             f"IF(AND({ct}=2,{s['racks_per_cdu']}>0),ROUNDUP({g1_rk}*0.5,0),0))"
         )
         cdu2 = (
             f"IF({has_op}=0,0,IF(OR({ct}>=3,AND({ct}=1,{g2_ret})),"
             f"IF({s['racks_per_cdu_g2']}>0,ROUNDUP({g2_rk}/{s['racks_per_cdu_g2']},0),"
-            f"IF(AND({ct}=1,{g2_ret}),ROUNDUP({g2_rk}/MAX(1,ROUND(1800/MAX(0.001,{s['rack_it_kw_g2']}),0)),0),0)),"
+            f"IF(AND({ct}=1,{g2_ret}),{retrofit_cdu_count_formula(g2_rk, s['rack_it_kw_g2'])},0)),"
             f"IF(AND({ct}=2,{s['racks_per_cdu_g2']}>0),ROUNDUP({g2_rk}*0.5,0),0)))"
         )
         return f"={cdu1}+{cdu2}"
@@ -1205,7 +1211,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         cdu_expr = (
             f"IF(OR(C{r}>=3,AND(C{r}=1,{ret_flag})),"
             f"IF({q_sp}!T{cr}>0,ROUNDUP(F{r}/{q_sp}!T{cr},0),"
-            f"IF(AND(C{r}=1,{ret_flag}),ROUNDUP(F{r}/MAX(1,ROUND(1800/MAX(0.001,{q_sp}!F{cr}),0)),0),0)),"
+            f"IF(AND(C{r}=1,{ret_flag}),{retrofit_cdu_count_formula(f'F{r}', f'{q_sp}!F{cr}')},0)),"
             f"IF(AND(C{r}=2,{q_sp}!T{cr}>0),ROUNDUP(F{r}*0.5,0),0))"
         )
         sc_expr = f"IF({q_sp}!N{cr}>0,{_ix_ue(f'{q_sp}!$G${ts}:$G${te}', f'C{r}')},0)"

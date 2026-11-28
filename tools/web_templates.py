@@ -616,7 +616,7 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="cooling" class="wrap section-tight">
         <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
-        <p>Matches <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab limit automatically adds retrofit CapEx and PUE adjustments.</p>
+        <p>Matches <code>Chip &amp; Cooling Specs</code>. Open Checks in the workbook to review the cooling and structural limits for the active design.</p>
         <div class="story-callout">
           <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air ({t1_air.base_pue:.2f} PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water ({t4_w45.base_pue:.2f} PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
         </div>
@@ -643,8 +643,9 @@ def render_explorer_html(fx: Any) -> str:
           </table>
         </div>
         <details class="drawer">
-          <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Checks flags racks above the hall's native kW limit. Operator fleets show <code>AUTO-RETROFIT</code>. Landlord designs call for a tenant cooling review. Confirm the required cooling and the division of work with the tenant. The facility allowance remains <code>+$0.75M/MW</code> in Tier 1 Air with a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers.</p>
+          <summary>Cooling and slab checks</summary>
+          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
+          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
           <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>

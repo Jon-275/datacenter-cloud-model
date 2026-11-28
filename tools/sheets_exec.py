@@ -9,7 +9,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import CONTRACT_SCHEMA, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
+from contracts import CONTRACT_SCHEMA, PHYSICS, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from sheets_summary import (
@@ -305,14 +305,28 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     cool_g2 = f"AND({gen2_active},{rack_kw_g2}>{native_kw})"
     slab_breach_g1 = f"AND({gen1_active},{slab_fit_g1}=1)"
     slab_breach_g2 = f"AND({gen2_active},{slab_fit_g2}=1)"
+    tier = _sref(wb, a, "cooling_tier_id", "Inputs")
+    rack_limit = PHYSICS.retrofit_cdu_rating_kw
+
+    def exceeds_fallback_rating(cohort: str, suffix: str) -> str:
+        """Identify deployed fallback racks that exceed a single cooling unit."""
+        rack_power = _sref(wb, s, f"rack_it_kw{suffix}", "Chip & Cooling Specs")
+        catalog_count = _sref(wb, s, f"racks_per_cdu{suffix}", "Chip & Cooling Specs")
+        return f"AND({cohort},{tier}=1,{catalog_count}<=0,{rack_power}>{rack_limit})"
+
+    oversize_g1 = exceeds_fallback_rating(cool_g1, "")
+    oversize_g2 = exceeds_fallback_rating(cool_g2, "_g2")
 
     def engineering_detail(g1: str, g2: str, clear: str) -> str:
         """Name the affected equipment and its first modeled service quarter."""
         return (
-            f'=IF(OR({g1},{g2}),IF({g1},IF({tenant_design}=1,"Tenant design","Gen-1")'
+            f'IF(OR({g1},{g2}),IF({g1},IF({tenant_design}=1,"Tenant design","Gen-1")'
             f'&" from Q"&{first_rfs},"")&IF(AND({g1},{g2})," / ","")'
             f'&IF({g2},"Gen-2 from Q"&({first_rfs}+{ct_q}),""),"{clear}")'
         )
+
+    cooling_detail = engineering_detail(cool_g1, cool_g2, "No cooling retrofit in the forecast")
+    slab_detail = engineering_detail(slab_breach_g1, slab_breach_g2, "No slab upgrade in the forecast")
 
     # Independent 40-quarter Sources-minus-Uses cash conservation expression (non-tautological)
     indep_cash_end = (
@@ -455,10 +469,13 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "CHK-08",
             "Cooling Tier & Rack Density Compatibility",
-            f"=IF(OR({cool_g1},{cool_g2}),1,0)",
-            lambda rr: f'=IF(C{rr}=0,"PASS",IF({tenant_design}=1,"REVIEW TENANT COOLING","AUTO-RETROFIT"))',
+            # Codes 2–4 identify an unsupported Gen-1, Gen-2, or both.
+            f"=IF({oversize_g1},IF({oversize_g2},4,2),IF({oversize_g2},3,IF(OR({cool_g1},{cool_g2}),1,0)))",
+            lambda rr: (
+                f'=IF(C{rr}>=2,"FAIL",IF(C{rr}=0,"PASS",IF({tenant_design}=1,"REVIEW TENANT COOLING","AUTO-RETROFIT")))'
+            ),
             FMT_INT,
-            engineering_detail(cool_g1, cool_g2, "No cooling retrofit in the forecast"),
+            f"={cooling_detail}",
         ),
         (
             "CHK-09",
@@ -468,7 +485,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 f'=IF(OR({slab_breach_g1},{slab_breach_g2}),IF(C{rr}>0,"SLAB-UPGRADED","REVIEW HOST SLAB"),"PASS")'
             ),
             FMT_CURR_2,
-            engineering_detail(slab_breach_g1, slab_breach_g2, "No slab upgrade in the forecast"),
+            f"={slab_detail}",
         ),
         (
             "CHK-10",
@@ -509,6 +526,12 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     chk_end_row = r - 1  # Row 16
     bs_chk_row = chk_rows_by_code["CHK-01"]
     retro_chk_row = chk_rows_by_code["CHK-08"]
+    retro_cell = f"C{retro_chk_row}"
+    oversized_detail = engineering_detail(f"OR({retro_cell}=2,{retro_cell}=4)", f"{retro_cell}>=3", "")
+    ws.row_dimensions[retro_chk_row].height = 28
+    retro_note = ws.cell(retro_chk_row, 5)
+    retro_note.value = f'=IF({retro_cell}>=2,"Rack exceeds modeled CDU rating. "&{oversized_detail},{cooling_detail})'
+    retro_note.alignment = ALIGN_L_WRAP
     slab_chk_row = chk_rows_by_code["CHK-09"]
     dscr_chk_row = chk_rows_by_code["CHK-10"]
     bounds_chk_row = chk_rows_by_code["CHK-11"]

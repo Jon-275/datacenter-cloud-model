@@ -1,0 +1,1 @@
+- Size fallback cooling units with whole racks within each unit's modeled power rating. Flag rack power above the unit rating for engineering review.

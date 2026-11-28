@@ -596,6 +596,23 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(hits, [], "Standing prose/attribution violations:\n" + "\n".join(hits))
         self.assertGreaterEqual(framework_brand_count, 0)
 
+    def test_cooling_claims_explain_when_the_tier_1_fallback_fails(self) -> None:
+        """Document the cooling limit in both the schedule guide and static explorer."""
+        schedules = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
+        sizing = next((row for row in schedules.splitlines() if row.startswith("| `CHK-08` |")), "")
+        with self.subTest(surface="schedule guide"):
+            self.assertIn("`FAIL`", sizing)
+            self.assertIn("1,800 kW", sizing)
+            self.assertIn("tenant cooling review", sizing)
+            slab = next(row for row in schedules.splitlines() if row.startswith("| `CHK-09` |"))
+            self.assertIn("host slab review", slab)
+        explorer = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
+        with self.subTest(surface="site explorer"):
+            self.assertIn("<code>CHK-08 = FAIL</code>", explorer)
+            self.assertIn("1,800 kW", explorer)
+            self.assertNotIn("Deploying a rack above the hall's native kW limit sets", explorer)
+            self.assertIn("host slab review", explorer)
+
     def test_tenant_cooling_review_reads_as_plain_language_in_public_exports(self) -> None:
         """Preserve the tenant review flag in both candidate landing surfaces."""
         deals = tuple(
