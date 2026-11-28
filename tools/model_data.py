@@ -10,6 +10,7 @@ import numpy as np
 import numpy_financial as npf
 
 from contracts import ACCOUNTING, DEAL_PRESETS, PHYSICS, ContractValidationError
+from model_input_rules import PHASE_CAPACITY_KEYS, validate_model_input
 
 
 N_QUARTERS = PHYSICS.n_quarters
@@ -577,39 +578,51 @@ DEFAULT_INPUTS: dict[str, Any] = {
 }
 
 
-def get_chip(sku_id: int) -> ChipSpec:
-    if not 1 <= int(sku_id) <= len(CHIP_CATALOG):
-        raise ContractValidationError(f"primary/refresh_chip_id must be in 1..{len(CHIP_CATALOG)}")
-    return CHIP_CATALOG[int(sku_id) - 1]
+def get_chip(sku_id: int | float) -> ChipSpec:
+    """Look up a chip after checking the workbook SKU selector domain."""
+    selector = int(validate_model_input("primary_chip_id", sku_id, label="primary/refresh_chip_id"))
+    return CHIP_CATALOG[selector - 1]
 
 
-def get_cooling(tier_id: int) -> CoolingTierSpec:
-    if not 1 <= int(tier_id) <= len(COOLING_TIERS):
-        raise ContractValidationError(f"cooling_tier_id must be in 1..{len(COOLING_TIERS)}")
-    return COOLING_TIERS[int(tier_id) - 1]
+def get_cooling(tier_id: int | float) -> CoolingTierSpec:
+    """Look up a cooling tier after checking its workbook selector domain."""
+    selector = int(validate_model_input("cooling_tier_id", tier_id))
+    return COOLING_TIERS[selector - 1]
 
 
-def get_scenario(scen_id: int) -> ScenarioSpec:
-    if not 1 <= int(scen_id) <= len(SCENARIOS):
-        raise ContractValidationError(f"scenario_id must be in 1..{len(SCENARIOS)}")
-    return SCENARIOS[int(scen_id) - 1]
+def get_scenario(scen_id: int | float) -> ScenarioSpec:
+    """Look up a scenario after checking its workbook selector domain."""
+    selector = int(validate_model_input("scenario_id", scen_id))
+    return SCENARIOS[selector - 1]
 
 
-def resolve_inputs(overrides: dict[str, Any] | None = None, deal_id: int | None = None) -> dict[str, Any]:
-    """Merge DEFAULT_INPUTS with optional Reference Deal preset (1..5) and explicit overrides."""
+def resolve_inputs(
+    overrides: dict[str, Any] | None = None, deal_id: int | float | None = None
+) -> dict[str, int | float]:
+    """Merge defaults, an optional reference deal, and validated model overrides."""
+    supplied = overrides or {}
+    selected_in_overrides = (
+        int(validate_model_input("active_deal_id", supplied["active_deal_id"]))
+        if "active_deal_id" in supplied
+        else None
+    )
+    selected = (
+        int(validate_model_input("active_deal_id", deal_id, label="deal_id"))
+        if deal_id is not None
+        else selected_in_overrides
+    )
     inp = dict(DEFAULT_INPUTS)
-    eff_deal = deal_id
-    if eff_deal is None and overrides and "active_deal_id" in overrides:
-        eff_deal = int(overrides["active_deal_id"])
-    if eff_deal is not None:
-        d_idx = int(eff_deal)
-        if not 1 <= d_idx <= len(DEAL_PRESETS):
-            raise ContractValidationError(f"deal_id must be in 1..{len(DEAL_PRESETS)}")
-        inp.update(DEAL_PRESETS[d_idx - 1].overrides)
-        inp["active_deal_id"] = d_idx
-    if overrides:
-        inp.update(overrides)
-    return inp
+    if selected is not None:
+        inp.update(DEAL_PRESETS[selected - 1].overrides)
+    inp.update(supplied)
+    if selected is not None:
+        inp["active_deal_id"] = selected
+    validated = {key: validate_model_input(key, value) for key, value in inp.items()}
+    if not any(validated[key] > 0 for key in PHASE_CAPACITY_KEYS):
+        raise ContractValidationError(
+            "Set positive capacity on at least one phase (phase1_mw, phase2_mw, or phase3_mw)."
+        )
+    return validated
 
 
 def effective_tps(chip: ChipSpec, workload_id: int, use_fp4: int, pd_mult: float, fp4_mult: float) -> float:
@@ -658,13 +671,11 @@ def cdu_count_for_racks(racks: float | np.ndarray, chip: ChipSpec, cool: Cooling
     return np.zeros_like(racks) if isinstance(racks, np.ndarray) else 0.0
 
 
-def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = None) -> dict[str, Any]:
+def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | None = None) -> dict[str, Any]:
     """Run full 40-quarter deterministic simulation matching the exact Excel formulas."""
     inp = resolve_inputs(overrides, deal_id=deal_id)
 
     mode = int(inp["operating_mode"])
-    if mode not in (1, 2, 3, 4):
-        raise ContractValidationError(f"operating_mode must be 1..4, got {mode!r}")
 
     has_propco = 1 if mode in (1, 3, 4) else 0
     has_opco = 1 if mode in (1, 2, 3) else 0
@@ -672,10 +683,10 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     is_token_mode = 1 if mode == 3 else 0
     is_pure_propco = 1 if mode == 4 else 0
 
-    chip1 = get_chip(int(inp["primary_chip_id"]))
-    chip2 = get_chip(int(inp["refresh_chip_id"]))
-    cool = get_cooling(int(inp["cooling_tier_id"]))
-    scen = get_scenario(int(inp["scenario_id"]))
+    chip1 = get_chip(inp["primary_chip_id"])
+    chip2 = get_chip(inp["refresh_chip_id"])
+    cool = get_cooling(inp["cooling_tier_id"])
+    scen = get_scenario(inp["scenario_id"])
 
     gpu_life_q = max(1, int(inp["gpu_useful_life_yrs"]) * 4)
     shell_life_q = max(1, int(inp["shell_life_yrs"]) * 4)
@@ -724,10 +735,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     total_fac_mw = land_mw + shell_mw + mep_mw
 
     # Phase RFS quarters shifted by scenario delay, scaled across 1..N modular data centers
-    dc_count_raw = float(inp.get("campus_dc_count", 1))
-    if dc_count_raw < 1.0 or abs(dc_count_raw - round(dc_count_raw)) > 1e-9:
-        raise ContractValidationError(f"campus_dc_count must be an integer >= 1, got {inp.get('campus_dc_count')!r}")
-    dc_count = float(int(round(dc_count_raw)))
+    dc_count = float(inp["campus_dc_count"])
     rfs_qs = [
         int(inp["phase1_rfs_q"]) + scen.delay_quarters,
         int(inp["phase2_rfs_q"]) + scen.delay_quarters,
@@ -940,11 +948,6 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
 
     # Pre-NTP Permitting, Air Quality Physics & Critical-Path Lead Time (Appendix Tab 9)
     air_pathway = int(inp["air_permit_pathway"])
-    if air_pathway not in (1, 2, 3):
-        raise ContractValidationError(f"air_permit_pathway must be 1..3, got {air_pathway!r}")
-    prentp_regime = int(inp["prentp_regime_id"])
-    if prentp_regime not in (1, 2, 3, 4, 5):
-        raise ContractValidationError(f"prentp_regime_id must be 1..5, got {prentp_regime!r}")
 
     nox_g_kwh = (
         0.0

@@ -20,12 +20,24 @@ from corporate_engine import (  # noqa: E402
     DEFAULT_CORPORATE_SLOTS,
     DEFAULT_HOLDCO,
     HoldCoConfig,
+    compute_parametric_archetype_10y,
     run_corporate_portfolio,
 )
 from model_data import N_QUARTERS, run_model  # noqa: E402
 
 
 class CorporatePortfolioEngineTests(unittest.TestCase):
+    def test_model_selectors_reach_shared_validation_without_truncation(self) -> None:
+        """Apply the campus selector contract to public portfolio entry points."""
+        with self.assertRaisesRegex(ContractValidationError, "active_deal_id"):
+            run_corporate_portfolio(active_deal_id=2.5)
+        with self.assertRaisesRegex(ContractValidationError, "scenario_id"):
+            run_corporate_portfolio(scenario_id=2.5)
+        with self.assertRaisesRegex(ContractValidationError, "deal_id"):
+            compute_parametric_archetype_10y(deal_id=2.5)
+        with self.assertRaisesRegex(ContractValidationError, "scenario_id"):
+            compute_parametric_archetype_10y(deal_id=2, scenario_id=2.5)
+
     def test_single_campus_collapse_parity_between_run_model_and_corporate_engine(self) -> None:
         single_slot = (CampusSlotSpec(slot_id=1, name="Single", archetype_id=0, target_it_mw=100.0, pipeline_mult=0.0),)
         zero_hc = HoldCoConfig(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
 from pathlib import Path
 import sys
 import unittest
@@ -19,10 +20,69 @@ from contracts import (  # noqa: E402
     compute_active_digest,
     qsheet,
 )
-from model_data import DEFAULT_INPUTS  # noqa: E402
+from model_data import DEFAULT_INPUTS, get_scenario, resolve_inputs, run_model  # noqa: E402
+from model_input_rules import MODEL_INPUT_RULES  # noqa: E402
 
 
 class ContractsAndRegistryTests(unittest.TestCase):
+    def test_shared_rules_cover_defaults_and_each_reference_deal(self) -> None:
+        """Keep the input inventory and default presets within the workbook domains."""
+        self.assertEqual(MODEL_INPUT_RULES.keys(), DEFAULT_INPUTS.keys())
+        self.assertEqual(resolve_inputs(), DEFAULT_INPUTS)
+        for preset in DEAL_PRESETS:
+            with self.subTest(deal_id=preset.deal_id):
+                self.assertEqual(
+                    resolve_inputs({"active_deal_id": preset.deal_id}),
+                    DEFAULT_INPUTS | preset.overrides | {"active_deal_id": preset.deal_id},
+                )
+
+    def test_python_inputs_reject_values_the_workbook_cannot_accept(self) -> None:
+        """Reject unsupported inputs before constructing model results."""
+        invalid = (
+            ("active_deal_id", 1.5),
+            ("scenario_id", 2.5),
+            ("scenario_id", "2"),
+            ("primary_chip_id", 3.5),
+            ("workload_profile_id", 0),
+            ("campus_dc_count", 201),
+            ("phase1_mw", -100),
+            ("phase1_rfs_q", 33),
+            ("phase1_mww", 99),
+            ("compute_it_share", float("nan")),
+            ("committed_share", float("inf")),
+            ("committed_share", Decimal("1.0000000000000000000001")),
+            ("enable_yr6_refresh", True),
+            ("backup_gen_test_hrs_yr", 501),
+            ("air_permit_pathway", 4),
+            ("aro_discount_rate", 0),
+        )
+        for key, value in invalid:
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(ContractValidationError, key):
+                run_model({key: value})
+
+    def test_python_selectors_are_validated_before_conversion(self) -> None:
+        """Treat whole-valued numbers as selectors and reject silent truncation."""
+        for invalid in (0, 6, 2.5, True, "2", float("inf")):
+            with self.subTest(deal_id=invalid), self.assertRaisesRegex(ContractValidationError, "deal_id"):
+                resolve_inputs(deal_id=invalid)
+        with self.assertRaisesRegex(ContractValidationError, "active_deal_id"):
+            resolve_inputs({"active_deal_id": 2.5}, deal_id=2)
+        with self.assertRaisesRegex(ContractValidationError, "scenario_id"):
+            get_scenario(2.5)
+
+        chosen = resolve_inputs({"scenario_id": 4.0, "phase2_mw": 0, "phase3_mw": 0}, deal_id=2.0)
+        self.assertEqual(chosen["active_deal_id"], 2)
+        self.assertEqual(chosen["operating_mode"], 2)
+        self.assertEqual(chosen["scenario_id"], 4)
+        chosen_explicitly = resolve_inputs({"active_deal_id": 3}, deal_id=2)
+        self.assertEqual(chosen_explicitly["active_deal_id"], 2)
+        self.assertEqual(chosen_explicitly["operating_mode"], 2)
+
+    def test_python_rejects_the_empty_campus_audit_case(self) -> None:
+        """A worksheet audit failure for zero active capacity also fails in Python."""
+        with self.assertRaisesRegex(ContractValidationError, "positive capacity"):
+            run_model({"phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0}, deal_id=1)
+
     def test_tab_order_and_colors_match_17_tab_architecture(self) -> None:
         self.assertEqual(len(TAB_ORDER), 17)
         self.assertEqual(TAB_ORDER[0], "Start Here")

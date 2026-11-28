@@ -23,11 +23,8 @@ import numpy as np
 import numpy_financial as npf
 
 from contracts import ACCOUNTING, DEAL_PRESETS, ContractValidationError
-from model_data import (
-    N_QUARTERS,
-    SCENARIOS,
-    run_model,
-)
+from model_data import N_QUARTERS, run_model
+from model_input_rules import validate_model_input
 
 
 CONSOLIDATION_WHOLLY_OWNED = 1
@@ -200,12 +197,12 @@ def run_corporate_portfolio(
     campuses: Sequence[CampusSlotSpec] = DEFAULT_CORPORATE_SLOTS,
     holdco: HoldCoConfig = DEFAULT_HOLDCO,
     *,
-    active_deal_id: int = 1,
-    scenario_id: int = 1,
+    active_deal_id: int | float = 1,
+    scenario_id: int | float = 1,
 ) -> dict[str, Any]:
     """Run full 40-quarter corporate simulation across 1..N heterogeneous campuses."""
-    if not 1 <= int(scenario_id) <= len(SCENARIOS):
-        raise ContractValidationError(f"scenario_id must be 1..{len(SCENARIOS)}, got {scenario_id!r}")
+    selected_deal = int(validate_model_input("active_deal_id", active_deal_id))
+    selected_scenario = int(validate_model_input("scenario_id", scenario_id))
 
     def z() -> np.ndarray:
         return np.zeros(N_QUARTERS, dtype=float)
@@ -257,11 +254,11 @@ def run_corporate_portfolio(
         if slot.enabled == 0 or tot_slot_mw <= 0.0:
             continue
 
-        deal_id = int(active_deal_id) if int(slot.archetype_id) == 0 else int(slot.archetype_id)
+        deal_id = selected_deal if int(slot.archetype_id) == 0 else int(slot.archetype_id)
         if not slot.overrides and deal_id in base_cache:
             m_base = base_cache[deal_id]
         else:
-            ov = {"scenario_id": int(scenario_id), **dict(slot.overrides)}
+            ov = {"scenario_id": selected_scenario, **dict(slot.overrides)}
             m_base = run_model(ov, deal_id=deal_id)
             if not slot.overrides:
                 base_cache[deal_id] = m_base
@@ -564,7 +561,7 @@ def run_corporate_portfolio(
     }
 
 
-def compute_parametric_archetype_10y(deal_id: int, scenario_id: int = 1) -> dict[str, np.ndarray]:
+def compute_parametric_archetype_10y(deal_id: int | float, scenario_id: int | float = 1) -> dict[str, np.ndarray]:
     """Compute exact 10-year (FY1..FY10) 100-MW archetype vectors from `run_model`."""
     act_mw_y = np.zeros(10, dtype=float)
     rev_y = np.zeros(10, dtype=float)
@@ -576,7 +573,7 @@ def compute_parametric_archetype_10y(deal_id: int, scenario_id: int = 1) -> dict
     spv_debt_y = np.zeros(10, dtype=float)
     spv_int_y = np.zeros(10, dtype=float)
 
-    m = run_model({"scenario_id": int(scenario_id)}, deal_id=int(deal_id))
+    m = run_model({"scenario_id": scenario_id}, deal_id=deal_id)
     esa_am = m.get("esa_intang_amort", 0.0)
     aro_ac = m.get("aro_accretion", 0.0)
     cfi_rc = m.get("cfi_restr_cash", 0.0)
