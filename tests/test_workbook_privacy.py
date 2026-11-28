@@ -154,8 +154,48 @@ class WorkbookPrivacyTests(unittest.TestCase):
                 self._inject_cell_text("Inputs", "E3", "Private campus pricing", src_xlsx=rel),
                 src_xlsx=rel,
             )
-            with self.assertRaisesRegex(PrivacyAuditError, "Unexpected custom literal value on Inputs!E3"):
+            with self.assertRaisesRegex(PrivacyAuditError, "Non-synthetic Inputs!E3"):
                 audit_workbook_privacy(bad, enforce_synthetic_inputs=True)
+
+    def test_release_requires_synthetic_defaults_on_every_editable_sheet(self) -> None:
+        """Changed numeric inputs fail release mode and remain valid in a private copy."""
+        release = integrated_release_workbook()
+        assert release is not None
+        cases = (
+            ("Corporate Roll-Up", "F6", "101"),
+            ("Chip & Cooling Specs", "F6", "33"),
+            ("Sensitivities", "C17", "0.66"),
+        )
+        for sheet_name, coord, changed_value in cases:
+            with self.subTest(sheet=sheet_name, coordinate=coord), TemporaryDirectory() as tmpdir:
+                part, root = self._sheet_part(sheet_name, src_xlsx=release)
+                literal = root.find(f".//{MAIN_NS}c[@r='{coord}']/{MAIN_NS}v")
+                assert literal is not None
+                self.assertNotEqual(literal.text, changed_value)
+                literal.text = changed_value
+                candidate = self._mutate_zip(tmpdir, {part: ET.tostring(root)}, src_xlsx=release)
+                with self.assertRaisesRegex(PrivacyAuditError, f"Non-synthetic {sheet_name}!{coord}"):
+                    audit_workbook_privacy(candidate)
+                self.assertEqual(check_workbook_privacy.main(["--allow-custom-inputs", str(candidate)]), 0)
+
+    def test_release_checks_editable_coordinates_against_the_reference(self) -> None:
+        """Cell style changes cannot hide an edited value or introduce a new input."""
+        release = integrated_release_workbook()
+        assert release is not None
+        sheet_name = "Corporate Roll-Up"
+        for coord, copy_style_from, expected in (
+            ("F6", "C6", "Missing editable cell"),
+            ("C6", "F6", "Unexpected editable cell"),
+        ):
+            with self.subTest(coordinate=coord), TemporaryDirectory() as tmpdir:
+                part, root = self._sheet_part(sheet_name, src_xlsx=release)
+                cell = root.find(f".//{MAIN_NS}c[@r='{coord}']")
+                style_source = root.find(f".//{MAIN_NS}c[@r='{copy_style_from}']")
+                assert cell is not None and style_source is not None
+                cell.set("s", style_source.get("s", "0"))
+                candidate = self._mutate_zip(tmpdir, {part: ET.tostring(root)}, src_xlsx=release)
+                with self.assertRaisesRegex(PrivacyAuditError, f"{expected}: {sheet_name}!{coord}"):
+                    audit_workbook_privacy(candidate)
 
     def test_adversarial_nonsynthetic_inputs_strings_numbers_and_selectors_rejected(self) -> None:
         rel = integrated_release_workbook()

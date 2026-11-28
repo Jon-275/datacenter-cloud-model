@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import cache
 import math
 from pathlib import Path, PurePosixPath
 from posixpath import normpath
@@ -10,20 +11,16 @@ import re
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, NamedTuple
 from zipfile import BadZipFile, ZipFile
 import zlib
 
 from lxml import etree as ET
-from openpyxl.utils.cell import coordinate_from_string, get_column_letter, range_boundaries
+from openpyxl.utils.cell import coordinate_from_string, range_boundaries
 
 TOOLS_DIR = Path(__file__).resolve().parent
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
-
-from contracts import DEAL_PRESETS, PRENTP_INPUT_KEYS  # noqa: E402
-from model_data import DEFAULT_INPUTS, SCENARIOS  # noqa: E402
-
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_WORKBOOKS: frozenset[str] = frozenset({"workbook/datacenter-neocloud-model.xlsx"})
@@ -250,7 +247,9 @@ def _validate_hyperlink_location(loc: str, valid_sheets: set[str], origin: str) 
         raise PrivacyAuditError(f"Hyperlink at {origin} targets invalid coordinate {coord_part!r}") from exc
 
 
-def _audit_styles_protection(styles_root: ET._Element) -> None:
+def _audit_styles_protection(styles_root: ET._Element) -> set[str]:
+    """Check formula visibility and return the styles used for editable cells."""
+    editable_styles: set[str] = set()
     for coll_tag in ("cellStyleXfs", "cellXfs"):
         coll = styles_root.find(MAIN_NS + coll_tag)
         if coll is None:
@@ -261,19 +260,24 @@ def _audit_styles_protection(styles_root: ET._Element) -> None:
                 raise PrivacyAuditError(
                     f"xl/styles.xml {coll_tag}[{idx}] must carry <protection hidden='0'/> (hidden formulas forbidden)"
                 )
+            if coll_tag == "cellXfs" and prot.get("locked") in ("0", "false"):
+                editable_styles.add(str(idx))
     for prot in styles_root.iter(MAIN_NS + "protection"):
         if prot.get("hidden") in ("1", "true") or prot.get("hidden") != "0":
             raise PrivacyAuditError(
                 f"xl/styles.xml <protection> element has disallowed hidden={prot.get('hidden')!r}; require hidden='0'"
             )
+    return editable_styles
 
 
-def _decode_xml_cell(c_el: ET._Element, shared_strings: list[str], sheet_name: str) -> tuple[bool, str, Any]:
-    """Return (has_formula, formula_text, literal_value) from a worksheet <c> node."""
+def _decode_xml_cell(
+    c_el: ET._Element, shared_strings: list[str], sheet_name: str
+) -> tuple[bool, float | bool | str | None]:
+    """Return whether a worksheet cell contains a formula and its literal value."""
     coord = c_el.get("r", "?")
     f_el = c_el.find(MAIN_NS + "f")
     if f_el is not None:
-        return True, (f_el.text or "").strip().lstrip("="), None
+        return True, None
 
     cell_t = c_el.get("t")
     v_el = c_el.find(MAIN_NS + "v")
@@ -281,14 +285,14 @@ def _decode_xml_cell(c_el: ET._Element, shared_strings: list[str], sheet_name: s
     if cell_t == "s":
         if v_txt is None or not v_txt.isdigit() or int(v_txt) >= len(shared_strings):
             raise PrivacyAuditError(f"Invalid sharedString reference at {sheet_name}!{coord}")
-        return False, "", shared_strings[int(v_txt)]
+        return False, shared_strings[int(v_txt)]
     if cell_t == "inlineStr":
         is_el = c_el.find(MAIN_NS + "is")
-        return False, "", "" if is_el is None else "".join(is_el.itertext())
+        return False, "" if is_el is None else "".join(is_el.itertext())
     if cell_t == "str":
-        return False, "", v_txt or ""
+        return False, v_txt or ""
     if cell_t == "b":
-        return False, "", v_txt in ("1", "true")
+        return False, v_txt in ("1", "true")
     if cell_t == "e":
         raise PrivacyAuditError(f"Excel error cell at {sheet_name}!{coord}: {v_txt!r}")
     if v_el is not None and v_txt is not None and v_txt != "":
@@ -298,139 +302,119 @@ def _decode_xml_cell(c_el: ET._Element, shared_strings: list[str], sheet_name: s
             raise PrivacyAuditError(f"Invalid numeric literal at {sheet_name}!{coord}: {v_txt!r}") from exc
         if not math.isfinite(num):
             raise PrivacyAuditError(f"Non-finite numeric literal at {sheet_name}!{coord}: {v_txt!r}")
-        return False, "", num
-    return False, "", None
+        return False, num
+    return False, None
 
 
-def _audit_synthetic_inputs_sheet(sroot: ET._Element, shared_strings: list[str]) -> None:
-    """Verify Inputs!C4==1, C5==1, Cols E:I deal presets == DEFAULT_INPUTS+DEAL_PRESETS, and Cols E:H == SCENARIOS."""
-    cells: dict[str, tuple[bool, str, Any]] = {}
-    for c_el in sroot.iter(MAIN_NS + "c"):
-        coord = c_el.get("r")
-        if coord:
-            cells[coord.upper()] = _decode_xml_cell(c_el, shared_strings, "Inputs")
+def _worksheet_parts(wb_root: ET._Element, wb_rels: ET._Element) -> dict[str, str]:
+    """Map canonical worksheet ZIP paths to their workbook sheet names."""
+    rel_targets = {r.get("Id"): r.get("Target", "") for r in wb_rels}
+    sheets_el = wb_root.find(MAIN_NS + "sheets")
+    if sheets_el is None or len(sheets_el) == 0:
+        raise PrivacyAuditError("xl/workbook.xml has no worksheets")
+    parts: dict[str, str] = {}
+    for sheet in sheets_el:
+        name = sheet.get("name", "")
+        _scan_text_value(name, "xl/workbook.xml sheet/@name")
+        target = rel_targets.get(sheet.get(REL_NS + "id"), "")
+        part = target.lstrip("/") if target.startswith("/") else normpath(f"xl/{target}")
+        if part in parts or name in parts.values():
+            raise PrivacyAuditError(f"Duplicate worksheet name or part for {name!r}")
+        parts[part] = name
+    return parts
 
-    def _require_literal_num(coord: str, expected: float, desc: str) -> None:
-        has_f, _, val = cells.get(coord, (False, "", None))
-        if has_f or not isinstance(val, (int, float)) or isinstance(val, bool) or abs(float(val) - expected) > 1e-12:
-            raise PrivacyAuditError(
-                f"Non-synthetic Inputs!{coord} ({desc}): expected {expected!r}, found {val!r}; "
-                "save deal-specific workbooks under ignored private/ or pass --allow-custom-inputs locally."
-            )
 
-    def _require_literal_str(coord: str, expected: str, desc: str) -> None:
-        has_f, _, val = cells.get(coord, (False, "", None))
-        if has_f or not isinstance(val, str) or val != expected:
-            raise PrivacyAuditError(
-                f"Non-synthetic Inputs!{coord} ({desc}): expected {expected!r}, found {val!r}; "
-                "save deal-specific workbooks under ignored private/ or pass --allow-custom-inputs locally."
-            )
+def _shared_strings(zin: ZipFile) -> list[str]:
+    """Read and audit the shared string table when the workbook uses one."""
+    try:
+        raw = zin.read("xl/sharedStrings.xml")
+    except KeyError:
+        return []
+    root = _parse_safe_xml(raw, "xl/sharedStrings.xml")
+    strings: list[str] = []
+    for index, node in enumerate(root.findall(MAIN_NS + "si")):
+        value = "".join(node.itertext())
+        _scan_text_value(value, f"xl/sharedStrings.xml[{index}]")
+        strings.append(value)
+    return strings
 
-    _require_literal_num("C4", 1.0, "active_deal_id selector")
-    _require_literal_num("C5", 1.0, "scenario_id selector")
 
-    for d_idx, dp in enumerate(DEAL_PRESETS):
-        col_l = get_column_letter(5 + d_idx)
-        _require_literal_str(f"{col_l}6", dp.short_label, f"Deal {dp.deal_id} header")
+class _ReleaseCell(NamedTuple):
+    """Editable status and typed value included in the synthetic comparison."""
 
-    deal_keys = [k for k in DEFAULT_INPUTS if k not in ("active_deal_id", "scenario_id") and k not in PRENTP_INPUT_KEYS]
-    inp_rows: list[int] = []
-    scen_rows: list[int] = []
-    for coord, (has_f, f_txt, _) in cells.items():
-        if not has_f:
+    editable: bool
+    has_formula: bool
+    value: float | bool | str | None
+
+
+def _release_cells(
+    sheet_root: ET._Element,
+    sheet: str,
+    shared_strings: list[str],
+    editable_styles: set[str],
+) -> dict[tuple[str, str], _ReleaseCell]:
+    """Read editable cells and the existing protected guard area on Inputs."""
+    cells: dict[tuple[str, str], _ReleaseCell] = {}
+    for node in sheet_root.iter(MAIN_NS + "c"):
+        coord = node.get("r", "").upper()
+        if not coord:
             continue
-        col_s, row_i = coordinate_from_string(coord)
-        if col_s == "C":
-            if f"INDEX(E{row_i}:I{row_i},1," in f_txt and "$C$4" in f_txt:
-                inp_rows.append(row_i)
-            elif f"INDEX(E{row_i}:H{row_i},1," in f_txt and "$C$5" in f_txt:
-                scen_rows.append(row_i)
-
-    inp_rows.sort()
-    scen_rows.sort()
-
-    if len(inp_rows) != len(deal_keys):
-        raise PrivacyAuditError(
-            f"Inputs deal parameter row count mismatch: expected {len(deal_keys)} canonical rows, found {len(inp_rows)}"
-        )
-    for key, r_num in zip(deal_keys, inp_rows, strict=True):
-        for d_idx, dp in enumerate(DEAL_PRESETS):
-            col_l = get_column_letter(5 + d_idx)
-            raw_exp = dp.overrides[key] if key in dp.overrides else DEFAULT_INPUTS[key]
-            _require_literal_num(f"{col_l}{r_num}", float(raw_exp), f"{key} (Deal {dp.deal_id})")
-
-    expected_scen_vectors: list[tuple[str, list[float]]] = [
-        ("scen_price_mult", [float(s.price_mult) for s in SCENARIOS]),
-        ("scen_util_delta", [float(s.spot_util_delta) for s in SCENARIOS]),
-        ("scen_capex_mult", [float(s.capex_mult) for s in SCENARIOS]),
-        ("scen_delay_qtrs", [float(s.delay_quarters) for s in SCENARIOS]),
-        ("scen_power_mult", [float(s.power_price_mult) for s in SCENARIOS]),
-        ("scen_spread_bps", [float(s.debt_spread_delta_bps) for s in SCENARIOS]),
-        ("scen_retain_delta", [float(s.post_contract_retain_delta) for s in SCENARIOS]),
-    ]
-    if len(scen_rows) != len(expected_scen_vectors):
-        raise PrivacyAuditError(
-            f"Inputs stress matrix row count mismatch: expected {len(expected_scen_vectors)} rows, found {len(scen_rows)}"
-        )
-
-    scen_hdr_r = scen_rows[0] - 1
-    for s_idx, sc in enumerate(SCENARIOS):
-        col_l = get_column_letter(5 + s_idx)
-        _require_literal_str(f"{col_l}{scen_hdr_r}", f"{sc.scen_id}: {sc.name}", f"Scenario {sc.scen_id} header")
-
-    for r_num, (skey, exp_vec) in zip(scen_rows, expected_scen_vectors, strict=True):
-        for s_idx, exp_sv in enumerate(exp_vec):
-            col_l = get_column_letter(5 + s_idx)
-            _require_literal_num(f"{col_l}{r_num}", exp_sv, f"{skey} (Scenario {s_idx + 1})")
-        has_f_i, _, val_i = cells.get(f"I{r_num}", (False, "", None))
-        if has_f_i or val_i not in (None, ""):
-            raise PrivacyAuditError(f"Unexpected non-empty cell at Inputs!I{r_num}: {val_i!r}")
-
-    navigation_labels = {"E3": "Deal pricing", "F3": "Lender targets"}
-    allowed_ei_rows = {6, scen_hdr_r, *inp_rows, *scen_rows}
-    for coord, (has_f, _, val) in cells.items():
-        col_s, row_i = coordinate_from_string(coord)
-        if col_s in ("E", "F", "G", "H", "I") and not has_f and val not in (None, ""):
-            if row_i not in allowed_ei_rows and val != navigation_labels.get(coord):
-                raise PrivacyAuditError(f"Unexpected custom literal value on Inputs!{coord}: {val!r}")
-
-
-def _audit_synthetic_prentp_sheet(sroot: ET._Element, shared_strings: list[str]) -> None:
-    """Verify Pre-NTP & Queue Security!E:I deal columns match canonical DEFAULT_INPUTS + DEAL_PRESETS."""
-    cells: dict[str, tuple[bool, str, Any]] = {}
-    for c_el in sroot.iter(MAIN_NS + "c"):
-        coord = c_el.get("r")
-        if coord:
-            cells[coord.upper()] = _decode_xml_cell(c_el, shared_strings, "Pre-NTP & Queue Security")
-
-    pr_rows: list[int] = []
-    for coord, (has_f, f_txt, _) in cells.items():
-        if not has_f:
+        editable = node.get("s", "0") in editable_styles
+        guarded_input = sheet == "Inputs" and coordinate_from_string(coord)[0] in ("E", "F", "G", "H", "I")
+        if not editable and not guarded_input:
             continue
-        col_s, row_i = coordinate_from_string(coord)
-        if col_s == "D" and f"INDEX(E{row_i}:I{row_i},1," in f_txt:
-            pr_rows.append(row_i)
-    pr_rows.sort()
+        has_formula, value = _decode_xml_cell(node, shared_strings, sheet)
+        if editable or has_formula or value not in (None, ""):
+            identity = (sheet, coord)
+            if identity in cells:
+                raise PrivacyAuditError(f"Duplicate release cell at {sheet}!{coord}")
+            cells[identity] = _ReleaseCell(editable, has_formula, value)
+    return cells
 
-    if len(pr_rows) != len(PRENTP_INPUT_KEYS):
-        raise PrivacyAuditError(
-            f"Pre-NTP & Queue Security deal parameter row count mismatch: expected {len(PRENTP_INPUT_KEYS)}, found {len(pr_rows)}"
-        )
-    for key, r_num in zip(PRENTP_INPUT_KEYS, pr_rows, strict=True):
-        for d_idx, dp in enumerate(DEAL_PRESETS):
-            col_l = get_column_letter(5 + d_idx)
-            raw_exp = dp.overrides[key] if key in dp.overrides else DEFAULT_INPUTS[key]
-            has_f, _, val = cells.get(f"{col_l}{r_num}", (False, "", None))
-            if (
-                has_f
-                or not isinstance(val, (int, float))
-                or isinstance(val, bool)
-                or abs(float(val) - float(raw_exp)) > 1e-12
-            ):
-                raise PrivacyAuditError(
-                    f"Non-synthetic Pre-NTP & Queue Security!{col_l}{r_num} ({key} Deal {dp.deal_id}): "
-                    f"expected {float(raw_exp)!r}, found {val!r}"
+
+@cache
+def _synthetic_release_cells() -> dict[tuple[str, str], _ReleaseCell]:
+    """Compile an isolated authoritative reference once per privacy command."""
+    from build_workbook import build_model_workbook
+
+    with TemporaryDirectory(prefix="dc-privacy-reference-") as directory:
+        reference = Path(directory) / "reference.xlsx"
+        build_model_workbook(reference)
+        with ZipFile(reference, "r") as zin:
+            roots = [
+                _parse_safe_xml(zin.read(part), part)
+                for part in ("xl/workbook.xml", "xl/_rels/workbook.xml.rels", "xl/styles.xml")
+            ]
+            wb_root, wb_rels, styles = roots
+            expected: dict[tuple[str, str], _ReleaseCell] = {}
+            editable_styles = _audit_styles_protection(styles)
+            strings = _shared_strings(zin)
+            for part, sheet_name in _worksheet_parts(wb_root, wb_rels).items():
+                expected.update(
+                    _release_cells(_parse_safe_xml(zin.read(part), part), sheet_name, strings, editable_styles)
                 )
+            return expected
+
+
+def _audit_synthetic_release(cells: dict[tuple[str, str], _ReleaseCell]) -> None:
+    """Require the approved editable inventory and synthetic values in release mode."""
+    expected = _synthetic_release_cells()
+    for sheet, coord in sorted(expected.keys() | cells.keys()):
+        approved = expected.get((sheet, coord))
+        found = cells.get((sheet, coord))
+        expected_editable = approved is not None and approved.editable
+        found_editable = found is not None and found.editable
+        if expected_editable and not found_editable:
+            raise PrivacyAuditError(f"Missing editable cell: {sheet}!{coord}")
+        if found_editable and not expected_editable:
+            raise PrivacyAuditError(f"Unexpected editable cell: {sheet}!{coord}")
+        if approved != found or (
+            approved is not None and found is not None and type(approved.value) is not type(found.value)
+        ):
+            raise PrivacyAuditError(
+                f"Non-synthetic {sheet}!{coord}; use the compiled workbook for release or "
+                "pass --allow-custom-inputs when auditing a private local copy."
+            )
 
 
 def audit_workbook_privacy(
@@ -475,7 +459,7 @@ def audit_workbook_privacy(
 
         # 2. Styles protection check (require hidden="0" across all protection elements)
         styles_root = _parse_safe_xml(zin.read("xl/styles.xml"), "xl/styles.xml")
-        _audit_styles_protection(styles_root)
+        editable_styles = _audit_styles_protection(styles_root)
 
         # 3. docProps/core.xml must be present and completely empty
         if "docProps/core.xml" not in name_set:
@@ -514,20 +498,8 @@ def audit_workbook_privacy(
         if wb_root.find(MAIN_NS + "workbookProtection") is not None:
             raise PrivacyAuditError("xl/workbook.xml contains workbookProtection")
 
-        rel_targets = {r.get("Id"): r.get("Target", "") for r in wb_rels}
-        sheet_part_to_name: dict[str, str] = {}
-        valid_sheets: set[str] = set()
-        sheets_el = wb_root.find(MAIN_NS + "sheets")
-        if sheets_el is None or len(sheets_el) == 0:
-            raise PrivacyAuditError("xl/workbook.xml has no worksheets")
-        for s_el in sheets_el:
-            sh_name = s_el.get("name", "")
-            _scan_text_value(sh_name, "xl/workbook.xml sheet/@name")
-            valid_sheets.add(sh_name)
-            rid = s_el.get(REL_NS + "id")
-            tgt = rel_targets.get(rid, "")
-            part = tgt.lstrip("/") if tgt.startswith("/") else normpath(f"xl/{tgt}")
-            sheet_part_to_name[part] = sh_name
+        sheet_part_to_name = _worksheet_parts(wb_root, wb_rels)
+        valid_sheets = set(sheet_part_to_name.values())
 
         for dn in wb_root.findall(f"{MAIN_NS}definedNames/{MAIN_NS}definedName"):
             dn_name = dn.get("name", "")
@@ -536,28 +508,19 @@ def audit_workbook_privacy(
             _scan_text_value(dn_body, f"definedName {dn_name!r} formula")
 
         # 7. SharedStrings audit
-        shared_strings: list[str] = []
         has_ss = "xl/sharedStrings.xml" in name_set
-        if has_ss:
-            ss_root = _parse_safe_xml(zin.read("xl/sharedStrings.xml"), "xl/sharedStrings.xml")
-            for idx, si in enumerate(ss_root.findall(MAIN_NS + "si")):
-                s_val = "".join(si.itertext())
-                _scan_text_value(s_val, f"xl/sharedStrings.xml[{idx}]")
-                shared_strings.append(s_val)
+        shared_strings = _shared_strings(zin)
 
         # 8. Worksheets audit
         used_ss_indices: set[int] = set()
         hyperlink_count = 0
         scanned_cells = 0
-        inputs_root: ET._Element | None = None
-        prentp_root: ET._Element | None = None
+        release_cells: dict[tuple[str, str], _ReleaseCell] = {}
 
         for part, sh_name in sorted(sheet_part_to_name.items()):
             sroot = _parse_safe_xml(zin.read(part), part)
-            if sh_name == "Inputs":
-                inputs_root = sroot
-            elif sh_name == "Pre-NTP & Queue Security":
-                prentp_root = sroot
+            if enforce_synthetic_inputs:
+                release_cells.update(_release_cells(sroot, sh_name, shared_strings, editable_styles))
 
             for el in sroot.iter():
                 if any(attr in el.attrib for attr in _REVISION_ATTRS):
@@ -622,13 +585,8 @@ def audit_workbook_privacy(
         if has_ss and used_ss_indices != set(range(len(shared_strings))):
             raise PrivacyAuditError("xl/sharedStrings.xml contains unused or orphaned strings")
 
-        if enforce_synthetic_inputs and inputs_root is not None:
-            _audit_synthetic_inputs_sheet(inputs_root, shared_strings)
-        if enforce_synthetic_inputs and prentp_root is not None:
-            # Synthetic test fixture workbooks may omit full 20-row Pre-NTP block unless Col D INDEX rows exist
-            has_pr_idx = any("INDEX(E" in (c.findtext(MAIN_NS + "f") or "") for c in prentp_root.iter(MAIN_NS + "c"))
-            if has_pr_idx:
-                _audit_synthetic_prentp_sheet(prentp_root, shared_strings)
+        if enforce_synthetic_inputs:
+            _audit_synthetic_release(release_cells)
 
         # 9. Charts, drawings, and any remaining XML parts
         for part in names:
@@ -876,7 +834,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--allow-custom-inputs",
         action="store_true",
-        help="Allow non-synthetic Inputs values when auditing an explicit local private .xlsx copy (forbidden with --tracked or git-staged mode).",
+        help="Allow non-synthetic editable values when auditing an explicit private .xlsx copy (forbidden in Git modes).",
     )
     parser.add_argument(
         "files",
