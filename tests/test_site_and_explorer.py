@@ -21,7 +21,7 @@ from openpyxl import Workbook, load_workbook  # noqa: E402
 
 from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, build_from_source, sha256_file, verify_site_html  # noqa: E402
 from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
-from export_web_fixtures import _atomic_write_text, export_all, load_canonical_fixtures  # noqa: E402
+from export_web_fixtures import _atomic_write_text, _build_deal_from_python, export_all, load_canonical_fixtures  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, read_manifest  # noqa: E402
 
 
@@ -124,6 +124,25 @@ class _AccessibilityParser(HTMLParser):
 
 class SiteAndExplorerTests(unittest.TestCase):
     """Verify zero-JS/tracker posture, WCAG 2.2 AA structure, SHA-256 download parity, and 1:1 Explorer figures."""
+
+    def test_python_fallback_reports_only_active_engineering_exceptions(self) -> None:
+        """Export the same Gen-2 and hosted slab decisions in the explicit Python fallback."""
+        refresh = {
+            "primary_chip_id": 1,
+            "refresh_chip_id": 5,
+            "cooling_tier_id": 1,
+            "enable_yr6_refresh": 1,
+        }
+
+        def fixture(overrides: dict):
+            return _build_deal_from_python(1, "Fixture", "Fixture", "", refresh | overrides)
+
+        deployed = fixture({})
+        self.assertEqual((deployed.cooling_flag, deployed.slab_flag), ("AUTO-RETROFIT", "SLAB-UPGRADED"))
+        deferred = fixture({"contract_term_qtrs": 40})
+        self.assertEqual((deferred.cooling_flag, deferred.slab_flag), ("PASS", "PASS"))
+        host = fixture({"active_deal_id": 2, "colo_lease_term_qtrs": 40})
+        self.assertEqual((host.cooling_flag, host.slab_flag), ("AUTO-RETROFIT", "REVIEW HOST SLAB"))
 
     def test_zero_js_zero_external_fonts_forms_and_trackers(self) -> None:
         """Ensure HTML/CSS/SVG contain zero scripts, forms, external web fonts, or analytics."""
