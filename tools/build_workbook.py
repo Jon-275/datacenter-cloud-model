@@ -10,7 +10,7 @@ from typing import Any
 from openpyxl import Workbook
 
 from contracts import TAB_ORDER as _CANONICAL_TABS, WorkbookRegistry
-from excel_eval import evaluate_and_inject_cached_values
+from excel_eval import evaluate_and_inject_cached_values, reserve_workbook_staging_file
 from report_spec import write_report_chart_sources
 from sheets_corporate import build_corporate_rollup_sheet, finalize_corporate_navigation
 from sheets_core import (
@@ -41,9 +41,9 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
     """Compile all 17 tabs, charts, OOXML guardrails, and cached formula values atomically."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    tmp_path = output_path.with_name(f".{output_path.name}.tmp")
 
     wb = Workbook()
+    candidate: Path | None = None
     try:
         wb.remove(wb.active)
 
@@ -85,19 +85,21 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
             s.views.sheetView[0].tabSelected = idx == 0
         wb.active = 0
 
-        wb.save(tmp_path)
+        candidate = reserve_workbook_staging_file(output_path)
+        wb.save(candidate)
         wb.close()
 
-        # 6. Single-pass OOXML navigation, outlines, print setup, DataValidation & SheetProtection
-        apply_post_save_layout(tmp_path, ref)
+        # 6. Single-pass OOXML navigation, print setup, validation and protection
+        apply_post_save_layout(candidate, ref)
 
-        # 7. Pre-compiled AST topological evaluation (0 cycles, 0 errors) + deterministic <v> injection
-        values = evaluate_and_inject_cached_values(tmp_path)
-        os.replace(tmp_path, output_path)
+        # 7. Verify all formulas before the final operation commits the new workbook.
+        values = evaluate_and_inject_cached_values(candidate)
+        os.replace(candidate, output_path)
         return values
     except BaseException:
         wb.close()
-        tmp_path.unlink(missing_ok=True)
+        if candidate is not None:
+            candidate.unlink(missing_ok=True)
         raise
 
 

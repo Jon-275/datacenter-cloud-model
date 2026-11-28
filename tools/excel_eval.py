@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 from typing import Any
+from uuid import uuid4
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from lxml import etree as E
@@ -698,10 +699,18 @@ def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], di
             wb.close()
 
 
+def reserve_workbook_staging_file(target: Path) -> Path:
+    """Reserve a unique file beside the destination using normal output permissions."""
+    candidate = target.with_name(f".{target.stem}.{uuid4().hex}{target.suffix}")
+    with candidate.open("xb"):
+        pass
+    return candidate
+
+
 def write_deterministic_zip(target_path: Path, entries: dict[str, bytes]) -> None:
     """Write zip entries in deterministic sorted order with fixed epoch timestamps."""
     target_path = Path(target_path)
-    tmp_path = target_path.with_name(f".{target_path.name}.zip.tmp")
+    tmp_path = reserve_workbook_staging_file(target_path)
     try:
         with ZipFile(tmp_path, "w", compression=ZIP_DEFLATED, compresslevel=6) as zout:
             for name in sorted(entries.keys()):
