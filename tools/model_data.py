@@ -1167,34 +1167,49 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     spot_compute_rev_m = z()
     token_api_rev_m = z()
 
-    if has_opco and not is_token_mode:
-        g1_in_chips = g1_in_contract_mw * racks_per_mw_g1 * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-        g1_post_chips = g1_post_contract_mw * racks_per_mw_g1 * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-        g2_in_chips = g2_in_contract_mw * racks_per_mw_g2 * chip2.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-        g2_post_mw = np.maximum(0.0, g2_active_mw - g2_in_contract_mw)
-        g2_post_chips = g2_post_mw * racks_per_mw_g2 * chip2.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-
-        comm_compute_rev_m = (
+    def rental_revenue(
+        g1_in: float | np.ndarray,
+        g1_post: float | np.ndarray,
+        g2_in: float | np.ndarray,
+        g2_post: float | np.ndarray,
+        utilization: float | np.ndarray,
+    ) -> tuple[float | np.ndarray, float | np.ndarray]:
+        """Calculate the additive rental revenue for the four generation and contract buckets."""
+        spare = 1.0 - inp["rma_spare_buffer"]
+        g1_in_chips = g1_in * racks_per_mw_g1 * chip1.chips_per_rack * spare
+        g1_post_chips = g1_post * racks_per_mw_g1 * chip1.chips_per_rack * spare
+        g2_in_chips = g2_in * racks_per_mw_g2 * chip2.chips_per_rack * spare
+        g2_post_chips = g2_post * racks_per_mw_g2 * chip2.chips_per_rack * spare
+        committed = (
             g1_in_chips * inp["committed_share"] * HOURS_PER_QTR * eff_g1_commit_rate_hr
             + g2_in_chips * inp["committed_share"] * HOURS_PER_QTR * eff_g2_commit_rate_hr
         ) / 1e6
-
-        spot_compute_rev_m = (
+        spot = (
             g1_in_chips
             * (1.0 - inp["committed_share"])
             * HOURS_PER_QTR
-            * spot_util
+            * utilization
             * chip1.ondemand_rate_hr
             * scen.price_mult
             + g2_in_chips
             * (1.0 - inp["committed_share"])
             * HOURS_PER_QTR
-            * spot_util
+            * utilization
             * chip2.ondemand_rate_hr
             * scen.price_mult
-            + g1_post_chips * HOURS_PER_QTR * spot_util * eff_g1_commit_rate_hr * sec_retain
-            + g2_post_chips * HOURS_PER_QTR * spot_util * eff_g2_commit_rate_hr * sec_retain
+            + g1_post_chips * HOURS_PER_QTR * utilization * eff_g1_commit_rate_hr * sec_retain
+            + g2_post_chips * HOURS_PER_QTR * utilization * eff_g2_commit_rate_hr * sec_retain
         ) / 1e6
+        return committed, spot
+
+    if has_opco and not is_token_mode:
+        comm_compute_rev_m, spot_compute_rev_m = rental_revenue(
+            g1_in_contract_mw,
+            g1_post_contract_mw,
+            g2_in_contract_mw,
+            np.maximum(0.0, g2_active_mw - g2_in_contract_mw),
+            spot_util,
+        )
 
     if is_token_mode:
         token_api_rev_m = tokens_bn_qtr * 1000.0 * blended_tok_price / 1e6
@@ -1643,10 +1658,37 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
         modeled_refresh = refresh_on and earliest_rfs + contract_q <= N_QUARTERS
         host_lease_gap = max(0, contract_q * (2 if modeled_refresh else 1) - lease_term_q)
     if is_leased_colo:
-        if active_it_mw[39] <= 0:
+        exit_mw = float(active_it_mw[-1])
+        expiring_mw = sum(mw for mw, start in zip(phase_mws, rfs_qs) if start + lease_term_q == N_QUARTERS + 1)
+        if exit_mw - expiring_mw <= 0:
             y10_ebitda = 0.0
+        elif expiring_mw > 0:
+            # All Q40-ending halls have the same age because the workbook uses a common host term.
+            age = lease_term_q - 1
+            gen2 = refresh_on and age >= contract_q
+            in_contract = age < contract_q * (2 if gen2 else 1)
+            committed, spot = rental_revenue(
+                expiring_mw if not gen2 and in_contract else 0.0,
+                expiring_mw if not gen2 and not in_contract else 0.0,
+                expiring_mw if gen2 and in_contract else 0.0,
+                expiring_mw if gen2 and not in_contract else 0.0,
+                spot_util[-1],
+            )
+            lost_revenue = committed + spot
+            lost_mwh = (
+                expiring_mw * (lf_g2 * eff_pue_g2 if gen2 else lf_g1 * eff_pue) * blended_util[-1] * HOURS_PER_QTR
+            )
+            lost_utility_cost = lost_mwh * (power_rate_mwh[-1] + inp["water_chem_mwh"]) / 1e6
+            lost_bom = expiring_mw * (it_capex_per_mw_g2 if gen2 else it_capex_per_mw_g1)
+            lost_rma_cost = lost_bom * inp["rma_maint_pct_it"] / 4
+            lost_hall_cost = expiring_mw / exit_mw * (colo_rent_exp[-1] + dc_staff_m[-1])
+            revenue_cost_share = inp["sre_infra_pct_rev"] + inp["rd_pct_rev"] + inp["sga_pct_rev"]
+            lost_contribution = (
+                lost_revenue * (1 - revenue_cost_share) - lost_utility_cost - lost_rma_cost - lost_hall_cost
+            )
+            y10_ebitda = 4.0 * (float(adj_ebitda[-1]) - lost_contribution)
         elif any(mw > 0 and max(rq, 37) < rq + lease_term_q <= N_QUARTERS for mw, rq in zip(phase_mws, rfs_qs)):
-            y10_ebitda = 4.0 * float(adj_ebitda[39])
+            y10_ebitda = 4.0 * float(adj_ebitda[-1])
     salvage_val = float(
         fac_ppe_net_end[39] * ACCOUNTING.fac_salvage_net_ppe_mult + active_it_bom_m[39] * inp["hw_salvage_pct"]
     )

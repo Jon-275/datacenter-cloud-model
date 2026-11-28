@@ -965,6 +965,56 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                         {key: value for key, value in shortened.items() if key[0] == sheet},
                     )
 
+    def test_leased_exit_uses_only_halls_covered_after_q40(self) -> None:
+        """Retain the continuing hall's economics and the operating overhead at exit."""
+        a, c, f, v = (self.ref15[k] for k in ("assump", "cap", "fin", "val"))
+        q40 = q_col(40)
+        terminal = ("Valuation & Returns", f"{q40}{v['term_ev_row']}")
+        ebitda = ("Three Statements", f"{q40}{f['adj_ebitda']}")
+        active_mw = ("Capacity & Power", f"{q40}{c['active_it_mw']}")
+
+        def evaluate(amendments):
+            coords = {("Inputs", f"F{a[f'{key}_row']}"): value for key, value in amendments.items()}
+            return self.compiled15.evaluate(self.literals15 | {("Inputs", "C4"): 2} | coords)
+
+        base = {
+            "colo_lease_term_qtrs": 39,
+            "phase1_rfs_q": 2,
+            "phase1_mw": 25,
+            "phase2_rfs_q": 4,
+            "phase2_mw": 0,
+            "phase3_mw": 0,
+            "contract_term_qtrs": 8,
+            "enable_yr6_refresh": 0,
+        }
+        expires_at_exit = evaluate(base)
+        self.assertEqual(expires_at_exit[active_mw], 25)
+        self.assertGreater(expires_at_exit[ebitda], 0)
+        self.assertEqual(expires_at_exit[terminal], 0)
+        self._assert_full_parity(
+            expires_at_exit, model_data.run_model(base, deal_id=2), tol=1e-8, ctx="Host lease ends at Q40 exit"
+        )
+
+        for start, term, refresh in ((4, 8, 0), (15, 30, 1)):
+            with self.subTest(start=start, term=term, refresh=refresh):
+                mixed = base | {
+                    "phase2_rfs_q": start,
+                    "phase2_mw": 35,
+                    "contract_term_qtrs": term,
+                    "enable_yr6_refresh": refresh,
+                }
+                survivor = evaluate(mixed | {"phase1_mw": 0})
+                result = evaluate(mixed)
+                multiple = result[strip_ref_coord(a["exit_ebitda_mult"])]
+                self.assertEqual(result[active_mw], 60)
+                self.assertAlmostEqual(result[terminal], 4 * survivor[ebitda] * multiple, places=8)
+                self._assert_full_parity(
+                    result,
+                    model_data.run_model(mixed, deal_id=2),
+                    tol=1e-8,
+                    ctx="Only one hall crosses the exit boundary",
+                )
+
     def test_domain_p2_01_unordered_rfs_and_annual_bs_check(self) -> None:
         a = self.ref15["assump"]
         d = self.ref15["debt"]
