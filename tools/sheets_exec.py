@@ -282,8 +282,37 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     min_dy = _sref(wb, a, "propco_min_debt_yield", "Inputs", "0.095")
 
     eff_pue = _sref(wb, s, "eff_pue", "Chip & Cooling Specs")
-    needs_retro = _sref(wb, s, "needs_retrofit", "Chip & Cooling Specs")
-    slab_upg = _sref(wb, s, "slab_upg_m_mw", "Chip & Cooling Specs")
+    tenant_design = _sref(wb, a, "is_pure_propco", "Inputs")
+    # The tenant design uses the same capacity row as its milestone schedule.
+    gen1_active = (
+        f"IF({tenant_design}=1,MAX({sh_cp}!{q1_l}{c['active_it_mw']}:{q40_l}{c['active_it_mw']}),"
+        f"MAX({sh_cp}!{q1_l}{c['g1_tot_mw']}:{q40_l}{c['g1_tot_mw']}))>0"
+    )
+    gen2_active = f"MAX({sh_cp}!{q1_l}{c['g2_tot_mw']}:{q40_l}{c['g2_tot_mw']})>0"
+    first_dates = [
+        f"IF({_sref(wb, a, f'phase{i}_mw', 'Inputs')}>0,{_sref(wb, a, f'eff_p{i}_rfs_q', 'Inputs')},41)"
+        for i in range(1, 4)
+    ]
+    first_rfs = f"MIN({','.join(first_dates)})"
+    rack_kw_g1 = _sref(wb, s, "rack_it_kw", "Chip & Cooling Specs")
+    rack_kw_g2 = _sref(wb, s, "rack_it_kw_g2", "Chip & Cooling Specs")
+    native_kw = _sref(wb, s, "max_native_kw", "Chip & Cooling Specs")
+    slab_g1 = _sref(wb, s, "g1_slab_upg_m_mw", "Chip & Cooling Specs")
+    slab_g2 = _sref(wb, s, "slab_upg_m_mw_g2", "Chip & Cooling Specs")
+    slab_fit_g1 = _sref(wb, s, "slab_fit_breach", "Chip & Cooling Specs")
+    slab_fit_g2 = _sref(wb, s, "slab_fit_breach_g2", "Chip & Cooling Specs")
+    cool_g1 = f"AND({gen1_active},{rack_kw_g1}>{native_kw})"
+    cool_g2 = f"AND({gen2_active},{rack_kw_g2}>{native_kw})"
+    slab_breach_g1 = f"AND({gen1_active},{slab_fit_g1}=1)"
+    slab_breach_g2 = f"AND({gen2_active},{slab_fit_g2}=1)"
+
+    def engineering_detail(g1: str, g2: str, clear: str) -> str:
+        """Name the affected equipment and its first modeled service quarter."""
+        return (
+            f'=IF(OR({g1},{g2}),IF({g1},IF({tenant_design}=1,"Tenant design","Gen-1")'
+            f'&" from Q"&{first_rfs},"")&IF(AND({g1},{g2})," / ","")'
+            f'&IF({g2},"Gen-2 from Q"&({first_rfs}+{ct_q}),""),"{clear}")'
+        )
 
     # Independent 40-quarter Sources-minus-Uses cash conservation expression (non-tautological)
     indep_cash_end = (
@@ -426,18 +455,20 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "CHK-08",
             "Cooling Tier & Rack Density Compatibility",
-            f"={needs_retro}",
-            lambda rr: f'=IF(C{rr}=0,"PASS","AUTO-RETROFIT")',
+            f"=IF(OR({cool_g1},{cool_g2}),1,0)",
+            lambda rr: f'=IF(C{rr}=0,"PASS",IF({tenant_design}=1,"REVIEW TENANT COOLING","AUTO-RETROFIT"))',
             FMT_INT,
-            "0 = Native Cooling Match (PASS); 1 = Auto-Applied Liquid Retrofit CapEx & PUE",
+            engineering_detail(cool_g1, cool_g2, "No cooling retrofit in the forecast"),
         ),
         (
             "CHK-09",
             "Structural Slab Floor-Loading Adequacy",
-            f"={slab_upg}",
-            lambda rr: f'=IF(C{rr}=0,"PASS","SLAB-UPGRADED")',
+            f"=MAX(IF({gen1_active},{slab_g1},0),IF({gen2_active},{slab_g2},0))",
+            lambda rr: (
+                f'=IF(OR({slab_breach_g1},{slab_breach_g2}),IF(C{rr}>0,"SLAB-UPGRADED","REVIEW HOST SLAB"),"PASS")'
+            ),
             FMT_CURR_2,
-            "$0 = Native Slab Sufficient (PASS); >$0 = Reinforced Slab CapEx Applied",
+            engineering_detail(slab_breach_g1, slab_breach_g2, "No slab upgrade in the forecast"),
         ),
         (
             "CHK-10",
@@ -763,6 +794,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "dscr_exempt": dscr_exempt,
         "retrofit_status_cell": f"D{retro_chk_row}",
         "slab_status_cell": f"D{slab_chk_row}",
+        "retrofit_detail_cell": f"E{retro_chk_row}",
+        "slab_detail_cell": f"E{slab_chk_row}",
         "host_lease_status_cell": f"D{host_lease_row}",
         "bounds_chk_row": bounds_chk_row,
         "input_bounds_val_cell": f"C{bounds_chk_row}",

@@ -113,7 +113,8 @@ Checks use the full precision of each ratio and threshold. Summary marks values 
 | --- | --- | --- |
 | `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Trace a failed result to its row on `Three Statements` and review the active inputs. |
 | `CHK-04` .. `CHK-07` | `RPO`, `Deferred Revenue`, Net `PP&E` + `ARO` roll-forwards, and `Utility MW = IT MW x PUE` | Verify contract term (`1..40` qtrs) and RFS quarter (`1..32`) bounds on `Inputs`. |
-| `CHK-08` & `CHK-09` | Rack `kW` vs. cooling limit (`AUTO-RETROFIT`) and rack weight vs. slab rating (`SLAB-UPGRADED`) | Informational flags: edit Cooling Tier in the selected deal column on `Inputs` row 11 or keep the automatic retrofit CapEx. |
+| `CHK-08` | Rack power versus the hall's native limit. Operator fleets show `AUTO-RETROFIT`. Landlord designs above the limit call for a tenant cooling review. | Review the affected design and first service quarter in Checks. Confirm cooling requirements and responsibilities with the tenant. |
+| `CHK-09` | Rack weight and floor loading versus the slab rating. Sponsor upgrades show `SLAB-UPGRADED`. A breach at a leased facility calls for a host slab review. | Confirm the slab rating and any reinforcement needed. For a leased facility, ask the host. |
 | `CHK-10` | Required DSCR compares total Years 3–6 cash available for debt service with total debt service for those years. | Check the actual ratio against the active floor in `Inputs!C96`. |
 | `ADV-01` | Separate debt-yield advisory compares annualized Year 3 Q4 EBITDA divided by ending debt with its target. | Review the achieved yield against the active target in `Inputs!C97`. An advisory review leaves the master verdict intact. |
 | `CHK-11` | Paste guard checking all editable blue cells against valid domain bounds across input tabs | Fix any pasted out-of-range value on `Inputs`, `Tab 9`, `Tab 7`, `Chip & Cooling Specs`, or `Sensitivities`. |

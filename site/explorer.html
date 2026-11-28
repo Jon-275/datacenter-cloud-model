@@ -117,7 +117,7 @@
               <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num focal-col">$3,042.1M</td><td class="num">$2,860.8M</td><td class="num">$6,922.9M</td><td class="num">$863.7M</td><td class="num">$3,028.0M</td></tr>
               <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num focal-col">10.66x</td><td class="num">12.61x</td><td class="num">22.20x</td><td class="num">10.82x</td><td class="num">10.76x</td></tr>
               <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td><td class="num focal-col">3.00 yrs</td><td class="num">2.50 yrs</td><td class="num">3.00 yrs</td><td class="num">7.00 yrs</td><td class="num">3.00 yrs</td></tr>
-              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
+              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">Host slab review</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -410,7 +410,8 @@
         </div>
         <details class="drawer">
           <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Deploying a rack above the hall's native kW limit sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p>Checks flags racks above the hall's native kW limit. Operator fleets show <code>AUTO-RETROFIT</code>. Landlord designs call for a tenant cooling review. Confirm the required cooling and the division of work with the tenant. The facility allowance remains <code>+$0.75M/MW</code> in Tier 1 Air with a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -425,11 +426,11 @@
             </div>
             <div>
               <dt>Workbook SHA-256 Digest</dt>
-              <dd><code>608b7c00d15fc125fd7860ec775dd3b8f966264389e393f456684da713500640</code></dd>
+              <dd><code>97b83e2ee0ffcf213cff5308f6d4bd483f5f53b52cc9069c399cba19ecf3baa6</code></dd>
             </div>
             <div>
               <dt>Formula Count &amp; Horizon</dt>
-              <dd>13,538 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
+              <dd>13,544 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
             </div>
             <div>
               <dt>Balance Sheet Check</dt>

@@ -9,6 +9,12 @@ from typing import Any
 from contracts import CATALOG_VERSION, CONTRACT_SCHEMA
 
 
+_CHECK_REVIEW_LABELS = {
+    "REVIEW HOST SLAB": "Host slab review",
+    "REVIEW TENANT COOLING": "Tenant cooling review",
+}
+
+
 def _esc(val: str) -> str:
     """HTML-escape text cleanly with straight quotes."""
     return html.escape(val, quote=True)
@@ -17,7 +23,8 @@ def _esc(val: str) -> str:
 def _badge_html(flag: str) -> str:
     """Render an accessible status pill with explicit text."""
     cls = "badge-pass" if flag in ("PASS", "ALL CHECKS PASS") else "badge-warn"
-    return f'<span class="badge {cls}">{_esc(flag)}</span>'
+    label = _CHECK_REVIEW_LABELS.get(flag, flag)
+    return f'<span class="badge {cls}">{_esc(label)}</span>'
 
 
 def render_index_html(fx: Any) -> str:
@@ -637,7 +644,8 @@ def render_explorer_html(fx: Any) -> str:
         </div>
         <details class="drawer">
           <summary>Physical upgrade rules: ASHRAE W45 inlet gate, AUTO-RETROFIT, and SLAB-UPGRADED</summary>
-          <p>Deploying a rack above the hall's native kW limit sets <code>CHK-08 = AUTO-RETROFIT</code>, adding <code>+$0.75M/MW</code> in Tier 1 Air (with a <code>-0.08</code> liquid-retrofit PUE credit) or <code>+$0.35M/MW</code> in higher tiers. Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p>Checks flags racks above the hall's native kW limit. Operator fleets show <code>AUTO-RETROFIT</code>. Landlord designs call for a tenant cooling review. Confirm the required cooling and the division of work with the tenant. The facility allowance remains <code>+$0.75M/MW</code> in Tier 1 Air with a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -705,7 +713,11 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         stat_col = (
             "`ALL CHECKS PASS`"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
-            else ", ".join(f"`{fl}`" for fl in (d.cooling_flag, d.slab_flag, d.dscr_flag) if fl != "PASS")
+            else ", ".join(
+                _CHECK_REVIEW_LABELS.get(flag, f"`{flag}`")
+                for flag in (d.cooling_flag, d.slab_flag, d.dscr_flag)
+                if flag != "PASS"
+            )
         )
         lines.append(
             f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} |"

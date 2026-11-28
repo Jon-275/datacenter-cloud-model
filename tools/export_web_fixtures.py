@@ -604,10 +604,18 @@ def _build_deal_from_python(
 
     payback_yrs = min(10.0, float(rm["lev_payback_yrs"]))
 
-    needs_retro = has_opco and bool(rm["needs_retrofit_g1"])
-    needs_slab = float(rm["slab_upgrade_mw"]) > 0.0
-    cooling_flag = "AUTO-RETROFIT" if needs_retro else "PASS"
-    slab_flag = "SLAB-UPGRADED" if needs_slab else "PASS"
+    gen1_mw = rm["g1_active_mw"] if has_opco else rm["active_it_mw"]
+    gen1_deployed, gen2_deployed = gen1_mw.max() > 0, rm["g2_active_mw"].max() > 0
+    cooling_flag = "PASS"
+    if (gen1_deployed and rm["needs_retrofit_g1"]) or (gen2_deployed and rm["needs_retrofit_g2"]):
+        cooling_flag = "REVIEW TENANT COOLING" if mode_id == 4 else "AUTO-RETROFIT"
+    slab_breach = any(
+        deployed and (chip.rack_weight_kg > cool.slab_rating_kg or chip.floor_load_knm2 > cool.slab_rating_knm2)
+        for chip, deployed in ((chip1, gen1_deployed), (chip2, gen2_deployed))
+    )
+    slab_flag = "PASS"
+    if slab_breach:
+        slab_flag = "REVIEW HOST SLAB" if mode_id == 2 else "SLAB-UPGRADED"
     dscr_flag = (
         "PASS" if (tot_ds_sum <= ACCOUNTING.dscr_min_debt_svc_m or avg_dscr >= inp["propco_min_dscr_cov"]) else "REVIEW"
     )

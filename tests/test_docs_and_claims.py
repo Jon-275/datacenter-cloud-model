@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -34,6 +34,7 @@ from export_web_fixtures import (  # noqa: E402
 )
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
 from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest  # noqa: E402
+from web_templates import render_deal_answer_key_markdown, render_explorer_html  # noqa: E402
 
 XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
 
@@ -199,6 +200,13 @@ class DocsAndClaimsTests(unittest.TestCase):
         if readme.is_file() and ".md" in suffixes:
             found.add(readme)
         return sorted(found)
+
+    def test_model_guide_distinguishes_engineering_responsibility(self) -> None:
+        """Preserve physical review and ownership distinctions in the public guide."""
+        guide = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
+        self.assertIn("tenant cooling review", guide)
+        self.assertIn("host slab review", guide)
+        self.assertIn("first affected quarter", guide)
 
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
@@ -566,6 +574,19 @@ class DocsAndClaimsTests(unittest.TestCase):
 
         self.assertEqual(hits, [], "Standing prose/attribution violations:\n" + "\n".join(hits))
         self.assertGreaterEqual(framework_brand_count, 0)
+
+    def test_tenant_cooling_review_reads_as_plain_language_in_public_exports(self) -> None:
+        """Preserve the tenant review flag in both candidate landing surfaces."""
+        deals = tuple(
+            replace(deal, cooling_flag="REVIEW TENANT COOLING") if deal.mode_id == 4 else deal
+            for deal in self.fixtures.deals
+        )
+        fixture = replace(self.fixtures, deals=deals)
+        for render in (render_deal_answer_key_markdown, render_explorer_html):
+            with self.subTest(renderer=render.__name__):
+                public = render(fixture)
+                self.assertIn("Tenant cooling review", public)
+                self.assertNotIn("REVIEW TENANT COOLING", public)
 
     def test_pillar5_numerical_claims_match_workbook_cells(self) -> None:
         """Verify 50+ bound numerical claims and ensure zero unregistered numbers in answer keys."""
