@@ -875,7 +875,7 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     setup_timeseries_headers(
         ws,
         "External Lender & Capital Markets Schedule: Project Debt, GPU DDTL & Preferred",
-        "4-way PropCo loan sizing, construction IDC, RPO-backed GPU DDTL SPV, Preferred & Covenants",
+        "Facility loan, construction interest, GPU financing, preferred equity and covenants",
         reg=reg,
     )
     d: dict[str, int] = {}
@@ -994,7 +994,12 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_section_row(ws, r, "2. GPU-Backed Delayed Draw Term Loan (DDTL / SPV Compute Tranche)", reg=reg)
     r += 1
     ddtl_q_rate = f"(({a['base_sofr']}+({a['ddtl_spread_bps']}+{a['scen_spread_bps']})/10000)/4)"
-    ddtl_am_q = s.get("eff_ddtl_amort_q", f"MAX(1,MIN({a['ddtl_amort_qtrs']},{a['contract_term_qtrs']}))")
+    ddtl_am_q = s["eff_ddtl_amort_q"]
+    draw_note = (
+        f'=IF({a["is_token_mode"]}=1,"Hardware financing against IT additions",'
+        f"IF(AND({a['has_opco']}=1,{ddtl_am_q}=0,{a['ddtl_advance_rate']}>0),"
+        '"No GPU loan for 1Q term","Advance rate x unprepaid hardware additions"))'
+    )
 
     for pkey in ("ddtl_beg", "ddtl_draw", "ddtl_repay", "ddtl_end", "ddtl_cash_int"):
         d[pkey] = r
@@ -1022,9 +1027,9 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         d["ddtl_draw"],
         "Plus: DDTL Draws Against Net Unprepaid IT CapEx",
         "$M",
-        "Advance Rate % x Unprepaid Hardware Additions",
+        draw_note,
         lambda q, cl, pl: (
-            f"=IF({a['has_opco']}=0,0,{q_capex}!{cl}{x['tot_it_add']}*(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))*{a['ddtl_advance_rate']})"
+            f"=IF({ddtl_am_q}=0,0,{q_capex}!{cl}{x['tot_it_add']}*(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))*{a['ddtl_advance_rate']})"
         ),
         FMT_CURR_M,
         "sum",
@@ -1038,14 +1043,14 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         if q1 == 1:
             return "=0"
         terms = [f"IF({q1 - past_q}<={ddtl_am_q},{q_col(past_q)}{d['ddtl_draw']},0)" for past_q in range(1, q1)]
-        return f"=MIN({cl}{d['ddtl_beg']}+{cl}{d['ddtl_draw']},({'+'.join(terms)})/{ddtl_am_q})"
+        return f"=IF({ddtl_am_q}=0,0,MIN({cl}{d['ddtl_beg']},({'+'.join(terms)})/{ddtl_am_q}))"
 
     write_ts_row(
         ws,
         d["ddtl_repay"],
         "Less: Sculpted DDTL Principal Amortization",
         "$M",
-        "40-qtr cohort amortization over DDTL Tenor",
+        "First payment in the quarter after the draw",
         ddtl_rep_f,
         FMT_CURR_M,
         "sum",

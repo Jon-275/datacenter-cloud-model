@@ -392,6 +392,12 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
     )
     ws_sp.cell(39, 3, "=C37+C38")
     ws_sp.cell(40, 3, f"=INDEX(X6:X14,{g1})")
+    ws_sp.cell(
+        41,
+        3,
+        f"=IF({a_map['has_opco']}=0,0,MIN({a_map['ddtl_amort_qtrs']},"
+        f"MAX(0,{a_map['contract_term_qtrs']}-IF({a_map['operating_mode']}=3,0,1))))",
+    )
 
     ref["specs"] = {
         "chip_start_r": 6,
@@ -409,6 +415,7 @@ def _build_wave2_harness_workbook() -> tuple[Workbook, dict[str, object]]:
         "mep_m_mw": "'Chip & Cooling Specs'!$C$38",
         "total_fac_m_mw": "'Chip & Cooling Specs'!$C$39",
         "spot_rate_hr_r": 40,
+        "eff_ddtl_amort_q": "'Chip & Cooling Specs'!$C$41",
     }
 
     # ------------------------------------------------------------------
