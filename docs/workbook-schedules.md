@@ -76,11 +76,11 @@ This schedule separates hall-level cash operating expenses from corporate engine
 This schedule sizes senior property loans, short-term GPU debt tranches, and preferred equity while tracking quarterly debt service coverage and debt yield.
 
 - **PropCo senior loan (`Section 1`, Modes 1, 3, 4):** sizes construction-to-term debt inside four caps (`Max LTC`, `5%` common cushion, `Min Debt Yield`, and `Min DSCR`), capitalizing `IDC` on un-energized megawatts before `80`-quarter amortization.
-- **GPU DDTL SPV loan (`Section 2`, Modes 1-3):** advances debt against net unprepaid IT hardware cost and repays each cohort inside customer contract life (`16` quarters default inside a `20`-quarter contract).
+- **GPU delayed-draw loan (`Section 2`).** In Modes 1 and 2, advances cover a share of net unprepaid IT hardware cost and each draw repays inside its customer contract. The default is `16` repayment quarters within a `20`-quarter contract. Mode 3 uses the modeled hardware financing term.
 - **Preferred equity and fees (`Section 3`):** tracks [Perpetual Preferred](glossary.md#perpetual-preferred) draws (`PIK` during build, cash after RFS, `1.80x` exit floor) and arrangement-fee amortization.
+- **Lender covenants (`Section 4`):** computes quarterly `CFADS`, `Consolidated DSCR` (`CHK-10`), `Annualized Debt Yield` (`ADV-01`), `Debt / Net PP&E`, and `Unsatisfied RPO / DDTL`.
 
 The last ready-for-service quarter includes only phases with positive capacity. It governs the start of facility debt repayment and preferred cash dividends, as well as the timing of common distributions and utility collateral release.
-- **Lender covenants (`Section 4`):** computes quarterly `CFADS`, `Consolidated DSCR` (`CHK-10`), `Annualized Debt Yield` (`ADV-01`), `Debt / Net PP&E`, and `Unsatisfied RPO / DDTL`.
 
 <a id="three-statements"></a>
 
