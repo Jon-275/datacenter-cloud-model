@@ -18,7 +18,7 @@ Use `Inputs!C4` to select a reference deal. The protected `C8` cell displays its
 | --- | --- | --- | --- | --- | --- |
 | **`1: Self-Build Neocloud`** | AI labs & enterprises (`1-6 yr` [take-or-pay](glossary.md#take-or-pay) + spot) | `$/Chip-hr` | Land, shell, [MEP](glossary.md#mep) + GPU fleet | Metered power, facility & GPU [D&A](glossary.md#da) | [PropCo](glossary.md#propco) loan + Preferred + GPU [DDTL](glossary.md#ddtl) |
 | **`2: Leased-Colo Neocloud`** | AI labs & enterprises (`1-6 yr` take-or-pay + spot) | `$/Chip-hr` | GPU fleet only (leases turnkey hall) | [ASC 842](glossary.md#asc-842) colo rent, power, GPU D&A | GPU DDTL + customer prepays |
-| **`3: Full-Stack Token Factory`** | API developers & enterprise apps (usage + [SLA](glossary.md#sla) tiers) | `$/1M` API tokens | Land, shell, MEP + GPU fleet | Inference power, SRE/R&D, facility & GPU D&A | PropCo loan + Preferred + GPU DDTL |
+| **`3: Full-Stack Token Factory`** | API developers & enterprise apps (usage + [SLA](glossary.md#sla) tiers) | `$/1M` API tokens | Land, shell, MEP + GPU fleet | Inference power, SRE/R&D, facility & GPU D&A | PropCo loan + Preferred + GPU hardware financing |
 | **`4: Turnkey PropCo Landlord`** | Hyperscaler or neocloud tenant (`10-20 yr` [NNN](glossary.md#nnn) lease) | `$/kW-mo` IT power | Land, shell, MEP (tenant owns GPUs) | Shell & MEP D&A (power passed through) | PropCo senior loan + Preferred |
 
 ### Four return drivers (how the 17 tabs connect)
@@ -103,6 +103,8 @@ Use the links above the five tests and read the note below each grid for the ass
 The opening row shows managed and consolidated critical IT capacity for the same forecast year. **Checks** takes you to the portfolio check covering capacity stages, letter-of-credit limits and the tax loss balance.
 
 **Corporate Roll-Up** scales `1` to `N` variable-size data centers across regional clusters (`Wholly-Owned`, consolidated [VIEs](glossary.md#asc-810-vie), and off-balance-sheet [Equity-Method JVs](glossary.md#asc-323)), then layers on parent [HoldCo](glossary.md#holdco) L/Cs, convertible notes, and tax loss carryforwards.
+
+Deal 0 links to the active deal's detailed debt schedule. Reference Deals 1–5 use normalized portfolio estimates, including a modeled four-year GPU debt term. Use **Debt & Preferred** for the detailed contract maturity.
 
 - **Modular cluster & data center builder (`Section 1`):** configures regional clusters by archetype (`0` = live single-campus link; `1..5` = Deals `1..5`), `1` to `N` data centers (`Col E`), and variable megawatts per data center (`Col F`). Each row also sets the [NTP](glossary.md#ntp) start year (`FY27-FY34`) and ownership mode (`1` = Wholly-Owned, `2` = Consolidated VIE with [NCI](glossary.md#nci), `3` = Equity-Method JV), and unused rows can be disabled (`Enabled = 0`) to collapse to a single site.
 - **Parent overhead, L/Cs, converts and NOLs (`Section 2`):** models corporate G&A, shared R&D, [SBC](glossary.md#sbc), a Revolving [Standby L/C](glossary.md#standby-lc) line that replaces site cash escrows, [Convertible Notes](glossary.md#convertible-notes), and the [IRC Sec. 172](glossary.md#irc-172) `80%` Federal [NOL](glossary.md#nol) cap.
