@@ -808,6 +808,8 @@ def render_inputs_dictionary_markdown(fx: Any) -> str:
                     new_words.append(w.lower())
             heading_clean = " ".join(new_words)
 
+        if anchor == "capital-markets-loan-sizing-tax-and-valuation-parameters":
+            blocks.append('<a id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"></a>\n')
         blocks.append(f'<a id="{anchor}"></a>\n\n## {heading_clean}\n\n**Rows {r_min}-{r_max}.**\n')
         blocks.append("| Row | Parameter | Units | Default | Bounds | Modes | Notes |")
         blocks.append("| ---: | --- | --- | ---: | --- | --- | --- |")

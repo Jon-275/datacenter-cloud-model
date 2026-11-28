@@ -303,8 +303,8 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "propco_max_ltc": ("0%..100%", "Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx."),
     "propco_spread_bps": (">= 0", "Senior PropCo credit spread in basis points over SOFR."),
     "propco_amort_qtrs": ("1..120", "Post-stabilization straight-line amortization horizon for PropCo debt."),
-    "propco_min_dscr_cov": (">= 1.00x", "Minimum Debt Service Coverage Ratio covenant benchmark."),
-    "propco_min_debt_yield": ("0%..100%", "Minimum annualized EBITDA-to-Debt Yield covenant benchmark."),
+    "propco_min_dscr_cov": ("> 0", "Loan sizing and required DSCR floor (Years 3-6)."),
+    "propco_min_debt_yield": ("1%..50%", "Loan sizing and the Year 3 Q4 advisory target."),
     "enable_pref_equity": ("0, 1", "Enables structured perpetual preferred equity tranche on facility build."),
     "pref_share_of_fac": ("0%..100%", "Share of facility CapEx funded by perpetual preferred equity."),
     "pref_pik_div_rate": (
@@ -1312,7 +1312,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         "0.0",
     )
 
-    s7 = "7. Capital markets, lender covenants, corporate tax and valuation"
+    s7 = "7. Capital Markets, Loan Sizing, Tax & Valuation Parameters"
     r += 1
     add_item(s7, "INPUT", "base_sofr", "Benchmark Reference Rate (SOFR)", "%", inp["base_sofr"], "0.00%")
     add_item(
@@ -1354,7 +1354,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         s7,
         "INPUT",
         "propco_min_debt_yield",
-        "Lender Minimum Debt Yield Target",
+        "Debt Yield Sizing and Advisory Target",
         "%",
         inp["propco_min_debt_yield"],
         "0.00%",
@@ -1662,7 +1662,7 @@ def _match_label_to_key(label: str) -> str:
         (("max ltc",), "propco_max_ltc"),
         (("propco term loan amortization",), "propco_amort_qtrs"),
         (("minimum dscr",), "propco_min_dscr_cov"),
-        (("minimum debt yield",), "propco_min_debt_yield"),
+        (("debt yield",), "propco_min_debt_yield"),
         (("perpetual preferred tranche",), "enable_pref_equity"),
         (("preferred equity share",), "pref_share_of_fac"),
         (("preferred dividend rate",), "pref_pik_div_rate"),

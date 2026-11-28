@@ -34,6 +34,7 @@ from export_web_fixtures import (  # noqa: E402
 )
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
 from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest  # noqa: E402
+from web_templates import render_inputs_dictionary_markdown  # noqa: E402
 
 XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
 
@@ -429,7 +430,8 @@ class DocsAndClaimsTests(unittest.TestCase):
 
         doc_by_row = {r[0]: r for r in parsed_rows}
         ir_full_text = ir_path.read_text(encoding="utf-8")
-        self.assertIn("## Capital markets, 4-way lender covenants, tax & valuation parameters", ir_full_text)
+        self.assertIn("## Capital markets, loan sizing, tax & valuation parameters", ir_full_text)
+        self.assertIn('id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"', ir_full_text)
         self.assertIn("## Global stress overlay matrix (indexed via $C$5 across Cols E:H)", ir_full_text)
 
         sheet_rows = extract_inputs_rows_from_xlsx(self.wb_formulas, self.wb_values)
@@ -477,6 +479,27 @@ class DocsAndClaimsTests(unittest.TestCase):
                     msg=f"Row {sr.row_num} default mismatch: doc={d_def!r} vs sheet={sr.default_val!r}",
                 )
                 self.assertEqual(d_bnd, sr.bounds_display, f"Row {sr.row_num} bounds mismatch")
+
+    def test_lender_inputs_explain_sizing_and_decision_roles(self) -> None:
+        """Keep loan sizing, required DSCR, and the debt yield advisory distinct."""
+        inputs = self.wb_formulas["Inputs"]
+        advisory_label = "Debt Yield Sizing and Advisory Target"
+        advisory_note = "Loan sizing and the Year 3 Q4 advisory target."
+        required_note = "Loan sizing and required DSCR floor (Years 3-6)."
+        with self.subTest(surface="workbook"):
+            self.assertEqual(inputs["A97"].value, advisory_label)
+            self.assertEqual(inputs["J97"].value, advisory_note)
+            self.assertEqual(inputs["J96"].value, required_note)
+
+        for surface, text in (
+            ("generated dictionary", render_inputs_dictionary_markdown(self.fixtures)),
+            ("checked-in reference", (ROOT / "docs" / "input-reference.md").read_text(encoding="utf-8")),
+        ):
+            with self.subTest(surface=surface):
+                rows = {line.split("|")[1].strip(): line for line in text.splitlines() if line.startswith("| ")}
+                self.assertIn(advisory_label, rows["97"])
+                self.assertIn(advisory_note, rows["97"])
+                self.assertIn(required_note, rows["96"])
 
     def test_pillar4_zero_banned_attribution_and_slop_patterns(self) -> None:
         """Verify zero coding-assistant attribution, chatbot slop, curly quotes, or emojis in repo & `.xlsx`."""

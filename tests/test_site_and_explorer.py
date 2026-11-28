@@ -320,7 +320,7 @@ class SiteAndExplorerTests(unittest.TestCase):
             checks = {row[0].value: row[0].row for row in workbook["Checks"].iter_rows(min_col=1, max_col=1)}
             inputs = {row[0].value: row[0].row for row in workbook["Inputs"].iter_rows(min_col=1, max_col=1)}
             dscr_min = next(row for label, row in inputs.items() if "Minimum DSCR" in str(label))
-            dy_min = next(row for label, row in inputs.items() if "Minimum Debt Yield" in str(label))
+            dy_min = next(row for label, row in inputs.items() if "Debt Yield" in str(label))
         finally:
             workbook.close()
         for column in range(5):
