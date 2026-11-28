@@ -203,7 +203,7 @@ Use whole-number codes in selector rows:
 | 97 | Lender Minimum Debt Yield Sizing & Covenant Target | % | 9.50% | 1%..50% | All | Minimum annualized EBITDA-to-Debt Yield covenant benchmark. |
 | 98 | Enable PropCo Perpetual Preferred Tranche (0/1) | Binary | 1 | 0..1 | M1, M3, M4 | Enables structured perpetual preferred equity tranche on facility build. |
 | 99 | Preferred Equity Share of Facility Build | % | 10.0% | 0%..100% | M1, M3, M4 | Share of facility CapEx funded by perpetual preferred equity. |
-| 100 | Preferred Dividend Rate (PIK in Build, Cash Post) | % | 12.75% | 0%..100% | M1, M3, M4 | Annual preferred dividend rate (PIK during build, cash post-Phase 3 RFS). |
+| 100 | Preferred Dividend Rate (PIK in Build, Cash Post) | % | 12.75% | 0%..100% | M1, M3, M4 | Annual preferred dividend rate. Cash starts after the last active phase is ready. |
 | 101 | Preferred Equity Liquidation MOIC Floor | x | 1.80x | > 0 | M1, M3, M4 | Minimum multiple on invested preferred capital at Q40 exit waterfall. |
 | 102 | GPU DDTL Advance Rate (% Unprepaid IT CapEx) | % | 65.0% | 0%..100% | M1, M2, M3 | GPU SPV DDTL advance rate against net unprepaid IT hardware CapEx. |
 | 103 | GPU DDTL Credit Spread over SOFR | bps | 275.0 | >= 0 | M1, M2, M3 | GPU DDTL credit spread in basis points over SOFR. |
@@ -237,6 +237,16 @@ Use whole-number codes in selector rows:
 | 124 | Electricity Tariff Multiplier | x | 1.00x | > 0 | All | Uses the scenario selected in C5. |
 | 125 | Debt Credit Spread Delta | bps | 0.0 | -500..1000 | All | Uses the scenario selected in C5. |
 | 126 | Post-Contract Secondary Rate Delta | % | 0.0% | -50%..50% | All | Uses the scenario selected in C5. |
+
+<a id="active-construction-timeline"></a>
+
+## Active construction timeline
+
+**Rows 129-129.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 129 | Last Active Phase Ready-for-Service Quarter | Qtr # | 8 | Calculated | All | Latest delayed date among positive-capacity phases. Zero means no active phase. |
 <!-- END SYNC:INPUTS_DICTIONARY -->
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
@@ -262,7 +272,7 @@ Use whole-number codes in selector rows:
 | 22 | Retail Large-Load ESA / Colocation Lease Security | $M / MW | $0.175 | >= 0 | Minimum utility demand collateral (Modes `1, 3, 4`) or colo lease L/C (Mode `2`). |
 | 23 | Standby L/C & Surety Bond Substitution Share | % | 65.0% | 0%..100% | Share of gross utility/lease security posted via off-B/S Standby L/Cs vs. cash. |
 | 24 | Standby L/C & Surety Annual Commitment Fee | bps / yr | 175.0 | >= 0 | Annualized fee charged to cash OpEx on posted Standby L/Cs and surety bonds. |
-| 25 | Post-Stabilization Collateral Release Tenor | Quarters | 16 | 1..40 | Quarters after Phase 3 RFS before retail ESA / lease collateral releases to `$0`. |
+| 25 | Post-Stabilization Collateral Release Tenor | Quarters | 16 | 1..40 | Quarters after the last active phase is ready for service before retail and lease collateral releases. |
 | 26 | HV Transformer & Switchgear Slot Reservation Deposit | % MEP | 15.0% | 0%..100% | Paid `1` quarter before phase S-curve start and credited into MEP CapEx. |
 | 27 | Pre-NTP Site Pursuit, Permitting & Engineering DevEx | $M / MW | $0.080 | >= 0 | Pre-construction legal, geotechnical, wetland, and grid engineering spend. |
 | 28 | Early Pursuit Share Expensed at Q1 (vs. Capitalized) | % | 25.0% | 0%..100% | Speculative site-screening share expensed in `Q1` OpEx under `ASC 970-360`. |

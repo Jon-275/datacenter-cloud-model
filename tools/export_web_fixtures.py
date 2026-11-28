@@ -301,7 +301,10 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "propco_min_debt_yield": ("0%..100%", "Minimum annualized EBITDA-to-Debt Yield covenant benchmark."),
     "enable_pref_equity": ("0, 1", "Enables structured perpetual preferred equity tranche on facility build."),
     "pref_share_of_fac": ("0%..100%", "Share of facility CapEx funded by perpetual preferred equity."),
-    "pref_pik_div_rate": ("0%..50%", "Annual preferred dividend rate (PIK during build, cash post-Phase 3 RFS)."),
+    "pref_pik_div_rate": (
+        "0%..50%",
+        "Annual preferred dividend rate. Cash starts after the last active phase is ready.",
+    ),
     "pref_moic_floor": (">= 1.00x", "Minimum multiple on invested preferred capital at Q40 exit waterfall."),
     "ddtl_advance_rate": ("0%..100%", "GPU SPV DDTL advance rate against net unprepaid IT hardware CapEx."),
     "ddtl_spread_bps": (">= 0", "GPU DDTL credit spread in basis points over SOFR."),
