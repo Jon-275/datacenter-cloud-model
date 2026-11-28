@@ -609,10 +609,49 @@ def _read_summary_structure(
     return breaks, last_row, merges, has_xml_cached
 
 
-def _extract_cached_values_fallback(xlsx_path: Path) -> dict[tuple[str, str], Any]:
+def _matches_optional_decimal_display(actual: str, expected: str, formula: str) -> bool:
+    """Allow equivalent whole-number display for an optional decimal Excel mask."""
+    if "TEXT(" not in formula.upper() or not re.search(r'\.#+"\)', formula):
+        return False
+
+    def trim(match: re.Match[str]) -> str:
+        """Remove displayed zeroes after the decimal point without rounding."""
+        fraction = match[2].rstrip("0")
+        return f"{match[1]}.{fraction}" if fraction else match[1]
+
+    number = r"(?<![\w.,])(-?\d[\d,]*)\.(\d*)(?=\s|$)"
+    return re.sub(number, trim, actual) == re.sub(number, trim, expected)
+
+
+def _evaluate_saved_report_inputs(
+    xlsx_path: Path, workbook: Any, *, check_cache: bool
+) -> dict[tuple[str, str], Any] | None:
+    """Evaluate from saved inputs and verify the formulas that supply the report."""
     literals, formulas, valid_sheets = load_workbook_cells(xlsx_path)
     vals, _ = evaluate_workbook_dict(literals, formulas, valid_sheets)
-    return vals
+    if not check_cache:
+        return vals
+
+    summary = workbook["Summary"]
+    for (sheet, coord), formula in formulas.items():
+        if sheet != "Summary":
+            continue
+        actual = summary[coord].value
+        expected = vals[(sheet, coord)]
+        if isinstance(expected, (int, float)) and not isinstance(expected, bool):
+            matches = (
+                isinstance(actual, (int, float))
+                and not isinstance(actual, bool)
+                and math.isfinite(float(expected))
+                and math.isclose(float(actual), float(expected), rel_tol=0, abs_tol=1e-9)
+            )
+        else:
+            matches = (type(actual) is type(expected) and actual == expected) or (actual is None and expected == "")
+            if not matches and isinstance(actual, str) and isinstance(expected, str):
+                matches = _matches_optional_decimal_display(actual, expected, formula)
+        if not matches:
+            raise ValueError(f"Stale calculation cache at Summary!{coord}. Recalculate and save the workbook.")
+    return None
 
 
 def _rgb_hex_from_cell(cell: Any) -> str | None:
@@ -671,8 +710,8 @@ def _parse_summary_pages(
         cell = ws.cell(r_idx, c_idx)
         coord = f"{get_column_letter(c_idx)}{r_idx}"
         v = cell.value
-        if v is None and fallback_vals is not None:
-            v = fallback_vals.get((summary_name, coord))
+        if fallback_vals is not None:
+            v = fallback_vals.get((summary_name, coord), v)
         _validate_scalar(v, f"{summary_name}!{coord}")
         return cell, v
 
@@ -846,8 +885,8 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
         """Read a chart cell from the workbook cache or independent evaluation."""
         cell = ws.cell(row, col)
         value = cell.value
-        if value is None and fallback is not None:
-            value = fallback.get(("Summary", cell.coordinate))
+        if fallback is not None:
+            value = fallback.get(("Summary", cell.coordinate), value)
         return _validate_scalar(value, f"Summary!{cell.coordinate}")
 
     charts: list[ChartSpec] = []
@@ -1545,14 +1584,11 @@ def render_ic_pdf_and_previews(
                 for r in range(2, min(40, ws_sum.max_row + 1))
                 for c in range(2, 10)
             )
-            if not has_cached:
-                if not allow_uncached_fallback:
-                    raise ValueError(
-                        f"Workbook {xlsx_path} is missing cached <v> formula values on Summary; run excel_eval first."
-                    )
-                fallback = _extract_cached_values_fallback(xlsx_path)
-            else:
-                fallback = None
+            if not has_cached and not allow_uncached_fallback:
+                raise ValueError(
+                    f"Workbook {xlsx_path} is missing cached <v> formula values on Summary; recalculate and save it."
+                )
+            fallback = _evaluate_saved_report_inputs(xlsx_path, wb, check_cache=has_cached)
 
             _, col_x, summary_pages = _parse_summary_pages(wb, fallback, breaks, last_row, merges)
             chart1, chart2, chart3 = _extract_charts(wb, fallback)

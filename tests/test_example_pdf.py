@@ -40,6 +40,7 @@ from render_ic_report import (  # noqa: E402
     _build_social_preview_pdf,
     _draw_chart_panel,
     _extract_charts,
+    _matches_optional_decimal_display,
     _parse_summary_pages,
     _read_summary_structure,
     format_cell_display,
@@ -612,6 +613,48 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
 
             with self.assertRaisesRegex(AssertionError, "bar height mismatch"):
                 verify_pdf_and_workbook_reconciliation(drifted_bar_xlsx, self.pdf_path)
+
+    def test_optional_decimal_display_preserves_numeric_identity(self) -> None:
+        """Accept desktop display variants only when the optional decimal changes presentation."""
+        formula = '=TEXT(Inputs!C29,"#,##0.#")&" MW"'
+        self.assertTrue(_matches_optional_decimal_display("1,000 MW", "1,000.0 MW", formula))
+        self.assertTrue(_matches_optional_decimal_display("1,000. MW", "1,000.0 MW", formula))
+        self.assertFalse(_matches_optional_decimal_display("1,000.1 MW", "1,000.0 MW", formula))
+        self.assertFalse(_matches_optional_decimal_display("100 MW", "100.0 MW", '=TEXT(Inputs!C29,"0.0")&" MW"'))
+
+    def test_saved_rate_change_with_old_formula_caches_preserves_previous_report(self) -> None:
+        """Reject a stale saved scenario before overwriting any report or preview."""
+        with TemporaryDirectory() as temp:
+            base = Path(temp)
+            stale = base / "stale.xlsx"
+            pdf = base / "report.pdf"
+            pdf.write_bytes(b"prior pdf")
+            images = base / "images"
+            images.mkdir()
+            (images / "summary.png").write_bytes(b"prior preview")
+            with ZipFile(self.xlsx_path) as source:
+                entries = {name: source.read(name) for name in source.namelist()}
+            workbook = ET.fromstring(entries["xl/workbook.xml"], SAFE_XML_PARSER)
+            relationships = ET.fromstring(entries["xl/_rels/workbook.xml.rels"], SAFE_XML_PARSER)
+            targets = {rel.get("Id"): rel.get("Target", "") for rel in relationships}
+            inputs = next(sheet for sheet in workbook.find(MAIN_NS + "sheets") if sheet.get("name") == "Inputs")
+            target = targets[inputs.get(REL_NS + "id")]
+            part = target.lstrip("/") if target.startswith("/") else f"xl/{target}"
+            root = ET.fromstring(entries[part], SAFE_XML_PARSER)
+            rate = root.find(f".//{MAIN_NS}c[@r='E51']/{MAIN_NS}v")
+            assert rate is not None
+            rate.text = "1.25"
+            entries[part] = ET.tostring(root, encoding="UTF-8", xml_declaration=True)
+            with ZipFile(stale, "w") as destination:
+                for name, data in entries.items():
+                    destination.writestr(name, data)
+
+            with self.assertRaisesRegex(ValueError, r"Stale calculation cache at Summary!.*Recalculate and save"):
+                render_ic_pdf_and_previews(stale, pdf, images)
+            self.assertEqual(pdf.read_bytes(), b"prior pdf")
+            self.assertEqual(
+                {file.name: file.read_bytes() for file in images.iterdir()}, {"summary.png": b"prior preview"}
+            )
 
     def test_adversarial_renderer_fails_closed_on_errors_missing_sheets_missing_rows_and_uncached_summary(self) -> None:
         with TemporaryDirectory() as tmpdir:
