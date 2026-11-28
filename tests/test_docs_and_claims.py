@@ -24,7 +24,7 @@ TOOLS_DIR = ROOT / "tools"
 if str(TOOLS_DIR) not in sys.path:
     sys.path.insert(0, str(TOOLS_DIR))
 
-from build_site import build_from_source  # noqa: E402
+from build_site import SITE_HTML_FILES, build_from_source, guide_html_files  # noqa: E402
 from contracts import TAB_ORDER  # noqa: E402
 from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
 from export_web_fixtures import (  # noqa: E402
@@ -299,14 +299,14 @@ class DocsAndClaimsTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             staged_dir = (Path(tmp) / "site").resolve()
             build_from_source(staged_dir, ROOT / "site" / MANIFEST_NAME, root=ROOT)
-            staged_html = [staged_dir / "index.html", staged_dir / "explorer.html"]
+            staged_html = tuple(staged_dir / name for name in (*SITE_HTML_FILES, *guide_html_files(staged_dir)))
             html_cache: dict[Path, _HtmlIdAndLinkParser] = {}
             for hf in staged_html:
                 hp = _HtmlIdAndLinkParser()
                 hp.feed(hf.read_text(encoding="utf-8"))
                 html_cache[hf.resolve()] = hp
-            for html_p, hp in html_cache.items():
-                for _tag, tgt in hp.links:
+            for html_p in staged_html:
+                for _tag, tgt in html_cache[html_p].links:
                     check_target(html_p, tgt, staged_dir, html_cache)
 
     def test_active_site_claims_accept_pending_candidate(self) -> None:
