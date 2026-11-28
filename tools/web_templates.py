@@ -544,7 +544,7 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Year-3 Burdened Compute GM</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_burdened_gm_pct:.1%}", "num strong")}</tr>
               <tr><th scope="row">Year-3 Adjusted EBITDA Margin</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_ebitda_margin_pct:.1%}")}</tr>
               <tr><th scope="row">Year-3 REIT / PropCo AFFO</th><td class="unit">$M / yr</td>{deal_cols(lambda d: f"${d.y3_affo_m:,.1f}M")}</tr>
-              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Covenants</th></tr>
+              <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Metrics</th></tr>
               <tr><th scope="row">10-Year Total Capital Uses</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.sources_uses.total_m:,.1f}M")}</tr>
               <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_debt_m:,.1f}M")}</tr>
               <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.sponsor_equity_m:,.1f}M")}</tr>
