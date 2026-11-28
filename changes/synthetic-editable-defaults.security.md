@@ -1,0 +1,1 @@
+- **Verify synthetic defaults on every editable sheet.** Compare workbook inputs and editable coordinates with a clean build before release. Private local copies can still use custom values.
