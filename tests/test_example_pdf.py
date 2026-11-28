@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import hashlib
 import math
@@ -12,6 +13,7 @@ import re
 import shutil
 import sys
 from tempfile import TemporaryDirectory
+from threading import Event
 from unicodedata import normalize
 import unittest
 from unittest.mock import patch
@@ -45,6 +47,7 @@ from render_ic_report import (  # noqa: E402
     _extract_charts,
     _matches_formula_display,
     _parse_summary_pages,
+    _promote_report_bundle,
     _read_summary_structure,
     format_cell_display,
     render_ic_pdf_and_previews,
@@ -658,6 +661,168 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             self.assertEqual({path: path.read_bytes() for path in previous}, previous)
             self.assertEqual(list(images.iterdir()), [images / "summary.png"])
             self.assertEqual({item.name for item in directory.iterdir()}, {"images", "report.pdf"})
+
+    def test_report_bundle_promotion_recovers_rename_completed_before_interrupt(self) -> None:
+        """Restore all prior bytes when an interrupt follows a completed rename."""
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary).resolve()
+            pdf = directory / "report.pdf"
+            images = directory / "images"
+            images.mkdir()
+            preview_names = (*PAGE_PNG_NAMES, "social-preview.png")
+            previous = {path: path.name.encode() for path in (pdf, *(images / name for name in preview_names))}
+            for destination, raw in previous.items():
+                destination.write_bytes(raw)
+            original_replace = os.replace
+
+            def interrupt_after_rename(source: Path, destination: Path) -> None:
+                original_replace(source, destination)
+                if destination == images / PAGE_PNG_NAMES[1] and source.parent.name.startswith(".preview-staging-"):
+                    raise KeyboardInterrupt("interrupted after rename")
+
+            with patch("render_ic_report.os.replace", side_effect=interrupt_after_rename):
+                with self.assertRaisesRegex(KeyboardInterrupt, "interrupted after rename"):
+                    render_ic_pdf_and_previews(self.xlsx_path, pdf, images)
+            for destination, raw in previous.items():
+                self.assertTrue(destination.read_bytes() == raw, destination.name)
+            self.assertEqual({item.name for item in images.iterdir()}, set(preview_names))
+            self.assertEqual({item.name for item in directory.iterdir()}, {"images", "report.pdf"})
+
+    def test_report_bundle_releases_claim_after_lock_acquisition_interrupt(self) -> None:
+        """An interrupt after either lock is acquired must leave the bundle available to retry."""
+        for lock_relative in (".report.pdf.publish-lock", "images/.preview-publish-lock"):
+            with self.subTest(lock=lock_relative), TemporaryDirectory() as temporary:
+                directory = Path(temporary).resolve()
+                images = directory / "images"
+                previews = directory / "previews"
+                pdf = directory / "report.pdf"
+                staged_pdf = directory / "staged.pdf"
+                lock = directory / lock_relative
+                preview_names = (*PAGE_PNG_NAMES, "social-preview.png")
+                for location, raw in ((images, b"prior"), (previews, b"next")):
+                    location.mkdir()
+                    for name in preview_names:
+                        (location / name).write_bytes(raw)
+                pdf.write_bytes(b"prior")
+                staged_pdf.write_bytes(b"next")
+                original_mkdir = Path.mkdir
+                original_rename = Path.rename
+
+                def interrupt_after_mkdir(path: Path, *args: object, **kwargs: object) -> None:
+                    original_mkdir(path, *args, **kwargs)
+                    if path == lock:
+                        raise KeyboardInterrupt("interrupted after claim")
+
+                def interrupt_after_rename(path: Path, destination: Path) -> Path:
+                    result = original_rename(path, destination)
+                    if destination == lock:
+                        raise KeyboardInterrupt("interrupted after claim")
+                    return result
+
+                with (
+                    patch("pathlib.Path.mkdir", new=interrupt_after_mkdir),
+                    patch("pathlib.Path.rename", new=interrupt_after_rename),
+                    self.assertRaisesRegex(KeyboardInterrupt, "interrupted after claim"),
+                ):
+                    _promote_report_bundle(pdf, images, staged_pdf, previews)
+
+                self.assertEqual(pdf.read_bytes(), b"prior")
+                self.assertEqual({path.name for path in images.iterdir()}, set(preview_names))
+                self.assertEqual({(images / name).read_bytes() for name in preview_names}, {b"prior"})
+                self.assertEqual(
+                    {path.name for path in directory.iterdir()}, {"images", "previews", "report.pdf", "staged.pdf"}
+                )
+                _promote_report_bundle(pdf, images, staged_pdf, previews)
+                self.assertEqual(pdf.read_bytes(), b"next")
+                self.assertEqual({path.name for path in images.iterdir()}, set(preview_names))
+                self.assertEqual({(images / name).read_bytes() for name in preview_names}, {b"next"})
+
+    def test_report_bundle_rejects_overlapping_preview_publication(self) -> None:
+        """A concurrent publisher cannot change shared previews while a writer holds its lock."""
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary).resolve()
+            images = directory / "images"
+            images.mkdir()
+            pdf = directory / "report.pdf"
+            competing_pdf = directory / "competing.pdf"
+            preview_names = (*PAGE_PNG_NAMES, "social-preview.png")
+            owner_staging = directory / "owner"
+            contender_staging = directory / "contender"
+            for location, raw in ((images, b"prior"), (owner_staging, b"owner"), (contender_staging, b"contender")):
+                location.mkdir(exist_ok=True)
+                for name in preview_names:
+                    (location / name).write_bytes(raw)
+            pdf.write_bytes(b"prior")
+            owner_pdf = owner_staging / "report.pdf"
+            owner_pdf.write_bytes(b"owner")
+            contender_pdf = contender_staging / "report.pdf"
+            contender_pdf.write_bytes(b"contender")
+            shared_lock = images / ".preview-publish-lock"
+            at_first_rename = Event()
+            allow_rename = Event()
+            original_exists = Path.exists
+            original_replace = os.replace
+
+            def pause_before_rename(source: Path, destination: Path) -> None:
+                if source == owner_staging / PAGE_PNG_NAMES[0]:
+                    at_first_rename.set()
+                    if not allow_rename.wait(timeout=5):
+                        raise TimeoutError("publication was not released")
+                original_replace(source, destination)
+
+            def miss_owner_in_preflight(path: Path) -> bool:
+                """Force the contender into the actual atomic claim race."""
+                return path != shared_lock and original_exists(path)
+
+            with (
+                patch("render_ic_report.os.replace", side_effect=pause_before_rename),
+                ThreadPoolExecutor(max_workers=1) as executor,
+            ):
+                owner = executor.submit(_promote_report_bundle, pdf, images, owner_pdf, owner_staging)
+                try:
+                    self.assertTrue(at_first_rename.wait(timeout=5))
+                    owner_marker = {marker.name for marker in shared_lock.iterdir()}
+                    self.assertEqual(len(owner_marker), 1)
+                    with (
+                        patch("pathlib.Path.exists", new=miss_owner_in_preflight),
+                        self.assertRaisesRegex(RuntimeError, "Report output is busy"),
+                    ):
+                        _promote_report_bundle(competing_pdf, images, contender_pdf, contender_staging)
+                    self.assertEqual({marker.name for marker in shared_lock.iterdir()}, owner_marker)
+                    self.assertEqual(pdf.read_bytes(), b"prior")
+                    self.assertEqual({(images / name).read_bytes() for name in preview_names}, {b"prior"})
+                    self.assertFalse(competing_pdf.exists())
+                finally:
+                    allow_rename.set()
+                owner.result(timeout=5)
+
+            self.assertEqual(pdf.read_bytes(), b"owner")
+            self.assertEqual(
+                {path.name: path.read_bytes() for path in images.iterdir()}, dict.fromkeys(preview_names, b"owner")
+            )
+            self.assertEqual(
+                {item.name for item in directory.iterdir()}, {"images", "report.pdf", "owner", "contender"}
+            )
+
+    def test_report_bundle_promotion_rejects_missing_staged_file_before_replacement(self) -> None:
+        """A staged file must exist before a missing source can indicate a completed rename."""
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary).resolve()
+            images = directory / "images"
+            previews = directory / "previews"
+            for location in (images, previews):
+                location.mkdir()
+                for name in (*PAGE_PNG_NAMES, "social-preview.png"):
+                    (location / name).write_bytes(b"preview")
+            pdf = directory / "report.pdf"
+            pdf.write_bytes(b"prior")
+            staged_pdf = directory / "staged.pdf"
+            with self.assertRaisesRegex(FileNotFoundError, "Missing staged report file"):
+                _promote_report_bundle(pdf, images, staged_pdf, previews)
+            self.assertEqual(pdf.read_bytes(), b"prior")
+            self.assertEqual(len(list(images.iterdir())), 5)
+            self.assertEqual(len(list(previews.iterdir())), 5)
+            self.assertEqual({item.name for item in directory.iterdir()}, {"images", "previews", "report.pdf"})
 
     def test_committed_report_reports_cleanup_problem_without_failing_publication(self) -> None:
         """A housekeeping fault after commit reports recovery details and keeps the new generation."""

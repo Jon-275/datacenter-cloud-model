@@ -6,6 +6,7 @@ import argparse
 from contextlib import ExitStack
 from collections.abc import Callable
 from dataclasses import dataclass
+from errno import EEXIST, ENOTEMPTY
 import logging
 import math
 import os
@@ -14,6 +15,7 @@ import re
 import shutil
 from tempfile import mkdtemp
 from typing import Any
+from uuid import uuid4
 from zipfile import ZipFile
 import zlib
 
@@ -1670,6 +1672,29 @@ def _remove_report_scratch(path: Path, remove: Callable[[Path], None]) -> None:
         logging.getLogger(__name__).warning("Report cleanup at %s failed: %s", path, error)
 
 
+def _claim_report_lock(lock: Path, ownership: ExitStack) -> None:
+    """Claim a nonempty directory and release it only for this publisher."""
+    claim = Path(mkdtemp(prefix=".report-publish-claim-", dir=lock.parent))
+    marker = uuid4().hex
+
+    def release(owned_lock: Path) -> None:
+        if (owned_lock / marker).is_file():
+            owned_lock.rename(claim)
+        shutil.rmtree(claim)
+
+    ownership.callback(_remove_report_scratch, lock, release)
+    (claim / marker).touch(exist_ok=False)
+    if lock.exists() or lock.is_symlink():
+        raise RuntimeError(f"Report output is busy at {lock.parent}")
+    try:
+        # Competing claims cannot replace an existing nonempty directory.
+        claim.rename(lock)
+    except OSError as error:
+        if error.errno not in (EEXIST, ENOTEMPTY):
+            raise
+        raise RuntimeError(f"Report output is busy at {lock.parent}") from error
+
+
 def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, staged_previews: Path) -> None:
     """Replace all six completed files and restore the prior set on recoverable failure."""
     previews = (*PAGE_PNG_NAMES, "social-preview.png")
@@ -1677,18 +1702,17 @@ def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, s
     if any(destination == pdf_path for destination, _ in outputs):
         raise ValueError("The PDF must have a different destination from every preview")
     outputs.append((pdf_path, staged_pdf))
+    for _, source in outputs:
+        if not source.is_file():
+            raise FileNotFoundError(f"Missing staged report file: {source}")
+
     locks = {pdf_path.with_name(f".{pdf_path.name}.publish-lock"), images_dir / ".preview-publish-lock"}
     with ExitStack() as ownership:
         for lock in sorted(locks):
-            try:
-                lock.mkdir()
-            except FileExistsError as error:
-                raise RuntimeError(f"Report output is busy at {lock.parent}") from error
-            ownership.callback(_remove_report_scratch, lock, Path.rmdir)
+            _claim_report_lock(lock, ownership)
 
         backup_locations: dict[Path, Path] = {}
         previous: dict[Path, Path | None] = {}
-        replaced: list[Path] = []
         keep_recovery = False
         try:
             for destination, _ in outputs:
@@ -1703,11 +1727,14 @@ def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, s
 
             for destination, source in outputs:
                 os.replace(source, destination)
-                replaced.append(destination)
         except BaseException as failure:
+            keep_recovery = True
             recovery_failures: list[BaseException] = []
-            for destination in reversed(replaced):
+            for destination, source in reversed(outputs):
                 try:
+                    # The staged source is moved even if an interrupt follows the rename syscall.
+                    if source.exists():
+                        continue
                     backup = previous[destination]
                     if backup is None:
                         destination.unlink()
@@ -1716,12 +1743,12 @@ def _promote_report_bundle(pdf_path: Path, images_dir: Path, staged_pdf: Path, s
                 except OSError as error:
                     recovery_failures.append(error)
             if recovery_failures:
-                keep_recovery = True
                 locations = ", ".join(str(path) for path in backup_locations.values())
                 raise BaseExceptionGroup(
                     f"Report publication and recovery failed. Previous files are in {locations}.",
                     [failure, *recovery_failures],
                 ) from None
+            keep_recovery = False
             raise
         finally:
             if not keep_recovery:
