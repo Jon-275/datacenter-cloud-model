@@ -298,8 +298,12 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     needs_retro_g2 = _sref(wb, s, "needs_retrofit_g2", "Chip & Cooling Specs")
     slab_g1 = _sref(wb, s, "g1_slab_upg_m_mw", "Chip & Cooling Specs")
     slab_g2 = _sref(wb, s, "slab_upg_m_mw_g2", "Chip & Cooling Specs")
+    slab_fit_g1 = _sref(wb, s, "slab_fit_breach", "Chip & Cooling Specs")
+    slab_fit_g2 = _sref(wb, s, "slab_fit_breach_g2", "Chip & Cooling Specs")
     cool_g1 = f"AND({gen1_active},{needs_retro}=1)"
     cool_g2 = f"AND({gen2_active},{needs_retro_g2}=1)"
+    slab_breach_g1 = f"AND({gen1_active},{slab_fit_g1}=1)"
+    slab_breach_g2 = f"AND({gen2_active},{slab_fit_g2}=1)"
 
     def engineering_detail(g1: str, g2: str, clear: str) -> str:
         """Name the affected equipment and its first modeled service quarter."""
@@ -459,13 +463,11 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "CHK-09",
             "Structural Slab Floor-Loading Adequacy",
             f"=MAX(IF({gen1_active},{slab_g1},0),IF({gen2_active},{slab_g2},0))",
-            lambda rr: f'=IF(C{rr}=0,"PASS","SLAB-UPGRADED")',
-            FMT_CURR_2,
-            engineering_detail(
-                f"AND({gen1_active},{slab_g1}>0)",
-                f"AND({gen2_active},{slab_g2}>0)",
-                "No slab upgrade in the forecast",
+            lambda rr: (
+                f'=IF(OR({slab_breach_g1},{slab_breach_g2}),IF(C{rr}>0,"SLAB-UPGRADED","REVIEW HOST SLAB"),"PASS")'
             ),
+            FMT_CURR_2,
+            engineering_detail(slab_breach_g1, slab_breach_g2, "No slab upgrade in the forecast"),
         ),
         (
             "CHK-10",
@@ -791,6 +793,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "dscr_exempt": dscr_exempt,
         "retrofit_status_cell": f"D{retro_chk_row}",
         "slab_status_cell": f"D{slab_chk_row}",
+        "retrofit_detail_cell": f"E{retro_chk_row}",
+        "slab_detail_cell": f"E{slab_chk_row}",
         "host_lease_status_cell": f"D{host_lease_row}",
         "bounds_chk_row": bounds_chk_row,
         "input_bounds_val_cell": f"C{bounds_chk_row}",

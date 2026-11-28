@@ -1042,6 +1042,11 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 for cell in ("B5", "B75", "B148"):
                     self.assertEqual("AUTO-RETROFIT" in vals[("Summary", cell)], cooling)
                     self.assertEqual("SLAB-UPGRADED" in vals[("Summary", cell)], slab)
+                note = vals[("Summary", "B111")]
+                if cooling:
+                    self.assertIn(f"Cooling: {reason}", note)
+                if slab:
+                    self.assertIn(f"Slab: {reason}", note)
                 self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
                 if name == "refresh":
                     self.assertEqual(vals[strip_ref_coord(s["rack_it_kw"])], 32)
@@ -1050,6 +1055,30 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 if name in ("refresh off", "past horizon"):
                     self.assertEqual(vals[("CapEx & D&A", f"D{x['it_g2_add']}")], 0)
                     self.assertEqual(max(extract_q_vec(vals, "Capacity & Power", c["g2_tot_mw"])), 0)
+
+    def test_lease_refresh_requires_host_slab_review_without_sponsor_capex(self) -> None:
+        """A real leased-fleet rating breach stays visible without assuming sponsor work."""
+        a, c, s = self.ref15["assump"], self.ref15["cap"], self.ref15["specs"]
+        overrides = {
+            "primary_chip_id": 1,
+            "refresh_chip_id": 5,
+            "cooling_tier_id": 1,
+            "enable_yr6_refresh": 1,
+            "colo_lease_term_qtrs": 40,
+        }
+        inputs = {("Inputs", f"F{a[f'{key}_row']}"): value for key, value in overrides.items()}
+        vals = self.compiled15.evaluate(self.literals15 | inputs | {("Inputs", "C4"): 2})
+        self.assertEqual(vals[strip_ref_coord(s["floor_load_knm2_g2"])], 25)
+        self.assertEqual(vals[strip_ref_coord(s["slab_rating_knm2"])], 12)
+        self.assertGreater(vals[("Capacity & Power", f"{q_col(22)}{c['g2_tot_mw']}")], 0)
+        self.assertEqual(vals[("Checks", "C14")], 0)
+        self.assertEqual(vals[("Checks", "D14")], "REVIEW HOST SLAB")
+        self.assertEqual(vals[("Checks", "E14")], "Gen-2 from Q22")
+        for cell in ("B5", "B75", "B148"):
+            self.assertIn("Slab: REVIEW HOST", vals[("Summary", cell)])
+            self.assertNotIn("SLAB-UPGRADED", vals[("Summary", cell)])
+        self.assertIn("Slab: Gen-2 from Q22", vals[("Summary", "B111")])
+        self._assert_full_parity(vals, model_data.run_model(overrides, 2), ctx="host slab review")
 
     def test_domain_p2_02_cross_architecture_yr6_refresh_pue_and_sidecar_parity(self) -> None:
         a = self.ref15["assump"]

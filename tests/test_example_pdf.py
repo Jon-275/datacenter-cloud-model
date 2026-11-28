@@ -29,6 +29,7 @@ for p in (ROOT / "tools", ROOT / "tests"):
 
 from build_workbook import build_model_workbook  # noqa: E402
 from check_workbook_privacy import PrivacyAuditError, audit_pdf_privacy, audit_png_privacy  # noqa: E402
+from excel_eval import evaluate_and_inject_cached_values  # noqa: E402
 from render_ic_report import (  # noqa: E402
     C_AMBER,
     C_NAVY,
@@ -478,6 +479,28 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
         rel_pdf = ROOT / "docs" / "examples" / "datacenter-ic-example.pdf"
         if rel_xlsx is not None and rel_pdf.is_file():
             verify_pdf_and_workbook_reconciliation(rel_xlsx, rel_pdf)
+
+    def test_pdf_keeps_refresh_timing_and_host_slab_review_visible(self) -> None:
+        """The offline report identifies the breached generation and its first service quarter."""
+        with TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            workbook_path, pdf_path = folder / "lease.xlsx", folder / "report.pdf"
+            workbook = load_workbook(self.xlsx_path)
+            try:
+                for address, value in {"C4": 2, "F9": 1, "F10": 5, "F11": 1, "F15": 1, "F62": 40}.items():
+                    workbook["Inputs"][address] = value
+                workbook.save(workbook_path)
+            finally:
+                workbook.close()
+            evaluate_and_inject_cached_values(workbook_path)
+            render_ic_pdf_and_previews(workbook_path, pdf_path, folder / "previews")
+
+            reader = PdfReader(pdf_path)
+            self.assertEqual(len(reader.pages), 4)
+            page = " ".join(reader.pages[3].extract_text().split())
+            self.assertIn("Cooling: Gen-2 from Q22", page)
+            self.assertIn("Slab: Gen-2 from Q22", page)
+            self.assertIn("Slab: REVIEW HOST", page)
 
     def test_covenant_chart_title_and_reference_use_the_active_floor(self) -> None:
         """A changed floor stays a reference on the annual chart, with no implied covenant verdict."""

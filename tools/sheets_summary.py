@@ -347,6 +347,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     chk_dy_val = _sref(wb, cov, "debt_yield_val_cell", "Checks")
     chk_retro_stat = _sref(wb, cov, "retrofit_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$13")
     chk_slab_stat = _sref(wb, cov, "slab_status_cell", "Checks", f"{_qsh(wb, 'Checks')}!$D$14")
+    chk_retro_detail = _sref(wb, cov, "retrofit_detail_cell", "Checks")
+    chk_slab_detail = _sref(wb, cov, "slab_detail_cell", "Checks")
     chk_host_stat = _sref(wb, cov, "host_lease_status_cell", "Checks")
     chk_sig_ref = _sref(wb, cov, "context_sig_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$19")
     chk_bs_val = _sref(wb, cov, "bs_val_cell", "Checks", f"{_qsh(wb, 'Checks')}!$C$6")
@@ -475,7 +477,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'&"  •  DSCR: "&{dscr_text}'
         f'&"  •  Debt yield advisory: "&{debt_yield_text}'
         f'&IF({chk_retro_stat}="AUTO-RETROFIT","  •  Cooling: AUTO-RETROFIT","")'
-        f'&IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED","")'
+        f'&IF({chk_slab_stat}="REVIEW HOST SLAB","  •  Slab: REVIEW HOST",'
+        f'IF({chk_slab_stat}="SLAB-UPGRADED","  •  Slab: SLAB-UPGRADED",""))'
         f'&IF({chk_host_stat}="FAIL","  •  Host lease gap","")'
     )
     _merge_write(
@@ -1354,13 +1357,22 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active Model Assumptions",
         font=FONT_RPT_PAGE_TITLE,
     )
+    report_retrofit = f'{chk_retro_stat}="AUTO-RETROFIT"'
+    report_slab = f'OR({chk_slab_stat}="SLAB-UPGRADED",{chk_slab_stat}="REVIEW HOST SLAB")'
+    engineering_note = (
+        f"=IF(OR({report_retrofit},{report_slab}),"
+        f'IF({report_retrofit},"Cooling: "&{chk_retro_detail},"")'
+        f'&IF(AND({report_retrofit},{report_slab}),"  •  ","")'
+        f'&IF({report_slab},"Slab: "&{chk_slab_detail},""),'
+        '"Shading highlights the assumptions with the most impact on returns and unit costs.")'
+    )
     _merge_write(
         ws,
         111,
         2,
         111,
         9,
-        "Shading highlights the assumptions with the most impact on returns and unit costs.",
+        engineering_note,
         font=FONT_RPT_RIBBON,
     )
 
