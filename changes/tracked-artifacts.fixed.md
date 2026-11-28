@@ -1,1 +1,0 @@
-- **Verify tracked release artifacts.** Compare the workbook, tagged PDF, and all five previews byte for byte with two clean builds in the canonical CI environment.

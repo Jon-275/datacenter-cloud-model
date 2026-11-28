@@ -20,8 +20,8 @@ The v0.2.0 participant study uses the published workbook under the [release sequ
 ## 2. Deterministic release artifacts and SHA-256 chain of custody
 
 1. **Macro-free `.xlsx` distribution:** Pure OOXML `.xlsx` files (with `fullCalcOnLoad="1"` and cached `<v>` values) avoid VBA `vbaProject.bin` attack surface and IT macro blocks while keeping every formula visible.
-2. **Bit-for-bit reproducibility:** `tools/build_workbook.py` and `tools/render_ic_report.py` strip timestamps, author fields, and random XML IDs, writing sorted archive entries with fixed epoch metadata so identical commits produce identical `SHA-256` hashes on macOS and Linux.
-3. **Release bundle:** Each GitHub Release attaches `datacenter-neocloud-model.xlsx`, `datacenter-ic-example.pdf`, `LICENSE.txt`, and `SHA256SUMS.txt`. `tools/build_site.py` verifies `SHA-256` equality between tracked files and `site/downloads/` before publishing.
+2. **Bit-for-bit reproducibility.** GitHub CI rebuilds the workbook, report, and five previews twice on Ubuntu 24.04 x64 with the system Python 3.12 and dependencies in `uv.lock`. It compares both clean builds with the tracked files. Desktop qualification uses those exact workbook bytes.
+3. **Release bundle.** Each GitHub Release attaches the workbook, tagged PDF, license, five PNG previews, release manifest, and SHA-256 inventory. The staged site and GitHub release checks reconcile those files to the reviewed source. The deployed-site verifier checks the public files again after Pages activation.
 
 ## 3. Desktop IT compatibility and rollback
 

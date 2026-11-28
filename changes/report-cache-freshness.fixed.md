@@ -1,1 +1,0 @@
-- Verify saved Summary formulas against current inputs before exporting the PDF and previews.

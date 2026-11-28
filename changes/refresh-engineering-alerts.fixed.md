@@ -1,1 +1,0 @@
-- Report cooling and slab adjustments for deployed hardware. Show the affected equipment and its first active quarter in Checks.
