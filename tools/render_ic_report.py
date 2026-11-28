@@ -609,9 +609,9 @@ def _read_summary_structure(
     return breaks, last_row, merges, has_xml_cached
 
 
-def _matches_optional_decimal_display(actual: str, expected: str, formula: str) -> bool:
-    """Allow equivalent whole-number display for an optional decimal Excel mask."""
-    if "TEXT(" not in formula.upper() or not re.search(r'\.#+"\)', formula):
+def _matches_formula_display(actual: str, expected: str, formula: str) -> bool:
+    """Compare equivalent numeric text across desktop engines without rounding values."""
+    if "TEXT(" not in formula.upper():
         return False
 
     def trim(match: re.Match[str]) -> str:
@@ -619,8 +619,14 @@ def _matches_optional_decimal_display(actual: str, expected: str, formula: str) 
         fraction = match[2].rstrip("0")
         return f"{match[1]}.{fraction}" if fraction else match[1]
 
-    number = r"(?<![\w.,])(-?\d[\d,]*)\.(\d*)(?=\s|$)"
-    return re.sub(number, trim, actual) == re.sub(number, trim, expected)
+    if re.search(r'"\$[#0,]+(?:\.[#0]+)?"\)', formula):
+        actual = re.sub(r"\$-(?=\d)", "-$", actual)
+        expected = re.sub(r"\$-(?=\d)", "-$", expected)
+    if re.search(r'\.#+"\)', formula):
+        number = r"(?<![\w.,])(-?\d[\d,]*)\.(\d*)(?=\s|$)"
+        actual = re.sub(number, trim, actual)
+        expected = re.sub(number, trim, expected)
+    return actual == expected
 
 
 def _evaluate_saved_report_inputs(
@@ -643,14 +649,17 @@ def _evaluate_saved_report_inputs(
                 isinstance(actual, (int, float))
                 and not isinstance(actual, bool)
                 and math.isfinite(float(expected))
-                and math.isclose(float(actual), float(expected), rel_tol=0, abs_tol=1e-9)
+                and math.isclose(float(actual), float(expected), rel_tol=1e-14, abs_tol=1e-9)
             )
         else:
             matches = (type(actual) is type(expected) and actual == expected) or (actual is None and expected == "")
             if not matches and isinstance(actual, str) and isinstance(expected, str):
-                matches = _matches_optional_decimal_display(actual, expected, formula)
+                matches = _matches_formula_display(actual, expected, formula)
         if not matches:
-            raise ValueError(f"Stale calculation cache at Summary!{coord}. Recalculate and save the workbook.")
+            raise ValueError(
+                f"Calculation cache mismatch at Summary!{coord}. Recalculate and save the workbook. "
+                "If it persists, reconcile the desktop and reference calculation results."
+            )
     return None
 
 

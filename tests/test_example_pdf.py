@@ -40,7 +40,7 @@ from render_ic_report import (  # noqa: E402
     _build_social_preview_pdf,
     _draw_chart_panel,
     _extract_charts,
-    _matches_optional_decimal_display,
+    _matches_formula_display,
     _parse_summary_pages,
     _read_summary_structure,
     format_cell_display,
@@ -614,13 +614,17 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             with self.assertRaisesRegex(AssertionError, "bar height mismatch"):
                 verify_pdf_and_workbook_reconciliation(drifted_bar_xlsx, self.pdf_path)
 
-    def test_optional_decimal_display_preserves_numeric_identity(self) -> None:
-        """Accept desktop display variants only when the optional decimal changes presentation."""
+    def test_numeric_text_display_preserves_numeric_identity(self) -> None:
+        """Accept equivalent formatting without changing value or sign."""
         formula = '=TEXT(Inputs!C29,"#,##0.#")&" MW"'
-        self.assertTrue(_matches_optional_decimal_display("1,000 MW", "1,000.0 MW", formula))
-        self.assertTrue(_matches_optional_decimal_display("1,000. MW", "1,000.0 MW", formula))
-        self.assertFalse(_matches_optional_decimal_display("1,000.1 MW", "1,000.0 MW", formula))
-        self.assertFalse(_matches_optional_decimal_display("100 MW", "100.0 MW", '=TEXT(Inputs!C29,"0.0")&" MW"'))
+        self.assertTrue(_matches_formula_display("1,000 MW", "1,000.0 MW", formula))
+        self.assertTrue(_matches_formula_display("1,000. MW", "1,000.0 MW", formula))
+        self.assertFalse(_matches_formula_display("1,000.1 MW", "1,000.0 MW", formula))
+        self.assertFalse(_matches_formula_display("100 MW", "100.0 MW", '=TEXT(Inputs!C29,"0.0")&" MW"'))
+        currency = '=TEXT(G19,"$#,##0.0")&"M"'
+        self.assertTrue(_matches_formula_display("-$36.0M", "$-36.0M", currency))
+        self.assertFalse(_matches_formula_display("$36.0M", "$-36.0M", currency))
+        self.assertFalse(_matches_formula_display("-$36.1M", "$-36.0M", currency))
 
     def test_saved_rate_change_with_old_formula_caches_preserves_previous_report(self) -> None:
         """Reject a stale saved scenario before overwriting any report or preview."""
@@ -649,7 +653,7 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
                 for name, data in entries.items():
                     destination.writestr(name, data)
 
-            with self.assertRaisesRegex(ValueError, r"Stale calculation cache at Summary!.*Recalculate and save"):
+            with self.assertRaisesRegex(ValueError, r"Calculation cache mismatch at Summary!.*Recalculate and save"):
                 render_ic_pdf_and_previews(stale, pdf, images)
             self.assertEqual(pdf.read_bytes(), b"prior pdf")
             self.assertEqual(
