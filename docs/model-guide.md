@@ -8,11 +8,11 @@ The workbook is organized across 17 tabs from left to right. Set your assumption
 
 **[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · [5-minute walkthrough](getting-started.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md) · [All documentation](README.md)
 
-The v0.2.0 workbook shows model integrity, required DSCR, and the debt-yield advisory separately on Summary and Appendix. The underlying results are on **Checks**.
+The workbook shows model integrity, required DSCR, and the debt-yield advisory separately on Summary and Appendix. The underlying results are on **Checks**.
 
 ### Four operating models at a glance
 
-Changing `Inputs!C8` (`1` to `4`) switches assets, customer contracts, operating expenses, and debt facilities across four business models:
+Use `Inputs!C4` to select a reference deal. The protected `C8` cell displays its operating mode. To customize a copy, change the blue mode input in that deal's column in `E8:I8`.
 
 | Operating mode (`Inputs!C8`) | Customer & contract | Unit sold | Assets owned | Main cost base | Debt stack |
 | --- | --- | --- | --- | --- | --- |
