@@ -62,7 +62,7 @@ These page headings describe the rebuilt repository workbook. Each page shows it
 
 ### Print the four-page report
 
-Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 status banner first. Select **Summary** alone and choose **File -> Print -> Active Sheets** in portrait. Confirm four pages in Print Preview. The print area excludes the navigation in column K. Export a PDF before editing inputs so you can compare scenarios side by side. [Tested paper sizes and app builds](development/desktop-verification.md)
+Check the active case (`Inputs!C4`), stress scenario (`Inputs!C5`), and Page 1 status banner first. If it shows a host lease gap, open `CHK-14` on **Checks** and review the committed compute term and colocation lease term on **Inputs**. Select **Summary** alone and choose **File -> Print -> Active Sheets** in portrait. Confirm four pages in Print Preview. The print area excludes the navigation in column K. Export a PDF before editing inputs so you can compare scenarios side by side. [Tested paper sizes and app builds](development/desktop-verification.md)
 
 ## Unit Economics
 

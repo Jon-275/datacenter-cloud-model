@@ -689,23 +689,14 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             it_src = f"{q_capex}!{q_col(q1 + 1)}{x['tot_it_add']}"
         return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,{it_src}*{a['committed_share']}*{a['customer_prepay_pct']})"
 
-    r1_prepay_expr = (
-        f"IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,"
-        f"{q_capex}!O{x['tot_it_add']}*{a['committed_share']}*{a['customer_prepay_pct']})"
-    )
-
-    def prepay_amort_f(q1: int, _cl: str, _pl: str | None) -> str:
-        ct_q_safe = f"MAX(1,{ct_q})"
-        if q1 == 1:
-            return f"={r1_prepay_expr}/{ct_q_safe}"
-        terms = [
-            f"IF({q1}<={ct_q},{r1_prepay_expr},0)",
-            f"IF({q1 - 1}<={ct_q},MAX(0,O{rv['prepay_in']}-{r1_prepay_expr}),0)",
-        ]
-        for past_q in range(2, q1):
-            lag = q1 - past_q
-            terms.append(f"IF({lag}<={ct_q},{q_col(past_q)}{rv['prepay_in']},0)")
-        return f"=({'+'.join(terms)})/{ct_q_safe}"
+    def prepay_amort_f(_q1: int, cl: str, _pl: str | None) -> str:
+        """Recognize prepayments only against a covered contract service quarter."""
+        return (
+            f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,"
+            f"({q_cap}!{cl}{c['g1_in_mw']}*{s['it_capex_per_mw']}"
+            f"+{q_cap}!{cl}{c['g2_in_mw']}*{s['it_capex_per_mw_g2']})"
+            f"*{a['committed_share']}*{a['customer_prepay_pct']}/MAX(1,{ct_q}))"
+        )
 
     for pkey in ("def_beg", "prepay_in", "prepay_amort", "def_end", "cash_billed_rev"):
         rv[pkey] = r
@@ -2566,9 +2557,18 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"({q_capex}!{q40}{x['fac_ppe_end']}*0.80"
         f"+({q_cap}!{q40}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+{q_cap}!{q40}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['hw_salvage_pct']})"
     )
+    q37 = q_col(37)
+    expired_in_y10 = ",".join(
+        f"{q_cap}!{q40}{c[f'p{i}_mw']}<MAX({q_cap}!{q37}{c[f'p{i}_mw']}:{q40}{c[f'p{i}_mw']})" for i in range(1, 4)
+    )
+    leased_exit_earnings = (
+        f"IF({q_cap}!{q40}{c['active_it_mw']}<=0,0,"
+        f"IF(OR({expired_in_y10}),4*{q_fin}!{q40}{f['adj_ebitda']},{y10_ebitda}))"
+    )
     term_ev_expr = (
         f"IF({a['terminal_method']}=2,{salvage_expr},"
-        f"IF({a['is_pure_propco']}=1,{y10_noi}/MAX(0.001,{a['exit_cap_rate']}),{y10_ebitda}*{a['exit_ebitda_mult']}))"
+        f"IF({a['is_pure_propco']}=1,{y10_noi}/MAX(0.001,{a['exit_cap_rate']}),"
+        f"IF({a['is_leased_colo']}=1,{leased_exit_earnings},{y10_ebitda})*{a['exit_ebitda_mult']}))"
     )
     exit_restr_aro = (
         f"+{q_fin}!{q40}{f['bs_restr_cash']}-{q_fin}!{q40}{f['bs_aro_liab']}"
@@ -2644,7 +2644,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"IF({q_debt}!D{d['pref_draw']}>0,"
         f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
     )
-    def_rev_exit = f"IF({a['terminal_method']}=1,{q_rev}!{q40}{rv['def_end']},0)"
+    def_rev_exit = f"IF(OR({a['terminal_method']}=1,{q_cap}!C{c['host_lease_gap']}>0),{q_rev}!{q40}{rv['def_end']},0)"
     net_eq_exit = (
         f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_restr_aro}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff})"

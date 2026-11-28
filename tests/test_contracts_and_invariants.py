@@ -873,6 +873,98 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     if deal_id == 2:
                         self.assertEqual(vals[strip_ref_coord(self.ref15["unit"]["active_int_hr"])], 0)
 
+    def test_colocation_lease_limits_service_and_preserves_open_obligations(self) -> None:
+        """Apply each hall's explicit term to service while retaining contracted obligations."""
+        a, c, d = self.ref15["assump"], self.ref15["cap"], self.ref15["debt"]
+        f, o = self.ref15["fin"], self.ref15["opex"]
+        p, rv, v = self.ref15["prentp"], self.ref15["rev"], self.ref15["val"]
+        windows = ((2, 25), (4, 35), (7, 40))
+        term_input = f"F{a['colo_lease_term_qtrs_row']}"
+        base = self.compiled15.evaluate(self.literals15 | {("Inputs", "C4"): 2})
+        self.assertAlmostEqual(base[strip_ref_coord(v["lev_irr"])], 0.6973477707668925, places=10)
+        self.assertAlmostEqual(base[("Revenue & RPO", f"{q_col(40)}{rv['tot_rev']}")], 508.6049072091429)
+        for term in (12, 20, 35, 40, 48):
+            with self.subTest(term=term):
+                adjustments = {("Inputs", "C4"): 2, ("Inputs", term_input): term}
+                vals = self.compiled15.evaluate(self.literals15 | adjustments)
+                py = model_data.run_model({"colo_lease_term_qtrs": term}, deal_id=2)
+                self._assert_full_parity(vals, py, tol=1e-8, ctx=f"Leased cohorts with {term} quarters of rent")
+                for quarter in range(1, 41):
+                    expect = sum(mw for start, mw in windows if start <= quarter < start + term)
+                    col = q_col(quarter)
+                    self.assertEqual(vals[("Capacity & Power", f"{col}{c['active_it_mw']}")], expect)
+                    self.assertEqual(vals[("OpEx & Leases", f"{col}{o['colo_cash_rent']}")] > 0, expect > 0)
+                    for gen, offset in ((1, 0), (2, 20)):
+                        covered = sum(
+                            mw for start, mw in windows if start + offset <= quarter < start + min(term, offset + 20)
+                        )
+                        self.assertEqual(vals[("Capacity & Power", f"{col}{c[f'g{gen}_in_mw']}")], covered)
+                    if not expect:
+                        self.assertEqual(vals[("Revenue & RPO", f"{col}{rv['tot_rev']}")], 0)
+                        self.assertEqual(vals[("Revenue & RPO", f"{col}{rv['prepay_amort']}")], 0)
+                gap = self.reg15.cell("checks", "chk_14_val")
+                status = self.reg15.cell("checks", "chk_14_status")
+                self.assertEqual(vals[(gap.sheet, gap.coord)], max(0, 40 - term))
+                self.assertEqual(vals[(status.sheet, status.coord)], "FAIL" if term < 40 else "PASS")
+
+                exit_q = q_col(40)
+                enterprise_value = vals[("Valuation & Returns", f"{exit_q}{v['term_ev_row']}")]
+                if term == 12:
+                    self.assertGreater(vals[("Revenue & RPO", f"{q_col(21)}{rv['def_end']}")], 0)
+                    self.assertEqual(vals[("Revenue & RPO", f"{q_col(21)}{rv['prepay_amort']}")], 0)
+                if term == 20:
+                    self.assertEqual(enterprise_value, 0)
+                    self.assertGreater(vals[("Revenue & RPO", f"{exit_q}{rv['rpo_end']}")], 0)
+                    self.assertGreater(vals[("Revenue & RPO", f"{exit_q}{rv['def_end']}")], 0)
+                    self.assertGreater(vals[("Debt & Preferred", f"{q_col(27)}{d['ddtl_end']}")], 0)
+                    self.assertEqual(vals[("Pre-NTP & Queue Security", f"{exit_q}{p['gross_sec']}")], 0)
+                    self.assertIn("Host lease gap", str(vals[("Summary", "B5")]))
+                if term == 35:
+                    exit_ebitda = vals[("Three Statements", f"{exit_q}{f['adj_ebitda']}")]
+                    multiple = vals[strip_ref_coord(a["exit_ebitda_mult"])]
+                    self.assertAlmostEqual(enterprise_value, 4 * exit_ebitda * multiple)
+                if term >= 40:
+                    self.assertEqual(
+                        vals[("Revenue & RPO", f"{exit_q}{rv['tot_rev']}")],
+                        base[("Revenue & RPO", f"{exit_q}{rv['tot_rev']}")],
+                    )
+                    self.assertNotIn("Host lease gap", str(vals[("Summary", "B5")]))
+
+        salvage = self.compiled15.evaluate(
+            self.literals15
+            | {("Inputs", "C4"): 2, ("Inputs", term_input): 35, ("Inputs", f"F{a['terminal_method_row']}"): 2}
+        )
+        exit_ = q_col(40)
+        expected_salvage = (
+            salvage[("Valuation & Returns", f"{exit_}{v['term_ev_row']}")]
+            + salvage[("Three Statements", f"{exit_}{f['bs_cash']}")]
+            + salvage[("Three Statements", f"{exit_}{f['bs_restr_cash']}")]
+            - salvage[("Three Statements", f"{exit_}{f['bs_aro_liab']}")]
+            - salvage[("Debt & Preferred", f"{exit_}{d['tot_debt_end']}")]
+        )
+        open_prepay = salvage[("Revenue & RPO", f"{exit_}{rv['def_end']}")]
+        self.assertGreater(open_prepay, 0)
+        self.assertGreater(expected_salvage, 0)
+        self.assertAlmostEqual(
+            salvage[("Valuation & Returns", f"{exit_}{v['lev_exit_eq']}")],
+            max(0.0, expected_salvage - open_prepay),
+            places=8,
+        )
+
+        for deal_id in (1, 3, 4):
+            with self.subTest(mode=deal_id):
+                col = get_column_letter(4 + deal_id)
+                vals = self.compiled15.evaluate(self.literals15 | {("Inputs", "C4"): deal_id})
+                shortened = self.compiled15.evaluate(
+                    self.literals15
+                    | {("Inputs", "C4"): deal_id, ("Inputs", f"{col}{a['colo_lease_term_qtrs_row']}"): 20}
+                )
+                for sheet in ("Capacity & Power", "Revenue & RPO", "Debt & Preferred", "Valuation & Returns"):
+                    self.assertEqual(
+                        {key: value for key, value in vals.items() if key[0] == sheet},
+                        {key: value for key, value in shortened.items() if key[0] == sheet},
+                    )
+
     def test_domain_p2_01_unordered_rfs_and_annual_bs_check(self) -> None:
         a = self.ref15["assump"]
         d = self.ref15["debt"]

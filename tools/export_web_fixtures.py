@@ -265,7 +265,10 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "hw_vendor_deposit_pct": ("0%..100%", "OEM hardware deposit paid two quarters ahead of tranche RFS."),
     "unpaid_capex_ap_pct": ("0%..100%", "Share of delivered IT CapEx settled in cash one quarter post-RFS."),
     "colo_rent_kw_mo": (">= 0", "Turnkey third-party colocation lease rate paid per Critical IT kW-month."),
-    "colo_lease_term_qtrs": ("1..80", "Contractual colocation lease term discounted under ASC 842 at RFS."),
+    "colo_lease_term_qtrs": (
+        "1..80",
+        "Contiguous host coverage from each hall's RFS. A longer term models an agreed extension.",
+    ),
     "asc842_discount_rate": (
         "0%..100%",
         "Incremental borrowing rate used to value ASC 842 ROU assets and liabilities.",

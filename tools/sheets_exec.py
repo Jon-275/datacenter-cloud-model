@@ -710,19 +710,34 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             reg.register_cell("checks", "chk_13_status", "Checks", "D", r, editable=False)
         r += 1
 
-    if extra_chk_rows:
-        e_start, e_end = extra_chk_rows[0], extra_chk_rows[-1]
-        _format_check_results(ws, e_start, e_end)
-        write_cell(
-            ws,
-            master_row,
-            3,
-            f'=COUNTIF(D{chk_start_row}:D{chk_end_row},"FAIL")+COUNTIF(D{e_start}:D{e_end},"FAIL")',
-            num_fmt=FMT_INT,
-            bold=True,
-            fill=FILL_SUBTOTAL,
-            border=BORDER_TOTAL,
-        )
+    host_lease_row = r
+    ws.row_dimensions[r].height = 20
+    write_cell(ws, r, 1, "CHK-14", align=ALIGN_CENTER, border=BORDER_GRID)
+    _set_link(ws, f"B{r}", "Host lease coverage", f"{sh_cp}!C{c['host_lease_gap']}", "Trace uncovered compute terms")
+    ws.cell(r, 2).border = BORDER_GRID
+    write_cell(ws, r, 3, f"={sh_cp}!C{c['host_lease_gap']}", num_fmt=FMT_INT, border=BORDER_GRID)
+    write_cell(ws, r, 4, f'=IF(C{r}=0,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
+    cn14 = ws.cell(r, 5, "Quarters of modeled compute commitments beyond the host lease")
+    cn14.font = FONT_NOTE_ARIAL
+    cn14.border = BORDER_GRID
+    extra_chk_rows.append(r)
+    if reg is not None:
+        reg.register_cell("checks", "chk_14_val", "Checks", "C", r, editable=False)
+        reg.register_cell("checks", "chk_14_status", "Checks", "D", r, editable=False)
+    r += 1
+
+    e_start, e_end = extra_chk_rows[0], extra_chk_rows[-1]
+    _format_check_results(ws, e_start, e_end)
+    write_cell(
+        ws,
+        master_row,
+        3,
+        f'=COUNTIF(D{chk_start_row}:D{chk_end_row},"FAIL")+COUNTIF(D{e_start}:D{e_end},"FAIL")',
+        num_fmt=FMT_INT,
+        bold=True,
+        fill=FILL_SUBTOTAL,
+        border=BORDER_TOTAL,
+    )
 
     if reg is not None:
         reg.register_section("Checks", "Master Audit Gates", 4)
@@ -748,6 +763,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "dscr_exempt": dscr_exempt,
         "retrofit_status_cell": f"D{retro_chk_row}",
         "slab_status_cell": f"D{slab_chk_row}",
+        "host_lease_status_cell": f"D{host_lease_row}",
         "bounds_chk_row": bounds_chk_row,
         "input_bounds_val_cell": f"C{bounds_chk_row}",
         "input_bounds_status_cell": f"D{bounds_chk_row}",

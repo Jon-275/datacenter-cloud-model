@@ -1017,8 +1017,9 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
                 for q1 in range(start_bq, rq + 1):
                     mpt_dep_applied[q1 - 1] += mpt_dep_p / n_bq
 
-        # Active IT MW from rq onward
-        for q1 in range(max(1, rq), N_QUARTERS + 1):
+        # End covered service at the first quarter outside the host lease.
+        service_end = min(N_QUARTERS + 1, rq + lease_term_q) if is_leased_colo else N_QUARTERS + 1
+        for q1 in range(max(1, rq), service_end):
             active_it_mw[q1 - 1] += mw
             if has_opco:
                 if refresh_on and q1 >= ref_q:
@@ -1060,7 +1061,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
                 new_rpo_bookings[sign_q - 1] += tcv
                 prepay = g1_cap * inp["committed_share"] * inp["customer_prepay_pct"]
                 prepay_cash_in[sign_q - 1] += prepay
-                for k in range(rq, min(N_QUARTERS + 1, rq + contract_q)):
+                for k in range(rq, min(service_end, rq + contract_q)):
                     prepay_rev_amort[k - 1] += prepay / contract_q
 
         # Gen 2 Refresh IT procurement & RPO/Prepay at ref_q
@@ -1082,7 +1083,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
                 new_rpo_bookings[sign_q2 - 1] += tcv2
                 prepay2 = g2_cap * inp["committed_share"] * inp["customer_prepay_pct"]
                 prepay_cash_in[sign_q2 - 1] += prepay2
-                for k in range(ref_q, min(N_QUARTERS + 1, ref_q + contract_q)):
+                for k in range(ref_q, min(service_end, ref_q + contract_q)):
                     prepay_rev_amort[k - 1] += prepay2 / contract_q
 
     # Physical arrays across Q1..Q40
@@ -1326,9 +1327,11 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
 
     for q in range(N_QUARTERS):
         q1 = q + 1
-        in_build_mw_q = max(0.0, init_energized_mw - active_it_mw[q])
+        # RFS does not reverse at host expiry. Utility security has its own release terms.
+        ready_mw = sum(mw for mw, rq in zip(phase_mws, rfs_qs) if 1 <= rq <= q1)
+        in_build_mw_q = max(0.0, init_energized_mw - ready_mw)
         pre_sec_q = in_build_mw_q * pre_sec_per_mw
-        post_sec_q = (active_it_mw[q] * post_sec_per_mw) if q1 < rel_cutoff_q else 0.0
+        post_sec_q = (ready_mw * post_sec_per_mw) if q1 < rel_cutoff_q else 0.0
         gross_utility_sec_m[q] = pre_sec_q + post_sec_q
         lc_posted_m[q] = gross_utility_sec_m[q] * lc_share
         restr_cash_end[q] = gross_utility_sec_m[q] * (1.0 - lc_share)
@@ -1634,6 +1637,16 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     # Terminal Value at Q40 (including release of any Q40 utility restricted cash net of environmental ARO settlement)
     y10_noi = float(np.sum(site_noi[36:40]))
     y10_ebitda = float(np.sum(adj_ebitda[36:40]))
+    earliest_rfs = min((rq for mw, rq in zip(phase_mws, rfs_qs) if mw > 0), default=N_QUARTERS + 1)
+    host_lease_gap = 0
+    if is_leased_colo and inp["committed_share"] > 0 and earliest_rfs <= N_QUARTERS:
+        modeled_refresh = refresh_on and earliest_rfs + contract_q <= N_QUARTERS
+        host_lease_gap = max(0, contract_q * (2 if modeled_refresh else 1) - lease_term_q)
+    if is_leased_colo:
+        if active_it_mw[39] <= 0:
+            y10_ebitda = 0.0
+        elif any(mw > 0 and max(rq, 37) < rq + lease_term_q <= N_QUARTERS for mw, rq in zip(phase_mws, rfs_qs)):
+            y10_ebitda = 4.0 * float(adj_ebitda[39])
     salvage_val = float(
         fac_ppe_net_end[39] * ACCOUNTING.fac_salvage_net_ppe_mult + active_it_bom_m[39] * inp["hw_salvage_pct"]
     )
@@ -1653,7 +1666,7 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | None = Non
     pref_payoff = (
         max(float(pref_end[39]), tot_pref_invested * inp["pref_moic_floor"]) if tot_pref_invested > 0.0 else 0.0
     )
-    exit_def_rev_ded = float(def_rev_end[39]) if int(inp["terminal_method"]) == 1 else 0.0
+    exit_def_rev_ded = float(def_rev_end[39]) if int(inp["terminal_method"]) == 1 or host_lease_gap > 0 else 0.0
     net_exit_eq = max(
         0.0,
         term_ev + float(cash_end[39]) + exit_restr_net_aro - float(tot_debt_end[39]) - exit_def_rev_ded - pref_payoff,

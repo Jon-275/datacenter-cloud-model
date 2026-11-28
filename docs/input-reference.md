@@ -141,7 +141,7 @@ Use whole-number codes in selector rows:
 | 59 | OEM / GPU Vendor Prepayment Deposit | % | 20.0% | 0%..100% | M1, M2, M3 | OEM hardware deposit paid two quarters ahead of tranche RFS. |
 | 60 | CapEx Incurred-but-Unpaid Quarter-End AP | % | 20.0% | 0%..100% | M1, M2, M3 | Share of delivered IT CapEx settled in cash one quarter post-RFS. |
 | 61 | Leased Turnkey Colocation Rate (Mode 2) | $/kW-mo | $165.00 | >= 0 | M2 | Turnkey third-party colocation lease rate paid per Critical IT kW-month. |
-| 62 | Colocation Lease Term (ASC 842) | Quarters | 40 | 1..120 | M2 | Contractual colocation lease term discounted under ASC 842 at RFS. |
+| 62 | Colocation Lease Term (ASC 842) | Quarters | 40 | 1..120 | M2 | Contiguous host coverage from each hall's RFS. A longer term models an agreed extension. |
 | 63 | ASC 842 Incremental Borrowing Rate | % | 7.20% | 1%..50% | M2 | Incremental borrowing rate used to value ASC 842 ROU assets and liabilities. |
 
 <a id="token-factory-managed-inference-api-pricing-and-serving-multipliers"></a>
