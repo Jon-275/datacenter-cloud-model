@@ -452,7 +452,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "4-Yr Utility Surety Seasoning",
         FMT_INT,
         RULE_REL_Q,
-        "Quarters after Phase-3 RFS before retail ESA / lease collateral steps down to $0 (16Q = 4 yrs)",
+        "Quarters after the last active phase is ready for service before collateral drops to $0",
     )
     add_prentp_input_row(
         "mpt_dep_pct",
@@ -576,7 +576,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p1m, p2m, p3m = f"({dcc}*{a['phase1_mw']})", f"({dcc}*{a['phase2_mw']})", f"({dcc}*{a['phase3_mw']})"
     bq = a["build_quarters"]
     init_mw_expr = f"(IF({p1q}<=40,{p1m},0)+IF({p2q}<=40,{p2m},0)+IF({p3q}<=40,{p3m},0))"
-    last_rfs_expr = f"MAX({p1q},{p2q},{p3q})"
+    last_rfs_expr = a["last_active_rfs_q"]
     rel_cut_expr = f"({last_rfs_expr}+MAX(1,{p['release_qtrs']}))"
     pre_sec_mw = f"(({p['study_crd_mw']}+{p['sub_upg_mw']})*{hp}+{p['lease_sec_mw']})*{a['scen_capex_mult']}"
     post_sec_mw = f"({p['lease_sec_mw']}*{a['scen_capex_mult']})"
