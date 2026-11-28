@@ -32,6 +32,7 @@ def render_index_html(fx: Any) -> str:
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="datacenter-public-guides" content="v1">
     <title>Data Center, Cloud &amp; Compute Financial Model | Excel</title>
     <meta name="description" content="Model 1 to N modular data centers across variable megawatt capacities, colocation leases, GPU cluster costs, token margins, and project debt covenants in Excel with no macros required.">
     <meta property="og:title" content="Model power, GPU clusters, and token economics in Excel">
@@ -77,7 +78,7 @@ def render_index_html(fx: Any) -> str:
           <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
             <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
           </a>
-          <figcaption>Key results: {tco_hr_s}/chip-hr TCO vs. {rate_hr_s}/hr committed rate ({mtok_s}/1M tokens) and {d1.avg_dscr:.2f}x average DSCR.</figcaption>
+          <figcaption>Key results: {tco_hr_s}/chip-hr TCO, {rate_hr_s}/hr committed rate, {mtok_s}/1M tokens in serving cost, and {d1.avg_dscr:.2f}x average DSCR.</figcaption>
         </figure>
       </section>
 
@@ -116,7 +117,7 @@ def render_index_html(fx: Any) -> str:
       <section id="modes" class="wrap section-tight">
         <p class="eyebrow">Operating Models</p>
         <h2 id="canvas-heading">Four operating models in one workbook.</h2>
-        <p>Changing <code>Operating Mode (1-4)</code> on <code>Inputs!C8</code> switches commercial contracts, asset ownership, lease accounting, and debt sizing within the same workbook.</p>
+        <p>Choose a reference deal in <code>Inputs!C4</code> to compare its operating mode. To customize a deal, edit the blue operating-mode input in that deal's column in <code>Inputs!E8:I8</code>. The active value in column C updates automatically.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="canvas-heading">
           <table class="data-table">
             <caption>Comparison of revenue, assets, costs, and financing across the four supported operating modes</caption>
@@ -608,7 +609,7 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="cooling" class="wrap section-tight">
         <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
-        <p>Matches <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab limit automatically adds retrofit CapEx and PUE adjustments.</p>
+        <p>Matches <code>Chip &amp; Cooling Specs</code>. Open Checks in the workbook to review the cooling and structural limits for the active design.</p>
         <div class="story-callout">
           <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air ({t1_air.base_pue:.2f} PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water ({t4_w45.base_pue:.2f} PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
         </div>
@@ -636,8 +637,8 @@ def render_explorer_html(fx: Any) -> str:
         </div>
         <details class="drawer">
           <summary>Cooling and slab checks</summary>
-          <p><code>CHK-08 = AUTO-RETROFIT</code> flags racks above the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p><code>CHK-08 = AUTO-RETROFIT</code> flags a supported retrofit when racks exceed the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>For sponsor-built capacity, <code>CHK-09 = SLAB-UPGRADED</code> adds <code>+$0.18M/MW</code> for slab reinforcement. Leased capacity above the rating calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -705,7 +706,11 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         stat_col = (
             "`ALL CHECKS PASS`"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
-            else ", ".join(f"`{fl}`" for fl in (d.cooling_flag, d.slab_flag, d.dscr_flag) if fl != "PASS")
+            else ", ".join(
+                "Host slab review" if flag == "REVIEW HOST SLAB" else f"`{flag}`"
+                for flag in (d.cooling_flag, d.slab_flag, d.dscr_flag)
+                if flag != "PASS"
+            )
         )
         lines.append(
             f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} |"

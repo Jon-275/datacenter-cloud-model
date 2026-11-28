@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from build_site import SITE_SOURCES, build, build_from_source  # noqa: E402
-from check_public_release import verify_github, verify_release_downloads  # noqa: E402
+from check_public_release import PAGES, PagesContentMismatch, verify_github, verify_pages, verify_release_downloads  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
+from verify_pages_deploy import DeploymentIdentity, verify_deployment  # noqa: E402
 
 
 class ManifestTests(unittest.TestCase):
@@ -231,6 +232,219 @@ class ManifestTests(unittest.TestCase):
         candidate.write_text(json.dumps(payload), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "links to different bytes"):
             build_from_source(output, candidate, root=self.root)
+
+    def test_candidate_serves_pinned_public_guides_and_preserves_rollback(self) -> None:
+        """Publish the six guides only on opt-in and compare every Page without credentials."""
+        for guide in (ROOT / "docs").glob("*.md"):
+            shutil.copyfile(guide, self.root / "docs" / guide.name)
+        git = ["git", "-C", str(self.root)]
+        home = self.root / "site/index.html"
+        marker = '<meta name="datacenter-public-guides" content="v1">'
+
+        def commit(message: str) -> str:
+            """Write a revision to the disposable Git fixture."""
+            subprocess.run([*git, "add", "."], check=True, timeout=10)
+            subprocess.run(
+                [
+                    *git,
+                    "-c",
+                    "user.name=Fixture Maintainer",
+                    "-c",
+                    "user.email=fixtures@example.com",
+                    "commit",
+                    "-qm",
+                    message,
+                ],
+                check=True,
+                timeout=10,
+            )
+            return subprocess.check_output([*git, "rev-parse", "HEAD"], text=True, timeout=10).strip()
+
+        home.write_text(home.read_text(encoding="utf-8").replace(marker, ""), encoding="utf-8")
+        subprocess.run([*git, "init", "-q"], check=True, timeout=10)
+        legacy = commit("Legacy source")
+        output = self.work / "site"
+        self.payload["source_commit"] = self.payload["guides_revision"] = legacy
+        self.path.write_text(json.dumps(self.payload), encoding="utf-8")
+        build_from_source(output, self.path, root=self.root)
+        old_files = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+
+        home.write_text(
+            home.read_text(encoding="utf-8").replace("<head>", f"<head>\n  {marker}"),
+            encoding="utf-8",
+        )
+        source = commit("Opt in to static guides")
+        quick_start = self.root / "docs/getting-started.md"
+        quick_start.write_text(
+            quick_start.read_text(encoding="utf-8") + "\nPinned guide revision proof.\n", encoding="utf-8"
+        )
+        approved = commit("Approve guide revision")
+        quick_start.write_text("# Pending guide\n", encoding="utf-8")
+
+        candidate = self.work / "candidate.json"
+        payload = {**self.payload, "source_commit": source, "guides_revision": approved}
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        build_from_source(output, candidate, root=self.root, reviewed_ref=approved)
+        published = {
+            "index.html",
+            "getting-started.html",
+            "glossary.html",
+            "model-guide.html",
+            "input-reference.html",
+            "model-methods.html",
+        }
+        self.assertEqual({p.name for p in (output / "guides").iterdir()}, published)
+        self.assertEqual((output / WORKBOOK).read_bytes(), old_files[Path(WORKBOOK)])
+        for name in ("index.html", "explorer.html"):
+            text = (output / name).read_text(encoding="utf-8")
+            self.assertIn('href="guides/index.html"', text)
+            self.assertNotIn("/blob/", text)
+        quick = (output / "guides/getting-started.html").read_text(encoding="utf-8")
+        self.assertIn("Pinned guide revision proof.", quick)
+        self.assertNotIn("Pending guide", quick)
+        self.assertIn('href="../downloads/datacenter-neocloud-model.xlsx"', quick)
+        self.assertIn("Excel for Windows is unverified.", (output / "index.html").read_text(encoding="utf-8"))
+        scope = (output / "guides/model-guide.html").read_text(encoding="utf-8")
+        self.assertIn('id="items-to-estimate-separately"', scope)
+        glossary = (output / "guides/glossary.html").read_text(encoding="utf-8")
+        self.assertIn('id="acv"', glossary)
+        self.assertIn('tabindex="0"', glossary)
+        self.assertNotIn("workbook-schedules", glossary)
+
+        def download(command: list[str], **_kwargs: object) -> None:
+            """Serve staging bytes from a fake anonymous Pages endpoint."""
+            self.assertIn("--disable", command)
+            self.assertEqual(command[command.index("--proto") + 1], "=https")
+            relative = command[-1].removeprefix(f"{PAGES}/") or "index.html"
+            Path(command[command.index("--output") + 1]).write_bytes((output / relative).read_bytes())
+
+        with patch("check_public_release.subprocess.run", side_effect=download) as curl:
+            verify_pages(output, read_manifest(candidate.read_bytes()))
+        urls = {call.args[0][-1] for call in curl.call_args_list}
+        self.assertTrue({f"{PAGES}/guides/{name}" for name in published} <= urls)
+        with (
+            patch("check_public_release.monotonic", return_value=120),
+            patch("check_public_release.subprocess.run") as curl,
+        ):
+            with self.assertRaisesRegex(TimeoutError, "deadline"):
+                verify_pages(output, read_manifest(candidate.read_bytes()), deadline=120)
+        curl.assert_not_called()
+
+        candidate_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+        quick_start.write_text(
+            "# Quick start\n\n[Download the workbook][sample]\n\n"
+            "[sample]: ../workbook/datacenter-neocloud-model.xlsx?raw=1\n",
+            encoding="utf-8",
+        )
+        (self.root / ARTIFACT_SOURCES[WORKBOOK]).write_bytes(b"Unapproved workbook bytes")
+        mismatched_revision = commit("A reference-style link names a different workbook")
+        candidate.write_text(json.dumps({**payload, "guides_revision": mismatched_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "links to different bytes for workbook"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=mismatched_revision)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
+        quick_start.write_text("# Quick start\n\n[Missing guide](future-guide.md)\n", encoding="utf-8")
+        bad_revision = commit("A guide references an unpublished destination")
+        candidate.write_text(json.dumps({**payload, "guides_revision": bad_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Unapproved local target"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=bad_revision)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
+        build_from_source(output, self.path, root=self.root)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()},
+            old_files,
+        )
+
+
+class PagesDeploymentTests(unittest.TestCase):
+    """Prove deployment receipt identities, convergence, and closed failures."""
+
+    def setUp(self) -> None:
+        """Create a lightweight staged manifest fixture for the retry tests."""
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.site = Path(temp.name)
+        self.manifest = self.site / "downloads" / MANIFEST_NAME
+        self.manifest.parent.mkdir()
+        shutil.copyfile(ROOT / "site" / MANIFEST_NAME, self.manifest)
+        self.receipt = self.site / "receipt.json"
+        self.identity = DeploymentIdentity("e" * 40, 8421, 2, 3, f"{PAGES}/")
+
+    def test_transient_drift_and_transport_retry_with_one_deadline(self) -> None:
+        """Allow convergence, then record both deployed and approved manifest identities."""
+        responses = [PagesContentMismatch("prior site"), subprocess.CalledProcessError(22, ["curl"]), None]
+        with (
+            patch("verify_pages_deploy.verify_pages", side_effect=responses) as probe,
+            patch("verify_pages_deploy.sleep") as wait,
+            patch("verify_pages_deploy.monotonic", return_value=25),
+        ):
+            verify_deployment(self.site, self.receipt, self.identity)
+        self.assertEqual(probe.call_count, 3)
+        self.assertEqual([call.args[0] for call in wait.call_args_list], [5, 10])
+        self.assertEqual({call.kwargs["deadline"] for call in probe.call_args_list}, {145})
+        saved = json.loads(self.receipt.read_text(encoding="utf-8"))
+        manifest = read_manifest(self.manifest.read_bytes())
+        self.assertEqual(saved["deployment_revision"], "e" * 40)
+        self.assertEqual(saved["workflow_run_id"], 8421)
+        self.assertEqual(saved["deployment_attempt"], 2)
+        self.assertEqual(saved["verification_attempt"], 3)
+        self.assertEqual(saved["manifest_sha256"], sha256_file(self.manifest))
+        self.assertEqual(saved["source_commit"], manifest.source_commit)
+        self.assertEqual(saved["guides_revision"], manifest.guides_revision)
+        self.assertEqual(saved["release_tag"], manifest.release_tag)
+        self.assertEqual(saved["checks"], 3)
+        self.assertEqual(saved["status"], "verified")
+
+    def test_persistent_or_terminal_failure_keeps_last_error(self) -> None:
+        """Surface unresolved bytes and avoid retrying invalid inputs or credentials."""
+        cases = (
+            (PagesContentMismatch("unresolved byte drift"), 4, [5, 10, 20]),
+            (ValueError("staged file does not match"), 1, []),
+            (subprocess.CalledProcessError(60, ["curl"]), 1, []),
+        )
+        for issue, attempts, waits in cases:
+            with (
+                self.subTest(issue=issue),
+                patch("verify_pages_deploy.verify_pages", side_effect=issue) as probe,
+                patch("verify_pages_deploy.sleep") as wait,
+            ):
+                with self.assertRaises(type(issue)) as raised:
+                    verify_deployment(self.site, self.receipt, self.identity)
+                self.assertIs(raised.exception, issue)
+                self.assertEqual(probe.call_count, attempts)
+                self.assertEqual([call.args[0] for call in wait.call_args_list], waits)
+                saved = json.loads(self.receipt.read_text(encoding="utf-8"))
+                self.assertEqual(saved["checks"], attempts)
+                self.assertEqual(saved["status"], "failed")
+                self.assertEqual(saved["error"], str(issue))
+
+    def test_wrong_public_url_fails_before_any_remote_read(self) -> None:
+        """Keep even a misconfigured deployment within the fixed Pages origin."""
+        wrong = DeploymentIdentity("e" * 40, 8421, 2, 3, "https://elsewhere.invalid/")
+        with patch("verify_pages_deploy.verify_pages") as probe:
+            with self.assertRaisesRegex(ValueError, "deployment URL"):
+                verify_deployment(self.site, self.receipt, wrong)
+        probe.assert_not_called()
+
+    def test_retry_delay_cannot_extend_verification_deadline(self) -> None:
+        """Keep the final observed failure when the budget cannot fit another retry."""
+        issue = PagesContentMismatch("last observed file disagrees")
+        with (
+            patch("verify_pages_deploy.verify_pages", side_effect=issue) as probe,
+            patch("verify_pages_deploy.sleep") as wait,
+            patch("verify_pages_deploy.monotonic", side_effect=[25, 143]),
+        ):
+            with self.assertRaises(PagesContentMismatch) as raised:
+                verify_deployment(self.site, self.receipt, self.identity)
+        self.assertIs(raised.exception, issue)
+        probe.assert_called_once()
+        wait.assert_not_called()
+        self.assertEqual(json.loads(self.receipt.read_text(encoding="utf-8"))["status"], "failed")
 
 
 if __name__ == "__main__":

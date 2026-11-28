@@ -8,7 +8,7 @@ Tabs `9` through `16` sit to the right of **Appendix** and use the same 54-colum
 
 | Question | Schedule tab | Key rows and outputs |
 | --- | --- | --- |
-| Are air permits, grid queue deposits, and transformer slots cleared before construction? | [Pre-NTP & Queue Security](#pre-ntp-and-queue-security) | Pre-NTP lead time, [NOx](glossary.md#nox) (`tpy`), queue/[ESA](glossary.md#esa) [Restricted Cash](glossary.md#restricted-cash) vs. [Standby L/Cs](glossary.md#standby-lc), [MPT](glossary.md#mpt) deposits, `ASC 805-50` rights, `ASC 410` [AROs](glossary.md#aro) |
+| What should I check for site air review and pre-construction planning? | [Pre-NTP & Queue Security](#pre-ntp-and-queue-security) | Pre-NTP lead time, [NOx](glossary.md#nox) (`tpy`), queue/[ESA](glossary.md#esa) [Restricted Cash](glossary.md#restricted-cash) vs. [Standby L/Cs](glossary.md#standby-lc), [MPT](glossary.md#mpt) deposits, `ASC 805-50` rights, `ASC 410` [AROs](glossary.md#aro) |
 | Where do utility megawatts, racks, CDUs, or hall square feet become the bottleneck? | [Capacity & Power](#capacity-and-power) | Critical IT vs. Utility MW, Gen-1/Gen-2 MW, racks, [CDUs](glossary.md#cdu), SqFt, billable chips, metered MWh, quarterly tokens |
 | Why does cash CapEx lead book depreciation, and how does MACRS lower cash taxes? | [CapEx & D&A](#capex-and-da) | Construction [S-curves](glossary.md#s-curve), OEM and MPT deposits, CapEx AP, `4/5/6-yr` GPU D&A, bonus/[MACRS](glossary.md#macrs) tax D&A, Net [PP&E](glossary.md#ppe) |
 | How do take-or-pay RPO contracts and customer prepayments flow into revenue? | [Revenue & RPO](#revenue-and-rpo) | [NNN](glossary.md#nnn) rent, committed/spot GPU-hr revenue, token API revenue, Current (`24m`) vs. total [RPO](glossary.md#rpo), [Deferred Revenue](glossary.md#deferred-revenue) |
@@ -78,9 +78,9 @@ This schedule sizes senior property loans, short-term GPU debt tranches, and pre
 - **PropCo senior loan (`Section 1`, Modes 1, 3, 4):** sizes construction-to-term debt inside four caps (`Max LTC`, `5%` common cushion, `Min Debt Yield`, and `Min DSCR`), capitalizing `IDC` on un-energized megawatts before `80`-quarter amortization.
 - **GPU delayed-draw loan (`Section 2`).** In Modes 1 and 2, advances cover a share of net unprepaid IT hardware cost and each draw repays inside its customer contract. The default is `16` repayment quarters within a `20`-quarter contract. Mode 3 uses the modeled hardware financing term.
 - **Preferred equity and fees (`Section 3`):** tracks [Perpetual Preferred](glossary.md#perpetual-preferred) draws (`PIK` during build, cash after RFS, `1.80x` exit floor) and arrangement-fee amortization.
+- **Lender covenants (`Section 4`):** computes quarterly `CFADS`, `Consolidated DSCR` (`CHK-10`), `Annualized Debt Yield` (`ADV-01`), `Debt / Net PP&E`, and `Unsatisfied RPO / DDTL`.
 
 The last ready-for-service quarter includes only phases with positive capacity. It governs the start of facility debt repayment and preferred cash dividends, as well as the timing of common distributions and utility collateral release.
-- **Lender covenants (`Section 4`):** computes quarterly `CFADS`, `Consolidated DSCR` (`CHK-10`), `Annualized Debt Yield` (`ADV-01`), `Debt / Net PP&E`, and `Unsatisfied RPO / DDTL`.
 
 <a id="three-statements"></a>
 
@@ -114,10 +114,11 @@ Checks use the full precision of each ratio and threshold. Summary marks values 
 | `CHK-01` .. `CHK-03` | Balance Sheet equality (`A = L + E`), cash-flow tie, and minimum cash floor | Trace a failed result to its row on `Three Statements` and review the active inputs. |
 | `CHK-04` .. `CHK-07` | `RPO`, `Deferred Revenue`, Net `PP&E` + `ARO` roll-forwards, and `Utility MW = IT MW x PUE` | Verify contract term (`1..40` qtrs) and RFS quarter (`1..32`) bounds on `Inputs`. |
 | `CHK-08` | Rack power versus the native hall limit. `AUTO-RETROFIT` flags an upgrade. `FAIL` flags a rack above the 1,800 kW Tier 1 fallback rating when a catalog count is unavailable. | Trace the affected generation and quarter in Checks. Confirm the cooling design or select a suitable tier in `Inputs`. |
-| `CHK-09` | Rack weight versus the slab rating (`SLAB-UPGRADED`). | Confirm the slab design and associated upgrade cost. |
+| `CHK-09` | Rack floor loading versus the slab rating. Sponsor upgrades show `SLAB-UPGRADED`. Leased capacity above the rating calls for a host slab review. | Confirm the design and upgrade costs. For leased capacity, confirm the slab rating and remedies with the host. |
 | `CHK-10` | Required DSCR compares total Years 3–6 cash available for debt service with total debt service for those years. | Check the actual ratio against the active floor in `Inputs!C96`. |
 | `ADV-01` | Separate debt-yield advisory compares annualized Year 3 Q4 EBITDA divided by ending debt with its target. | Review the achieved yield against the active target in `Inputs!C97`. An advisory review leaves the master verdict intact. |
 | `CHK-11` | Paste guard checking all editable blue cells against valid domain bounds across input tabs | Fix any pasted out-of-range value on `Inputs`, `Tab 9`, `Tab 7`, `Chip & Cooling Specs`, or `Sensitivities`. |
-| `CHK-12` | Backup generator `NOx` emissions vs. statutory cap (`100` or `250 tpy`) and `MPT`/`ESA` roll-forward | On `Pre-NTP & Queue Security`, edit the selected deal on row 12. Choose `1` (`Tier-4 SCR`) or `3` (`HV Grid`), or cut test hours in that deal column on row 14. |
+| `CHK-12` | Utility escrow, transformer deposits, and connection rights reconcile to the quarter-40 balances. | Trace the collateral and accounting roll-forwards on `Pre-NTP & Queue Security`. |
+| `ADV-02` | The synthetic NOx comparison supports planning. Every generator case requires site air review. | Review the estimate and inputs on `Pre-NTP & Queue Security`. Confirm site sources, requirements and timing with the permitting authority. Request emissions data from the host for leased facilities. |
 | `CHK-13` | Corporate 5-stage MW funnel conservation, HoldCo L/C limit, and a nonnegative Federal `NOL` balance | Check enabled cluster MW, stake percentages (`0%-100%`), and HoldCo L/C / `NOL` inputs on `Corporate Roll-Up`. |
 | `CTX-SIG` | Scenario context in `Checks!C19` and Summary page 4. It lists the schema, deal, mode, stress, hardware, cooling, useful life and capacity. | Use the page-four assumptions to check the values used in the report. Release checksums identify the published files. |

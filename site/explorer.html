@@ -117,7 +117,7 @@
               <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num focal-col">$3,042.1M</td><td class="num">$2,860.8M</td><td class="num">$6,922.9M</td><td class="num">$863.7M</td><td class="num">$3,028.0M</td></tr>
               <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num focal-col">10.66x</td><td class="num">12.61x</td><td class="num">22.20x</td><td class="num">10.82x</td><td class="num">10.76x</td></tr>
               <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td><td class="num focal-col">3.00 yrs</td><td class="num">2.50 yrs</td><td class="num">3.00 yrs</td><td class="num">7.00 yrs</td><td class="num">3.00 yrs</td></tr>
-              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
+              <tr><th scope="row">Engineering &amp; Covenant Checks</th><td class="unit">Status</td><td class="text focal-col"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">REVIEW HOST SLAB</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-pass">ALL CHECKS PASS</span></td><td class="text"><span class="badge badge-warn">AUTO-RETROFIT</span> <span class="badge badge-warn">SLAB-UPGRADED</span></td></tr>
             </tbody>
           </table>
         </div>
@@ -335,7 +335,7 @@
 
       <section id="cooling" class="wrap section-tight">
         <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
-        <p>Matches <code>Chip &amp; Cooling Specs</code>. Selecting a liquid-cooled rack above a hall's native kW or slab limit automatically adds retrofit CapEx and PUE adjustments.</p>
+        <p>Matches <code>Chip &amp; Cooling Specs</code>. Open Checks in the workbook to review the cooling and structural limits for the active design.</p>
         <div class="story-callout">
           <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air (1.38 PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water (1.14 PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
         </div>
@@ -410,8 +410,8 @@
         </div>
         <details class="drawer">
           <summary>Cooling and slab checks</summary>
-          <p><code>CHK-08 = AUTO-RETROFIT</code> flags racks above the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>Exceeding the hall's structural weight rating sets <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforced slab construction. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p><code>CHK-08 = AUTO-RETROFIT</code> flags a supported retrofit when racks exceed the hall's native kW limit. The model uses a Tier 1 retrofit allowance of <code>+$0.75M/MW</code> and a <code>-0.08</code> PUE adjustment, or <code>+$0.35M/MW</code> in higher tiers. When a Tier 1 design has no catalog count and one rack exceeds the 1,800 kW fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
+          <p>For sponsor-built capacity, <code>CHK-09 = SLAB-UPGRADED</code> adds <code>+$0.18M/MW</code> for slab reinforcement. Leased capacity above the rating calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
         </details>
       </section>
 
@@ -426,11 +426,11 @@
             </div>
             <div>
               <dt>Workbook SHA-256 Digest</dt>
-              <dd><code>99726537aa3533b703e2ea7633527c27d1780ed1da9b2db753531257123ceb55</code></dd>
+              <dd><code>b4ab025878c9fb79295ede3d81ba0337e161315229df321cdb22180073e01921</code></dd>
             </div>
             <div>
               <dt>Formula Count &amp; Horizon</dt>
-              <dd>13,540 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
+              <dd>13,547 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
             </div>
             <div>
               <dt>Balance Sheet Check</dt>

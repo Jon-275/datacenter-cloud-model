@@ -251,7 +251,9 @@ Use whole-number codes in selector rows:
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
 
-**Pre-NTP & Queue Security** (`Tab 9`, Section 1) stores air planning estimates, schedule assumptions, utility queue collateral, transformer slot deposits, [ASC 805-50](glossary.md#asc-805-50) connection rights, and [ASC 410-20](glossary.md#asc-410-20) brownfield [ARO](glossary.md#aro) assumptions across Deals `1` to `5` (`Cols E:I`, copied into Active Column `D` via `Inputs!C4`):
+**Pre-NTP & Queue Security** (`Tab 9`, Section 1) stores air planning estimates, schedule assumptions, utility queue collateral, transformer slot deposits, [ASC 805-50](glossary.md#asc-805-50) connection rights, and [ASC 410-20](glossary.md#asc-410-20) brownfield [ARO](glossary.md#aro) assumptions across Deals `1` to `5` (`Cols E:I`, copied into Active Column `D` via `Inputs!C4`).
+
+The table uses the exact workbook labels. Rows 12–19 show synthetic planning assumptions and screen results. Confirm the emissions basis, permit requirements, and review timetable for each site with the permitting authority. [EPA Title V criteria](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit)
 
 | Pre-NTP row | Parameter | Units | Default | Bounds | Notes |
 | ---: | --- | --- | ---: | --- | --- |
