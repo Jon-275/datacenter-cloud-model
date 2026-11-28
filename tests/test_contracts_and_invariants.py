@@ -15,7 +15,7 @@ from openpyxl.utils import get_column_letter
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, WorkbookRegistry  # noqa: E402
+from contracts import DEAL_PRESETS, PHYSICS, TAB_ORDER, ContractValidationError, WorkbookRegistry  # noqa: E402
 from excel_eval import CompiledWorkbook, compile_workbook  # noqa: E402
 import model_data  # noqa: E402
 from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
@@ -1078,7 +1078,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             ),
             ("landlord design within limit", 4, spec, "", False, False),
             (
-                "landlord design outside forecast",
+                "landlord design with no active phase",
                 4,
                 {**spec, "primary_chip_id": 5, "phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0},
                 "",
@@ -1110,7 +1110,13 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     self.assertIn(f"Cooling: {reason}", note)
                 if slab:
                     self.assertIn(f"Slab: {reason}", note)
-                self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
+                if name == "landlord design with no active phase":
+                    self.assertEqual(vals[("Checks", "D16")], "FAIL")
+                    self.assertNotIn("Cooling:", note)
+                    with self.assertRaisesRegex(ContractValidationError, "positive capacity"):
+                        model_data.run_model(overrides, deal_id)
+                else:
+                    self._assert_full_parity(vals, model_data.run_model(overrides, deal_id), ctx=name)
                 if name == "refresh":
                     self.assertEqual(vals[strip_ref_coord(s["rack_it_kw"])], 32)
                     self.assertEqual(vals[strip_ref_coord(s["rack_it_kw_g2"])], 210)
