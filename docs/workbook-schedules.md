@@ -20,11 +20,11 @@ Tabs `9` through `16` sit to the right of **Appendix** and use the same 54-colum
 
 <a id="pre-ntp-and-queue-security"></a>
 
-## Pre-NTP & Queue Security: how do permitting, NOx and queue collateral gate construction?
+## Pre-NTP & Queue Security: what site inputs affect the planning schedule?
 
-This schedule tracks permitting lead times, backup-generator air emissions, and transformer deposits before [Notice to Proceed](glossary.md#ntp). It also splits utility queue collateral between Standby L/Cs and cash.
+This schedule tracks air review assumptions, generator emissions estimates and transformer deposits before [Notice to Proceed](glossary.md#ntp). It also splits utility queue collateral between Standby L/Cs and cash.
 
-- **Permitting lead times and air limits (`Section 1`, `Cols E:I -> Col D`):** sets grid regime (`FERC 2023`, `PJM`, `ERCOT`, brownfield, or hydro) and transformer (`MPT`) lead times (`2Q` brownfield vs. `8Q` greenfield), while checking standby generator `NOx` against `100 tpy` [Title V](glossary.md#title-v) Minor (`Tier-4 SCR`) and `250 tpy` [PSD](glossary.md#psd) caps.
+- **Air screen and schedule (Section 1).** Edit the case columns E:I and read the active values in column D. The air screen shows estimated emissions and a synthetic comparison. Confirm site emissions, applicable permitting and review timing separately. `ADV-02` calls for site air review. `CHK-12` reconciles utility escrow, transformer deposits and connection rights.
 - **Utility collateral split (`Section 2`, `Rows 36-40`):** divides queue [CRD](glossary.md#crd), substation security, and retail `ESA` deposits between off-balance-sheet **Standby L/Cs** (OpEx fee) and Balance Sheet **Restricted Cash** (`CFI` outflow and release).
 - **MPT slots, connection rights and AROs (`Rows 41-51`):** schedules `1`-quarter pre-build `MPT` deposits, `ASC 970-360` pursuit OpEx, `ASC 805-50` connection-rights amortization, and `ASC 410-20` brownfield `ARO` accretion.
 

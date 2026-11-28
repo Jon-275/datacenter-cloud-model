@@ -176,7 +176,7 @@ def render_index_html(fx: Any) -> str:
             <article>
               <span class="rule"></span>
               <h3>Permitting, Queue Security &amp; Leases</h3>
-              <p>Model utility queue deposits, Standby L/Cs, EPA Title V air permits, HV transformer slot deposits, ASC 842 colocation leases, and NNN landlord builds.</p>
+              <p>Model utility queue deposits, Standby L/Cs, generator emissions estimates, transformer deposits, colocation leases, and NNN landlord builds. Site air review is required.</p>
             </article>
             <article>
               <span class="rule"></span>

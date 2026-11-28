@@ -1097,14 +1097,18 @@ class DocsAndClaimsTests(unittest.TestCase):
             d_lbl, d_unit, d_def = prentp_rows[r_idx]
             self.assertEqual(d_lbl, ws_pre.cell(r_idx, 1).value, f"Pre-NTP row {r_idx} label mismatch")
             self.assertEqual(d_unit, ws_pre.cell(r_idx, 2).value, f"Pre-NTP row {r_idx} unit mismatch")
-            parsed_pre = _parse_numeric_default(d_def)
-            self.assertIsNotNone(parsed_pre)
-            self.assertAlmostEqual(
-                float(parsed_pre or 0.0),
-                float(ws_pre.cell(r_idx, 4).value),
-                places=1,
-                msg=f"Pre-NTP row {r_idx} default",
-            )
+            active = ws_pre.cell(r_idx, 4).value
+            if d_unit == "Result":
+                self.assertEqual(d_def, active, f"Pre-NTP row {r_idx} default")
+            else:
+                parsed_pre = _parse_numeric_default(d_def)
+                self.assertIsNotNone(parsed_pre)
+                self.assertAlmostEqual(
+                    float(parsed_pre or 0.0),
+                    float(active),
+                    places=2 if d_unit == "Short tpy" else 1,
+                    msg=f"Pre-NTP row {r_idx} default",
+                )
 
         expected_holdco = [f"D{r}" for r in range(14, 22)] + [f"J{r}" for r in range(14, 22)]
         self.assertEqual(

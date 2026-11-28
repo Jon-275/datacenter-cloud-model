@@ -47,11 +47,11 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 
 <a id="pre-ntp-and-queue-security-test-permits-and-utility-collateral"></a>
 
-## 4. Test pre-NTP permits and utility collateral (`Tab 9`)
+## 4. Review the air screen and utility collateral (`Tab 9`)
 
 Reset `Inputs!C4 = 1`, `Inputs!C5 = 1`, and open **Pre-NTP & Queue Security** (`Tab 9`, right after **Appendix**):
 
-1. **Check air permits and critical path (`Rows 8-19`):** Tier-4 [SCR](glossary.md#scr) backup engines (`D12 = 1`) keep annual [NOx](glossary.md#nox) at `3.7` tons/yr (`D15`), well below the `100` tons/yr [Title V](glossary.md#title-v) cap (`D16`). High-voltage transformer delivery (`D11 = 8` quarters) sets the pre-build lead time (`D18`).
+1. **Review the air screen and schedule (rows 8–19).** At 50 estimated runtime hours per year, generator case 1 estimates 3.69 short tons per year of [NOx](glossary.md#nox) in `D15`. The synthetic comparison in `D16` is 100.00. Site air review is required. The eight-quarter transformer assumption in `D11` sets the modeled pre-build schedule in `D18`.
 2. **Swap cash escrows for Standby L/Cs (`Row 23`):** In `Q1'27`, Deal 1 requires `$48.0M` of queue, substation, and retail [ESA](glossary.md#esa) security (`O36`). At the `65%` default [Standby L/C](glossary.md#standby-lc) share (`E23 = 65%`), `$31.2M` is posted via L/Cs (`O37`) and `$16.8M` sits in [Restricted Cash](glossary.md#restricted-cash) (`O38`), requiring `$1,040.4M` of Sponsor Common Equity (`54.1%` Levered IRR).
 3. Set `E23` to `0%` (all cash) and Sponsor Equity rises to `$1,058.3M` (`53.1%` Levered IRR). Set `E23` to `100%` (all L/Cs) and Sponsor Equity drops to `$1,030.7M` (`54.6%` Levered IRR). Restore `E23 = 65%`.
 
@@ -79,7 +79,7 @@ Select **Summary** alone, then choose **File -> Print -> Active Sheets** in port
 | Outputs do not change after editing **Inputs** | Set Excel calculation to **Automatic** (`Formulas -> Calculation Options -> Automatic`). |
 | Excel blocks typing in a cell | Edit only blue cells on **Inputs**, **Pre-NTP & Queue Security**, **Corporate Roll-Up**, **Chip & Cooling Specs**, or **Sensitivities** (or click **Review -> Unprotect Sheet** in a local copy). |
 | `Summary` or `Checks` shows `AUTO-RETROFIT` or `SLAB-UPGRADED` | Rack `kW` or weight exceeds the hall's native limit (`CHK-08` / `CHK-09`). Select a higher Cooling Tier on **Inputs** or keep the automatic upgrade CapEx. |
-| `Checks` shows `REVIEW` or `FAIL` | Look up the code. `CHK-10` tests the required [DSCR](glossary.md#dscr) floor. `ADV-01` advises on [Debt Yield](glossary.md#debt-yield) separately. `CHK-11` flags invalid pasted inputs, `CHK-12` flags pre-NTP issues, and `CHK-13` flags corporate roll-up issues. |
+| `Checks` shows `REVIEW` or `FAIL` | Look up the code. `CHK-10` tests the required [DSCR](glossary.md#dscr) floor. `ADV-01` advises on [Debt Yield](glossary.md#debt-yield) separately. `CHK-11` flags invalid pasted inputs, `CHK-12` checks collateral and accounting, and `CHK-13` checks the corporate roll-up. `ADV-02` shows the air screen and calls for site review. |
 | Jump link does not switch tabs | Click the target tab directly along the bottom worksheet bar. |
 | Print preview splits columns across pages | Select **Summary** alone and check portrait orientation and Letter paper size. Confirm four pages in preview. |
 

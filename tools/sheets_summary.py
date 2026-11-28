@@ -1354,15 +1354,15 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Active Model Assumptions",
         font=FONT_RPT_PAGE_TITLE,
     )
-    _merge_write(
-        ws,
-        111,
-        2,
-        111,
-        9,
-        "Shading highlights the assumptions with the most impact on returns and unit costs.",
-        font=FONT_RPT_RIBBON,
-    )
+    air_note = "Site air review required."
+    p = ref.get("prentp")
+    if p:
+        air_note = (
+            f'=IF({is_colo}=1,"Site air review required. Get emissions data from the host.",'
+            f'"Site air review required. NOx "&TEXT({p["nox_tpy"]},"0.00")'
+            f'&" tpy vs "&TEXT({p["nox_screen"]},"0.00")&" synthetic. "&{p["nox_screen_result"]}&".")'
+        )
+    _merge_write(ws, 111, 2, 111, 9, air_note, font=FONT_RPT_RIBBON)
 
     ddtl_am_q = _sref(wb, s, "eff_ddtl_amort_q", "Chip & Cooling Specs")
 

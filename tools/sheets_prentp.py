@@ -7,7 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
+from contracts import DEAL_PRESETS, PHYSICS, ValidationRule, WorkbookRegistry, qsheet
 from model_data import DEFAULT_INPUTS
 from xl_styles import (
     ALIGN_CENTER,
@@ -59,7 +59,7 @@ RULE_AIR_PATH = ValidationRule(
     "between",
     "1",
     "3",
-    "Choose Air Pathway 1 (Tier-4 SCR Minor <100 tpy), 2 (Tier-2 Title V/PSD <250 tpy), or 3 (HV Grid/Fuel-Cell Exempt).",
+    "Choose generator case 1 (Tier 4 SCR), 2 (Tier 2 diesel) or 3 (grid/fuel cell).",
 )
 RULE_GEN_SHARE = ValidationRule(
     "decimal", "between", "0", "1.5", "Enter standby engine sizing between 0% and 150% of IT MW."
@@ -92,8 +92,8 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     reg: WorkbookRegistry | None = ref.get("reg")
     setup_timeseries_headers(
         ws,
-        "Pre-NTP Permitting, Utility Interconnection Queue Security & Long-Lead Prerequisites",
-        "Prerequisite entitlements, EPA Title V / Tier-4 SCR NOx physics, FERC/ISO & retail ESA collateral, MPT slot deposits, ESA rights & AROs",
+        "Pre-NTP Air Planning, Utility Queue Security and Schedule Assumptions",
+        "Site air review required. Review emissions assumptions, utility security and long-lead schedules.",
         reg=reg,
     )
 
@@ -109,7 +109,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_section_row(
         ws,
         r,
-        "1. Pre-NTP Entitlement, Air Quality, Interconnection Queue & Slot Security Assumptions (Editable Deals E:I -> Active Col D)",
+        "1. Air Screen, Interconnection and Slot Security Assumptions (Edit E:I, active values in D)",
         reg=reg,
     )
     r += 1
@@ -229,12 +229,12 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_prentp_input_row(
         "air_pathway",
         "air_permit_pathway",
-        "Air Quality Permit Pathway (1-3)",
+        "Generator Planning Case (1-3)",
         "Code 1-3",
-        "42 USC 7602 / NSPS IIII",
+        "Synthetic case",
         FMT_INT,
         RULE_AIR_PATH,
-        "1=Tier-4 SCR Minor (<100 tpy), 2=Tier-2 PSD/Title V (<250 tpy), 3=5-Line HV Grid / Fuel-Cell Exempt",
+        "1 = Tier 4 SCR, 2 = Tier 2 diesel, 3 = grid/fuel cell",
     )
     add_prentp_input_row(
         "gen_share",
@@ -249,12 +249,12 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_prentp_input_row(
         "gen_hrs",
         "backup_gen_test_hrs_yr",
-        "Annual Generator Testing & Outage Runtime Allowance",
+        "Estimated Annual Generator Runtime",
         "Hrs / Yr",
-        "EPA RICE NESHAP (<=100h)",
+        "Estimated hours",
         FMT_DEC_1,
         RULE_GEN_HRS,
-        "Annual testing, maintenance & emergency hours permitted per engine across the campus",
+        "Estimated annual testing, maintenance and outage hours for modeled equipment",
     )
 
     # Calculated Pre-NTP Physics & Critical Path Rows (Cols D..I)
@@ -338,35 +338,37 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     add_prentp_calc_row(
         "nox_tpy",
-        "Calculated Annual Facility NOx Emissions",
-        "Tons / Yr",
+        "Estimated Annual NOx",
+        "Short tpy",
         "0.67 (T4) vs 6.40 (T2) g/kWh",
         lambda cl, act: (
             f"=IF({_mode_has_prop(cl, act)},{_deal_mw(cl, act)}*1000*{cl}${r_gsh}*{cl}${r_ghr}"
-            f"*IF({cl}${r_air}=1,0.67,IF({cl}${r_air}=2,6.40,0.05))/907184.74,0)"
+            f"*IF({cl}${r_air}=1,{PHYSICS.nox_tier4_scr_g_kwh},"
+            f"IF({cl}${r_air}=2,{PHYSICS.nox_tier2_diesel_g_kwh},{PHYSICS.nox_grid_fuelcell_g_kwh}))"
+            f"/{PHYSICS.grams_per_short_ton},0)"
         ),
         FMT_DEC_2,
-        "Tier-4 SCR cuts NOx ~90% vs Tier-2 diesel, keeping 100-300+ MW campuses under the 100 tpy Title V cap",
+        "Estimate from modeled capacity and runtime. Collect emissions data from the host for leased facilities.",
     )
     r_nox = p["nox_tpy_row"]
     add_prentp_calc_row(
-        "nox_cap",
-        "Statutory Air Permit NOx Ceiling",
-        "Tons / Yr",
-        "100 tpy Minor / 250 tpy PSD",
-        lambda cl, _act: f"=IF({cl}${r_air}=2,250,100)",
-        FMT_DEC_1,
-        "Crossing 100 tpy triggers Title V major-source review; >=250 tpy triggers 12-24m PSD BACT modeling",
+        "nox_screen",
+        "Synthetic NOx Comparison",
+        "Short tpy",
+        "Illustrative comparison",
+        lambda cl, _act: f"=IF({cl}${r_air}=2,{PHYSICS.nox_tier2_screen_tpy},{PHYSICS.nox_default_screen_tpy})",
+        FMT_DEC_2,
+        "Use the applicable site threshold and source inventory for the permitting review.",
     )
-    r_ncap = p["nox_cap_row"]
+    r_screen = p["nox_screen_row"]
     add_prentp_calc_row(
         "air_lead",
-        "Implied Air Permitting Lead Time",
+        "Air Review Schedule Assumption",
         "Quarters",
-        "PBR (2Q) vs Title V/PSD (6Q)",
+        "Synthetic timing",
         lambda cl, act: f"=IF({_mode_has_prop(cl, act)},IF({cl}${r_air}=1,2,IF({cl}${r_air}=2,6,1)),0)",
         FMT_INT,
-        "Minor SCR / Permit-by-Rule clears in ~2Q; Title V / PSD dispersion modeling requires ~6Q; HV exempt ~1Q",
+        "Scenario timing in quarters. Confirm the site review duration separately.",
     )
     r_alead = p["air_lead_row"]
     add_prentp_calc_row(
@@ -376,17 +378,19 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "MAX(Zoning+Queue, Air, MPT)",
         lambda cl, act: f"=IF({_mode_has_prop(cl, act)},MAX({cl}${r_zon}+{cl}${r_std},{cl}${r_alead},{cl}${r_mpt}),0)",
         FMT_INT,
-        "Minimum pre-NTP lead time required ahead of Q1'27 Notice to Proceed (3Q brownfield vs 8Q greenfield)",
+        "Longest modeled dependency before notice to proceed. Confirm the site schedule separately.",
         is_sub=True,
     )
     add_prentp_calc_row(
-        "air_ok_flag",
-        "Pre-NTP Air Quality & Entitlement Gate Status",
-        "Flag 0/1",
-        "1 = Within Statutory NOx Cap",
-        lambda cl, _act: f"=IF({cl}${r_nox}<{cl}${r_ncap},1,0)",
+        "nox_screen_result",
+        "Air Screen (Site Review Required)",
+        "Result",
+        "Planning screen",
+        lambda cl, act: (
+            f'=IF({_mode_has_prop(cl, act)},IF({cl}${r_nox}<{cl}${r_screen},"Below screen","At or over"),"Host review")'
+        ),
         FMT_INT,
-        "Evaluated in Checks!CHK-12 (1 = Compliant for NTP; 0 = Unpermitted NOx ceiling breach)",
+        "Review the site regardless of the comparison. See the model methods guide for EPA context.",
         is_sub=True,
     )
 

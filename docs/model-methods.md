@@ -12,7 +12,7 @@ Sound financial analysis separates fixed physical and statutory rules from the c
 | --- | --- |
 | `1 MW = 1,000 kW`; `2,190 hrs/quarter`; `1 MWh = 3.6 x 10^9 Joules`. | **Energization schedule (`Inputs!E23:I27`, `C5 = 4`):** grid and transformer delays push revenue out while `IDC` accrues. |
 | `Utility MW = Critical IT MW x Effective PUE`; coolant `< 43 C` cannot run chiller-free at `ASHRAE W45`. | **Contracted rate & prepayment (`Inputs!E50`, `E55`):** set `RPO` coverage, `DDTL` loan size, and upfront common cash. |
-| EPA Title V major-source review starts at `100 tpy` of `NOx` (`250 tpy` for `PSD`). | **Post-contract GPU value (`Inputs!E15`, `E57`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
+| Air permit thresholds vary by site and pollutant. The workbook estimates emissions for planning. | **Post-contract GPU value (`Inputs!E15`, `E57`):** Year-6 refresh CapEx vs. secondary rental rate retention (`50%` default). |
 | IRS `MACRS` depreciates shells over `39 yrs`, `MEP` over `15 yrs`, and IT over `5 yrs` (separate from `4/5/6-yr` GAAP book life). | **GAAP GPU useful life (`Inputs!E12`):** shifts Burdened Gross Margin by `~1,400 bps` without changing cash taxes. |
 | Federal `NOL` carryforwards shelter at most `80%` of positive annual taxable income (`IRC Sec. 172`). | **Token mix & SLA speed (`Inputs!E13`, `E66:I71`):** decode share, cache hit rate, and latency targets drive `$/1M` API margins. |
 
@@ -25,7 +25,7 @@ Spreadsheet models become circular when loan interest depends on ending debt tha
 3. **Beginning-of-quarter loan interest and draws:** **Debt & Preferred** computes construction [IDC](glossary.md#idc) and cash interest on **beginning-of-quarter** balances (`Beginning_Debt * Quarterly_Rate`), sizing [PropCo](glossary.md#propco), GPU [DDTL](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) draws directly.
 4. **Depreciation, revenue and operating costs:** **CapEx & D&A** adds capitalized `IDC` to building basis and runs book and [IRS MACRS](glossary.md#macrs) tax D&A; **Revenue & RPO** and **OpEx & Leases** compute revenue, [RPO](glossary.md#rpo) backlog, metered power, and [ASC 842](glossary.md#asc-842) leases.
 5. **Minimum cash cure and excess cash sweep:** **Three Statements** checks pre-equity cash (`Beginning_Cash + CFO + CFI + Debt_Preferred_CFF`). Shortfalls below `Min_Cash_Buffer` trigger common equity cures, while post-stabilization surpluses above `Cash_Sweep_Threshold` sweep to distributions (`Assets = Liabilities + Equity`).
-6. **Valuation, corporate roll-up and checks:** **Valuation & Returns**, **Corporate Roll-Up**, **Summary**, and **Checks** compute [IRRs](glossary.md#irr), [NPVs](glossary.md#npv), [MOICs](glossary.md#moic), multi-site consolidation, and `CHK-01..CHK-14` (plus `ADV-01` and `CTX-SIG`).
+6. **Valuation, corporate roll-up and checks:** **Valuation & Returns**, **Corporate Roll-Up**, **Summary**, and **Checks** compute [IRRs](glossary.md#irr), [NPVs](glossary.md#npv), [MOICs](glossary.md#moic), multi-site consolidation, and `CHK-01..CHK-14` (plus `ADV-01`, `ADV-02` and `CTX-SIG`).
 
 <a id="thermodynamic-pue-ashrae-w45-inlet-gate-and-structural-checks"></a>
 <a id="physical-power-cooling-compatibility-and-structural-coupling"></a>
@@ -118,16 +118,17 @@ Streaming tokens faster to each user (`tok/s/user`) forces smaller batch sizes o
 
 <a id="pre-ntp-permitting-epa-nox-physics-and-queue-collateral"></a>
 
-## Pre-NTP permitting, EPA NOx physics and queue collateral
+## Pre-NTP air planning and queue collateral
 
-Before pouring concrete, an operator has to reserve high-voltage transformer slots, keep backup diesel exhaust below major-source air-permit limits, and post substantial grid and utility collateral per megawatt.
+This schedule estimates generator emissions, tests the assumed schedule, and reconciles utility collateral. Site air review is required for every generator case.
 
-- **Standby generator `NOx` (`CHK-12`):**
-  `NOx_Tons_per_Yr = Total_Campus_IT_MW * 1,000 * Backup_Gen_Share * Annual_Test_Hours * Emission_Factor_g_kWh / 907,184.74`
-  `Tier-4 SCR` (`0.67 g/kWh`) keeps a `100-300 MW` site under the `100 tpy` [Title V](glossary.md#title-v) Minor cap (`~2Q` review), whereas uncontrolled `Tier-2` diesel (`6.40 g/kWh`) pushes larger sites into `6Q` Title V / [PSD](glossary.md#psd) review.
+- **Air planning screen (`ADV-02`).** Estimate annual NOx in short tons from modeled generator power, annual runtime and the selected emissions factor.
+  `Estimated_NOx_Short_Tons_per_Year = Total_Campus_IT_MW * 1,000 * Backup_Gen_Share * Estimated_Annual_Runtime_Hours * Emission_Factor_g_kWh / 907,184.74`.
+  Case 1 uses Tier 4 SCR at `0.67 g/kWh`, case 2 uses Tier 2 diesel at `6.40 g/kWh`, and case 3 uses a grid and fuel-cell scenario at `0.05 g/kWh`. The 100 and 250 short tons per year comparisons and the 2, 6 and 1 quarter review durations are synthetic planning assumptions. Verify site sources, thresholds and scheduling with the permitting authority. Record the source, date and basis for any site threshold used in that review. EPA explains that Title V requirements may depend on actual or potential emissions. It identifies lower thresholds in some nonattainment areas. [EPA Title V applicability](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit)
+- **300 MW example.** At 100% generator sizing and 50 estimated hours per year, case 1 estimates 11.08 short tons per year against the synthetic 100 comparison. Case 2 estimates 105.82 against the synthetic 250 comparison. Site air review is required in both cases.
 - **Queue and ESA collateral.** Un-energized capacity carries study, substation and retail ESA security. Energized capacity carries retail ESA security until the release tenor has elapsed after the last active phase is ready for service. Security is split between off-balance-sheet [Standby L/Cs](glossary.md#standby-lc) with operating fees and balance-sheet [Restricted Cash](glossary.md#restricted-cash) treated as investing cash flow.
 - **Transformer deposits and accounting.** Pay transformer slot deposits in the quarter before construction begins, with Q1 as the earliest payment. Credit the deposits against MEP capital cost. Expense pursuit costs in Q1 under `ASC 970-360`, amortize connection rights from ready-for-service under `ASC 805-50`, and accrete brownfield [AROs](glossary.md#aro) quarterly under `ASC 410-20`.
-- **Deal 1 example (`Tab 9` Rows 15 & 36-38):** `100 MW` with `Tier-4 SCR` (`50 hrs/yr`) emits `3.7 tpy` of `NOx` (`< 100 tpy`, `CHK-12 = PASS`), and `$48.0M` of `Q1'27` utility security splits into `$31.2M` Standby L/Cs (`65%`) plus `$16.8M` Restricted Cash (`35%`).
+- **Deal 1 example (Tab 9, rows 15 and 36–38).** At 100 MW and 50 estimated hours per year, case 1 estimates 3.69 short tons per year. The air advisory calls for site review. The separate `CHK-12` reconciles utility escrow, transformer deposits and connection rights. Q1 utility security of `$48.0M` splits into `$31.2M` Standby L/Cs and `$16.8M` restricted cash.
 
 <a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
 
