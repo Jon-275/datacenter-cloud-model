@@ -1514,8 +1514,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Inference SLA Profile (1-4)",
             f'=IF({has_op}=1,{wl_id},"N/A")',
             FMT_INT,
-            "Data Centers & Planned IT MW",
-            f'=TEXT({ar("campus_dc_count", "1")},"0")&"x ("&TEXT({ar("total_campus_mw")},"0.0")&" MW)"',
+            "Data Centers / IT MW / Last RFS",
+            (
+                f'=TEXT({ar("campus_dc_count", "1")},"0")&"x / "&TEXT({ar("total_campus_mw")},"0.0")&" MW / "'
+                f'&IF({ar("last_active_rfs_q")}>0,"Q"&{ar("last_active_rfs_q")},"None")'
+            ),
             None,
         ),
         (

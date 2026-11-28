@@ -953,7 +953,7 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         d["prop_repay"],
         "Less: Scheduled Term Loan Principal Amortization",
         "$M",
-        "Amortizes post-Phase-3 RFS over PropCo Tenor",
+        "Amortizes after the last active phase is ready for service",
         lambda q, cl, pl: (
             f"=IF(AND({cl}{qi}>{last_active_rfs},{cl}{d['prop_beg']}>0),MIN({cl}{d['prop_beg']},{cl}{d['prop_beg']}/MAX(1,{a['propco_amort_qtrs']}-({cl}{qi}-{last_active_rfs}-1))),0)"
         ),
@@ -1132,7 +1132,7 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         d["pref_pik"],
         "Plus: Preferred PIK Accrual (Construction Phase)",
         "$M",
-        "Accretes non-cash through Phase-3 RFS",
+        "Accrues in kind through the last active phase ready-for-service quarter",
         lambda q, cl, pl: f"=IF({cl}{qi}<={last_active_rfs},{cl}{d['pref_beg']}*{pref_q_rate},0)",
         FMT_CURR_M,
         "sum",
@@ -1145,7 +1145,7 @@ def build_debt_preferred_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         d["pref_cash_div"],
         "Preferred Cash Dividend Paid (Post-Stabilization)",
         "$M",
-        "Paid in cash post-Phase-3 RFS",
+        "Cash dividends start after the last active phase is ready for service",
         lambda q, cl, pl: f"=IF({cl}{qi}>{last_active_rfs},{cl}{d['pref_beg']}*{pref_q_rate},0)",
         FMT_CURR_M,
         "sum",

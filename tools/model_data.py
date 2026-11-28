@@ -535,7 +535,7 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "propco_min_debt_yield": 0.095,
     "enable_pref_equity": 1,  # 1=Include Macquarie-style Preferred tranche on PropCo build
     "pref_share_of_fac": 0.10,  # 10% of Facility CapEx funded by Perpetual Preferred
-    "pref_pik_div_rate": 0.1275,  # 12.75% annual dividend (PIK pre-Q8, cash post-Q8)
+    "pref_pik_div_rate": 0.1275,  # 12.75% annual dividend, cash after the last active phase is ready
     "pref_moic_floor": 1.80,  # 1.80x liquidation floor at exit
     "ddtl_advance_rate": 0.65,  # 65% advance on net unprepaid IT CapEx (backed by RPO)
     "ddtl_spread_bps": 275.0,  # SOFR + 275 bps (IG-backed DDTL 4.0 benchmark)
@@ -566,7 +566,7 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "utility_lease_sec_m_mw": 0.175,  # Retail large-load ESA minimum-demand / colo lease collateral ($M/MW)
     "lc_surety_sub_share": 0.65,  # Share of utility/lease security posted via Standby L/C or Surety Bond vs Cash Escrow
     "lc_annual_fee_bps": 175.0,  # Annual commitment / fronting fee on Standby L/Cs & Surety Bonds (bps)
-    "collateral_release_qtrs": 16,  # Quarters post-Phase-3 RFS before retail ESA / lease collateral releases
+    "collateral_release_qtrs": 16,  # Quarters after the last active phase is ready until collateral releases
     "mpt_slot_deposit_pct": 0.15,  # HV transformer & switchgear slot reservation deposit (% of phase MEP CapEx)
     "prentp_devex_m_mw": 0.080,  # Pre-NTP site pursuit, engineering & permitting DevEx ($M/MW, ASC 970-360)
     "prentp_pursuit_exp_share": 0.25,  # Share of Pre-NTP DevEx expensed at Q1 (early pursuit) vs capitalized

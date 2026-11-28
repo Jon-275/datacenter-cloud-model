@@ -452,7 +452,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "4-Yr Utility Surety Seasoning",
         FMT_INT,
         RULE_REL_Q,
-        "Quarters after Phase-3 RFS before retail ESA / lease collateral steps down to $0 (16Q = 4 yrs)",
+        "Quarters after the last active phase is ready for service before collateral drops to $0",
     )
     add_prentp_input_row(
         "mpt_dep_pct",
