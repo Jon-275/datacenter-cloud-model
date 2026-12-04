@@ -14,6 +14,7 @@ import subprocess
 from urllib.parse import urlsplit
 
 MANIFEST_NAME = "release-manifest.json"
+CONTENT_NAME = "content-revision.json"
 CHECKSUMS_NAME = "SHA256SUMS.txt"
 GUIDE_PREFIX = "https://github.com/Jon-275/datacenter-cloud-model/blob/"
 RELEASE_LABEL_MARKER = "<!-- active-workbook-version -->"
@@ -119,6 +120,37 @@ def read_manifest(raw: bytes) -> ReleaseManifest:
         raise ValueError("Invalid release manifest artifact digest")
     platforms = _check_platforms(data["platforms"], artifacts[WORKBOOK])
     return ReleaseManifest(data["source_commit"], data["guides_revision"], tag, artifacts, platforms)
+
+
+@dataclass(frozen=True)
+class ContentRevision:
+    """Identify the reviewed static site, guides, and the pointer itself."""
+
+    commit: str
+    sha256: str
+
+
+def read_content_revision(path: Path, raw_manifest: bytes, source_commit: str) -> ContentRevision | None:
+    """Return the reviewed site and guides pin for this exact release manifest."""
+    if path.is_symlink():
+        raise ValueError("The site content pointer must be a regular file")
+    raw_pointer = path.read_bytes()
+    data = json.loads(raw_pointer, object_pairs_hook=_reject_duplicates)
+    lengths = {"source_commit": 40, "manifest_sha256": 64, "content_commit": 40}
+    if (
+        not isinstance(data, dict)
+        or data.keys() != lengths.keys()
+        or any(
+            not isinstance(data[key], str) or not re.fullmatch(rf"[0-9a-f]{{{length}}}", data[key])
+            for key, length in lengths.items()
+        )
+    ):
+        raise ValueError("Invalid site content pointer")
+    if data["source_commit"] != source_commit:
+        return None
+    if data["manifest_sha256"] != hashlib.sha256(raw_manifest).hexdigest():
+        raise ValueError("The site content pointer does not match the release manifest digest")
+    return ContentRevision(data["content_commit"], hashlib.sha256(raw_pointer).hexdigest())
 
 
 def markdown_heading_anchor(heading: str) -> str:

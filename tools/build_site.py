@@ -19,6 +19,7 @@ from public_guides import guide_routes, render_public_guides
 from release_manifest import (
     ARTIFACT_SOURCES,
     CHECKSUMS_NAME,
+    CONTENT_NAME,
     EXPECTED_REPORT_PNGS,
     GUIDE_PREFIX,
     MANIFEST_NAME,
@@ -27,6 +28,7 @@ from release_manifest import (
     git_blob,
     markdown_anchors,
     pin_guides,
+    read_content_revision,
     read_manifest,
     release_checksums,
     require_digest,
@@ -262,7 +264,12 @@ def _render_compatibility(html: str, manifest: ReleaseManifest) -> str:
 
 
 def build(
-    output: Path, *, root: Path = ROOT, allow_missing_pdf: bool = False, guide_pages: dict[str, str] | None = None
+    output: Path,
+    *,
+    root: Path = ROOT,
+    allow_missing_pdf: bool = False,
+    guide_pages: dict[str, str] | None = None,
+    guide_revision: str | None = None,
 ) -> dict[str, str]:
     """Stage static site into a sibling temp dir, verify HTML/CSS/SVG & hashes, and atomically swap into `output`."""
     root = root.resolve()
@@ -314,7 +321,7 @@ def build(
                     for source, public in routes.items():
                         html = html.replace(f"{GUIDE_PREFIX}main/docs/{source}", public)
                 else:
-                    html = pin_guides(html, manifest.guides_revision)
+                    html = pin_guides(html, guide_revision or manifest.guides_revision)
                 if name == "index.html":
                     html = _render_compatibility(html, manifest)
                 (stage_dir / name).write_text(html, encoding="utf-8")
@@ -411,13 +418,32 @@ def build(
 
 
 def build_from_source(
-    output: Path, manifest_path: Path, *, root: Path = ROOT, reviewed_ref: str | None = None
+    output: Path,
+    manifest_path: Path,
+    *,
+    root: Path = ROOT,
+    reviewed_ref: str | None = None,
+    content_path: Path | None = None,
 ) -> dict[str, str]:
-    """Build the active site from its immutable source, independently of pending workbook updates."""
+    """Build the approved site copy and immutable release downloads."""
     raw = manifest_path.read_bytes()
     manifest = read_manifest(raw)
+    active_manifest = root / "site" / MANIFEST_NAME
+    active_content = active_manifest.with_name(CONTENT_NAME)
+    explicit_content = content_path is not None
+    if (
+        content_path is None
+        and manifest_path.resolve() == active_manifest.resolve()
+        and (active_content.exists() or active_content.is_symlink())
+    ):
+        content_path = active_content
+    copy = read_content_revision(content_path, raw, manifest.source_commit) if content_path else None
+    if explicit_content and copy is None:
+        raise ValueError("The requested site content pointer belongs to a different release source")
+    site_revision = copy.commit if copy else manifest.source_commit
+    guides_revision = copy.commit if copy else manifest.guides_revision
     if reviewed_ref is not None:
-        for revision in {manifest.source_commit, manifest.guides_revision}:
+        for revision in {manifest.source_commit, site_revision, guides_revision}:
             if (
                 subprocess.run(
                     ["git", "-C", str(root), "merge-base", "--is-ancestor", revision, reviewed_ref],
@@ -430,10 +456,13 @@ def build_from_source(
         snapshot = Path(temporary)
         guides: set[tuple[str, str]] = set()
         public_guides: str | None = None
-        for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
+        sources = {name: site_revision for name in SITE_SOURCES} | {
+            name: manifest.source_commit for name in ARTIFACT_SOURCES.values()
+        }
+        for relative, revision in sources.items():
             destination = snapshot / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
-            blob = git_blob(root, manifest.source_commit, relative)
+            blob = git_blob(root, revision, relative)
             destination.write_bytes(blob)
             if relative.removeprefix("site/") in SITE_HTML_FILES:
                 parser = _SiteAuditParser(relative)
@@ -456,7 +485,7 @@ def build_from_source(
         for guide, fragment in sorted(guides):
             path = f"docs/{guide}"
             if guide not in markdown_docs:
-                markdown_docs[guide] = git_blob(root, manifest.guides_revision, path).decode("utf-8")
+                markdown_docs[guide] = git_blob(root, guides_revision, path).decode("utf-8")
             markdown = markdown_docs[guide]
             if fragment and fragment not in markdown_anchors(markdown):
                 raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
@@ -472,13 +501,12 @@ def build_from_source(
                 for name, source in ARTIFACT_SOURCES.items():
                     if (
                         linked_path == source
-                        and sha256(git_blob(root, manifest.guides_revision, source)).hexdigest()
-                        != manifest.artifacts[name]
+                        and sha256(git_blob(root, guides_revision, source)).hexdigest() != manifest.artifacts[name]
                     ):
                         raise ValueError(f"Pinned guide {guide} links to different bytes for {source}")
         (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
         pages = {routes[guide]: page.html for guide, page in rendered.items()}
-        return build(output, root=snapshot, guide_pages=pages)
+        return build(output, root=snapshot, guide_pages=pages, guide_revision=guides_revision)
 
 
 def main() -> None:
@@ -486,10 +514,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "scratch" / "site")
     parser.add_argument("--manifest", type=Path, default=ROOT / "site" / MANIFEST_NAME)
-    parser.add_argument("--reviewed-ref", help="Require the source and guide commits to be on this branch.")
+    parser.add_argument("--content", type=Path, help="Stage a reviewed site and guide pointer.")
+    parser.add_argument("--reviewed-ref", help="Require all selected commits to be on this branch.")
     args = parser.parse_args()
     try:
-        build_from_source(args.output, args.manifest, reviewed_ref=args.reviewed_ref)
+        build_from_source(args.output, args.manifest, reviewed_ref=args.reviewed_ref, content_path=args.content)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 

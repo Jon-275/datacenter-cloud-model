@@ -13,8 +13,8 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
-from check_public_release import MANIFEST_PATH, PAGES, PagesContentMismatch, verify_pages
-from release_manifest import WORKBOOK, read_manifest
+from check_public_release import MANIFEST_PATH, PAGES, ROOT, PagesContentMismatch, verify_pages
+from release_manifest import CONTENT_NAME, WORKBOOK, ContentRevision, read_content_revision, read_manifest
 
 RETRY_DELAYS = (5, 10, 20)
 VERIFICATION_SECONDS = 120
@@ -51,7 +51,9 @@ def _write_receipt(path: Path, evidence: dict[str, object]) -> None:
         staged.replace(path)
 
 
-def verify_deployment(site: Path, receipt: Path, identity: DeploymentIdentity) -> None:
+def verify_deployment(
+    site: Path, receipt: Path, identity: DeploymentIdentity, *, content: ContentRevision | None = None
+) -> None:
     """Verify one approved site within a single deadline and retain the last outcome."""
     if identity.pages_url not in (PAGES, f"{PAGES}/"):
         raise ValueError("Pages deployment URL differs from the configured public site")
@@ -72,6 +74,10 @@ def verify_deployment(site: Path, receipt: Path, identity: DeploymentIdentity) -
         "status": "failed",
         "checks": 0,
     }
+    if content:
+        evidence.update(
+            site_revision=content.commit, guides_revision=content.commit, content_pointer_sha256=content.sha256
+        )
     deadline = monotonic() + VERIFICATION_SECONDS
     last_error: Exception | None = None
     try:
@@ -124,7 +130,12 @@ def main() -> None:
         args.pages_url,
     )
     try:
-        verify_deployment(args.site, args.receipt, identity)
+        pointer = ROOT / "site" / CONTENT_NAME
+        content = None
+        if pointer.exists() or pointer.is_symlink():
+            raw_manifest = (args.site / MANIFEST_PATH).read_bytes()
+            content = read_content_revision(pointer, raw_manifest, read_manifest(raw_manifest).source_commit)
+        verify_deployment(args.site, args.receipt, identity, content=content)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 

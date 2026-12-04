@@ -216,6 +216,41 @@ class ManifestTests(unittest.TestCase):
         output = self.work / "output"
         build_from_source(output, active, root=self.root)
         prior_bytes = (output / "assets/summary.png").read_bytes()
+        prior_home = (output / "index.html").read_bytes()
+        prior_manifest = (output / "downloads" / MANIFEST_NAME).read_bytes()
+        prior_checksum = (output / "downloads" / "SHA256SUMS.txt").read_bytes()
+        prior_workbook = (output / WORKBOOK).read_bytes()
+
+        home = self.root / "site/index.html"
+        home.write_text(
+            home.read_text(encoding="utf-8").replace("</main>", "<p>Copy proof</p></main>"), encoding="utf-8"
+        )
+        guide = self.root / "docs/getting-started.md"
+        guide.write_text(guide.read_text(encoding="utf-8") + "\nGuide copy proof.\n", encoding="utf-8")
+        copy_revision = commit("Reviewed website copy")
+        pointer = active.with_name("content-revision.json")
+        pointer_data = {
+            "source_commit": self.payload["source_commit"],
+            "manifest_sha256": sha256_file(active),
+            "content_commit": copy_revision,
+        }
+        pointer.write_text(json.dumps(pointer_data), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "outside reviewed history"):
+            build_from_source(output, active, root=self.root, reviewed_ref=self.payload["source_commit"])
+        with self.assertRaisesRegex(ValueError, "manifest digest"):
+            pointer.write_text(json.dumps({**pointer_data, "manifest_sha256": "0" * 64}), encoding="utf-8")
+            build_from_source(output, active, root=self.root, reviewed_ref=copy_revision)
+        self.assertEqual((output / "index.html").read_bytes(), prior_home)
+        pointer.write_text(json.dumps(pointer_data), encoding="utf-8")
+        build_from_source(output, active, root=self.root, reviewed_ref=copy_revision)
+        self.assertIn(b"Copy proof", (output / "index.html").read_bytes())
+        self.assertIn(b"Guide copy proof.", (output / "guides/getting-started.html").read_bytes())
+        self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), prior_manifest)
+        self.assertEqual((output / "downloads" / "SHA256SUMS.txt").read_bytes(), prior_checksum)
+        self.assertEqual((output / WORKBOOK).read_bytes(), prior_workbook)
+        pointer.unlink()
+        build_from_source(output, active, root=self.root)
+        self.assertEqual((output / "index.html").read_bytes(), prior_home)
 
         candidate_preview = self.root / "docs/images/summary.png"
         candidate_preview.write_bytes(b"synthetic candidate preview")
@@ -233,6 +268,15 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
         build_from_source(output, candidate, root=self.root)
         self.assertEqual((output / "assets/summary.png").read_bytes(), candidate_preview.read_bytes())
+        pointer.write_text(json.dumps(pointer_data), encoding="utf-8")
+        active.write_bytes(candidate.read_bytes())
+        build_from_source(output, active, root=self.root, reviewed_ref=candidate_commit)
+        self.assertEqual((output / "assets/summary.png").read_bytes(), candidate_preview.read_bytes())
+        self.assertNotIn(b"Guide copy proof.", (output / "guides/getting-started.html").read_bytes())
+        with self.assertRaisesRegex(ValueError, "different release source"):
+            build_from_source(output, active, root=self.root, reviewed_ref=candidate_commit, content_path=pointer)
+        pointer.unlink()
+        active.write_bytes(prior_manifest)
         build_from_source(output, active, root=self.root)
         self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
 
