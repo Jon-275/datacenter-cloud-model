@@ -1159,11 +1159,13 @@ class ReportStructureTests(unittest.TestCase):
         self.assertIn("no macros required", all_text)
         self.assertNotIn("zero macros", all_text)
         self.assertIn("save a local copy", all_text)
-        self.assertLess(len(all_text.split()), 100)
+        self.assertLess(len(all_text.split()), 155)
         self.assertFalse(any(cell.data_type == "f" for row in ws.iter_rows() for cell in row))
-        self.assertEqual(ws["B6"].value, "Review the sample")
-        self.assertEqual(ws["B9"].value, "Edit assumptions")
-        self.assertEqual(ws["B12"].value, "Inspect calculations")
+        self.assertEqual(ws["B6"].value, "1. Review the baseline")
+        self.assertEqual(ws["B8"].value, "2. Select a case and edit its drivers")
+        self.assertEqual(ws["B10"].value, "3. Check exceptions")
+        self.assertEqual(ws["B12"].value, "4. Compare with a reference")
+        self.assertEqual(ws["B14"].value, "5. Export Summary")
 
         for coord, expected_loc in START_HERE_LINKS.items():
             col_l, row_i = coordinate_from_string(coord)
@@ -1179,10 +1181,11 @@ class ReportStructureTests(unittest.TestCase):
         """The frozen controls identify each editable source and provide the main task routes."""
         inputs = self.wb["Inputs"]
         self.assertEqual(inputs.freeze_panes, "D7")
-        self.assertEqual(inputs["A3"].value, "On this sheet")
+        self.assertEqual(inputs["A3"].value, "Check results")
         expected_routes = {
-            "B1": ("Review Summary", "'Summary'!B3"),
-            "D1": ("Back to Start Here", "'Start Here'!B3"),
+            "B1": ("Review Summary", "'Summary'!B1"),
+            "D1": ("Compare cases", "'Sensitivities'!A65"),
+            "F1": ("Back to Start Here", "'Start Here'!B3"),
             "B3": ("Scenario drivers", "'Inputs'!A118"),
             "D3": ("Sizing", "'Inputs'!A21"),
             "E3": ("Deal pricing", "'Inputs'!A48"),
@@ -1210,12 +1213,13 @@ class ReportStructureTests(unittest.TestCase):
                     )
                     self.assertEqual(
                         values[("Inputs", "D4")],
-                        f"{deal.short_label} · Edit column {get_column_letter(4 + deal.deal_id)}",
+                        f"{deal.short_label} · Deal inputs {get_column_letter(4 + deal.deal_id)}",
                     )
                     self.assertEqual(
                         values[("Inputs", "D5")],
-                        f"{scenario.scen_id}: {scenario.name} · Scenario column {get_column_letter(4 + scenario.scen_id)}",
+                        f"{scenario.scen_id}: {scenario.name} · Stress drivers {get_column_letter(4 + scenario.scen_id)}",
                     )
+                    self.assertEqual(values[("Inputs", "G2")], "Original preset")
         labels = {("Inputs", coord): self.formulas[("Inputs", coord)] for coord in ("D4", "D5")}
         display = compile_workbook(labels, self.valid_sheets)
         for invalid in (0, 2.5, 6, "2", "bad"):
@@ -1225,7 +1229,7 @@ class ReportStructureTests(unittest.TestCase):
             self.assertEqual(values[("Inputs", "D4")], "Invalid deal ID")
             self.assertEqual(values[("Inputs", "D5")], "Invalid scenario ID")
         values = display.evaluate({**self.literals, ("Inputs", deal_cell): 2, ("Inputs", scenario_cell): 3.5})
-        self.assertIn("Edit column F", values[("Inputs", "D4")])
+        self.assertIn("Deal inputs F", values[("Inputs", "D4")])
         self.assertEqual(values[("Inputs", "D5")], "Invalid scenario ID")
 
     def test_inputs_editing_styles_prioritize_selected_source_over_grid(self) -> None:
@@ -1277,7 +1281,13 @@ class ReportStructureTests(unittest.TestCase):
             hl = ws.cell(row_i, column_index_from_string(col_l)).hyperlink
             self.assertIsNotNone(hl, f"Missing Appendix link for {tab_name}")
             assert hl is not None
-            self.assertIn(hl.location, (f"{qsheet(tab_name)}!A1", f"{tab_name}!A1"))
+            expected_rows = {
+                "Pre-NTP & Queue Security": 53,
+                "Capacity & Power": 43,
+                "Debt & Preferred": 41,
+                "Checks": 20,
+            }
+            self.assertEqual(hl.location, f"{qsheet(tab_name)}!A{expected_rows.get(tab_name, 1)}")
 
         banner_val = str(self.base_vals[("Appendix", "B5")])
         self.assertIn("Model integrity: PASS", banner_val)
@@ -1306,11 +1316,11 @@ class ReportStructureTests(unittest.TestCase):
     def test_supporting_first_view_uses_live_context_and_owning_diagnostics(self) -> None:
         """Keep working-sheet routes and decision summaries attached to their own sources."""
         routes = {
-            "Checks": {"B15": "'Debt & Preferred'!A34", "B17": "'Debt & Preferred'!A37"},
+            "Checks": {"B15": "'Debt & Preferred'!A47", "B17": "'Debt & Preferred'!A37"},
             "Unit Economics": {"B3": "'Unit Economics'!A17", "F3": "'Chip & Cooling Specs'!A24"},
             "Chip & Cooling Specs": {"A3": "'Chip & Cooling Specs'!A24", "F3": "'Unit Economics'!A17"},
             "Sensitivities": {"A3": "'Summary'!B3", "B3": "'Sensitivities'!A5"},
-            "Corporate Roll-Up": {"A3": "'Summary'!B3", "D3": "'Checks'!A43"},
+            "Corporate Roll-Up": {"A3": "'Summary'!B3", "D3": "'Checks'!A27"},
         }
         for tab, links in routes.items():
             for cell, target in links.items():
@@ -1551,14 +1561,14 @@ class ReportStructureTests(unittest.TestCase):
         target = f"E{reg.cell('inputs', 'propco_min_debt_yield').row}"
         downside = {stress: 3, price: 0.40}
         cases = (
-            ("base", {}, "PASS", "PASS", "ALL CHECKS PASS", ("Model integrity: PASS",)),
+            ("base", {}, "PASS", "PASS", "PASS", ("Model integrity: PASS",)),
             ("dscr", downside, "REVIEW", "PASS", "REVIEW — COVENANT WARNING", ("0.97x vs 1.25x",)),
             (
                 "advisory",
                 {**downside, floor: 0.90, target: 0.50},
                 "PASS",
                 "REVIEW",
-                "ALL CHECKS PASS",
+                "PASS",
                 ("0.97x vs 0.90x", "41.31% vs 50.00%"),
             ),
             (
@@ -1577,7 +1587,7 @@ class ReportStructureTests(unittest.TestCase):
                 "REVIEW — COVENANT WARNING",
                 ("0.97x vs 0.97x, rounded", "41.31% vs 41.31%, rounded"),
             ),
-            ("engineering", {deal: 5}, "PASS", "PASS", "ALL CHECKS PASS", ("AUTO-RETROFIT", "SLAB-UPGRADED")),
+            ("engineering", {deal: 5}, "PASS", "PASS", "PASS", ("AUTO-RETROFIT", "SLAB-UPGRADED")),
             ("invalid paste", {target: 0.501}, "PASS", "PASS", "AUDIT FAIL", ("Model integrity: AUDIT FAIL",)),
             ("no IRR", {**downside, price: 0.05}, "REVIEW", "REVIEW", "REVIEW — COVENANT WARNING", ()),
         )
@@ -1597,7 +1607,7 @@ class ReportStructureTests(unittest.TestCase):
             ("Inputs", f"E{reg.cell('inputs', key).row}"): 0 for key in ("propco_max_ltc", "ddtl_advance_rate")
         }
         no_debt = self.compiled.evaluate({**self.literals, **no_debt_inputs})
-        self.assertEqual(no_debt[(check_cells[2].sheet, check_cells[2].coord)], "ALL CHECKS PASS")
+        self.assertEqual(no_debt[(check_cells[2].sheet, check_cells[2].coord)], "PASS")
         for address in ("B5", "B75", "B148"):
             self.assertIn("DSCR: N/A (no material debt service)", no_debt[("Summary", address)])
             self.assertIn("Debt yield advisory: N/A (no material debt balance)", no_debt[("Summary", address)])
@@ -1779,8 +1789,8 @@ class ReportStructureTests(unittest.TestCase):
                 self.assertEqual(vals[("Checks", fail_c)], 0.0, f"Unexpected fail on Deal {deal_id} Scen {scen_id}")
                 self.assertEqual(
                     vals[("Checks", master_c)],
-                    "ALL CHECKS PASS",
-                    f"Expected ALL CHECKS PASS on Deal {deal_id} Scen {scen_id}",
+                    "PASS",
+                    f"Expected PASS on Deal {deal_id} Scen {scen_id}",
                 )
                 self.assertAlmostEqual(
                     float(vals[("Summary", tot_src_c)]),
@@ -2021,7 +2031,7 @@ class ReportStructureTests(unittest.TestCase):
             wb_min.close()
             lits, fmls, vsh = load_workbook_cells(p)
             vals, _ = evaluate_workbook_dict(lits, fmls, vsh)
-            self.assertEqual(vals[("Checks", "D18")], "ALL CHECKS PASS")
+            self.assertEqual(vals[("Checks", "D18")], "PASS")
 
     def test_sensitivities_matrix5_includes_mep_cdu_da_delta_and_registry_entries(self) -> None:
         sens_meta: dict[str, int] = self.ref["sensitivities"]  # type: ignore[assignment]

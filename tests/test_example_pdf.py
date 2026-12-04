@@ -494,6 +494,13 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             folder = Path(temporary)
             cases = (
                 (
+                    "custom-lease",
+                    {"C4": 2, "C5": 3, "F51": 6.10},
+                    {},
+                    {},
+                    ("Custom assumptions", "$5.185 / $5.185", "override $6.10"),
+                ),
+                (
                     "lease",
                     {"C4": 2, "F9": 1, "F10": 5, "F11": 1, "F15": 1, "F62": 40},
                     {},
@@ -554,6 +561,9 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
                     render_ic_pdf_and_previews(workbook_path, pdf_path, folder / f"{name}-previews")
                     reader = PdfReader(pdf_path)
                     self.assertEqual(len(reader.pages), 4)
+                    if name == "custom-lease":
+                        for report_page in reader.pages:
+                            self.assertIn("Custom assumptions", report_page.extract_text())
                     page = " ".join(reader.pages[3].extract_text().split())
                     for detail in expected:
                         self.assertIn(detail, page)

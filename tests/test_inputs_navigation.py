@@ -57,7 +57,7 @@ class InputsNavigationTests(unittest.TestCase):
                     self.assertFalse(self.inputs[f"{source_column}{destination_row}"].protection.locked)
                 self.assertGreaterEqual(self.inputs.row_dimensions[cell.row].height, 28)
                 self.assertEqual(cell.font.underline, "single")
-        self.assertEqual(links["Review Summary"].hyperlink.location, "'Summary'!B3")
+        self.assertEqual(links["Review Summary"].hyperlink.location, "'Summary'!B1")
         self.assertFalse(self.inputs.protection.selectLockedCells)
 
     def test_text_cues_track_named_cases_without_changing_numeric_selectors(self) -> None:

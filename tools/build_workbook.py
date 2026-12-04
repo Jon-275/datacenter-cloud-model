@@ -35,6 +35,7 @@ from workbook_charts import add_all_charts
 from workbook_billing_view import build_billing_view
 from workbook_financing_views import build_financing_views
 from workbook_layout import apply_post_save_layout
+from workbook_navigation import build_preset_status
 from workbook_phase_handoff import build_phase_handoff
 
 TAB_ORDER: list[str] = list(_CANONICAL_TABS)
@@ -59,6 +60,7 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
         build_chip_cooling_specs_sheet(wb, ref)
         build_capacity_sheet(wb, ref)
         build_prentp_sheet(wb, ref)
+        build_preset_status(wb, ref)
         build_capex_sheet(wb, ref)
         build_unit_economics_sheet(wb, ref)
 
@@ -74,10 +76,10 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
         # 3. Audit Checks, Appendix Divider, Printable 4-Page IC Summary & Sensitivities
         build_cover_checks_sheet(wb, ref)
         finalize_corporate_navigation(wb, ref)
-        build_appendix_sheet(wb, ref)
         build_billing_view(wb, ref)
         build_financing_views(wb, ref)
         build_phase_handoff(wb, ref)
+        build_appendix_sheet(wb, ref)
         build_dashboard_sheet(wb, ref)
         build_sensitivities_sheet(wb, ref)
 

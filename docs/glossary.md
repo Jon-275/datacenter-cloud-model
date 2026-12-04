@@ -248,7 +248,7 @@ On **Inputs**, an **ID** is the whole number that identifies a deal or scenario.
 
 | Code | Meaning in plain English | Sheet & cell |
 | --- | --- | --- |
-| <a id="chk-01-13"></a>**`CHK-01` .. `CHK-13`** | Model integrity, required DSCR and engineering checks. | `Checks!A6:E16`, `Checks!A42:E43` |
+| <a id="chk-01-13"></a>**`CHK-01` .. `CHK-13`** | Model integrity, required DSCR and engineering checks. | `Checks!A6:E16`, `Checks!A26:E27` |
 | <a id="adv-01"></a>**`ADV-01`** | Debt-yield advisory. `REVIEW` flags annualized Year 3 Q4 debt yield below the active target in `Inputs!C97` when ending debt is material. | `Checks!C17:D17` |
 | <a id="master"></a>**`MASTER`** | Overall verdict for model integrity and the required DSCR check. The debt-yield advisory has its own status. | `Checks!D18` |
 | <a id="ctx-sig"></a>**`CTX-SIG`** | Readable scenario context showing selected case and model identifiers. The page-four assumption record shows the active values separately. | `Checks!C19`, `Summary!B147` |

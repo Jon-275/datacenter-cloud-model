@@ -48,12 +48,15 @@ ALIGN_LEFT = Alignment(horizontal="left", vertical="center")
 ALIGN_CENTER = Alignment(horizontal="center", vertical="center")
 
 START_HERE_LINKS: dict[str, str] = {
-    "B6": "Summary!B3",
-    "B9": "Inputs!C4",
-    "B12": "Appendix!B3",
-    "B16": "'Unit Economics'!A1",
-    "F16": "'Pre-NTP & Queue Security'!A1",
-    "B18": "'Corporate Roll-Up'!A1",
+    "B6": "Summary!B1",
+    "B8": "Inputs!C4",
+    "B10": "Checks!A20",
+    "B12": "Sensitivities!A65",
+    "B14": "Summary!B1",
+    "B18": "Appendix!B3",
+    "F18": "'Pre-NTP & Queue Security'!A53",
+    "B20": "'Unit Economics'!A1",
+    "F20": "'Corporate Roll-Up'!A1",
 }
 
 # Eight time-series schedules and the Checks sheet, grouped by question.
@@ -199,30 +202,33 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for col_idx in range(2, 10):
         ws.column_dimensions[get_column_letter(col_idx)].width = 11.5
 
-    # A small reading area groups the three main tasks without colored panels.
-    ws.cell(1, 1, None)
-    row_heights = {3: 34, 4: 20, 5: 12, 6: 23, 7: 21, 9: 23, 10: 21, 12: 23, 13: 21, 15: 17, 16: 20, 18: 20, 22: 24}
+    row_heights = {3: 34, 4: 20, 5: 12, 17: 20, 18: 24, 20: 24, 22: 24}
     for row, height in row_heights.items():
         ws.row_dimensions[row].height = height
 
     _merge_band(ws, 3, 2, 9, "Data center financial model", font=FONT_TITLE, align=ALIGN_LEFT)
     _merge_band(ws, 4, 2, 9, "Compare five reference deals for 1 to N data centers.", font=FONT_BODY)
     for row, label, description in (
-        (6, "Review the sample", "See the project's returns, costs and lender checks on Summary."),
-        (9, "Edit assumptions", "Choose a deal and scenario, then change values on Inputs."),
-        (12, "Inspect calculations", "Use Appendix to trace results to the underlying schedules."),
+        (6, "1. Review the baseline", "Read the case, returns and open actions on Summary."),
+        (8, "2. Select a case and edit its drivers", "Set C4 and C5, then edit the indicated source columns."),
+        (10, "3. Check exceptions", "Review model integrity, required debt coverage and the open actions."),
+        (12, "4. Compare with a reference", "Compare the live results with a dated reference snapshot."),
+        (14, "5. Export Summary", "Print the active Summary sheet. Choose Letter and preview four portrait pages."),
     ):
+        ws.row_dimensions[row].height = 23
+        ws.row_dimensions[row + 1].height = 20
         ws.merge_cells(start_row=row, start_column=2, end_row=row, end_column=9)
         coord = f"B{row}"
         _set_internal_link(ws, coord, label, START_HERE_LINKS[coord], description)
         _merge_band(ws, row + 1, 2, 9, description, font=FONT_CAPTION)
     ws["B6"].font = Font(name="Arial", size=14, bold=True, underline="single", color=BLUE)
 
-    _merge_band(ws, 15, 2, 9, "More views", font=FONT_BAND)
+    _merge_band(ws, 17, 2, 9, "Supporting views", font=FONT_BAND)
     for area, coord, label in (
-        ("B16:E16", "B16", "Compare accelerators"),
-        ("F16:I16", "F16", "Inspect pre-construction requirements"),
-        ("B18:E18", "B18", "Review a portfolio"),
+        ("B18:E18", "B18", "Trace the calculations"),
+        ("F18:I18", "F18", "Review collateral exposure"),
+        ("B20:E20", "B20", "Compare accelerators"),
+        ("F20:I20", "F20", "Review a portfolio"),
     ):
         ws.merge_cells(area)
         _set_internal_link(ws, coord, label, START_HERE_LINKS[coord], label)
@@ -385,7 +391,13 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         for idx, (tab_name, role_short, desc) in enumerate(items):
             ws.row_dimensions[r].height = 30
             row_fill = FILL_ALT if idx % 2 == 1 else None
-            target_loc = f"{qsheet(tab_name)}!A1" if (" " in tab_name or "&" in tab_name) else f"{tab_name}!A1"
+            evidence_row = {
+                "Pre-NTP & Queue Security": ref.get("collateral_evidence_row", 1),
+                "Capacity & Power": ref.get("phase_handoff_row", 1),
+                "Debt & Preferred": ref.get("debt_evidence_row", 1),
+                "Checks": ref.get("checks", {}).get("action_row", 1),
+            }
+            target_loc = f"{qsheet(tab_name)}!A{evidence_row.get(tab_name, 1)}"
             link_coord = f"B{r}"
             _set_internal_link(
                 ws,

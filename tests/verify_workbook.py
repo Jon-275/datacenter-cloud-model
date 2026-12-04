@@ -216,7 +216,7 @@ def verify_workbook(xlsx_path: Path) -> None:
             wb_f.close()
             wb_v.close()
 
-    assert base_vals[("Checks", master_coord)] == "ALL CHECKS PASS", (
+    assert base_vals[("Checks", master_coord)] == "PASS", (
         f"Base case master check failed: {base_vals[('Checks', master_coord)]}"
     )
 
@@ -298,9 +298,9 @@ def verify_workbook(xlsx_path: Path) -> None:
         assert worst < 1e-6, f"Balance sheet mismatch {worst} in {name}"
         assert fails == 0, f"Accounting/conservation FAIL ({fails}) in {name}: {status}"
         if strict_pass:
-            assert status == "ALL CHECKS PASS", f"Expected ALL CHECKS PASS in {name}, got {status}"
+            assert status == "PASS", f"Expected PASS in {name}, got {status}"
         else:
-            assert status in ("ALL CHECKS PASS", "REVIEW — COVENANT WARNING"), f"Unexpected status in {name}: {status}"
+            assert status in ("PASS", "REVIEW — COVENANT WARNING"), f"Unexpected status in {name}: {status}"
         assert math.isfinite(u_irr) and math.isfinite(l_irr)
 
         print(f"{name:<46} | {status:<26} | {worst:11.3e} | {u_irr:8.1%} | {l_irr:8.1%} | {avg_dscr:6.2f}x")

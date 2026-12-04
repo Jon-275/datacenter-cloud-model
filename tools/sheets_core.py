@@ -98,18 +98,19 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(1, 1, "Deal assumptions").font = FONT_DETAIL_TITLE
     ws.merge_cells("B1:C1")
     ws.merge_cells("D1:E1")
-    _set_internal_link(ws, "B1", "Review Summary", "'Summary'!B3", "Read the updated report")
-    _set_internal_link(ws, "D1", "Back to Start Here", "'Start Here'!B3", "Open the workbook task list")
+    ws.merge_cells("F1:G1")
+    _set_internal_link(ws, "B1", "Review Summary", "'Summary'!B1", "Read the updated report")
+    _set_internal_link(ws, "D1", "Compare cases", "'Sensitivities'!A65", "Compare with a fixed reference")
+    _set_internal_link(ws, "F1", "Back to Start Here", "'Start Here'!B3", "Open the workbook task list")
     ws.merge_cells("D2:F2")
-    scenario_choices = " · ".join(f"{scenario.scen_id} {scenario.name}" for scenario in SCENARIOS)
     write_cell(
         ws,
         2,
         4,
-        f"Edit the column shown. Stress IDs below.\n{scenario_choices}",
+        "Set C4 and C5. Edit the listed source.\n1 Base · 2 Upside · 3 Downside · 4 Delay",
         align=ALIGN_WRAP_LEFT,
     )
-    write_cell(ws, 3, 1, "On this sheet", font=FONT_TBL_HDR)
+    _set_internal_link(ws, "A3", "Check results", "'Checks'!A20", "Review checks and open actions")
     for row, height in ((1, 29), (2, 42), (3, 23), (4, 22), (5, 22), (6, 32)):
         set_row_height(ws, row, height)
 
@@ -150,7 +151,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         4,
         4,
-        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$C$4)&" · Edit column "&{deal_column},"Invalid deal ID")',
+        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$C$4)&" · Deal inputs "&{deal_column},"Invalid deal ID")',
         font=FONT_INPUT_SELECTED,
         align=ALIGN_WRAP_LEFT,
     )
@@ -1065,7 +1066,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         5,
         4,
-        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$C$5)&" · Scenario column "&{scenario_column},"Invalid scenario ID")',
+        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$C$5)&" · Stress drivers "&{scenario_column},"Invalid scenario ID")',
         font=FONT_INPUT_SELECTED,
         align=ALIGN_WRAP_LEFT,
     )
@@ -1163,8 +1164,12 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ("B2", "Token pricing", "input_price_m_tok"),
         ("C2", "Landlord rent", "propco_lease_kw_mo"),
     ):
-        _set_internal_link(ws, address, label, f"{q_in}!A{a_map[f'{key}_row']}", f"Move to {label.lower()}")
+        source_row = a_map[f"{key}_row"]
+        _set_internal_link(ws, address, label, f"{q_in}!A{source_row}", f"Move to {label.lower()}")
         ws[address].alignment = ALIGN_WRAP_LEFT
+        edit_cue = ws[f"D{source_row}"]
+        edit_cue.value = f'=IF({deal_valid},"Edit "&{deal_column}&"{source_row}","Check C4")'
+        edit_cue.font = FONT_INPUT_SELECTED
 
     ws.merge_cells("B3:C3")
     for address, label in (

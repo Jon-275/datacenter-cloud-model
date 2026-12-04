@@ -9,7 +9,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import CONTRACT_SCHEMA, PHYSICS, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
+from contracts import CONTRACT_SCHEMA, PHYSICS, TAB_COLORS, ValidationRule, WorkbookRegistry, qsheet
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from reference_comparison import build_reference_comparison
@@ -142,7 +142,7 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
         1,
         r,
         5,
-        "3. Details for pasted input checks",
+        "4. Details for pasted input checks",
         font=FONT_RPT_SEC,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_SUB,
@@ -213,7 +213,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     _reset_sheet_registry(reg, "Checks")
     ws.sheet_properties.tabColor = TAB_COLORS["Checks"]
     ws.views.sheetView[0].showGridLines = True
-    ws.freeze_panes = "A6"
+    ws.freeze_panes = "C6"
 
     widths = {"A": 11.0, "B": 40.0, "C": 18.0, "D": 24.0, "E": 54.0, "F": 64.0, "G": 30.0}
     for col_l, w_val in widths.items():
@@ -627,7 +627,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         master_row,
         2,
-        "Model Integrity and Required DSCR Verdict",
+        "Model integrity and required debt coverage",
         bold=True,
         fill=FILL_SUBTOTAL,
         border=BORDER_TOTAL,
@@ -646,7 +646,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         master_row,
         4,
-        f'=IF(C{master_row}>0,"AUDIT FAIL",IF(D{dscr_chk_row}="REVIEW","REVIEW — COVENANT WARNING","ALL CHECKS PASS"))',
+        f'=IF(C{master_row}>0,"AUDIT FAIL",IF(D{dscr_chk_row}="REVIEW","REVIEW — COVENANT WARNING","PASS"))',
         bold=True,
         align=ALIGN_CENTER,
         border=BORDER_TOTAL,
@@ -712,52 +712,53 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     r += 2
 
-    # Section 2: 17-Tab Architecture Legend + Pre-NTP & Corporate Roll-Up Audit Sub-Gates
+    # The scenario signature keeps its fixed cell. Put analyst actions immediately below it.
+    action_row = sig_row + 1
     _merge_write(
         ws,
-        r,
+        action_row,
         1,
-        r,
+        action_row,
         5,
-        f"2. Color Coding Conventions & Canonical {len(TAB_ORDER)}-Tab Workbook Map",
+        "2. Open reviews and modeled adjustments",
         font=FONT_RPT_SEC,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_SUB,
     )
-    ws.row_dimensions[r].height = 22
-    r += 1
-
-    tab_descriptions: dict[str, str] = {
-        "Start Here": "Workbook scope, synthetic 100 MW campus notice, macro-free guarantee & quick-start links.",
-        "Inputs": "5-column Reference Deal presets, Global Stress selector, and centralized blue assumptions.",
-        "Summary": "Four-page portrait report with returns, unit costs, lender checks and active assumptions.",
-        "Unit Economics": "Nine-SKU benchmark at the active campus size, with chip-hour and token costs.",
-        "Chip & Cooling Specs": "9 accelerator platforms, 4 cooling tiers, and Gen-1/Gen-2 physical/MEP resolver.",
-        "Sensitivities": "5 dynamic 2D formula stress matrices (including cooling-tier MEP/CDU D&A delta) & chart.",
-        "Corporate Roll-Up": "Modular 1..N regional campus portfolio (Owned/VIE/JV), HoldCo L/Cs, converts & NOL shield.",
-        "Appendix": "Question-indexed guide and jump map to the 9 quarterly/annual supporting schedules.",
-        "Pre-NTP & Queue Security": "Air planning screen, queue escrows, L/Cs, transformer deposits and asset retirement obligations.",
-        "Capacity & Power": "40-quarter Utility MW, PUE, Critical IT MW, racks, CDUs, SqFt, chips, MWh & tokens.",
-        "CapEx & D&A": "Facility S-curves, capitalized IDC, vendor & MPT deposits, CapEx AP, book D&A & tax MACRS.",
-        "Revenue & RPO": "PropCo NNN rent, committed/spot GPU-hr, token API revenue, RPO & prepay roll-forwards.",
-        "OpEx & Leases": "Metered power, water/glycol, site ops, RMA spares, SRE/R&D/SG&A, L/Cs & ASC 842 ROU leases.",
-        "Debt & Preferred": "PropCo construction/term loan, RPO-backed GPU DDTL SPV, preferred equity & covenants.",
-        "Three Statements": "Integrated 40-qtr / 10-FY GAAP & Burdened P&L, Cash Flow Statement, BS & FFO/AFFO.",
-        "Valuation & Returns": "Unlevered project & levered common equity DCF waterfalls, IRR, NPV, MOIC & YoC.",
-        "Checks": "Model integrity, engineering adjustments, required DSCR, debt-yield advisory and scenario context.",
-    }
-    legend_rows = [
-        ("Blue (#0000FF)", "Editable user assumptions, catalog specs & sensitivity axis headers"),
-        ("Black (#000000)", "Same-sheet dynamic formulas (single-pass calculation, zero macros)"),
-        ("Green (#006B3C)", "Cross-sheet formula links pulling from upstream schedules"),
-        *((t_name, tab_descriptions[t_name]) for t_name in TAB_ORDER if t_name in tab_descriptions),
-    ]
-    for idx_l, (k_txt, v_txt) in enumerate(legend_rows, start=1):
-        ws.row_dimensions[r].height = 19
-        write_cell(ws, r, 1, f"{idx_l:02d}" if idx_l > 3 else "•", align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, r, 2, k_txt, bold=True, border=BORDER_GRID)
-        _merge_write(ws, r, 3, r, 5, v_txt, font=FONT_NOTE_ARIAL, align=ALIGN_LEFT, border=BORDER_GRID)
-        r += 1
+    ws.row_dimensions[action_row].height = 22
+    if has_pr:
+        air_action = (
+            f'=IF({p["nox_screen_result"]}="Host review","Host review required. Get emissions data from the site host.",'
+            '"Site air review required. Confirm site-specific thresholds and source inventory.")'
+        )
+        actions = ((21, "Air or host review", p["nox_screen_result"], air_action),)
+    else:
+        actions = ()
+    actions += (
+        (
+            22,
+            "Cooling evidence",
+            sh_sp + "!C27",
+            f'=IF(D{retro_chk_row}="PASS","No cooling adjustment in the forecast.",'
+            f'IF(D{retro_chk_row}="FAIL","Resolve unsupported rack cooling before using this case. ",'
+            f'IF(D{retro_chk_row}="REVIEW TENANT COOLING","Confirm the cooling design with the tenant. ",'
+            f'"Confirm the modeled retrofit with engineering. "))&E{retro_chk_row})',
+        ),
+        (
+            23,
+            "Rack and slab evidence",
+            sh_sp + "!C47",
+            f'=IF(D{slab_chk_row}="PASS","No slab adjustment in the forecast.",'
+            f'IF(D{slab_chk_row}="REVIEW HOST SLAB","Obtain rack and floor ratings from the host. "&E{slab_chk_row},'
+            f'"Confirm modeled reinforcement with engineering. "&E{slab_chk_row}))',
+        ),
+    )
+    for action_r, label, target, detail in actions:
+        ws.row_dimensions[action_r].height = 26
+        _set_link(ws, f"B{action_r}", label, target, label)
+        _merge_write(ws, action_r, 3, action_r, 5, detail, font=FONT_NOTE_ARIAL, align=ALIGN_L_WRAP)
+    _merge_write(ws, 25, 1, 25, 5, "3. Supporting checks", font=FONT_RPT_SEC, fill=FILL_RPT_BAND)
+    r = 26
 
     # CHK-12 & CHK-13: Pre-NTP Prerequisite & Corporate Multi-Campus Conservation Gates (wired into MASTER C18)
     extra_chk_rows: list[int] = []
@@ -835,7 +836,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     if reg is not None:
         reg.register_section("Checks", "Master Audit Gates", 4)
-        reg.register_section("Checks", "Architecture Legend", sig_row + 2)
+        reg.register_section("Checks", "Open reviews and modeled adjustments", action_row)
         reg.register_cell("checks", "debt_yield_val", "Checks", "C", dy_row, editable=False)
         reg.register_cell("checks", "debt_yield_status", "Checks", "D", dy_row, editable=False)
         reg.register_cell("checks", "fail_count", "Checks", "C", master_row, editable=False)
@@ -869,6 +870,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     checks_meta: dict[str, Any] = {
         "master_status": f"D{master_row}",
+        "action_row": action_row,
+        "dscr_check_row": dscr_chk_row,
         "fail_count": f"C{master_row}",
         "chk_start_row": chk_start_row,
         "chk_end_row": chk_end_row,

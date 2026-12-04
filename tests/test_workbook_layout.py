@@ -574,7 +574,7 @@ def build_synthetic_15tab_workbook(
     write_cell(ws_chk, 9, 1, "MASTER", bold=True)
     write_cell(ws_chk, 9, 2, "Overall Workbook Financial Integrity Status", bold=True)
     write_cell(ws_chk, 9, 3, '=COUNTIF(D6:D7,"FAIL")', num_fmt=FMT_INT, bold=True)
-    write_cell(ws_chk, 9, 4, '=IF(C9=0,"ALL CHECKS PASS","AUDIT FAIL")', bold=True)
+    write_cell(ws_chk, 9, 4, '=IF(C9=0,"PASS","AUDIT FAIL")', bold=True)
 
     # --- 9. Summary (4-page Letter IC package in Cols B:I, rows 2..148, breaks 36, 72, 108) ---
     ws_sum = wb["Summary"]

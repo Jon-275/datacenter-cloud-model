@@ -19,7 +19,7 @@ Every workbook view, printed summary page, and web table follows three design st
 - **Progressive disclosure:** Highlight primary return and cost drivers in teal on `Summary` Page 4 and `Inputs`, and keep quarterly detail (`Cols O:BB`) in the schedule outline. The rebuilt Capacity & Power sheet opens at outline level `1` for the annual view.
 
 ### 3. Colorblind-safe semantics and accessibility
-- **Never rely on color alone:** Roughly `9%` of men and `0.5%` of women have color-vision deficiency. Every status indicator pairs high-contrast semantic fill/text (`>= 4.5:1` WCAG 2.2 AA) with explicit words (`PASS`, `ALL CHECKS PASS`, `AUTO-RETROFIT`, `SLAB-UPGRADED`, `REVIEW`, `FAIL`).
+- **Use text for every status.** Pair high-contrast colors with labels such as `PASS`, `REVIEW`, and `FAIL`.
 - **Consistent spreadsheet conventions:** Blue text on soft blue fill marks editable inputs; black text marks same-sheet formulas; dark green text marks cross-sheet links.
 
 ### Pre-release visual & story QA checklist

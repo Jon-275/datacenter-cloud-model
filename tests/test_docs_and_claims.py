@@ -217,6 +217,13 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertIn("host slab review", guide)
         self.assertIn("first affected quarter", guide)
 
+    def test_walkthrough_follows_start_here_actions_in_workbook_order(self) -> None:
+        """Keep the five walkthrough headings aligned with the labels analysts can click."""
+        walkthrough = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
+        tasks = re.findall(r"^## (\d\. .+)$", walkthrough, flags=re.MULTILINE)
+        start = self.wb_values["Start Here"]
+        self.assertEqual(tasks, [start[f"B{row}"].value for row in (6, 8, 10, 12, 14)])
+
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
         self._assert_markdown_and_site_links()

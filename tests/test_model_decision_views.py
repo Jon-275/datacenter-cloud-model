@@ -32,11 +32,93 @@ class ModelDecisionViewsTests(unittest.TestCase):
         """Find a named support row in the first column of a sheet."""
         return next(cell.row for (cell,) in self.book[sheet].iter_rows(max_col=1) if cell.value == text)
 
+    def test_analyst_links_between_edit_results_and_evidence(self) -> None:
+        """Keep the edit, check and comparison loop in each first view."""
+        for sheet, address, target in (
+            ("Inputs", "A3", "'Checks'!A20"),
+            ("Inputs", "D1", "'Sensitivities'!A65"),
+            ("Summary", "B1", "'Checks'!A20"),
+            ("Summary", "D1", "'Sensitivities'!A65"),
+            ("Sensitivities", "F68", "'Summary'!B1"),
+            ("Pre-NTP & Queue Security", "E3", "'Pre-NTP & Queue Security'!A53"),
+            ("Pre-NTP & Queue Security", "A57", "'Pre-NTP & Queue Security'!A23"),
+        ):
+            with self.subTest(sheet=sheet, address=address):
+                self.assertEqual(self.book[sheet][address].hyperlink.location, target)
+        debt = self.book["Debt & Preferred"]
+        bridge = self.book["Checks"]["B15"].hyperlink.location
+        self.assertEqual(self.book["Summary"]["B85"].hyperlink.location, bridge)
+        heading = debt[bridge.split("!")[-1]].row
+        self.assertEqual(debt[f"C{heading + 1}"].value, "Combined CFADS ($M)")
+        self.assertEqual(debt[f"D{heading + 1}"].value, "Combined cash debt service ($M)")
+
+    def test_scoped_pass_can_coexist_with_open_reviews_and_modeled_adjustments(self) -> None:
+        """Put site and engineering decisions directly below the scoped verdict."""
+        checks = self.book["Checks"]
+        self.assertEqual(checks["B18"].value, "Model integrity and required debt coverage")
+        values = self.compiled.evaluate(self.literals | {("Inputs", "C4"): 5, ("Inputs", "C5"): 4})
+        self.assertEqual(values[("Checks", "D18")], "PASS")
+        self.assertIn("site air review", values[("Checks", "C21")].lower())
+        self.assertIn("Q5", values[("Checks", "C22")])
+        self.assertIn("Q25", values[("Checks", "C23")])
+        leased = self.compiled.evaluate(self.literals | {("Inputs", "C4"): 2})
+        self.assertIn("host", leased[("Checks", "C21")].lower())
+        self.assertEqual(leased[("Checks", "D14")], "REVIEW HOST SLAB")
+        self.assertIn("Obtain rack and floor ratings from the host", leased[("Checks", "C23")])
+        tenant = self.compiled.evaluate(
+            self.literals | {("Inputs", "C4"): 4, ("Inputs", "H9"): 5, ("Inputs", "H11"): 1, ("Inputs", "H24"): 2}
+        )
+        self.assertEqual(tenant[("Checks", "D13")], "REVIEW TENANT COOLING")
+        self.assertIn("with the tenant", tenant[("Checks", "C22")])
+        unsupported = self.compiled.evaluate(
+            self.literals
+            | {
+                ("Inputs", "E9"): 1,
+                ("Inputs", "E11"): 1,
+                ("Chip & Cooling Specs", "F6"): 1800.01,
+                ("Chip & Cooling Specs", "Q6"): 50_000,
+                ("Chip & Cooling Specs", "R6"): 100,
+            }
+        )
+        self.assertEqual(unsupported[("Checks", "D13")], "FAIL")
+        self.assertIn("Resolve unsupported rack cooling", unsupported[("Checks", "C22")])
+
+    def test_custom_caption_tracks_only_selected_source_edits_and_clears_on_restore(self) -> None:
+        """Detect a source edit, preserve the fixed comparator, and restore the preset display."""
+        selected = {("Inputs", "C4"): 2, ("Inputs", "C5"): 3, ("Sensitivities", "B66"): 2}
+        baseline = self.compiled.evaluate(self.literals | selected)
+        self.assertNotIn("Custom assumptions", baseline[("Summary", "B2")])
+        for sheet, address, edit in (
+            ("Inputs", "F51", 6.10),
+            ("Inputs", "G120", 0.82),
+            ("Pre-NTP & Queue Security", "F23", 1),
+            ("Chip & Cooling Specs", "W9", 6.50),
+        ):
+            with self.subTest(sheet=sheet, address=address):
+                custom = self.compiled.evaluate(self.literals | selected | {(sheet, address): edit})
+                for destination in (("Summary", "B2"), ("Summary", "B109"), ("Sensitivities", "B67")):
+                    self.assertIn("Custom assumptions", custom[destination])
+                self.assertEqual(custom[("Sensitivities", "D72")], baseline[("Sensitivities", "D72")])
+        custom = self.compiled.evaluate(self.literals | selected | {("Inputs", "F51"): 6.10})
+        self.assertEqual(custom[("Summary", "I124")], "$5.185 / $5.185")
+        inactive = {
+            ("Inputs", "E51"): 6.10,
+            ("Inputs", "F120"): 1.15,
+            ("Pre-NTP & Queue Security", "E23"): 1,
+            ("Chip & Cooling Specs", "W6"): 6.50,
+        }
+        restored = self.compiled.evaluate(self.literals | selected | inactive)
+        self.assertEqual(restored[("Summary", "B2")], baseline[("Summary", "B2")])
+        invalid = self.compiled.evaluate(self.literals | selected | {("Inputs", "C5"): "bad", ("Inputs", "F51"): 6.10})
+        self.assertIn("Invalid", invalid[("Summary", "B2")])
+        self.assertNotIn("Custom assumptions", invalid[("Summary", "B2")])
+
     def test_open_diligence_and_engineering_evidence_are_reachable(self) -> None:
         """Carry readable case and exception context to the owning schedules."""
         checks = self.book["Checks"]
         summary = self.book["Summary"]
-        self.assertEqual(summary["B6"].hyperlink.location, "'Checks'!B45")
+        air_check = summary["B6"].hyperlink.location.split("!")[-1]
+        self.assertEqual(checks[air_check].value, "Air planning screen")
         for flag in ("B13", "B14"):
             self.assertIn("'Chip & Cooling Specs'!", checks[flag].hyperlink.location)
         self.assertGreaterEqual(summary.row_dimensions[6].height, summary["K6"].font.sz + 2)

@@ -106,13 +106,15 @@ def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
     )
 
     write_cell(ws, 67, 1, "Live active case", bold=True)
-    _merge_write(ws, 67, 2, 67, 5, "=$A$2", font=FONT_RPT_VAL)
+    _merge_write(ws, 67, 2, 67, 5, "=$A$2", font=FONT_RPT_VAL, align=ALIGN_WRAP_LEFT)
     ws.merge_cells("F67:G67")
     _set_link(ws, "F67", "Edit active case", "'Inputs'!C4", "Open the active deal and stress controls")
-    write_cell(ws, 68, 1, "Selected reference snapshot", bold=True)
+    write_cell(ws, 68, 1, "Fixed reference snapshot", bold=True)
     snapshot_names = tuple(snapshot.name for snapshot in SNAPSHOTS)
     name = "=" + _selector_caption(SELECTOR, snapshot_names, INVALID_REFERENCE)
-    _merge_write(ws, 68, 2, 68, 7, name, font=FONT_RPT_LABEL_B, fill=FILL_ZEBRA)
+    _merge_write(ws, 68, 2, 68, 5, name, font=FONT_RPT_LABEL_B, fill=FILL_ZEBRA)
+    ws.merge_cells("F68:G68")
+    _set_link(ws, "F68", "Review Summary", "'Summary'!B1", "Return to the review and print workflow")
     reg.register_cell("sensitivities", "reference_name", ws.title, "B", 68)
 
     ws.row_dimensions[69].height = 22
@@ -152,7 +154,7 @@ def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
         for column, name in (("C", "active"), ("D", "reference"), ("E", "change")):
             reg.register_cell("sensitivities", f"{name}_{key}", ws.title, column, row)
 
-    for row, height in ((66, 22), (67, 20), (68, 20), (74, 20), (75, 8), (76, 34), (77, 18), (78, 18), (79, 18)):
+    for row, height in ((66, 22), (67, 32), (68, 20), (74, 28), (75, 8), (76, 34), (77, 18), (78, 18), (79, 18)):
         ws.row_dimensions[row].height = height
     _merge_write(
         ws,
@@ -160,8 +162,9 @@ def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
         1,
         74,
         7,
-        "Change is live minus reference. pp means percentage points. N/A means a value is unavailable.",
+        "Change uses unrounded live minus reference. pp means percentage points. N/A means unavailable.",
         font=FONT_NAV_NOTE,
+        align=ALIGN_WRAP_LEFT,
     )
     source_rows = (
         (

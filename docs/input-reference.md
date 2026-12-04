@@ -1,8 +1,10 @@
 # Inputs reference
 
-This dictionary documents every parameter row on **Inputs** in exact top-to-bottom row order. Select an active reference deal (`1` to `5`) in **C4** and a global stress overlay (`1` to `4`) in **C5**. Column `C` displays the resolved **Active Value** used across all downstream sheets, Column `D` flags whether each assumption is `SHARED` or `VARIES` across preloaded deals, and Columns `E:I` hold the editable blue inputs for Deals 1 through 5.
+Find inputs in workbook row order below. Set the deal in `C4` and the stress in `C5`. Edit the indicated deal column in `E:I` or the indicated stress column in `E:H`. The **Assumption** column shows the read-only value used by the model.
 
-In the rebuilt workbook, use the name next to each selector to find its editable column. **Scenario drivers** takes you to the scenario table in Columns `E:H`. **Review Summary** shows the result of your edits.
+Column D shows **SHARED** or **VARIES** for most deal inputs. Pricing rows instead name the exact editable cell. **Scenario drivers** opens the stress grid. **Review Summary**, **Check results**, and **Compare cases** are available from the top of Inputs.
+
+**Custom assumptions** covers changes to the selected deal, selected stress, selected pre-construction inputs, and applicable rows in the chip and cooling catalogs. The case keeps its name. The label clears when its source values match the preset again.
 
 - **Mode scope codes:** `All` = active in Operating Modes `1-4`; `M1` = Self-Build Neocloud; `M2` = Leased-Colo Neocloud; `M3` = Full-Stack Token Factory; `M4` = Turnkey PropCo Landlord.
 - **Dollar and unit basis:** enter amounts in nominal dollars for the units shown (`$M`, `$M / MW`, `$/kW-mo`, `$/Chip-hr`, `$ / MWh`, `$ / 1M Tok`). Percentages are stored as decimals (`0.00` to `1.00`, formatted as `%`).
