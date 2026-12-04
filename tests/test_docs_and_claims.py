@@ -1223,12 +1223,18 @@ class DocsAndClaimsTests(unittest.TestCase):
         """Enforce cognitive chunking, Top-10 discrimination, working GitHub downloads, and natural prose."""
         std_hint = "Remediation: see docs/publishing.md#visual-report-and-dashboard-design-standards."
 
-        # 1. All entry points link to the active download.
-        for name in ("README.md", "docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
+        # 1. The released walkthrough and repository guides lead to their matching workbook.
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html", readme)
+        self.assertIn("(workbook/datacenter-neocloud-model.xlsx)", readme)
+        self.assertIn(
+            "https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx", readme
+        )
+        for name in ("docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
             self.assertIn(
-                "https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx",
+                "(../workbook/datacenter-neocloud-model.xlsx)",
                 (ROOT / name).read_text(encoding="utf-8"),
-                f"{name} must link to the approved workbook on Pages. {std_hint}",
+                f"{name} must link to the workbook at the same repository revision. {std_hint}",
             )
         self.assertFalse(
             (ROOT / "docs" / "development" / "enhancement-plan.md").exists(),
