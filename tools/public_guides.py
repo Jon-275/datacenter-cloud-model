@@ -64,7 +64,7 @@ def _render_guide_html(tokens: list[Token], index: int, *_args: object) -> str:
     raise ValueError("Public guide contains HTML other than a named anchor or a comment")
 
 
-def _public_link(link: str, routes: dict[str, str], github_anchors: dict[str, set[str]]) -> str | None:
+def _public_link(link: str, routes: dict[str, str], github_sections: dict[str, dict[str, str]]) -> str | None:
     """Route local guides, approved GitHub references, and downloads."""
     url = urlsplit(link)
     if link.startswith(REPO_PREFIX):
@@ -88,12 +88,12 @@ def _public_link(link: str, routes: dict[str, str], github_anchors: dict[str, se
         return None
     if source == "development/desktop-verification.md":
         return "../index.html#compatibility"
-    if source in github_anchors:
+    if source in github_sections:
         fragment = unquote(url.fragment) or GITHUB_REFERENCE_SECTIONS[source]
         fragment = GITHUB_REFERENCE_ALIASES.get((source, fragment), fragment)
-        if fragment not in github_anchors[source]:
+        if fragment not in github_sections[source]:
             raise ValueError(f"{source}: missing GitHub guide fragment #{fragment}")
-        return f"{REPO_PREFIX}blob/main/docs/{source}#{fragment}"
+        return github_sections[source][fragment]
     repo_path = normpath(join("docs", source))
     output = next((name for name, path in ARTIFACT_SOURCES.items() if path == repo_path), None)
     if output is not None:
@@ -104,7 +104,7 @@ def _public_link(link: str, routes: dict[str, str], github_anchors: dict[str, se
 
 
 def _link_tokens(
-    tokens: list[Token], source_links: set[str], routes: dict[str, str], github_anchors: dict[str, set[str]]
+    tokens: list[Token], source_links: set[str], routes: dict[str, str], github_sections: dict[str, dict[str, str]]
 ) -> list[Token]:
     """Record and route the same parsed links through the public inventory."""
     result = []
@@ -115,7 +115,7 @@ def _link_tokens(
             if not isinstance(href, str):
                 raise ValueError("Public guide link is missing href")
             source_links.add(href)
-            link = _public_link(href, routes, github_anchors)
+            link = _public_link(href, routes, github_sections)
             if link is None:
                 skip_close = True
                 continue
@@ -127,7 +127,7 @@ def _link_tokens(
     return result
 
 
-def _guide_page(markdown: str, routes: dict[str, str], github_anchors: dict[str, set[str]]) -> RenderedGuide:
+def _guide_page(markdown: str, routes: dict[str, str], github_sections: dict[str, dict[str, str]]) -> RenderedGuide:
     """Render Markdown, preserve heading slugs, and wrap wide tables for keyboard scrolling."""
     md = MarkdownIt("commonmark", {"html": True}).enable("table")
     md.renderer.rules.update(html_inline=_render_guide_html, html_block=_render_guide_html)
@@ -158,7 +158,7 @@ def _guide_page(markdown: str, routes: dict[str, str], github_anchors: dict[str,
         if token.type == "table_open":
             token.meta["section"] = table_section
         if token.children is not None:
-            token.children = _link_tokens(token.children, source_links, routes, github_anchors)
+            token.children = _link_tokens(token.children, source_links, routes, github_sections)
     if title is None:
         raise ValueError("Public guide is missing a level-one heading")
 
@@ -202,10 +202,16 @@ def _guide_page(markdown: str, routes: dict[str, str], github_anchors: dict[str,
 
 
 def render_public_guides(
-    guides: dict[str, str], routes: dict[str, str], *, github_references: bool = False
+    guides: dict[str, str], routes: dict[str, str], *, github_revision: str | None = None
 ) -> dict[str, RenderedGuide]:
     """Compile the approved guides and capture their links by source filename."""
-    github_anchors = (
-        {source: markdown_anchors(guides[source]) for source in GITHUB_REFERENCE_SECTIONS} if github_references else {}
-    )
-    return {source: _guide_page(guides[source], routes, github_anchors) for source in routes}
+    github_sections: dict[str, dict[str, str]] = {}
+    if github_revision:
+        github_sections = {
+            source: {
+                fragment: f"{REPO_PREFIX}blob/{github_revision}/docs/{source}#{fragment}"
+                for fragment in markdown_anchors(guides[source])
+            }
+            for source in GITHUB_REFERENCE_SECTIONS
+        }
+    return {source: _guide_page(guides[source], routes, github_sections) for source in routes}

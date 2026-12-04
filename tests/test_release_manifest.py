@@ -493,7 +493,7 @@ class ManifestTests(unittest.TestCase):
         build_from_source(output, candidate, root=self.root, reviewed_ref=v3_source)
         self.assertEqual({p.name for p in (output / "guides").iterdir()}, published | evidence_pages)
         self.assertEqual((output / WORKBOOK).read_bytes(), old_files[Path(WORKBOOK)])
-        github_docs = "https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/"
+        github_docs = f"https://github.com/Jon-275/datacenter-cloud-model/blob/{approved}/docs/"
         for name, destinations in (
             (
                 "guides/index.html",

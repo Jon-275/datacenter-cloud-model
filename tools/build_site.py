@@ -334,15 +334,17 @@ def build(
                     RELEASE_LABEL_MARKER,
                     f'<p class="requirements"><a href="downloads/{MANIFEST_NAME}">{label}</a></p>',
                 )
+                guides_revision = content.commit if content else manifest.guides_revision
                 if guide_pages:
                     for source, public in routes.items():
                         href = f"{GUIDE_PREFIX}main/docs/{source}"
                         if guide_version == GITHUB_REFERENCE_VERSION and source in GITHUB_REFERENCE_SECTIONS:
                             html = html.replace(f'href="{href}"', f'href="{href}#{GITHUB_REFERENCE_SECTIONS[source]}"')
+                            html = html.replace(href, f"{GUIDE_PREFIX}{guides_revision}/docs/{source}")
                         else:
                             html = html.replace(href, public)
                 else:
-                    html = pin_guides(html, content.commit if content else manifest.guides_revision)
+                    html = pin_guides(html, guides_revision)
                 if name == "index.html":
                     html = _render_compatibility(html, manifest)
                 (stage_dir / name).write_text(html, encoding="utf-8")
@@ -518,7 +520,8 @@ def build_from_source(
             if fragment and fragment not in markdown_anchors(markdown):
                 raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
 
-        rendered = render_public_guides(markdown_docs, routes, github_references=github_references) if routes else {}
+        github_revision = guides_revision if github_references else None
+        rendered = render_public_guides(markdown_docs, routes, github_revision=github_revision) if routes else {}
         for guide, markdown in markdown_docs.items():
             links = sorted(rendered[guide].source_links) if routes else re.findall(r"\]\(([^\s)]+)", markdown)
             for link in links:
