@@ -417,6 +417,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for row, label, target_sheet, address in nav_links:
         _set_link(ws, f"K{row}", label, f"{qsheet(target_sheet)}!{address}", label)
 
+    _set_link(ws, "K21", "Compare with a reference case", "'Sensitivities'!A65", "Open the named case comparison")
     evidence_links = (
         (22, "Peak debt and lender evidence", "Debt & Preferred", "debt_evidence_row"),
         (23, "Peak collateral and year-end", "Pre-NTP & Queue Security", "collateral_evidence_row"),
@@ -1878,6 +1879,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_section("Summary", "Page 4 · Input & Financing Decisions Record", 109)
         reg.register_cell("summary", "unlev_irr", "Summary", "I", 8, editable=False)
         reg.register_cell("summary", "lev_irr", "Summary", "I", 10, editable=False)
+        reg.register_cell("summary", "sponsor_equity", "Summary", "I", 12, editable=False)
         reg.register_cell("summary", "avg_dscr", "Summary", "I", 13, editable=False)
         reg.register_cell("summary", "peak_debt", "Summary", "I", peak_debt_row, editable=False)
         reg.register_cell("summary", "tco_hr", "Summary", "E", p2_start_r + 3, editable=False)
