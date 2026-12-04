@@ -1878,6 +1878,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_section("Summary", "Page 4 · Input & Financing Decisions Record", 109)
         reg.register_cell("summary", "unlev_irr", "Summary", "I", 8, editable=False)
         reg.register_cell("summary", "lev_irr", "Summary", "I", 10, editable=False)
+        reg.register_cell("summary", "sponsor_equity", "Summary", "I", 12, editable=False)
         reg.register_cell("summary", "avg_dscr", "Summary", "I", 13, editable=False)
         reg.register_cell("summary", "peak_debt", "Summary", "I", peak_debt_row, editable=False)
         reg.register_cell("summary", "tco_hr", "Summary", "E", p2_start_r + 3, editable=False)

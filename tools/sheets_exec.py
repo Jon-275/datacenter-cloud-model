@@ -12,6 +12,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from contracts import CONTRACT_SCHEMA, PHYSICS, TAB_COLORS, TAB_ORDER, ValidationRule, WorkbookRegistry, qsheet
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
+from reference_comparison import build_reference_comparison
 from sheets_summary import (
     ALIGN_L_WRAP,
     BDR_RPT_SUB,
@@ -899,7 +900,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
 
 def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
-    """Build 'Sensitivities' (Tab 6) with 5 live 2D matrices (incl. MEP/CDU D&A delta) & registry entries."""
+    """Build five live sensitivity matrices and a protected reference comparison."""
     ws = _get_or_create_sheet(wb, "Sensitivities")
     reg: WorkbookRegistry | None = ref.get("reg")
     _reset_sheet_registry(reg, "Sensitivities")
@@ -1339,4 +1340,6 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "m5_end_r": m5_end_r,
         "chart_start_row": chart_start_row,
     }
+    if reg is not None and "Summary" in wb.sheetnames:
+        build_reference_comparison(ws, reg)
     _refresh_checks_paste_guard(wb, ref)
