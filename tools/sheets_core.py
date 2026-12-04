@@ -100,18 +100,17 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.merge_cells("D1:E1")
     _set_internal_link(ws, "B1", "Review Summary", "'Summary'!B3", "Read the updated report")
     _set_internal_link(ws, "D1", "Back to Start Here", "'Start Here'!B3", "Open the workbook task list")
-    ws.merge_cells("A2:C2")
+    ws.merge_cells("D2:F2")
+    scenario_choices = " · ".join(f"{scenario.scen_id} {scenario.name}" for scenario in SCENARIOS)
     write_cell(
         ws,
         2,
-        1,
-        "Edit blue values in the selected source column. Active value is read-only. Edits stay in this copy.",
+        4,
+        f"Edit the named source column. Active value is read-only.\nScenarios · {scenario_choices}",
         align=ALIGN_WRAP_LEFT,
     )
-    ws.merge_cells("D2:F2")
-    write_cell(ws, 2, 4, "Scenarios: 1 Base · 2 Upside · 3 Downside · 4 Delay", align=ALIGN_WRAP_LEFT)
     write_cell(ws, 3, 1, "On this sheet", font=FONT_TBL_HDR)
-    for row, height in ((1, 29), (2, 32), (3, 23), (4, 22), (5, 22), (6, 32)):
+    for row, height in ((1, 29), (2, 42), (3, 23), (4, 22), (5, 22), (6, 32)):
         set_row_height(ws, row, height)
 
     widths = {
@@ -136,20 +135,22 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     scenario_valid = _valid_selection("$C$5", len(SCENARIOS))
     deal_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(DEAL_PRESETS)))
     scenario_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(SCENARIOS)))
+    deal_column = f"CHOOSE($C$4,{deal_columns})"
+    scenario_column = f"CHOOSE($C$5,{scenario_columns})"
     no_fill = PatternFill()
     table_rule = Border(bottom=THIN_GRAY)
     deal_edit_ranges = ["E6:I6"]
     section_links: dict[str, str] = {}
 
     write_cell(ws, 4, 1, "Active deal (1-5)", bold=True)
-    write_cell(ws, 4, 2, "Deal ID", align=ALIGN_CENTER)
+    write_cell(ws, 4, 2, f'=IF({deal_valid},"Edit "&{deal_column},"Invalid ID")', bold=True, align=ALIGN_CENTER)
     write_cell(ws, 4, 3, 1, is_input=True, bold=True, fill=FILL_INPUT)
     ws.merge_cells("D4:F4")
     write_cell(
         ws,
         4,
         4,
-        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$C$4)&" · Edit column "&CHOOSE($C$4,{deal_columns}),"Invalid deal ID")',
+        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$C$4)&" · Edit column "&{deal_column},"Invalid deal ID")',
         font=FONT_INPUT_SELECTED,
         align=ALIGN_WRAP_LEFT,
     )
@@ -162,7 +163,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         )
 
     write_cell(ws, 5, 1, "Active scenario (1-4)", bold=True)
-    write_cell(ws, 5, 2, "Scenario ID", align=ALIGN_CENTER)
+    write_cell(ws, 5, 2, f'=IF({scenario_valid},"Edit "&{scenario_column},"Invalid ID")', bold=True, align=ALIGN_CENTER)
     write_cell(ws, 5, 3, 1, is_input=True, bold=True, fill=FILL_INPUT)
     ws.merge_cells("D5:F5")
 
@@ -1064,7 +1065,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         5,
         4,
-        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$C$5)&" · Scenario column "&CHOOSE($C$5,{scenario_columns}),"Invalid scenario ID")',
+        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$C$5)&" · Scenario column "&{scenario_column},"Invalid scenario ID")',
         font=FONT_INPUT_SELECTED,
         align=ALIGN_WRAP_LEFT,
     )
@@ -1156,6 +1157,14 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     if reg is not None:
         reg.register_row_group(SH_INPUTS, grp5_start, r - 1)
+
+    for address, label, key in (
+        ("A2", "Committed chip-hour pricing", "commit_rate_override_hr"),
+        ("B2", "Token pricing", "input_price_m_tok"),
+        ("C2", "Landlord rent", "propco_lease_kw_mo"),
+    ):
+        _set_internal_link(ws, address, label, f"{q_in}!A{a_map[f'{key}_row']}", f"Move to {label.lower()}")
+        ws[address].alignment = ALIGN_WRAP_LEFT
 
     ws.merge_cells("B3:C3")
     for address, label in (
