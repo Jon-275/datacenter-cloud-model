@@ -1257,7 +1257,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn(
                 "(../workbook/datacenter-neocloud-model.xlsx)",
                 (ROOT / name).read_text(encoding="utf-8"),
-                f"{name} must link to the approved workbook on Pages. {std_hint}",
+                f"{name} must link to the workbook at the same repository revision. {std_hint}",
             )
         self.assertFalse(
             (ROOT / "docs" / "development" / "enhancement-plan.md").exists(),
