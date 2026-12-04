@@ -77,4 +77,4 @@ To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Cons
 | Checks flags a pasted input | Open **Check pasted inputs** on Checks and review the flagged range. |
 | A workbook link does not activate | Open the destination tab directly. Use the [workbook guide](model-guide.md) to find the section. |
 
-[Desktop verification](development/desktop-verification.md) · [Reported issues](https://github.com/Jon-275/datacenter-cloud-model/issues)
+[Desktop verification](model-guide.md#desktop-verification-v031) · [Reported issues](https://github.com/Jon-275/datacenter-cloud-model/issues)
