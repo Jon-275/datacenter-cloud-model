@@ -1,0 +1,1 @@
+- Publish the six analyst copy fixes with the existing workbook, report, and previews.
