@@ -1,1 +1,1 @@
-Retire the Reflection review from pull request CI. Keep Gemini, council review, and the remaining merge checks.
+Retire the Reflection pull request job and keep review labels tied to the remaining automated reviewer.
