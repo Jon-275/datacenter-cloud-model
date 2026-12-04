@@ -15,7 +15,13 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from public_guides import PAGE_PREFIX, guide_routes, render_public_guides
+from public_guides import (
+    GITHUB_REFERENCE_SECTIONS,
+    GITHUB_REFERENCE_VERSION,
+    PAGE_PREFIX,
+    guide_routes,
+    render_public_guides,
+)
 from release_manifest import (
     ARTIFACT_SOURCES,
     CHECKSUMS_NAME,
@@ -87,7 +93,7 @@ class _SiteAuditParser(HTMLParser):
             self.violations.append(f"{self.source_name}: forbidden <meta http-equiv=...> directive")
         if tag_l == "meta" and attr_map.get("name") == "datacenter-public-guides":
             guide_version = attr_map.get("content")
-            if self.public_guides or guide_version not in {"v1", "v2"}:
+            if self.public_guides or guide_version not in {"v1", "v2", GITHUB_REFERENCE_VERSION}:
                 self.violations.append(f"{self.source_name}: invalid public guide format marker")
             self.public_guides = guide_version
 
@@ -145,16 +151,18 @@ def _audit_css_and_svg_assets(output: Path) -> None:
                 raise ValueError(f"{rel_name}: forbidden external href in SVG")
 
 
-def _site_guide_routes(index: Path) -> dict[str, str]:
-    """Read the homepage marker to select the guide inventory."""
+def _site_guide_version(index: Path) -> str | None:
+    """Read the homepage marker to select guide routing."""
     parser = _SiteAuditParser(index.name)
     parser.feed(index.read_text(encoding="utf-8"))
-    return guide_routes(parser.public_guides)
+    return parser.public_guides
 
 
 def guide_html_files(output: Path) -> tuple[str, ...]:
     """List the guide routes declared by the rendered homepage."""
-    return tuple(_site_guide_routes(output / "index.html").values()) if (output / "guides").is_dir() else ()
+    return (
+        tuple(guide_routes(_site_guide_version(output / "index.html")).values()) if (output / "guides").is_dir() else ()
+    )
 
 
 def verify_site_html(
@@ -305,7 +313,8 @@ def build(
 
     skipped_optional: set[str] = set()
     verified_hashes: dict[str, str] = {}
-    routes = _site_guide_routes(root / "site" / "index.html") if guide_pages else {}
+    guide_version = _site_guide_version(root / "site" / "index.html") if guide_pages else None
+    routes = guide_routes(guide_version)
     try:
         stage_dir.mkdir(parents=True, exist_ok=True)
         (stage_dir / SITE_MARKER).touch()
@@ -325,11 +334,17 @@ def build(
                     RELEASE_LABEL_MARKER,
                     f'<p class="requirements"><a href="downloads/{MANIFEST_NAME}">{label}</a></p>',
                 )
+                guides_revision = content.commit if content else manifest.guides_revision
                 if guide_pages:
                     for source, public in routes.items():
-                        html = html.replace(f"{GUIDE_PREFIX}main/docs/{source}", public)
+                        href = f"{GUIDE_PREFIX}main/docs/{source}"
+                        if guide_version == GITHUB_REFERENCE_VERSION and source in GITHUB_REFERENCE_SECTIONS:
+                            html = html.replace(f'href="{href}"', f'href="{href}#{GITHUB_REFERENCE_SECTIONS[source]}"')
+                            html = html.replace(href, f"{GUIDE_PREFIX}{guides_revision}/docs/{source}")
+                        else:
+                            html = html.replace(href, public)
                 else:
-                    html = pin_guides(html, content.commit if content else manifest.guides_revision)
+                    html = pin_guides(html, guides_revision)
                 if name == "index.html":
                     html = _render_compatibility(html, manifest)
                 (stage_dir / name).write_text(html, encoding="utf-8")
@@ -489,6 +504,9 @@ def build_from_source(
                         target = urlsplit(href.removeprefix(prefix))
                         guides.add((unquote(target.path), unquote(target.fragment)))
         routes = guide_routes(public_guides)
+        github_references = public_guides == GITHUB_REFERENCE_VERSION
+        if github_references:
+            guides = {(guide, fragment or GITHUB_REFERENCE_SECTIONS.get(guide, "")) for guide, fragment in guides}
         if routes:
             if any(guide not in routes for guide, _ in guides):
                 raise ValueError("A site guide link points outside the public guide inventory")
@@ -502,7 +520,8 @@ def build_from_source(
             if fragment and fragment not in markdown_anchors(markdown):
                 raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
 
-        rendered = render_public_guides(markdown_docs, routes) if routes else {}
+        github_revision = guides_revision if github_references else None
+        rendered = render_public_guides(markdown_docs, routes, github_revision=github_revision) if routes else {}
         for guide, markdown in markdown_docs.items():
             links = sorted(rendered[guide].source_links) if routes else re.findall(r"\]\(([^\s)]+)", markdown)
             for link in links:
