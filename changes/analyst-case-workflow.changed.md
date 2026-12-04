@@ -1,1 +1,0 @@
-Add a visible analyst workflow from case selection through review, comparison and print. Scope the master verdict, link to open actions and supporting evidence, and mark edited case assumptions in the report.
