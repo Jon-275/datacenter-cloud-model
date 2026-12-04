@@ -45,7 +45,7 @@ uv sync --locked --only-group site
 Open `http://localhost:8000` and `http://localhost:8000/explorer.html`. `tools/build_site.py` enforces four release gates before completing:
 
 1. **Directory safety marker:** refuses to clear a non-empty output folder unless it contains `.datacenter-model-site`.
-2. **Release identity.** Reads the workbook, report, license, previews, and site sources from the manifest's exact Git commit. Checks each approved digest before and after copying. Publishes the manifest and checksums in `downloads/`. When the approved homepage opts into public guides, the builder renders the six approved guide files from `guides_revision` as static HTML under `guides/`. Older snapshots keep their original pinned links.
+2. **Release identity.** Reads the workbook, report, license, previews, and site sources from the manifest's exact Git commit. Checks each approved digest before and after copying. Publishes the manifest and checksums in `downloads/`. When the approved homepage opts into public guides, the builder renders the approved guide files from `guides_revision` as static HTML under `guides/`. Older snapshots keep their original pinned links.
 3. **Zero-JS / zero-tracker audit:** parses every generated `.html` file via `HTMLParser` and rejects `<script>`, `<form>`, `<input>`, `<iframe>`, inline event attributes, and external asset dependencies.
 4. **Local link and `#fragment` resolution:** verifies every local `href`, `src`, and `#anchor` target across the homepage, Explorer, and any published guide pages.
 
