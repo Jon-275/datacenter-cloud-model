@@ -44,21 +44,8 @@ jobs:
     secrets:
       api_key: ${{ secrets.GEMINI_API_KEY }}
 
-  reflection:
-    uses: Jon-275/dev-loop/.github/workflows/review.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
-    permissions:
-      contents: read
-      pull-requests: write
-      statuses: write
-    with:
-      provider: reflection
-      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
-      gate: members
-    secrets:
-      api_key: ${{ secrets.REFLECTION_API_KEY }}
-
   labels:
-    needs: [gemini, reflection]
+    needs: [gemini]
     if: always()
     uses: Jon-275/dev-loop/.github/workflows/labels.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
     permissions:
