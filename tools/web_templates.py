@@ -559,7 +559,7 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="chips" class="wrap section-tight">
         <h2 id="chips-heading">2. Compare chips at the same power limit</h2>
-        <p>See how many tokens each chip can serve per second. The comparison uses the Deal 1 assumptions and gives each chip the same site power limit.</p>
+        <p>Compare how many tokens per second a site can serve with each chip type. The comparison uses Deal 1 assumptions and the same site power limit.</p>
         <div class="story-callout">
           <strong>Hardware &amp; Token Cost:</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) lowers token cost by <strong>{tok_drop_pct:.0f}%</strong> relative to air-cooled <strong>H200</strong> (<strong>${c_gb300.tco_per_mtok:.2f}</strong> vs. <strong>${c_h200.tco_per_mtok:.2f} / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 increase token output per megawatt.
         </div>

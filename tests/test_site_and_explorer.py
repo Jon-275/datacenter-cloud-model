@@ -500,9 +500,14 @@ class SiteAndExplorerTests(unittest.TestCase):
         self.assertEqual(exp_html.count('class="story-callout"'), 3)
         comparison = exp_html.split('class="story-callout">', 1)[1].split("</div>", 1)[0]
         for label, deal in (("leased", fx.deals[1]), ("self-build", fx.deals[0])):
-            self.assertIn(f"The {label} case uses ${deal.sources_uses.total_m / 1000:,.2f}B", comparison)
-            self.assertIn(f"shows a {deal.lev_irr_pct:.1%} sponsor IRR", comparison)
+            capital_note = " of capital over 10 years" if label == "leased" else ""
+            self.assertIn(
+                f"The {label} case uses ${deal.sources_uses.total_m / 1000:,.2f}B{capital_note}"
+                f" and shows a {deal.lev_irr_pct:.1%} sponsor IRR.",
+                comparison,
+            )
         self.assertIn("The cases also differ in cooling, GPU life, and service timing.", comparison)
+        self.assertIn("Compare how many tokens per second a site can serve with each chip type.", exp_html)
         self.assertNotIn("prefill/decode disaggregation", exp_html)
         self.assertIn("model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token", exp_html)
         self.assertIn('class="focal-row"', exp_html)
