@@ -23,12 +23,8 @@ high_effort = ["tools/*", "tests/*"]
 blocking_severities = ["P1", "P2"]
 lenses_dir = "devloop/lenses"
 
-[review.reviewers.reflection]
-dimensions = { D1 = "Accounting and three-statement reconciliation", D2 = "Excel formula integrity and non-circularity", D3 = "Physical power, cooling and space constraints", D4 = "Debt sizing and lender covenants", D5 = "Unit economics and token throughput math", D6 = "Test coverage and edge cases" }
-summary = "summary: two or three sentences on what changed and what the findings mean for financial accuracy and model integrity; do not say it is safe to merge."
-
 [labels]
-wait_for = ["Gemini review", "Reflection review"]
+wait_for = ["Gemini review"]
 # Add "Greptile Review" here if the Greptile GitHub App is enabled on this repo.
 wait_for_checks = []
 
