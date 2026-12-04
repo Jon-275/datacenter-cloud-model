@@ -417,6 +417,24 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for row, label, target_sheet, address in nav_links:
         _set_link(ws, f"K{row}", label, f"{qsheet(target_sheet)}!{address}", label)
 
+    _set_link(ws, "K21", "Compare with a reference case", "'Sensitivities'!A65", "Open the named case comparison")
+    evidence_links = (
+        (22, "Peak debt and lender evidence", "Debt & Preferred", "debt_evidence_row"),
+        (23, "Peak collateral and year-end", "Pre-NTP & Queue Security", "collateral_evidence_row"),
+        (24, "Sponsor cash-flow bridge", "Valuation & Returns", "sponsor_bridge_row"),
+    )
+    for row, label, sheet, key in evidence_links:
+        if key in ref:
+            _set_link(ws, f"K{row}", label, f"{qsheet(sheet)}!A{ref[key]}", label)
+    for start, rows in ((37, (37, 38, 39, 41)), (73, (73, 74, 75, 77)), (109, (109, 110, 111, 112))):
+        for row, label, target in zip(
+            rows,
+            ("Page 1 · Decision", "Page 2 · Unit economics", "Page 3 · Funding", "Page 4 · Assumptions"),
+            (2, 37, 73, 109),
+            strict=True,
+        ):
+            _set_link(ws, f"K{row}", label, f"'Summary'!B{target}", f"{label} from page starting at row {start}")
+
     ws.cell(18, 11, "Print Summary only").font = FONT_RPT_LABEL_B
     ws.cell(18, 11).alignment = ALIGN_LEFT
     c_pnote = ws.cell(19, 11, "Print Preview: four portrait pages.")
@@ -432,7 +450,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[4].height = 20
     verdict_row = SUMMARY_STATUS_ROWS[0]
     ws.row_dimensions[verdict_row].height = 30
-    ws.row_dimensions[6].height = 6
+    ws.row_dimensions[6].height = 18
     reg = ref.get("reg")
     verdict_cell = f"B{verdict_row}"
     if reg is not None:
@@ -495,6 +513,14 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
     )
+    if "air_review_row" in cov:
+        air = ref["prentp"]["nox_screen_result"]
+        action = (
+            f'=IF({air}="Host review","Host review required · Get emissions data from the site host.",'
+            f'"Site air review required · "&{air}&" (synthetic NOx screen).")'
+        )
+        air_link = _merge_write(ws, 6, 2, 6, 9, action, font=FONT_NAV_LINK, align=ALIGN_L_WRAP, fill=FILL_RPT_BAND)
+        air_link.hyperlink = Hyperlink(ref="B6", location=f"{qsheet('Checks')}!B{cov['air_review_row']}")
 
     # Headline Two-Column KPI Cards (Rows 7–13)
     ws.row_dimensions[7].height = 20
@@ -615,15 +641,21 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[peak_debt_row].height = 18.5
     debt_end_row = d["tot_debt_end"]
     peak_debt = f"=MAX({sh_db}!{q1_l}{debt_end_row}:{q40_l}{debt_end_row})"
-    _merge_write(
+    peak_label = "Highest quarter-end balance of PropCo senior and GPU DDTL debt."
+    if reg is not None and "debt_evidence_row" in ref:
+        debt_period = reg.cell("debt", "peak_review_quarter").abs_ref
+        peak_label = f'=IF(I14>0,"Peak quarter-end "&{debt_period}&" · Senior + GPU DDTL","No debt in the forecast")'
+    peak_link = _merge_write(
         ws,
         peak_debt_row,
         2,
         peak_debt_row,
         5,
-        "Highest quarter-end balance of PropCo senior and GPU DDTL debt.",
-        font=FONT_RPT_LABEL,
+        peak_label,
+        font=FONT_NAV_LINK if "debt_evidence_row" in ref else FONT_RPT_LABEL,
     )
+    if "debt_evidence_row" in ref:
+        peak_link.hyperlink = Hyperlink(ref=f"B{peak_debt_row}", location=f"{sh_db}!A{ref['debt_evidence_row']}")
     _merge_write(
         ws, peak_debt_row, 6, peak_debt_row, 7, "Peak debt (Q1–Q40)", font=FONT_RPT_LABEL_B, fill=FILL_RPT_BAND
     )
@@ -710,10 +742,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[24].height = 22
     p1_takeaway_formula = (
-        '="Summary: FY29E adjusted EBITDA is "&TEXT(G19,"$#,##0.0")&"M. "'
-        '&"See Checks for any model, lender or engineering review."'
+        f'="Common equity: "&TEXT(I12,"$#,##0.0")&"M  •  Interim cash: "&'
+        f'TEXT({sh_vl}!D{v["lev_dist"]},"$#,##0.0")&"M  •  Net exit: "&'
+        f'TEXT({sh_vl}!D{v["lev_exit_eq"]},"$#,##0.0")&"M"'
+        if "sponsor_bridge_row" in ref
+        else '="Summary: FY29E adjusted EBITDA is "&TEXT(G19,"$#,##0.0")&"M."'
     )
-    _merge_write(
+    sponsor_link = _merge_write(
         ws,
         24,
         2,
@@ -725,6 +760,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
     )
+    if "sponsor_bridge_row" in ref:
+        sponsor_link.hyperlink = Hyperlink(ref="B24", location=f"{sh_vl}!A{ref['sponsor_bridge_row']}")
     # Chart 1 zone: B25:I36 (strictly empty cells, explicit row heights)
     for r_ch1 in range(25, 37):
         ws.row_dimensions[r_ch1].height = 18
@@ -1010,7 +1047,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f'="3 / Funding and covenants  •  "&{case_caption}',
         font=FONT_RPT_KICKER,
     )
-    p3_title_formula = '="Capital needed: "&TEXT(D84,"$#,##0")&"M"'
+    p3_title_formula = '="10-year sources and uses  •  "&TEXT(D84,"$#,##0")&"M"'
     _merge_write(ws, 74, 2, 74, 9, p3_title_formula, font=FONT_RPT_PAGE_TITLE)
     _merge_write(
         ws,
@@ -1218,7 +1255,17 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         border=BDR_RPT_TOT,
     )
 
-    ws.row_dimensions[85].height = 5
+    ws.row_dimensions[85].height = 18
+    if reg is not None and "debt_evidence_row" in ref:
+        required_cfads = reg.cell("debt", "required_cfads").abs_ref
+        required_service = reg.cell("debt", "required_tot_debt_svc").abs_ref
+        bridge = (
+            f'=IF({cov["dscr_exempt"]},"Required DSCR (Years 3–6): N/A (no material debt service)",'
+            f'"Required DSCR (Years 3–6): "&TEXT({required_cfads},"$#,##0.0")'
+            f'&"M CFADS / "&TEXT({required_service},"$#,##0.0")&"M cash debt service")'
+        )
+        bridge_link = _merge_write(ws, 85, 2, 85, 9, bridge, font=FONT_NAV_LINK, align=ALIGN_L_WRAP)
+        bridge_link.hyperlink = Hyperlink(ref="B85", location=f"{sh_db}!A{ref['debt_evidence_row']}")
 
     # Lender Covenant, Debt Sizing & REIT AFFO Strip (Rows 86–93)
     ws.row_dimensions[86].height = 20
@@ -1344,7 +1391,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[94].height = 22
     p3_takeaway = (
-        "Summary: The required test divides Years 3–6 cash available by cash debt service. "
+        "Annual DSCR is diagnostic. The covenant combines FY29–FY32. "
         "An asterisk marks years without material debt service."
     )
     _merge_write(

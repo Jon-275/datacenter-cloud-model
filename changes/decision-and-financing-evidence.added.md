@@ -1,0 +1,1 @@
+Put the site or host air review on Summary page 1 and link cooling and slab checks to their design evidence. Show peak debt and collateral with calendar periods, expose the required coverage calculation, and link a sponsor cash-flow bridge.
