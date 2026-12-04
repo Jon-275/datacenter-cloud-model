@@ -1,1 +1,0 @@
-Show both effective committed rates after stress in the assumptions report. Label the unstressed override and show when refresh is off. Display effective rates to three decimals in Inputs and Summary so equivalent calculations show the same rate in desktop and generated reports.

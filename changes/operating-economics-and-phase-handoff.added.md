@@ -1,1 +1,0 @@
-Report active costs and contribution on their billing basis, with additive components for token serving and property metrics for landlord cases. Add a dated capacity and site-action handoff, distinguish chart cost components, and identify the annual periods included in the combined coverage test.

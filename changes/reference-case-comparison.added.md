@@ -1,1 +1,0 @@
-Compare the active case with three dated synthetic reference snapshots on Sensitivities. The panel shows sponsor equity IRR, sponsor equity invested, peak debt and required DSCR with signed changes, case assumptions and the source workbook revision and SHA-256.

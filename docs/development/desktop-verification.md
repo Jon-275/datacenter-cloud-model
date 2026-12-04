@@ -243,3 +243,22 @@ Matched the v0.2.0 baseline and this candidate on the same host. The paired samp
 | Warm edit p95 | 50.42 ms → 50.42 ms | 19.08 ms → 20.41 ms |
 
 The participant study uses the checksum-verified v0.2.0 workbook. Coded results are pending.
+
+## Release v0.3.0 desktop checks
+
+December 4, 2026. Tests used disposable copies of the canonical Ubuntu workbook on Apple Silicon macOS 26.7.3 (25G342).
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Workbook | `23b7f8c6aa8f5d45bf26cd5209571916de801bd14d319316b07275a7590c612c` |
+| Four-page tagged Deal 1 Base report | `afd839f6e406ab865268a27161830ab6a201a05c094cbd6f798d056d52656189` |
+
+**Excel for Mac 16.115.3 (16.115.26112915).** The workbook opened on Start Here. Keyboard navigation reached Summary and Open reviews, returned from Checks, and reached the leased Downside pricing and fixed-reference controls. Editing the committed rate to $6.10 produced an effective $5.185 per chip-hour, 42.30% equity IRR and $1,727.9M peak debt. Saving and reopening the edited copy preserved the four inputs and results. Excel exported four portrait Letter pages. Pages 1, 2 and 4 show $5.185 per chip-hour. Native PDF SHA-256 `b38e671391c0a52c543b7a1be99a70961ffc423c83aef4f96205d32360246dae`. The case selectors, override and reference selection were restored to sample settings. All four long Checks names were readable at 100% zoom. Some navigation used Excel's Go To dialog.
+
+**LibreOffice Calc for Mac 26.8.3.1.** Six cases opened, recalculated, saved, reopened, and exported to four portrait Letter pages. Cases were Deal 1 Base, leased Downside with $6.10 override, the $5.109 rate tie, landlord, delayed retrofit, and debt-free. The leased case printed $5.185 on pages 1, 2 and 4. Base PDF SHA-256 `db0df06e8a3e33d0b995a6b1334025d08e35df01185f66f21100d94475e8ae3c`. Leased Downside PDF SHA-256 `8e0ce6536687bad02acffcde6834b9484515593ce42c5b81087fc333351d75c7`.
+
+**Excel for Windows.** Unverified. A Windows test host was unavailable.
+
+### First-use benchmark
+
+The release owner approved five independent agent evaluators for this release. Each completed all six tasks unaided within seven minutes. Completion times were 1:10, 0:56, 1:40, 1:33 and 1:33. They used the Mac-built workbook `ca8e9641d5d3196f59c56a12e33b5d12ca6f9506eb16c421014b8fa9ab2f5f11`. The canonical release workbook has identical formulas, text, links and layout. Fourteen numeric cache entries differ by at most 1.2e-14. A separate replay confirmed the findings on the canonical workbook. The agent results cover workflow discovery, calculations and saved print setup. Native application and accessibility evidence is recorded separately above.

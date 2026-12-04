@@ -18,6 +18,36 @@ All notable changes to this project are documented in this file.
 
 ### Security
 
+## [0.3.0] - 2026-12-04
+
+### Breaking changes
+
+
+### Added
+
+- Put the site or host air review on Summary page 1 and link cooling and slab checks to their design evidence. Show peak debt and collateral with calendar periods, expose the required coverage calculation, and link a sponsor cash-flow bridge.
+- Report active costs and contribution on their billing basis, with additive components for token serving and property metrics for landlord cases. Add a dated capacity and site-action handoff, distinguish chart cost components, and identify the annual periods included in the combined coverage test.
+- Compare the active case with three dated synthetic reference snapshots on Sensitivities. The panel shows sponsor equity IRR, sponsor equity invested, peak debt and required DSCR with signed changes, case assumptions and the source workbook revision and SHA-256.
+- Show peak debt on Summary page 1 for the active deal and stress. The figure is the highest combined quarter-end balance of PropCo senior and GPU delayed-draw debt across the 40-quarter forecast.
+
+
+### Changed
+
+- Add a visible analyst workflow from case selection through review, comparison and print. Scope the master verdict, link to open actions and supporting evidence, and mark edited case assumptions in the report.
+- **Inputs navigation.** Frozen links open the committed chip-hour pricing, token pricing and landlord rent assumptions. Text beside the deal and scenario selectors identifies which source column to edit.
+- Retire the Reflection pull request job and keep review labels tied to the remaining automated reviewer.
+- Activate the published v0.2.1 workbook, tagged report, previews, and guides on GitHub Pages.
+
+
+### Fixed
+
+- Align the website walkthrough, workbook navigation, check evidence, and published Summary report.
+- Wrap long check names and warnings so the full text is visible at the existing column widths.
+- Show both effective committed rates after stress in the assumptions report. Label the unstressed override and show when refresh is off. Display effective rates to three decimals in Inputs and Summary so equivalent calculations show the same rate in desktop and generated reports.
+
+
+### Security
+
 ## [0.2.1] - 2026-11-27
 
 ### Breaking changes
