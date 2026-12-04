@@ -2,7 +2,7 @@
 
 Run five quick tests on the preloaded reference cases to see how modular data center sizing, chip choice, permits, and financing change project returns. You do not need Python or source code.
 
-**[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · [View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
+**[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx)** · [View the four-page summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md) · [Glossary](glossary.md)
 
 ## 1. Save a local working copy (`Start Here`)
 
@@ -29,14 +29,14 @@ Step **Inputs!C4** from `1` to `5` and check **Summary** after each change:
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
 | Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $0.13/chip-hr TCO / $5.45/hr rate | 89.2% GAAP / 55.8% Burdened | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | `ALL CHECKS PASS` · Site air review required |
-| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $0.14/chip-hr TCO / $5.45/hr rate | 82.5% GAAP / 54.5% Burdened | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | Host slab review · Host review required |
+| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.79/chip-hr TCO / $5.45/hr rate | 89.2% GAAP / 55.8% Burdened | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | `ALL CHECKS PASS` · Site air review required |
+| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.45/hr rate | 82.5% GAAP / 54.5% Burdened | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | Host slab review · Host review required |
 | **3: Rubin Token Factory** | 3: Full-Stack Token Factory, Tier 4: ASHRAE W45 DLC | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% Burdened | 49.7% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x | `ALL CHECKS PASS` · Site air review required |
 | **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% GAAP / 42.1% Burdened | 20.0% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | `ALL CHECKS PASS` · Site air review required |
-| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $0.15/chip-hr TCO / $5.45/hr rate | 89.0% GAAP / 47.3% Burdened | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
+| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.28/chip-hr TCO / $5.45/hr rate | 89.0% GAAP / 47.3% Burdened | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
 
 - **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** Unlevered IRR moves to `26.0%`, Levered IRR moves to `44.6%`, Sponsor Common Equity rises to `$1,254.2M`, and combined Years 3–6 DSCR moves to `2.24x`.
-- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** All-in unit TCO moves from `$0.13/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$0.13/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) does not change.
+- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** All-in unit TCO moves from `$3.28/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$2.47/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) does not change.
 <!-- END SYNC:DEAL_ANSWER_KEY -->
 
 To compare the live case with a recorded synthetic preset, open **Compare with a reference case** on Summary. The panel on **Sensitivities** shows the snapshot date and source beneath the live and reference values.
