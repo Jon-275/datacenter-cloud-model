@@ -1,0 +1,1 @@
+- **Public desktop verification.** Put the checked workbook digest, app builds, and print coverage in the published model guide.

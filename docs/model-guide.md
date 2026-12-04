@@ -85,3 +85,13 @@ Follow the questions from site planning to operations, financing, and checks. Th
 ## Items to estimate separately
 
 Estimate cross-border taxes and currency hedges, tenant defaults and hardware resale, derivative fair values, investor distribution waterfalls, and end-of-lease restoration for the specific deal.
+
+<a id="desktop-verification-v031"></a>
+
+## Desktop verification for v0.3.1
+
+On December 4, 2026, we tested workbook SHA-256 `9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32` on macOS. Both apps printed the edited leased Downside Summary on four portrait Letter pages with the full Q7 visible on page 4.
+
+- **Excel for Mac 16.115.3 (16.115.26112915).** Opened from Start Here, edited pricing, checked the two host evidence routes, and compared the result with Deal 2 Base.
+- **LibreOffice Calc 26.8.3.1 on macOS ARM64.** Opened, recalculated, saved, reopened, and printed the Base, edited leased Downside, and delayed retrofit cases.
+- **Excel for Windows.** Unverified for this release.
