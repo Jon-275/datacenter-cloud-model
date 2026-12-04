@@ -265,7 +265,6 @@ def render_index_html(fx: Any) -> str:
 
       <section class="wrap final-cta">
         <h2>Test your own assumptions</h2>
-        <p>Open the walkthrough to edit a case, check results, and save a summary.</p>
         <div class="actions">
           <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Follow the walkthrough</a>
           <a class="button secondary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
@@ -288,7 +287,7 @@ def render_index_html(fx: Any) -> str:
 
 def render_explorer_html(fx: Any) -> str:
     """Render `site/explorer.html` deterministically from `ModelFixtures`."""
-    d1, d2, d4 = fx.deals[0], fx.deals[1], fx.deals[3]
+    d1, d2 = fx.deals[:2]
     max_mtoks = max(c.mtoks_per_100mw for c in fx.chips)
     max_tco_hr = max(c.tco_chip_hr for c in fx.chips)
     max_tco_mtok = max(c.tco_per_mtok for c in fx.chips)
@@ -482,7 +481,9 @@ def render_explorer_html(fx: Any) -> str:
         <h2 id="deals-heading">1. Five Base Case snapshots</h2>
         <p>Each snapshot uses <code>Inputs!C5 = 1</code>. Set <code>Inputs!C4</code> to a deal from <code>1</code> through <code>5</code> to reproduce it. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
         <div class="story-callout">
-          <strong>Own vs. Lease:</strong> Leasing colocation in <strong>Deal 2</strong> lowers 10-year capital uses from <strong>${d1.sources_uses.total_m:,.1f}M</strong> to <strong>${d2.sources_uses.total_m:,.1f}M</strong> and raises Levered Equity IRR from <strong>{d1.lev_irr_pct:.1%}</strong> to <strong>{d2.lev_irr_pct:.1%}</strong>, while <strong>Deal 4 (Pure PropCo)</strong> earns a <strong>{d4.y3_ebitda_margin_pct:.1%}</strong> triple-net facility EBITDA margin with no GPU refresh exposure.
+          The leased case uses ${d2.sources_uses.total_m / 1000:,.2f}B of capital over 10 years and shows a {d2.lev_irr_pct:.1%} sponsor IRR.
+          The self-build case uses ${d1.sources_uses.total_m / 1000:,.2f}B and shows a {d1.lev_irr_pct:.1%} sponsor IRR.
+          The cases also differ in cooling, GPU life, and service timing.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
           <table class="data-table">
@@ -558,7 +559,7 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="chips" class="wrap section-tight">
         <h2 id="chips-heading">2. Compare chips at the same power limit</h2>
-        <p>Matches <code>Unit Economics</code> under Deal 1 defaults (Reasoning SLA <code>75 tok/s/user</code>, native FP4 where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling, scaled to the active campus utility envelope).</p>
+        <p>See how many tokens each chip can serve per second. The comparison uses the Deal 1 assumptions and gives each chip the same site power limit.</p>
         <div class="story-callout">
           <strong>Hardware &amp; Token Cost:</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) lowers token cost by <strong>{tok_drop_pct:.0f}%</strong> relative to air-cooled <strong>H200</strong> (<strong>${c_gb300.tco_per_mtok:.2f}</strong> vs. <strong>${c_h200.tco_per_mtok:.2f} / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 increase token output per megawatt.
         </div>
@@ -589,8 +590,8 @@ def render_explorer_html(fx: Any) -> str:
           </table>
         </div>
         <details class="drawer">
-          <summary>How token throughput and Joules per token are calculated</summary>
-          <p>Each SKU's throughput scales base tokens/sec/chip by native FP4 support, prefill/decode disaggregation, and scale-up MoE memory domain efficiency (penalizing 8-GPU node domains when 1T+ parameter MoE weights and KV caches cross scale-out networks, while keeping full efficiency on 72-GPU rack-scale NVLink and UALink domains). Campus inference energy in <code>Joules / Token</code> (<code>Unit Economics!C28</code>) divides active campus inference draw by billable chip throughput (including facility PUE, network share, and spare buffers).</p>
+          <summary>How much energy does each token use?</summary>
+          <p>The model divides the site's power use for serving tokens by the number of tokens it serves per second. <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token">See the calculation methods</a>.</p>
         </details>
       </section>
 

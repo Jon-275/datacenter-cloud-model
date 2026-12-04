@@ -244,6 +244,13 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertIn("Validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
         self.assertNotIn("follows the workbook's tab order", guide)
         self.assertNotIn("Plain-English", (ROOT / "docs/glossary.md").read_text(encoding="utf-8"))
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("getting-started.html). Use the [workbook guide]", readme)
+        inputs = (ROOT / "docs/input-reference.md").read_text(encoding="utf-8")
+        tariff = next(line for line in inputs.splitlines() if line.startswith("| `Inputs!E75:I75`"))
+        self.assertIn("Changes grid electricity costs and unit margins.", tariff)
+        glossary = (ROOT / "docs/glossary.md").read_text(encoding="utf-8")
+        self.assertIn("| Stabilized yield on cost minus the assumed exit cap rate. |", glossary)
 
     def test_model_guide_distinguishes_engineering_responsibility(self) -> None:
         """Preserve physical review and ownership distinctions in the public guide."""
@@ -258,6 +265,10 @@ class DocsAndClaimsTests(unittest.TestCase):
         tasks = re.findall(r"^## (\d\. .+)$", walkthrough, flags=re.MULTILINE)
         start = self.wb_values["Start Here"]
         self.assertEqual(tasks, [start[f"B{row}"].value for row in (6, 8, 10, 12, 14)])
+        exceptions = walkthrough.split("## 3. Check exceptions", 1)[1].split("## 4. Compare with a reference", 1)[0]
+        for address in ("B21", "B23"):
+            self.assertIn(f"**{self.wb_values['Checks'][address].value}**", exceptions)
+        self.assertIn("**Back to open reviews**", exceptions)
 
     def test_walkthrough_returns_to_summary_and_restores_reference(self) -> None:
         """Let the reader continue from Checks and return all edited cells to their sample values."""

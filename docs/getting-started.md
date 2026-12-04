@@ -16,7 +16,7 @@ On **Start Here**, select **Review the baseline** to open Summary. The sample op
 
 ## 3. Check exceptions
 
-Select **Open reviews** on Summary or **Check results** on Inputs. Follow the links under **Open reviews and modeled adjustments**. The emissions estimate shows **Pending host data**. Ask the site host for emissions data and floor-load ratings. On either evidence tab, select **Back to open reviews** to continue. A pass for model integrity and required debt coverage can coexist with open reviews. See the [check codes and their meaning](workbook-schedules.md#checks).
+Select **Open reviews** on Summary or **Check results** on Inputs. Open **Air or host review** for emissions and **Rack and slab evidence** for floor-load ratings. Select **Back to open reviews** after each. The emissions estimate shows **Pending host data**. Ask the site host for emissions data and floor-load ratings. A pass for model integrity and required debt coverage can coexist with open reviews. See the [check codes and their meaning](workbook-schedules.md#checks).
 
 ## 4. Compare with a reference
 

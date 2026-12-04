@@ -10,7 +10,7 @@ Use Excel to compare data center projects, from a single site to a portfolio. Se
 
 Save a local copy and open **Start Here**. Use desktop Excel with **Automatic** calculation. Validated on Mac. No macros required.
 
-Follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) to select a case, edit assumptions, check the results, and export the summary. Use the [workbook guide](docs/model-guide.md) to find results and trace them to the source.
+Follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html). Use the [workbook guide](docs/model-guide.md) to find results and trace them to the source.
 
 [Inputs reference](docs/input-reference.md) · [Calculation methods](docs/model-methods.md) · [Glossary](docs/glossary.md) · [All guides](docs/README.md)
 

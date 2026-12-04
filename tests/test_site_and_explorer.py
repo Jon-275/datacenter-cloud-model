@@ -146,6 +146,8 @@ class SiteAndExplorerTests(unittest.TestCase):
         self.assertIn("The Explorer compares fictional projects.", home)
         self.assertIn("nine-accelerator cost and rate chart", home)
         self.assertIn("Combined debt coverage for Years 3–6", home)
+        self.assertIn(">Follow the walkthrough</a>", home)
+        self.assertNotIn("Open the walkthrough to edit a case, check results, and save a summary.", home)
         self.assertNotIn("listing every active", home)
         self.assertNotIn(".steps li::before", (ROOT / "site/styles.css").read_text(encoding="utf-8"))
 
@@ -496,6 +498,13 @@ class SiteAndExplorerTests(unittest.TestCase):
         self.assertIn('id="canvas-heading"', idx_html)
         exp_html = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
         self.assertEqual(exp_html.count('class="story-callout"'), 3)
+        comparison = exp_html.split('class="story-callout">', 1)[1].split("</div>", 1)[0]
+        for label, deal in (("leased", fx.deals[1]), ("self-build", fx.deals[0])):
+            self.assertIn(f"The {label} case uses ${deal.sources_uses.total_m / 1000:,.2f}B", comparison)
+            self.assertIn(f"shows a {deal.lev_irr_pct:.1%} sponsor IRR", comparison)
+        self.assertIn("The cases also differ in cooling, GPU life, and service timing.", comparison)
+        self.assertNotIn("prefill/decode disaggregation", exp_html)
+        self.assertIn("model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token", exp_html)
         self.assertIn('class="focal-row"', exp_html)
         self.assertIn("bar-cost", exp_html)
 
