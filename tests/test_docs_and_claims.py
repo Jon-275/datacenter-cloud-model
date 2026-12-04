@@ -210,6 +210,41 @@ class DocsAndClaimsTests(unittest.TestCase):
             found.add(readme)
         return sorted(found)
 
+    def test_public_copy_uses_direct_actions_and_verified_scope(self) -> None:
+        """Keep reader-facing lede, download labels, and compatibility guidance clear."""
+        paths = (
+            "README.md",
+            *(
+                f"docs/{name}.md"
+                for name in (
+                    "README",
+                    "getting-started",
+                    "model-guide",
+                    "glossary",
+                    "input-reference",
+                    "model-methods",
+                    "requirements-and-benchmarks",
+                    "workbook-schedules",
+                )
+            ),
+            "site/index.html",
+            "site/explorer.html",
+        )
+        for relative in paths:
+            with self.subTest(path=relative):
+                copy = (ROOT / relative).read_text(encoding="utf-8")
+                self.assertNotRegex(copy, r"(?i)\b17[- ](?:tab|sheet)|windows[^.]*unverified|released download")
+                if relative in ("README.md", "docs/README.md", "site/index.html", "site/explorer.html"):
+                    self.assertIn("Download the workbook", copy)
+                    self.assertIn("View the summary (PDF)", copy)
+        for relative in ("README.md", "docs/README.md"):
+            self.assertIn("Review the website", (ROOT / relative).read_text(encoding="utf-8"))
+        guide = (ROOT / "docs/model-guide.md").read_text(encoding="utf-8")
+        self.assertIn('id="desktop-verification-v031"', guide)
+        self.assertIn("Validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertNotIn("follows the workbook's tab order", guide)
+        self.assertNotIn("Plain-English", (ROOT / "docs/glossary.md").read_text(encoding="utf-8"))
+
     def test_model_guide_distinguishes_engineering_responsibility(self) -> None:
         """Preserve physical review and ownership distinctions in the public guide."""
         guide = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
@@ -232,7 +267,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         reset = walkthrough.split("## 5. Export Summary", 1)[1].split("## Worked examples", 1)[0]
         for coordinate in ("Inputs!F51", "Inputs!C4", "Inputs!C5", "Sensitivities!B66"):
             self.assertIn(f"`{coordinate}`", reset)
-        self.assertIn("[Example Summary PDF for Deal 1 Base](examples/datacenter-ic-example.pdf)", walkthrough)
+        self.assertIn("[View the summary (PDF)](examples/datacenter-ic-example.pdf)", walkthrough)
 
     def test_walkthrough_explains_the_price_override_and_reference_delta(self) -> None:
         """Bind the guided case to the displayed rate and the signed comparison."""
@@ -396,12 +431,6 @@ class DocsAndClaimsTests(unittest.TestCase):
         if self.is_15tab_workbook:
             self.assertEqual(self.wb_values.sheetnames, TAB_ORDER)
 
-        readme_rows = _parse_md_table_under_heading(ROOT / "README.md", "## Follow the workbook")
-        self.assertEqual([r[0] for r in readme_rows], TAB_ORDER[: app_idx + 1])
-
-        hub_rows = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Follow the workbook")
-        self.assertEqual([r[0] for r in hub_rows], TAB_ORDER[: app_idx + 1])
-
         guide_text = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
         guide_h2 = [m.group(1).strip() for m in re.finditer(r"^##\s+(.+?)\s*$", guide_text, flags=re.MULTILINE)]
         self.assertIn("Items to estimate separately", guide_h2)
@@ -414,13 +443,11 @@ class DocsAndClaimsTests(unittest.TestCase):
         sched_tab_prefixes = [h.split(":", 1)[0].strip() for h in sched_h2[1:]]
         self.assertEqual(sched_tab_prefixes, TAB_ORDER[app_idx + 1 :])
 
-        # README word budget (320-420 words) and zero Python/CLI instructions above ## Development
+        # Keep the front page focused on workbook use.
         readme_text = (ROOT / "README.md").read_text(encoding="utf-8")
         raw_words = len(readme_text.split())
-        self.assertGreaterEqual(raw_words, 320, f"README.md too short: {raw_words} words")
         self.assertLessEqual(raw_words, 420, f"README.md exceeds 420-word budget: {raw_words} words")
         above_dev = readme_text.split("## Development", 1)[0]
-        self.assertIn("You do not need Python or a copy of the source code.", above_dev)
         for cli_tok in ("uv sync", "pytest", "unittest", "git clone", ".venv/bin"):
             self.assertNotIn(cli_tok, above_dev)
 
@@ -713,10 +740,9 @@ class DocsAndClaimsTests(unittest.TestCase):
 
         contracts: list[ClaimContract] = [
             # README & Structural counts
-            ClaimContract("README.md", "intro", "no macros required"),
-            ClaimContract("README.md", "intro", "`1` to `N`"),
-            ClaimContract("README.md", "intro", "40 quarters (10 years)"),
-            ClaimContract("docs/model-guide.md", "intro", "17 tabs"),
+            ClaimContract("README.md", "intro", "No macros required"),
+            ClaimContract("README.md", "intro", "a single site to a portfolio"),
+            ClaimContract("README.md", "intro", "over 10 years"),
             ClaimContract("docs/model-guide.md", "sensitivities", "five live formula-driven 2D matrices"),
             # UC-3 Pre-NTP & UC-4 Corporate Roll-Up walkthroughs in docs/getting-started.md
             ClaimContract(
@@ -860,16 +886,19 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("docs/getting-started.md", "Life 6y", f"${p.life_6yr_tco_hr:.2f}/chip-hr"),
             ClaimContract("docs/getting-started.md", "Life 6y", f"{p.life_6yr_burd_gm_pct:.1%}"),
             # site/index.html hero & report gallery claims
-            ClaimContract("site/index.html", "hero", f"{fx.formula_count:,} live formulas"),
-            ClaimContract("site/index.html", "hero", f"{d1.unlev_irr_pct:.1%} Unlev / {d1.lev_irr_pct:.1%} Lev IRR"),
-            ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.3f}/hr committed rate"),
+            ClaimContract(
+                "site/index.html",
+                "hero",
+                f"{d1.unlev_irr_pct:.1%} project IRR · {d1.lev_irr_pct:.1%} sponsor equity IRR",
+            ),
+            ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f} per chip-hour"),
+            ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.3f} per chip-hour"),
             ClaimContract("site/index.html", "hero", f"${(d1.tco_per_mtok or 0.0):.2f}/1M tokens"),
             ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x combined DSCR"),
-            ClaimContract("site/index.html", "page2", f"({d1.y3_gaap_gm_pct:.1%})"),
-            ClaimContract("site/index.html", "page2", f"({d1.y3_burdened_gm_pct:.1%})"),
+            ClaimContract("site/index.html", "page2", f"GAAP gross margin is {d1.y3_gaap_gm_pct:.1%}"),
+            ClaimContract("site/index.html", "page2", f"depreciation lowers it to {d1.y3_burdened_gm_pct:.1%}"),
             ClaimContract("site/index.html", "page3", f"${d1.sources_uses.total_m:,.1f}M"),
-            ClaimContract("site/index.html", "page3", f"{d1.avg_dscr:.2f}x against a {d1.min_dscr:.2f}x floor"),
+            ClaimContract("site/index.html", "page3", f"{d1.avg_dscr:.2f}x against a {d1.min_dscr:.2f}x minimum"),
         ]
         self.assertGreaterEqual(len(contracts), 45)
 
@@ -1267,10 +1296,9 @@ class DocsAndClaimsTests(unittest.TestCase):
         """Enforce cognitive chunking, Top-10 discrimination, working GitHub downloads, and natural prose."""
         std_hint = "Remediation: see docs/publishing.md#visual-report-and-dashboard-design-standards."
 
-        # 1. The released walkthrough and repository guides lead to their matching workbook.
+        # 1. The public walkthrough and repository guides lead to their matching workbook.
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertIn("https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html", readme)
-        self.assertIn("(workbook/datacenter-neocloud-model.xlsx)", readme)
         self.assertIn(
             "https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx", readme
         )
@@ -1285,12 +1313,9 @@ class DocsAndClaimsTests(unittest.TestCase):
             "Historical architecture record must stay removed from user documentation.",
         )
 
-        hub_paths = _parse_md_table_under_heading(ROOT / "docs" / "README.md", "## Getting started")
-        self.assertEqual(
-            len(hub_paths),
-            4,
-            f"docs/README.md must present 4 task/time onboarding rows (found {len(hub_paths)}). {std_hint}",
-        )
+        hub = (ROOT / "docs" / "README.md").read_text(encoding="utf-8")
+        for guide in ("getting-started", "model-guide", "input-reference", "workbook-schedules", "glossary"):
+            self.assertIn(f"]({guide}.md)", hub)
 
         # 2. Key assumptions shortlist on docs/input-reference.md
         top_rows = _parse_md_table_under_heading(
@@ -1308,7 +1333,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             "### Four operating models at a glance", mg_text, f"Missing 4-mode table in model-guide.md. {std_hint}"
         )
         self.assertIn(
-            "### Four return drivers (how the 17 tabs connect)",
+            "### What drives returns",
             mg_text,
             f"Missing return-driver tree in model-guide.md. {std_hint}",
         )
@@ -1323,7 +1348,7 @@ class DocsAndClaimsTests(unittest.TestCase):
 
         mm_text = (ROOT / "docs" / "model-methods.md").read_text(encoding="utf-8")
         self.assertIn(
-            "## First-principles facts versus load-bearing assumptions",
+            "## Facts and assumptions to test",
             mm_text,
             f"Missing facts/assumptions table in model-methods.md. {std_hint}",
         )

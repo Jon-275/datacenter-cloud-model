@@ -228,6 +228,10 @@ def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) 
 
 def _render_compatibility(html: str, manifest: ReleaseManifest) -> str:
     """Render the compatibility section from the evidence for the selected workbook."""
+    marker = "<!-- desktop-validation -->"
+    if marker in html:
+        validation = " Validated on Mac." if "excel_macos" in manifest.verified_builds else ""
+        return html.replace(marker, f"<p>Use desktop Excel with Automatic calculation.{validation}</p>")
     platforms = {
         "excel_macos": "Excel for Mac",
         "excel_windows": "Excel for Windows",

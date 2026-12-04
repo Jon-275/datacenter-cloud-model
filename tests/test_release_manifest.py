@@ -77,6 +77,28 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("LibreOffice Calc is verified on 2026-11-27 (26.8.3.1).", home)
         self.assertIn("Excel for Windows is unverified.", home)
 
+    def test_analyst_home_only_claims_mac_validation_when_verified(self) -> None:
+        """Show the Mac validation result without displaying release or status details."""
+        shutil.copyfile(ROOT / "site" / "index.html", self.root / "site" / "index.html")
+        output = self.work / "analyst"
+        build(output, root=self.root)
+        home = output / "index.html"
+        self.assertIn("Use desktop Excel with Automatic calculation.", home.read_text(encoding="utf-8"))
+        self.assertNotIn("Validated on Mac", home.read_text(encoding="utf-8"))
+        self.payload["platforms"]["excel_macos"] = {
+            "status": "verified",
+            "build": "16.115.3",
+            "date": "2026-12-04",
+            "evidence": "https://example.com/synthetic-test",
+            "workbook_sha256": self.payload["artifacts"][WORKBOOK],
+        }
+        self.path.write_text(json.dumps(self.payload), encoding="utf-8")
+        build(output, root=self.root)
+        visible = home.read_text(encoding="utf-8")
+        self.assertIn("Validated on Mac.", visible)
+        for phrase in ("unverified", "Workbook v", "See release evidence", "16.115.3"):
+            self.assertNotIn(phrase, visible)
+
     def test_invalid_or_stale_inputs_keep_previous_build(self) -> None:
         """Reject modified, missing, or unknowable inputs before site activation."""
         output = self.work / "output"

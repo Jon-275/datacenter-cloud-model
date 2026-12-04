@@ -1,17 +1,12 @@
-# Market benchmark survey and requirements
+# Market benchmarks
 
 [Documentation hub](README.md) · [Workbook guide](model-guide.md) · [Glossary](glossary.md) · [Calculation rules](model-methods.md)
 
-## 1. Executive purpose
+## 1. How to use these benchmarks
 
-Modern data center and compute analysis prices **megawatts (`MW`)**, **`$/GPU-hour`**, and **`$/1M tokens`** together rather than evaluating real estate square footage in isolation[6][7][8].
+Compare the cost of power, GPU hours, and token output together[6][7][8]. Chip choice changes how much the site can sell, how much power and cooling the racks need, and what the facility costs to build[6][19][21].
 
-Because chip selection sets **token revenue capacity** and **rack `kW`, liquid cooling, slab load, and electrical CapEx** at the same time, GPUs and megawatts cannot be modeled independently[6][19][21]. This specification grounds the workbook's three commercial layers (**[PropCo](glossary.md#propco) Landlord**, **[OpCo](glossary.md#opco) GPU Cloud**, and **[Token Factory](glossary.md#token-factory)**) plus its pre-NTP permitting and corporate consolidation modules in primary SEC filings, grid tariffs, and silicon benchmarks[7][8].
-
-### 1.1 Primary analysis lenses
-
-- **Strategic Finance and Commercial Pricing:** Tracks all-in `$/GPU-hr` and `$/1M token` [TCO](glossary.md#tco) by chip, compares self-build vs. colocation vs. rental options, reconciles deposit-to-[RFS](glossary.md#rfs) cash timing, and forecasts 3-statement liquidity[12][13][14].
-- **Project Finance and External Lenders:** Sizes 4-constraint PropCo senior debt (`LTC`, `LTV`, `DSCR`, `Debt Yield`), [RPO](glossary.md#rpo)-gated GPU [DDTLs](glossary.md#ddtl), and [Perpetual Preferred](glossary.md#perpetual-preferred) equity, while tracking quarterly covenants and project vs. sponsor returns[1][4][10].
+Use the sources below to check your assumptions about leases, equipment costs, utility deposits, and financing[1][4][7][8][10]. The workbook uses examples. Replace them with terms for the project you are evaluating.
 
 ---
 
@@ -125,32 +120,30 @@ Open inference benchmarks (**SemiAnalysis InferenceX**) show why peak PFLOPS can
 
 ---
 
-## 4. Operator Strategic Finance and FP&A competency requirements
+## 4. What to test
 
-Strategic Finance, Capacity Finance, and Data Center FP&A roles at **CoreWeave, Lambda, Andromeda, OpenAI, Together AI, and Perplexity** test six core modeling skills[12][13][14]:
-
-| Competency Area | Required Modeling Capability |
+| Area | Question to ask |
 |---|---|
-| **1. Chip & Token Unit TCO** | Maintain all-in `$/GPU-hr` and `$/1M token` cost across Hopper, Blackwell, Rubin, Instinct, TPU, and Trainium generations[12][15][19]. |
-| **2. Physics-to-Finance Ramp** | Map `Utility MW -> PUE -> Critical IT MW -> Rack kW & Slab -> CDUs -> RMA Spares -> Billable Chips -> Tokens`[9][13][17]. |
-| **3. Cash vs. Accrual CapEx** | Separate vendor deposits, construction S-curves, CapEx payables, energization slips, and placed-in-service depreciation[10][12][13]. |
-| **4. Backlog & Lease Accounting** | Model take-or-pay `RPO` waterfalls, upfront customer prepayments, `ASC 842` leases, and utility pass-through tariffs[1][13][15]. |
-| **5. SPV Credit, JVs & Tax** | Size PropCo loans, `RPO`-gated GPU `DDTLs`, preferred equity, sales-tax exemptions, and bonus/`MACRS` `NOL` shields[4][12][18]. |
-| **6. Summary Reports & Checks** | Deliver 4-page financial summaries (`IRR`, `NPV`, `MOIC`, `YoC`, breakevens), 2D sensitivities, and automated check gates[10][11][14]. |
+| Equipment cost | What does each chip cost per hour or per million tokens?[12][15][19] |
+| Power and capacity | How much grid power can the site turn into billable capacity?[9][13][17] |
+| Construction cash flow | When do deposits, construction payments, and depreciation start?[10][12][13] |
+| Contracts and leases | When do customers pay, when is revenue earned, and what rent and power costs are owed?[1][13][15] |
+| Financing and taxes | How much can the project borrow, and how do ownership and tax terms affect returns?[4][12][18] |
+| Investment review | What changes the returns and which checks need follow-up?[10][11][14] |
 
 ---
 
-## 5. How benchmarks map into the 17-tab workbook
+## 5. Where benchmarks enter the model
 
-Rather than repeating tab-by-tab instructions here, use the dedicated guides below to work with each modeled layer:
+Use these guides to find the inputs and calculations that use the benchmarks.
 
 | Benchmark domain | Workbook tabs | Guide |
 | --- | --- | --- |
-| Five reference cases, 1..N modular sizing & 4 stress cases | `Start Here`, `Inputs`, `Summary` | [Quick start](getting-started.md) · [Input reference](input-reference.md) |
-| 9-chip TCO, Pareto SLAs & cooling physics | `Unit Economics`, `Chip & Cooling Specs`, `Sensitivities` | [Workbook guide](model-guide.md) · [Calculation rules](model-methods.md) |
-| Multi-campus SPVs, VIEs, JVs, L/Cs & Federal NOLs | `Corporate Roll-Up` (`Tab 7`) | [Corporate guide](model-guide.md#corporate-roll-up) |
-| Queue deposits, air planning, transformer slots and AROs | `Pre-NTP & Queue Security` (`Tab 9`) | [Schedule guide](workbook-schedules.md#pre-ntp-and-queue-security) |
-| 40-quarter financial schedules & `CHK-01..13` | `Tabs 10-17`, `Checks` | [Calculation schedules](workbook-schedules.md) · [Glossary](glossary.md) |
+| Case selection, site sizing, and stress tests | `Start Here`, `Inputs`, `Summary` | [Quick start](getting-started.md) · [Inputs reference](input-reference.md) |
+| Chip cost and cooling | `Unit Economics`, `Chip & Cooling Specs`, `Sensitivities` | [Workbook guide](model-guide.md) · [Calculation methods](model-methods.md) |
+| Portfolio ownership, financing, and taxes | `Corporate Roll-Up` | [Portfolio guide](model-guide.md#corporate-roll-up) |
+| Utility deposits, emissions, and transformers | `Pre-NTP & Queue Security` | [Schedule guide](workbook-schedules.md#pre-ntp-and-queue-security) |
+| Financial schedules and model checks | `Appendix`, `Checks` | [Calculation schedules](workbook-schedules.md) · [Glossary](glossary.md) |
 
 ## Sources
 

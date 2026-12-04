@@ -15,7 +15,7 @@ Column D shows **SHARED** or **VARIES** for most deal inputs. Pricing rows inste
 
 ## Key assumptions (start here)
 
-Most variation in returns, unit costs, and covenant headroom comes from the primary drivers below across Tabs `2`, `9`, and `7`. Test these settings first before adjusting minor working-capital or overhead rows:
+Start with the assumptions that have the most effect on returns, unit costs, and room under debt covenants.
 
 | Sheet & cells | Assumption | Deal 1 default | Primary outputs driven |
 | --- | --- | --- | --- |
@@ -27,8 +27,8 @@ Most variation in returns, unit costs, and covenant headroom comes from the prim
 | `Inputs!E51:I51` | Committed Rate Override (`$/hr`) | `$0.00` (`$5.45` cat.) | Contracted [RPO](glossary.md#rpo) backlog, `DSCR`, `Debt Yield`, and project IRR |
 | `Inputs!E56:I56` | Upfront Customer Prepayment (`%`) | `20.0%` | Net unprepaid GPU [DDTL](glossary.md#ddtl) loan size and upfront sponsor equity |
 | `Inputs!E75:I75` | Utility Grid Power Tariff (`$/MWh`) | `$62.00` | Metered site power COGS, `Joules / Token` energy cost, and unit margin |
-| `Tab 9!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | Off-balance-sheet L/Cs vs. trapped Balance Sheet `Restricted Cash` |
-| `Tab 7!I6:I10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
+| `Pre-NTP & Queue Security!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | Off-balance-sheet L/Cs vs. trapped Balance Sheet `Restricted Cash` |
+| `Corporate Roll-Up!I6:I10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
 
 ## Selector code tables
 

@@ -1,0 +1,1 @@
+- Simplify the website and guides for analysts with direct download labels, clearer definitions, and a short Mac validation note.
