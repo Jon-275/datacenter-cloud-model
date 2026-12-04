@@ -332,13 +332,14 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
 
     def test_candidate_serves_pinned_public_guides_and_preserves_rollback(self) -> None:
-        """Verify both guide inventories, local evidence, anonymous parity, and rollback."""
+        """Verify guide inventories, external references, anonymous parity, and rollback."""
         for guide in (ROOT / "docs").glob("*.md"):
             shutil.copyfile(guide, self.root / "docs" / guide.name)
         git = ["git", "-C", str(self.root)]
         home = self.root / "site/index.html"
         guide_v1 = '<meta name="datacenter-public-guides" content="v1">'
         guide_v2 = '<meta name="datacenter-public-guides" content="v2">'
+        guide_v3 = '<meta name="datacenter-public-guides" content="v3">'
         release_marker = "<!-- active-workbook-version -->"
         explorer = self.root / "site/explorer.html"
 
@@ -366,6 +367,7 @@ class ManifestTests(unittest.TestCase):
                 source.read_text(encoding="utf-8")
                 .replace(guide_v1, "")
                 .replace(guide_v2, "")
+                .replace(guide_v3, "")
                 .replace(release_marker, ""),
                 encoding="utf-8",
             )
@@ -483,11 +485,61 @@ class ManifestTests(unittest.TestCase):
         self.assertTrue({f"{PAGES}/guides/{name}" for name in evidence_pages} <= urls)
 
         candidate_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+        home.write_text(home.read_text(encoding="utf-8").replace(guide_v2, guide_v3), encoding="utf-8")
+        shutil.copyfile(ROOT / "site" / "explorer.html", explorer)
+        v3_source = commit("Open detailed references on GitHub")
+        github_payload = {**payload, "source_commit": v3_source}
+        candidate.write_text(json.dumps(github_payload), encoding="utf-8")
+        build_from_source(output, candidate, root=self.root, reviewed_ref=v3_source)
+        self.assertEqual({p.name for p in (output / "guides").iterdir()}, published | evidence_pages)
+        self.assertEqual((output / WORKBOOK).read_bytes(), old_files[Path(WORKBOOK)])
+        github_docs = "https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/"
+        for name, destinations in (
+            (
+                "guides/index.html",
+                (
+                    "workbook-schedules.md#find-the-right-schedule-by-question",
+                    "model-methods.md#calculation-order",
+                    "requirements-and-benchmarks.md#1-how-to-use-these-benchmarks",
+                ),
+            ),
+            ("guides/getting-started.html", ("workbook-schedules.md#checks-how-to-audit-a-status-flag",)),
+            (
+                "explorer.html",
+                (
+                    "model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token",
+                    "model-methods.md#calculation-order",
+                ),
+            ),
+        ):
+            text = (output / name).read_text(encoding="utf-8")
+            for destination in destinations:
+                self.assertIn(f'href="{github_docs}{destination}"', text)
+        quick = (output / "guides/getting-started.html").read_text(encoding="utf-8")
+        self.assertIn('href="../downloads/datacenter-neocloud-model.xlsx"', quick)
+        self.assertIn('href="../downloads/datacenter-ic-example.pdf"', quick)
+        self.assertIn('id="checks"', (output / "guides/workbook-schedules.html").read_text(encoding="utf-8"))
+        self.assertIn('href="guides/getting-started.html"', (output / "index.html").read_text(encoding="utf-8"))
+
+        github_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
         quick_start.write_text("# Quick start\n\n[Evidence](workbook-schedules.md#missing-anchor)\n", encoding="utf-8")
-        missing_anchor_revision = commit("A guide points to missing evidence")
-        candidate.write_text(json.dumps({**payload, "guides_revision": missing_anchor_revision}), encoding="utf-8")
+        missing_github_anchor = commit("A GitHub guide link points to a missing section")
+        candidate.write_text(json.dumps({**github_payload, "guides_revision": missing_github_anchor}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "missing GitHub guide fragment #missing-anchor"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=missing_github_anchor)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, github_pages
+        )
+
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        build_from_source(output, candidate, root=self.root, reviewed_ref=v2_source)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
+        candidate.write_text(json.dumps({**payload, "guides_revision": missing_github_anchor}), encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "missing fragment #missing-anchor"):
-            build_from_source(output, candidate, root=self.root, reviewed_ref=missing_anchor_revision)
+            build_from_source(output, candidate, root=self.root, reviewed_ref=missing_github_anchor)
         self.assertEqual(
             {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
         )
