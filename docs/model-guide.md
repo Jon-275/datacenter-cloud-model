@@ -37,7 +37,7 @@ Use **Sizing** to find the campus count and capacity by phase. Capacity is enter
 
 ## Summary
 
-Use **Open reviews** above page 1 to inspect site and engineering actions. **Air review** on page 1 opens the emissions evidence. Use **Compare cases** or **Edit case** to continue. Each page shows the active deal and stress. **Custom assumptions** appears when the selected settings differ from the preset. See which edits count in the [Inputs reference](input-reference.md).
+Use **Open reviews** above page 1 to inspect site and engineering actions. On page 1, follow the air review link to Checks and select **Air planning screen** for the emissions evidence. Use **Compare cases** or **Edit case** to continue. Each page shows the active deal and stress. **Custom assumptions** appears when the selected settings differ from the preset. See which edits count in the [Inputs reference](input-reference.md).
 
 | Page | What to read |
 | --- | --- |

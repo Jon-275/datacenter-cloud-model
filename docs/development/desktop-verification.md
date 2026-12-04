@@ -262,3 +262,15 @@ December 4, 2026. Tests used disposable copies of the canonical Ubuntu workbook 
 ### First-use benchmark
 
 The release owner approved five independent agent evaluators for this release. Each completed all six tasks unaided within seven minutes. Completion times were 1:10, 0:56, 1:40, 1:33 and 1:33. They used the Mac-built workbook `ca8e9641d5d3196f59c56a12e33b5d12ca6f9506eb16c421014b8fa9ab2f5f11`. The canonical release workbook has identical formulas, text, links and layout. Fourteen numeric cache entries differ by at most 1.2e-14. A separate replay confirmed the findings on the canonical workbook. The agent results cover workflow discovery, calculations and saved print setup. Native application and accessibility evidence is recorded separately above.
+
+## Release v0.3.1 desktop checks
+
+December 4, 2026. Tested disposable copies of the Ubuntu 24.04 x64 workbook, SHA-256 `9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32`.
+
+**Excel for Mac 16.115.3 (16.115.26112915).** Opened the workbook on Start Here and followed the links from Summary to the inputs and checks. For leased Downside, the $6.10 override produced $5.185 per chip-hour and $1,727.9M of peak debt. Checks and the Pre-NTP tab displayed pending host data. The Pre-NTP comparison threshold displayed N/A. Both evidence tabs linked directly back to open reviews. The Deal 2 Base snapshot returned 69.73% sponsor IRR versus 42.30% live, a gap of 27.44 percentage points. Four portrait Letter pages exported with the full Q7 visible on page 4. Native PDF SHA-256 `13543113ec091808b7354c4d6540be2efca8f969a2e661631c09f31ff3faee66`.
+
+**LibreOffice Calc for Mac 26.8.3.1.** Deal 1 Base, leased Downside with the price override, and delayed retrofit opened, recalculated, saved, reopened, and exported to four portrait Letter pages. The leased case printed both $5.185 effective rates and the full Q7 on page 4. Native PDF SHA-256 `74ff5e8c71f6c4943a4057b5bb870643ab647b5fb021ff1264e3e8664cb4967f`.
+
+**Excel for Windows.** Unverified. A Windows test host was unavailable.
+
+Three agent evaluators independently downloaded the exact workbook from the staged website and followed the guide through edit, review, comparison, print, and reset. The desktop checks above are separate from the agent evaluation.

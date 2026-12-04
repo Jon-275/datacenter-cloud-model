@@ -18,6 +18,25 @@ All notable changes to this project are documented in this file.
 
 ### Security
 
+## [0.3.1] - 2026-12-04
+
+### Breaking changes
+
+
+### Added
+
+
+### Changed
+
+
+### Fixed
+
+- **Guide follow-up.** Explain the air evidence route through Checks and give the optional GPU life input and reset.
+- **First-time analyst walkthrough.** Clarified portfolio capacity, kept the quarter visible on Summary page 4, explained Downside pricing, and made the leased-site data and return links explicit.
+
+
+### Security
+
 ## [0.3.0] - 2026-12-04
 
 ### Breaking changes
@@ -37,6 +56,7 @@ All notable changes to this project are documented in this file.
 - **Inputs navigation.** Frozen links open the committed chip-hour pricing, token pricing and landlord rent assumptions. Text beside the deal and scenario selectors identifies which source column to edit.
 - Retire the Reflection pull request job and keep review labels tied to the remaining automated reviewer.
 - Activate the published v0.2.1 workbook, tagged report, previews, and guides on GitHub Pages.
+- Publish the verified v0.3.0 workbook, tagged Summary report, previews, and guides on GitHub Pages.
 
 
 ### Fixed
