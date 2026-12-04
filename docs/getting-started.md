@@ -20,7 +20,7 @@ Select **Open reviews** on Summary or **Check results** on Inputs. Open **Air or
 
 ## 4. Compare with a reference
 
-On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Live sponsor IRR is `42.30%`, or 27.44 percentage points below the fixed snapshot. The difference includes both the Downside stress and the price override. The snapshot date is below the table. Select **Review Summary** to prepare the report.
+On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Sponsor equity IRR is `42.30%` versus `69.73%` for Deal 2 Base. The 27.44 percentage-point gap uses unrounded values and reflects both the Downside stress and the price override. The snapshot date is below the table. Select **Review Summary** to prepare the report.
 
 ## 5. Export Summary
 

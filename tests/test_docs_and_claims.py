@@ -287,12 +287,25 @@ class DocsAndClaimsTests(unittest.TestCase):
         case = self.compiled.evaluate(inputs | {("Sensitivities", "B66"): 2})
         factor = case[("Inputs", "G120")]
         rate = case[("Summary", "E11")]
+        live = case[("Sensitivities", "C70")]
+        reference = case[("Sensitivities", "D70")]
         delta = case[("Sensitivities", "E70")]
         self.assertIn("**Edit case** on Summary", guide)
         self.assertIn("`Inputs!G120`", guide)
         self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
-        self.assertIn(f"{abs(delta):.2f} percentage points below", guide)
+        self.assertIn(f"Sponsor equity IRR is `{live:.2%}` versus `{reference:.2%}` for Deal 2 Base.", guide)
+        self.assertIn(f"The {abs(delta):.2f} percentage-point gap uses unrounded values", guide)
         self.assertIn("both the Downside stress and the price override", guide)
+
+    def test_debt_schedule_explains_construction_interest(self) -> None:
+        """Check the senior loan explanation names the balance and capacity share."""
+        schedules = (ROOT / "docs" / "workbook-schedules.md").read_text(encoding="utf-8")
+        senior_loan = next(line for line in schedules.splitlines() if line.startswith("- **PropCo senior loan"))
+        self.assertIn(
+            "The model adds interest on the opening loan balance to project cost in proportion to the share "
+            "of planned capacity that has yet to come online.",
+            senior_loan,
+        )
 
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""

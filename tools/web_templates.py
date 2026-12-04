@@ -292,7 +292,6 @@ def render_explorer_html(fx: Any) -> str:
     max_tco_hr = max(c.tco_chip_hr for c in fx.chips)
     max_tco_mtok = max(c.tco_per_mtok for c in fx.chips)
     c_h200, c_gb300 = fx.chips[0], fx.chips[3]
-    tok_drop_pct = 100.0 * (1.0 - c_gb300.tco_per_mtok / max(0.01, c_h200.tco_per_mtok))
     t1_air, t4_w45 = fx.cooling_tiers[0], fx.cooling_tiers[3]
 
     def deal_cols(fn: Any, cls: str = "num") -> str:
@@ -481,8 +480,8 @@ def render_explorer_html(fx: Any) -> str:
         <h2 id="deals-heading">1. Five Base Case snapshots</h2>
         <p>Each snapshot uses <code>Inputs!C5 = 1</code>. Set <code>Inputs!C4</code> to a deal from <code>1</code> through <code>5</code> to reproduce it. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
         <div class="story-callout">
-          The leased case uses ${d2.sources_uses.total_m / 1000:,.2f}B of capital over 10 years and shows a {d2.lev_irr_pct:.1%} sponsor IRR.
-          The self-build case uses ${d1.sources_uses.total_m / 1000:,.2f}B and shows a {d1.lev_irr_pct:.1%} sponsor IRR.
+          The leased case shows ${d2.sources_uses.total_m / 1000:,.2f}B in 10-year capital uses and a {d2.lev_irr_pct:.1%} sponsor equity IRR.
+          The self-build case shows ${d1.sources_uses.total_m / 1000:,.2f}B and {d1.lev_irr_pct:.1%}.
           The cases also differ in cooling, GPU life, and service timing.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
@@ -561,7 +560,7 @@ def render_explorer_html(fx: Any) -> str:
         <h2 id="chips-heading">2. Compare chips at the same power limit</h2>
         <p>Compare how many tokens per second a site can serve with each chip type. The comparison uses Deal 1 assumptions and the same site power limit.</p>
         <div class="story-callout">
-          <strong>Hardware &amp; Token Cost:</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) lowers token cost by <strong>{tok_drop_pct:.0f}%</strong> relative to air-cooled <strong>H200</strong> (<strong>${c_gb300.tco_per_mtok:.2f}</strong> vs. <strong>${c_h200.tco_per_mtok:.2f} / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 increase token output per megawatt.
+          Modeled serving cost per million tokens is <strong>${c_gb300.tco_per_mtok:.2f}</strong> for the GB300 NVL72 and <strong>${c_h200.tco_per_mtok:.2f}</strong> for the H200.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="chips-heading">
           <table class="data-table">

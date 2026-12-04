@@ -499,15 +499,27 @@ class SiteAndExplorerTests(unittest.TestCase):
         exp_html = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
         self.assertEqual(exp_html.count('class="story-callout"'), 3)
         comparison = exp_html.split('class="story-callout">', 1)[1].split("</div>", 1)[0]
-        for label, deal in (("leased", fx.deals[1]), ("self-build", fx.deals[0])):
-            capital_note = " of capital over 10 years" if label == "leased" else ""
-            self.assertIn(
-                f"The {label} case uses ${deal.sources_uses.total_m / 1000:,.2f}B{capital_note}"
-                f" and shows a {deal.lev_irr_pct:.1%} sponsor IRR.",
-                comparison,
-            )
+        leased, self_build = fx.deals[1], fx.deals[0]
+        self.assertIn(
+            f"The leased case shows ${leased.sources_uses.total_m / 1000:,.2f}B in 10-year capital uses"
+            f" and a {leased.lev_irr_pct:.1%} sponsor equity IRR.",
+            comparison,
+        )
+        self.assertIn(
+            f"The self-build case shows ${self_build.sources_uses.total_m / 1000:,.2f}B"
+            f" and {self_build.lev_irr_pct:.1%}.",
+            comparison,
+        )
         self.assertIn("The cases also differ in cooling, GPU life, and service timing.", comparison)
         self.assertIn("Compare how many tokens per second a site can serve with each chip type.", exp_html)
+        chip_comparison = exp_html.split('class="story-callout">', 2)[2].split("</div>", 1)[0]
+        h200, gb300 = fx.chips[0], fx.chips[3]
+        self.assertIn(
+            f"Modeled serving cost per million tokens is <strong>${gb300.tco_per_mtok:.2f}</strong> for the GB300 NVL72"
+            f" and <strong>${h200.tco_per_mtok:.2f}</strong> for the H200.",
+            chip_comparison,
+        )
+        self.assertNotIn("FP4", chip_comparison)
         self.assertNotIn("prefill/decode disaggregation", exp_html)
         self.assertIn("model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token", exp_html)
         self.assertIn('class="focal-row"', exp_html)
