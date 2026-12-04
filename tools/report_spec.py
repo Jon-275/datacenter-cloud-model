@@ -52,7 +52,7 @@ REPORT_CHARTS = (
     ),
     ReportChart(
         title="Reference accelerator costs and committed rates ($/chip-hour)",
-        caption="Nine accelerators under the active model inputs",
+        caption="Nine accelerator references. Pale bars are allocated debt interest.",
         alt_text="Stacked hardware depreciation, facility and operating costs, and debt interest per chip-hour, compared with the committed rate for each of nine accelerator references under the current inputs.",
         anchor=("B59", "I72"),
         row=9,
@@ -62,16 +62,16 @@ REPORT_CHARTS = (
         axis_suffix="",
         series=(
             ReportSeries("Hardware depreciation", "182C42"),
-            ReportSeries("Facility, power and ops", "126761"),
-            ReportSeries("Debt interest", "55728C"),
+            ReportSeries("Facility, power and ops", "24877E"),
+            ReportSeries("Debt interest", "FBE3A8"),
             ReportSeries("Committed rate", "135A9C", "line"),
         ),
         stacked=True,
     ),
     ReportChart(
-        title="Annual DSCR and Years 3-6 floor (x)",
-        caption="* No material debt service. The required covenant combines Years 3-6.",
-        alt_text="Annual debt service coverage from FY2027E to FY2036E on one multiple scale. Asterisks identify years without material debt service. The dashed floor applies to the combined Years 3-6 covenant.",
+        title="Annual DSCR diagnostics and covenant floor (x)",
+        caption="+ Years in the combined test. * No material debt service.",
+        alt_text="Annual debt service coverage from FY2027E to FY2036E. A plus marks each year in the combined Years 3-6 covenant. An asterisk marks years without material debt service.",
         anchor=("B95", "I108"),
         row=16,
         count=10,
@@ -95,6 +95,9 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
     debt_sheet = qsheet("Debt & Preferred")
     unit_sheet = qsheet("Unit Economics")
     floor = reg.cell("inputs", "propco_min_dscr_cov").abs_ref
+    service_start = reg.ts_ref("debt", "tot_debt_svc", fy_col(3))
+    service_end = f"{fy_col(6)}{reg.row('debt', 'tot_debt_svc')}"
+    combined_test = f"SUM({service_start}:{service_end})>{ACCOUNTING.dscr_min_debt_svc_m}"
     ws.cell(2, SOURCE_COL - 1, "Summary chart data")
     for chart in REPORT_CHARTS:
         ws.cell(chart.row, SOURCE_COL - 1, chart.title)
@@ -107,11 +110,12 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
         dscr = reg.ts_ref("debt", "dscr", col)
         service = reg.ts_ref("debt", "tot_debt_svc", col)
         has_service = f"{service}>{ACCOUNTING.dscr_min_debt_svc_m}"
+        tested = f'&IF({combined_test},"+","")' if 2 <= i <= 5 else ""
         for row, binding in (
             (financial.row, f"={fin_sheet}!{col}{fin_header}"),
             (financial.row + 1, f"={rev}"),
             (financial.row + 2, f"={ebitda}"),
-            (coverage.row, f'={debt_sheet}!{col}{debt_header}&IF({has_service},"","*")'),
+            (coverage.row, f'={debt_sheet}!{col}{debt_header}{tested}&IF({has_service},"","*")'),
             (coverage.row + 1, f'=IF({has_service},{dscr},"")'),
             (coverage.row + 2, f"={floor}"),
         ):

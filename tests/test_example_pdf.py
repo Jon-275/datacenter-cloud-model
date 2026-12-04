@@ -139,7 +139,8 @@ def _independent_workbook_charts(xlsx_path: Path) -> tuple[_ExpectedChartData, _
             inputs = wb["Inputs"]
             floor_row = _find_exact_or_prefix_row(inputs, "Lender Minimum DSCR Covenant & Sizing Target")
             coverage_years = tuple(
-                f"{year}*" if ratio is None else year for year, ratio in zip(debt_years, dscr, strict=True)
+                year + ("+" if 2 <= index <= 5 else "") + ("*" if ratio is None else "")
+                for index, (year, ratio) in enumerate(zip(debt_years, dscr, strict=True))
             )
             c3 = _ExpectedChartData(coverage_years, (dscr,), floor=_cell_float(inputs, floor_row, 3))
             return c1, c2, c3

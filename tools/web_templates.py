@@ -87,7 +87,7 @@ def render_index_html(fx: Any) -> str:
           <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
             <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
           </a>
-          <figcaption>Key results: {tco_hr_s}/chip-hr TCO, {rate_hr_s}/hr committed rate, {mtok_s}/1M tokens in serving cost, and {d1.avg_dscr:.2f}x average DSCR.</figcaption>
+          <figcaption>Key results: {tco_hr_s}/chip-hr TCO, {rate_hr_s}/hr committed rate, {mtok_s}/1M tokens in serving cost, and {d1.avg_dscr:.2f}x combined DSCR.</figcaption>
         </figure>
       </section>
 
@@ -556,13 +556,14 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_debt_m:,.1f}M")}</tr>
               <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.sponsor_equity_m:,.1f}M")}</tr>
               <tr><th scope="row">Peak Unsatisfied RPO Backlog</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_rpo_m:,.1f}M")}</tr>
-              <tr><th scope="row">Average Stabilized DSCR</th><td class="unit">x</td>{deal_cols(fmt_dscr, "num strong")}</tr>
+              <tr><th scope="row">Combined DSCR (Years 3–6)</th><td class="unit">x</td>{deal_cols(fmt_dscr, "num strong")}</tr>
               <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td>{deal_cols(fmt_debt_yield)}</tr>
               <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.yield_on_cost_pct:.2%}")}</tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Lender and Engineering Decisions</th></tr>
               <tr><th scope="row">Required DSCR (Years 3–6)</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.dscr_flag, f"Min {d.min_dscr:.2f}x"), "text")}</tr>
               <tr><th scope="row">Debt yield advisory (Year 3 Q4)</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.debt_yield_flag, f"Target {d.debt_yield_target_pct:.2%}"), "text")}</tr>
               <tr><th scope="row">Engineering adjustments</th><td class="unit">Status</td>{deal_cols(fmt_adjustments, "text")}</tr>
+              <tr><th scope="row">Air diligence</th><td class="unit">Action</td>{deal_cols(lambda d: "Host review required" if d.mode_id == 2 else "Site air review required", "text")}</tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Project &amp; Sponsor Returns</th></tr>
               <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.unlev_irr_pct:.1%}", "num strong")}</tr>
               <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.unlev_npv_m:,.1f}M")}</tr>
@@ -715,7 +716,7 @@ def render_explorer_html(fx: Any) -> str:
 def render_deal_answer_key_markdown(fx: Any) -> str:
     """Render the synchronized Reference Deal Answer-Key block for `docs/getting-started.md`."""
     lines = [
-        "| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & Avg DSCR | Check status |",
+        "| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for d in fx.deals:
@@ -738,8 +739,9 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
                 if flag != "PASS"
             )
         )
+        site_review = "Host review required" if d.mode_id == 2 else "Site air review required"
         lines.append(
-            f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} |"
+            f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} · {site_review} |"
         )
 
     p = fx.probes
@@ -747,7 +749,7 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
     lines.append(
         f"- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** "
         f"Unlevered IRR moves to `{p.delay_stress_u_irr_pct:.1%}`, Levered IRR moves to `{p.delay_stress_l_irr_pct:.1%}`, "
-        f"Sponsor Common Equity rises to `${p.delay_stress_eq_m:,.1f}M`, and Average Stabilized DSCR moves to `{p.delay_stress_dscr_x:.2f}x`."
+        f"Sponsor Common Equity rises to `${p.delay_stress_eq_m:,.1f}M`, and combined Years 3–6 DSCR moves to `{p.delay_stress_dscr_x:.2f}x`."
     )
     lines.append(
         f"- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** "

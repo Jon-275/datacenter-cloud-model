@@ -818,7 +818,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
             ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.2f}/hr committed rate"),
             ClaimContract("site/index.html", "hero", f"${(d1.tco_per_mtok or 0.0):.2f}/1M tokens"),
-            ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x average DSCR"),
+            ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x combined DSCR"),
             ClaimContract("site/index.html", "page2", f"({d1.y3_gaap_gm_pct:.1%})"),
             ClaimContract("site/index.html", "page2", f"({d1.y3_burdened_gm_pct:.1%})"),
             ClaimContract("site/index.html", "page3", f"${d1.sources_uses.total_m:,.1f}M"),
@@ -901,7 +901,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertEqual(deals_map["Levered Sponsor Equity IRR"][ci], f"{float(ev[('Summary', 'I10')]):.1%}")
             self.assertEqual(deals_map["Levered Sponsor MOIC"][ci], f"{float(ev[('Summary', 'I11')]):.2f}x")
             self.assertEqual(deals_map["Sponsor Common Equity"][ci], f"${float(ev[('Summary', 'I12')]):,.1f}M")
-            self.assertEqual(deals_map["Average Stabilized DSCR"][ci], f"{float(ev[('Summary', 'I13')]):.2f}x")
+            self.assertEqual(deals_map["Combined DSCR (Years 3–6)"][ci], f"{float(ev[('Summary', 'I13')]):.2f}x")
             self.assertEqual(deals_map["Year-3 Total Revenue"][ci], f"${float(ev[('Summary', 'H42')]):,.1f}M")
             self.assertEqual(deals_map["Year-3 GAAP Gross Margin"][ci], f"{float(ev[('Summary', 'I46')]):.1%}")
             self.assertEqual(deals_map["Year-3 Burdened Compute GM"][ci], f"{float(ev[('Summary', 'I48')]):.1%}")

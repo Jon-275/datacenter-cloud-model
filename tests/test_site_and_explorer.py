@@ -400,7 +400,7 @@ class SiteAndExplorerTests(unittest.TestCase):
                         expected,
                     )
                     if expected[0] == "N/A":
-                        self.assertEqual(rows["Average Stabilized DSCR"], "N/A")
+                        self.assertEqual(rows["Combined DSCR (Years 3–6)"], "N/A")
                         self.assertEqual(rows["Year-3 Annualized Debt Yield"], "N/A")
 
     def test_explorer_reconciles_five_deals_nine_chips_and_four_cooling_tiers(self) -> None:
@@ -424,7 +424,11 @@ class SiteAndExplorerTests(unittest.TestCase):
         self.assertEqual(row_map["Unlevered Project IRR"], [f"{d.unlev_irr_pct:.1%}" for d in fx.deals])
         self.assertEqual(row_map["Levered Sponsor Equity IRR"], [f"{d.lev_irr_pct:.1%}" for d in fx.deals])
         self.assertEqual(row_map["Year-3 Burdened Compute GM"], [f"{d.y3_burdened_gm_pct:.1%}" for d in fx.deals])
-        self.assertEqual(row_map["Average Stabilized DSCR"], [f"{d.avg_dscr:.2f}x" for d in fx.deals])
+        self.assertEqual(row_map["Combined DSCR (Years 3–6)"], [f"{d.avg_dscr:.2f}x" for d in fx.deals])
+        self.assertEqual(
+            row_map["Air diligence"],
+            ["Host review required" if d.mode_id == 2 else "Site air review required" for d in fx.deals],
+        )
         self.assertEqual(row_map["Peak Senior + DDTL Debt"], [f"${d.peak_debt_m:,.1f}M" for d in fx.deals])
 
         # Table 3 contains all 9 Accelerator SKUs with exact $/hr TCO, Joules/Tok (Unit Economics!C28), and $/1M token TCO

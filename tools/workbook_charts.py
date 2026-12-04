@@ -240,7 +240,7 @@ def _build_tco_stack_vs_rate_chart(
         cats = Reference(ws_ue, min_col=2, min_row=u_start_r, max_row=u_end_r)
     bar.set_categories(cats)
 
-    palette = (INK, SLATE_TEAL, SLATE_MUTED)
+    palette = tuple(series.color for series in REPORT_CHARTS[1].series if series.kind == "bar")
     for idx, ser in enumerate(bar.series):
         _color_bar_series(ser, palette[idx % len(palette)])
 
