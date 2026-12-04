@@ -287,7 +287,7 @@ wheels = [
 
 [[package]]
 name = "datacenter-cloud-model"
-version = "0.3.0"
+version = "0.3.1"
 source = { virtual = "." }
 default-groups = ["dev", "site"]
 dependencies = [

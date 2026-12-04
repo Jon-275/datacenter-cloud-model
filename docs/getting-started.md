@@ -30,7 +30,7 @@ To restore the sample, set `Inputs!F51` to `0`. Set `Inputs!C4`, `Inputs!C5`, an
 
 ## Worked examples
 
-The table shows the five unedited deals under Base stress. Use it to check your results after restoring the preset values.
+The table shows the five unedited deals under Base stress. Use it to check your results after restoring the preset values. For the GPU useful life example below, change `Inputs!E12` on Deal 1 Base and restore it to `5` when finished.
 
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
 | Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |

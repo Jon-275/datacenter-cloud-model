@@ -26,7 +26,7 @@ Open **Appendix** to find a schedule by question. Each schedule shows a 10-year 
 
 This schedule tracks air review assumptions, generator emissions estimates and transformer deposits before [Notice to Proceed](glossary.md#ntp). It also splits utility queue collateral between Standby L/Cs and cash.
 
-- **Air screen and schedule (Section 1).** Edit the case columns E:I and read the active values in column D. The air screen shows estimated emissions and a synthetic comparison. Confirm site emissions, applicable permitting and review timing separately. `ADV-02` calls for site air review. `CHK-12` reconciles utility escrow, transformer deposits and connection rights.
+- **Air screen and schedule (Section 1).** Edit the case columns E:I and read the active values in column D. The air screen shows estimated emissions and a synthetic comparison for modeled generators. For leased sites, the estimate shows **Pending host data** and the comparison threshold shows **N/A**. Confirm site emissions, applicable permitting and review timing separately. `ADV-02` calls for site air review. `CHK-12` reconciles utility escrow, transformer deposits and connection rights.
 - **Collateral exposure (rows 53–56).** Use **Exposure** to compare gross security, restricted cash, and standby letters of credit or surety at two dates. The rows show the quarter of peak gross security and the FY2027 year-end balance. **Edit L/C substitution share** returns to the input in row 23.
 - **Collateral schedule (rows 36–40).** Trace queue, substation, and retail deposits by quarter. Letters of credit incur an operating fee. Cash deposits appear as restricted cash.
 - **MPT slots, connection rights and AROs (`Rows 41-51`):** schedules `1`-quarter pre-build `MPT` deposits, `ASC 970-360` pursuit OpEx, `ASC 805-50` connection-rights amortization, and `ASC 410-20` brownfield `ARO` accretion.
@@ -112,7 +112,7 @@ This schedule builds the unlevered project and levered common equity cash-flow w
 
 ## Checks: how to audit a status flag
 
-Select **Open reviews** on Summary or **Check results** on Inputs to open **Open reviews and modeled adjustments**. Each row gives a next action and links to its evidence. **Air review** on Summary opens the emissions evidence. The **Model integrity and required debt coverage** verdict is in the master row (`D18`) above this section. Review debt yield and site, host, and engineering findings on their own rows.
+Select **Open reviews** on Summary or **Check results** on Inputs to open **Open reviews and modeled adjustments**. Each row gives a next action and links to its evidence. The air review link on Summary opens the emissions check. Select **Air planning screen** to see the evidence. The **Model integrity and required debt coverage** verdict is in the master row (`D18`) above this section. Review debt yield and site, host, and engineering findings on their own rows.
 
 Checks use the full precision of each ratio and threshold. Summary marks values as rounded when a ratio below its threshold displays as equal.
 
