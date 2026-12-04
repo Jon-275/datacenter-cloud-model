@@ -1,0 +1,1 @@
+- **Inputs navigation.** Frozen links open the committed chip-hour pricing, token pricing and landlord rent assumptions. Text beside the deal and scenario selectors identifies which source column to edit.

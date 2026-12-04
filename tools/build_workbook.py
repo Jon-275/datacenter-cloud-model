@@ -32,6 +32,7 @@ from sheets_finance import (
 from sheets_prentp import build_prentp_sheet
 from start_here import build_appendix_sheet, build_start_here_sheet
 from workbook_charts import add_all_charts
+from workbook_financing_views import build_financing_views
 from workbook_layout import apply_post_save_layout
 
 TAB_ORDER: list[str] = list(_CANONICAL_TABS)
@@ -72,6 +73,7 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
         build_cover_checks_sheet(wb, ref)
         finalize_corporate_navigation(wb, ref)
         build_appendix_sheet(wb, ref)
+        build_financing_views(wb, ref)
         build_dashboard_sheet(wb, ref)
         build_sensitivities_sheet(wb, ref)
 

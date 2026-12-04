@@ -214,7 +214,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.views.sheetView[0].showGridLines = True
     ws.freeze_panes = "A6"
 
-    widths = {"A": 11.0, "B": 40.0, "C": 18.0, "D": 24.0, "E": 54.0, "F": 4.0, "G": 30.0}
+    widths = {"A": 11.0, "B": 40.0, "C": 18.0, "D": 24.0, "E": 54.0, "F": 64.0, "G": 30.0}
     for col_l, w_val in widths.items():
         ws.column_dimensions[col_l].width = w_val
 
@@ -235,7 +235,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     f = ref["fin"]
 
     deal_sel, _ = _active_deal_expressions(wb, a)
-    ws.cell(3, 4, f'="Active Deal: "&{deal_sel}').font = FONT_NOTE_ARIAL
+    ws.merge_cells("D3:E3")
+    ws.cell(3, 4, active_case_caption(a)).font = FONT_NOTE_ARIAL
 
     sh_ts = _qsh(wb, "Three Statements")
     sh_rv = _qsh(wb, "Revenue & RPO")
@@ -533,6 +534,43 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     retro_note.value = f'=IF({retro_cell}>=2,"Rack exceeds modeled CDU rating. "&{oversized_detail},{cooling_detail})'
     retro_note.alignment = ALIGN_L_WRAP
     slab_chk_row = chk_rows_by_code["CHK-09"]
+    if reg is not None and "rack_weight_kg" in s:
+        ws.cell(5, 6, "Engineering evidence").font = FONT_RPT_THEAD
+        ws.cell(5, 6).fill = FILL_RPT_HEAD
+        for check_row, target, label in (
+            (retro_chk_row, "rack_it_kw", "Rack cooling demand and hall limit"),
+            (slab_chk_row, "slab_rating_kg", "Rack and floor load limits"),
+        ):
+            address = reg.cell("specs", target).coord
+            _set_link(ws, f"B{check_row}", label, f"{sh_sp}!{address}", "Open measured values and design limits")
+            ws.row_dimensions[check_row].height = 38
+        gen2_service_row = c["g2_tot_mw"]
+        gen2_dates = [f"IF({sh_cp}!{q_col(q)}{gen2_service_row}>0,{q},41)" for q in range(1, 41)]
+        gen2_period = f"H{retro_chk_row}"
+        ws.column_dimensions["H"].hidden = True
+        ws["H5"] = "Gen-2 first modeled service quarter"
+        ws[gen2_period] = f"=MIN({','.join(gen2_dates)})"
+        cooling_parts = []
+        slab_parts = []
+        for gen, suffix, present, service in zip(
+            (1, 2), ("", "_g2"), (gen1_active, gen2_active), (first_rfs, gen2_period), strict=True
+        ):
+            prefix = f'"Gen-{gen} Q"&{service}&" · "'
+            kw = _sref(wb, s, f"rack_it_kw{suffix}", "Chip & Cooling Specs")
+            weight = _sref(wb, s, f"rack_weight_kg{suffix}", "Chip & Cooling Specs")
+            load = _sref(wb, s, f"floor_load_knm2{suffix}", "Chip & Cooling Specs")
+            weight_limit = _sref(wb, s, "slab_rating_kg", "Chip & Cooling Specs")
+            load_limit = _sref(wb, s, "slab_rating_knm2", "Chip & Cooling Specs")
+            cooling_parts.append(f'IF({present},{prefix}&{kw}&" vs "&{native_kw}&" kW/rack","")')
+            slab_parts.append(
+                f'IF({present},{prefix}&{weight}&" vs "&{weight_limit}&" kg/rack; "'
+                f'&{load}&" vs "&{load_limit}&" kN/m²","")'
+            )
+        separator = f'&IF(AND({gen1_active},{gen2_active}),"   |   ","")&'
+        for check_row, parts in ((retro_chk_row, cooling_parts), (slab_chk_row, slab_parts)):
+            evidence = ws.cell(check_row, 6, "=" + separator.join(parts))
+            evidence.font = FONT_NOTE_ARIAL
+            evidence.alignment = ALIGN_L_WRAP
     dscr_chk_row = chk_rows_by_code["CHK-10"]
     bounds_chk_row = chk_rows_by_code["CHK-11"]
     _set_link(
@@ -803,6 +841,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("checks", "master_status", "Checks", "D", master_row, editable=False)
         reg.register_cell("checks", "context_sig", "Checks", "C", sig_row, editable=False)
 
+    air_review_row = r if has_pr else None
     if has_pr:
         ws.row_dimensions[r].height = 24
         write_cell(ws, r, 1, "ADV-02", align=ALIGN_CENTER, border=BORDER_GRID)
@@ -852,6 +891,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "pg_sec_row": pg_sec_row,
         "fallback_paste_guard_formula": paste_guard_formula,
     }
+    if air_review_row is not None:
+        checks_meta["air_review_row"] = air_review_row
     ref["cover"] = checks_meta
     ref["checks"] = checks_meta
     _refresh_checks_paste_guard(wb, ref)

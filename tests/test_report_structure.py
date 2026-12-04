@@ -1380,6 +1380,35 @@ class ReportStructureTests(unittest.TestCase):
                 if edits.get("C4") == 2:
                     self.assertGreater(amount, max(values[key] for key in quarters[3::4]))
 
+    def test_report_displays_effective_commit_rates_and_unstressed_override(self) -> None:
+        """Use the revenue rates and identify the override and refresh applicability."""
+        for deal, column in ((1, "E"), (2, "F")):
+            for scenario in (1, 3):
+                for override in (0.0, 6.10):
+                    for refresh in (0, 1):
+                        with self.subTest(deal=deal, scenario=scenario, override=override, refresh=refresh):
+                            edits = {
+                                ("Inputs", "C4"): deal,
+                                ("Inputs", "C5"): scenario,
+                                ("Inputs", f"{column}51"): override,
+                                ("Inputs", f"{column}15"): refresh,
+                            }
+                            values = self.compiled.evaluate(self.literals | edits)
+                            g1, g2 = (values[("Inputs", address)] for address in ("C52", "C53"))
+                            second = f"${g2:.3f}" if refresh else "N/A"
+                            self.assertEqual(values[("Summary", "I124")], f"${g1:.3f} / {second}")
+                            label = values[("Summary", "F124")]
+                            self.assertIn("after stress", label)
+                            if override:
+                                self.assertIn("Unstressed override $6.10", label)
+                            if override and scenario == 3:
+                                self.assertAlmostEqual(g1, 5.185)
+                                self.assertAlmostEqual(g2, 5.185)
+                            if not refresh:
+                                self.assertIn("Refresh off", label)
+        self.assertEqual(self.wb["Inputs"]["C52"].number_format, self.wb["Inputs"]["C53"].number_format)
+        self.assertIn("0.000", self.wb["Inputs"]["C52"].number_format)
+
     def test_merges_never_overlap_or_discard_populated_cells_across_w2_sheets(self) -> None:
         for sname in ("Start Here", "Summary", "Sensitivities", "Appendix", "Checks"):
             ws = self.wb[sname]
@@ -1587,8 +1616,17 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_summary_navigation_labels_resolve_to_their_own_targets(self) -> None:
         """Validate the final workbook, including the layout pass after the sheet builder."""
-        self.assertEqual(self.wb["Summary"]["K2"].value, "On this sheet")
-        links = {cell.value: cell.hyperlink.location for cell in self.wb["Summary"]["K"] if cell.hyperlink is not None}
+        summary = self.wb["Summary"]
+        self.assertEqual(summary["K2"].value, "On this sheet")
+        links = {}
+        for cell in summary["K"]:
+            if cell.hyperlink is not None:
+                target = cell.hyperlink.location
+                sheet, address = target.split("!", 1)
+                self.assertIsNotNone(
+                    self.wb[sheet.strip("'")][address].value, f"Empty target for Summary!{cell.coordinate}"
+                )
+                links[cell.value] = target
         self.assertEqual(
             links,
             {
@@ -1603,8 +1641,19 @@ class ReportStructureTests(unittest.TestCase):
                 "Open Sensitivities": "'Sensitivities'!A1",
                 "Open Appendix": "'Appendix'!B3",
                 "Open Checks": "'Checks'!A1",
+                "Peak debt and lender evidence": "'Debt & Preferred'!A41",
+                "Peak collateral and year-end": "'Pre-NTP & Queue Security'!A53",
+                "Sponsor cash-flow bridge": "'Valuation & Returns'!A141",
+                "Page 1 · Decision": "'Summary'!B2",
+                "Page 3 · Funding": "'Summary'!B73",
+                "Page 4 · Assumptions": "'Summary'!B109",
             },
         )
+        for rows in ((37, 38, 39, 41), (73, 74, 75, 77), (109, 110, 111, 112)):
+            self.assertEqual(
+                [summary[f"K{row}"].hyperlink.location for row in rows],
+                ["'Summary'!B2", "'Summary'!B37", "'Summary'!B73", "'Summary'!B109"],
+            )
         for address in ("K18", "K19"):
             self.assertIn("Print", self.wb["Summary"][address].value)
             self.assertIsNone(self.wb["Summary"][address].hyperlink)
@@ -1683,6 +1732,12 @@ class ReportStructureTests(unittest.TestCase):
                 self.assertTrue(str(f_str).startswith("="), f"Expected '=' formula at Summary!{vcol}{rr}")
                 for m in inp_ref_re.finditer(str(f_str)):
                     referenced_input_coords.add(f"$C${m.group(1)}")
+
+        # The unstressed override is shown by the live label next to the effective rates.
+        override_label = ws_sum["F124"].value
+        self.assertIsInstance(override_label, str)
+        self.assertTrue(override_label.startswith("="))
+        referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(override_label))
 
         # Sign-off row 148 must also be a live formula referencing Checks
         self.assertTrue(str(ws_sum["B148"].value).startswith("="))
