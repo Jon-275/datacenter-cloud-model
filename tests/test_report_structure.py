@@ -1380,6 +1380,35 @@ class ReportStructureTests(unittest.TestCase):
                 if edits.get("C4") == 2:
                     self.assertGreater(amount, max(values[key] for key in quarters[3::4]))
 
+    def test_report_displays_effective_commit_rates_and_unstressed_override(self) -> None:
+        """Use the revenue rates and identify the override and refresh applicability."""
+        for deal, column in ((1, "E"), (2, "F")):
+            for scenario in (1, 3):
+                for override in (0.0, 6.10):
+                    for refresh in (0, 1):
+                        with self.subTest(deal=deal, scenario=scenario, override=override, refresh=refresh):
+                            edits = {
+                                ("Inputs", "C4"): deal,
+                                ("Inputs", "C5"): scenario,
+                                ("Inputs", f"{column}51"): override,
+                                ("Inputs", f"{column}15"): refresh,
+                            }
+                            values = self.compiled.evaluate(self.literals | edits)
+                            g1, g2 = (values[("Inputs", address)] for address in ("C52", "C53"))
+                            second = f"${g2:.3f}" if refresh else "N/A"
+                            self.assertEqual(values[("Summary", "I124")], f"${g1:.3f} / {second}")
+                            label = values[("Summary", "F124")]
+                            self.assertIn("after stress", label)
+                            if override:
+                                self.assertIn("Unstressed override $6.10", label)
+                            if override and scenario == 3:
+                                self.assertAlmostEqual(g1, 5.185)
+                                self.assertAlmostEqual(g2, 5.185)
+                            if not refresh:
+                                self.assertIn("Refresh off", label)
+        self.assertEqual(self.wb["Inputs"]["C52"].number_format, self.wb["Inputs"]["C53"].number_format)
+        self.assertIn("0.000", self.wb["Inputs"]["C52"].number_format)
+
     def test_merges_never_overlap_or_discard_populated_cells_across_w2_sheets(self) -> None:
         for sname in ("Start Here", "Summary", "Sensitivities", "Appendix", "Checks"):
             ws = self.wb[sname]

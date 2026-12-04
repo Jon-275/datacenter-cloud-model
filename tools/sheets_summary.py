@@ -1429,7 +1429,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Facility Cooling Tier (1-4)",
             "GPU GAAP Useful Life (Yrs)",
             "Phase 1 IT MW & Eff. RFS Qtr",
-            "Commit Rate G1 / G2 ($/hr)",
+            "Effective G1 / G2 after stress ($/chip-hr)",
             "Committed Take-or-Pay Share",
             "PropCo NNN Rent ($/kW-mo)",
             "Grid Power Tariff ($/MWh)",
@@ -1437,7 +1437,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         }
     )
     # Give compound decision values two lines while keeping page 4 within its print-height budget.
-    p4_two_line_rows = frozenset({114, 116, 117, 118, 119, 127, 134, 137, 139, 140, 146})
+    p4_two_line_rows = frozenset({114, 116, 117, 118, 119, 124, 127, 134, 137, 139, 140, 146})
 
     def _write_p4_band(row_idx: int, left_title: str, right_title: str) -> None:
         ws.row_dimensions[row_idx].height = 17
@@ -1597,8 +1597,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Land & Interconnect ($M/MW)",
             f'=IF({has_prop}=1,{ar("land_interconnect_m_mw")},"N/A")',
             FMT_CURR_2,
-            "Commit Rate G1 / G2 ($/hr)",
-            f'=IF(OR({op_mode}=1,{op_mode}=2),TEXT(IF({commit_ovr}>0,{commit_ovr},{eff_g1_rate}),"$0.00")&IF({yr6_ref}=1," / "&TEXT({eff_g2_rate},"$0.00"),""),"N/A")',
+            "Effective G1 / G2 after stress ($/chip-hr)",
+            f'=IF(OR({op_mode}=1,{op_mode}=2),TEXT({eff_g1_rate},"$0.000")&" / "&'
+            f'IF({yr6_ref}=1,TEXT({eff_g2_rate},"$0.000"),"N/A"),"N/A")',
             None,
         ),
         (
@@ -1683,6 +1684,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ),
     ]
     _write_p4_rows(124, block_b_pairs)
+    ws["F124"] = (
+        '="Effective G1 / G2 after stress ($/chip-hr)"'
+        f'&IF(OR({op_mode}=1,{op_mode}=2),IF({commit_ovr}>0," • Unstressed override "&TEXT({commit_ovr},"$0.00"),"")'
+        f'&IF({yr6_ref}=1,""," • Refresh off"),"")'
+    )
 
     # Block C (Row 135 header + Rows 136–146 = 11 pairs)
     _write_p4_band(135, "C1. Power, Site COGS & Corporate OpEx", "C2. Capital Stack, Covenants, Tax & Valuation")

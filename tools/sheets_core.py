@@ -571,12 +571,13 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         FMT_CURR_2,
         "Set >0 to override SKU catalog committed rate (Modes 1-2)",
     )
+    effective_rate_format = "$#,##0.000"
     add_calc(
         "eff_g1_commit_rate_hr",
         "Effective Gen-1 Committed Rate (incl. Stress)",
         "$/Chip-hr",
         "=0",
-        FMT_CURR_2,
+        effective_rate_format,
         "Resolved from override or Chip & Cooling Specs x Stress",
         bold=True,
     )
@@ -585,7 +586,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Effective Gen-2 Committed Rate (incl. Stress)",
         "$/Chip-hr",
         "=0",
-        FMT_CURR_2,
+        effective_rate_format,
         "Resolved from override or Chip & Cooling Specs x Stress",
     )
     add_inp(
@@ -1208,7 +1209,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         a_map["eff_g1_commit_rate_hr_row"],
         3,
         f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g1_r}>=1,C{g1_r},99)),0))*{price_local}",
-        num_fmt=FMT_CURR_2,
+        num_fmt=effective_rate_format,
         bold=True,
         fill=FILL_SUBTOTAL,
         border=BORDER_GRID,
@@ -1218,7 +1219,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         a_map["eff_g2_commit_rate_hr_row"],
         3,
         f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g2_r}>=1,C{g2_r},99)),0))*{price_local}",
-        num_fmt=FMT_CURR_2,
+        num_fmt=effective_rate_format,
         bold=False,
         fill=FILL_ZEBRA,
         border=BORDER_GRID,
