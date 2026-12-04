@@ -18,7 +18,9 @@ The workbook links utility queue collateral, four cooling tiers, and nine accele
 
 ## Quick start
 
-Open **Start Here** and follow the [five-minute walkthrough](docs/getting-started.md) to review the baseline, edit a case, check exceptions, compare results, and export Summary.
+For the released download, follow the [website walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) that ships with it.
+
+For this checkout, open **Start Here** in the [workbook at this revision](workbook/datacenter-neocloud-model.xlsx) and follow the [repository walkthrough](docs/getting-started.md).
 
 ## Follow the workbook
 

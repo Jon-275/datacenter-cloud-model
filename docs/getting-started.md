@@ -2,7 +2,7 @@
 
 Use the analyst workflow workbook for this walkthrough. Open it in desktop Excel and save a working copy. Check that **Formulas → Calculation Options** is set to **Automatic**.
 
-[Public workbook download](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx) · [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md)
+[Workbook for this guide](../workbook/datacenter-neocloud-model.xlsx) · [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md)
 
 ## 1. Review the baseline
 
@@ -24,7 +24,7 @@ Select **Compare cases**, then enter `2` for **Deal 2 Base** in `Sensitivities!B
 
 ## 5. Export Summary
 
-Select **Summary** alone. In **File → Print**, choose **Active Sheets**, Letter paper, and portrait. Confirm four pages and check the case name on page 4 before saving a PDF. To restore the sample after this exercise, reset `F51` to `0` and set `C4` and `C5` back to `1`.
+Select **Summary** alone. In **File → Print**, choose **Active Sheets**, Letter paper, and portrait. Confirm four pages and check the case name on page 4 before saving a PDF. To restore the sample after this exercise, set `Sensitivities!B66` back to `1`, reset `F51` to `0`, and set `C4` and `C5` back to `1`.
 
 ## Worked examples
 

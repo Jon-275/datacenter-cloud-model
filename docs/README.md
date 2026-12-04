@@ -2,7 +2,7 @@
 
 Use the walkthrough for a first pass, the workbook guide to find a tab, and the reference guides to look up inputs and calculations. Check [desktop verification](development/desktop-verification.md) for tested applications and paper sizes.
 
-**[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
+**[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](examples/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
 
 ## Getting started
 

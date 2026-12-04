@@ -2,7 +2,7 @@
 
 Use this guide to find a tab, read its results, and trace the source. It follows the workbook's tab order. The [walkthrough](getting-started.md) follows the analyst's tasks.
 
-[Public workbook download](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
+[Workbook for this guide](../workbook/datacenter-neocloud-model.xlsx) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
 
 ### Four operating models at a glance
 
