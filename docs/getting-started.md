@@ -1,8 +1,8 @@
 # Five-minute walkthrough
 
-Use the workbook linked from this guide. Open it in desktop Excel and save a working copy. Check that **Formulas → Calculation Options** is set to **Automatic**.
+Open the workbook in desktop Excel and save a working copy. Set **Formulas → Calculation Options** to **Automatic**.
 
-[Workbook for this walkthrough](../workbook/datacenter-neocloud-model.xlsx) · [Example Summary PDF for Deal 1 Base](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md)
+[Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [View the summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md)
 
 ## 1. Review the baseline
 
@@ -76,5 +76,3 @@ To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Cons
 | Excel blocks an edit | Use the editable source cell shown beside the row. The calculated **Assumption** column is read-only. |
 | Checks flags a pasted input | Open **Check pasted inputs** on Checks and review the flagged range. |
 | A workbook link does not activate | Open the destination tab directly. Use the [workbook guide](model-guide.md) to find the section. |
-
-[Desktop verification](model-guide.md#desktop-verification-v031) · [Reported issues](https://github.com/Jon-275/datacenter-cloud-model/issues)

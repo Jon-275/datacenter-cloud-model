@@ -1,10 +1,10 @@
 # Calculation methods
 
-This guide explains how the 17-tab workbook calculates power, cooling, construction timing, accounting margins, project debt, token costs, and multi-site consolidation. Every tab calculates in a single forward pass from `Q1'27` to `Q4'36` (`40` quarters) without circular references or macros, and **Deal 1** (`100 MW GB300 Self-Build`) examples are included throughout so you can check the formulas by hand.
+See how the model calculates power, costs, cash flow, debt, and returns. The forecast runs by quarter from 2027 through 2036. The 100 MW GB300 self-build examples show how to check the calculations.
 
 [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation schedules](workbook-schedules.md) · [Market benchmark survey](requirements-and-benchmarks.md)
 
-## First-principles facts versus load-bearing assumptions
+## Facts and assumptions to test
 
 Separate physical relationships, model conventions, and site-specific rules from the assumptions you plan to vary.
 
@@ -16,7 +16,7 @@ Separate physical relationships, model conventions, and site-specific rules from
 | IRS `MACRS` depreciates shells over `39 yrs`, `MEP` over `15 yrs`, and IT over `5 yrs` (separate from `4/5/6-yr` GAAP book life). | **GAAP GPU useful life (`Inputs!E12`):** shifts Burdened Gross Margin by `~1,400 bps` without changing cash taxes. |
 | Federal `NOL` carryforwards shelter at most `80%` of positive annual taxable income (`IRC Sec. 172`). | **Token mix & SLA speed (`Inputs!E13`, `E66:I71`):** decode share, cache hit rate, and latency targets drive `$/1M` API margins. |
 
-## Calculation order across the 17 tabs
+## Calculation order
 
 Spreadsheet models become circular when loan interest depends on ending debt that simultaneously borrows to pay that quarter's interest. Charging interest on **beginning-of-quarter** debt balances and sizing cash equity cures before distributions keeps every formula one-way:
 

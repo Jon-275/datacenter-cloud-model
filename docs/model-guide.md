@@ -1,8 +1,8 @@
 # Workbook guide
 
-Use this guide to find a tab, read its results, and trace the source. It follows the workbook's tab order. The [walkthrough](getting-started.md) follows the analyst's tasks.
+Find the inputs, results, and supporting calculations for your analysis.
 
-[Workbook for this guide](../workbook/datacenter-neocloud-model.xlsx) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
+[Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
 
 ### Four operating models at a glance
 
@@ -15,7 +15,7 @@ Use this guide to find a tab, read its results, and trace the source. It follows
 | 3. Full-Stack Token Factory | API usage per million tokens | Facility and GPU fleet | Property loan and hardware financing |
 | 4. Turnkey PropCo Landlord | Rent per kilowatt per month | Facility. The tenant owns the fleet. | Property loan |
 
-### Four return drivers (how the 17 tabs connect)
+### What drives returns
 
 ```text
                          Project and sponsor returns
@@ -88,10 +88,4 @@ Estimate cross-border taxes and currency hedges, tenant defaults and hardware re
 
 <a id="desktop-verification-v031"></a>
 
-## Desktop verification for v0.3.1
-
-On December 4, 2026, we tested workbook SHA-256 `9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32` on macOS. Both apps printed the edited leased Downside Summary on four portrait Letter pages with the full Q7 visible on page 4.
-
-- **Excel for Mac 16.115.3 (16.115.26112915).** Opened from Start Here, edited pricing, checked the two host evidence routes, and compared the result with Deal 2 Base.
-- **LibreOffice Calc 26.8.3.1 on macOS ARM64.** Opened, recalculated, saved, reopened, and printed the Base, edited leased Downside, and delayed retrofit cases.
-- **Excel for Windows.** Unverified for this release.
+Mac testing on December 4, 2026 covered case edits, checks, and four-page Letter printing in Excel 16.115.3 (16.115.26112915) and LibreOffice Calc 26.8.3.1 on macOS ARM64. Tested workbook SHA-256 `9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32`.

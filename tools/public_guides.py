@@ -63,8 +63,8 @@ def _public_link(link: str, routes: dict[str, str]) -> str | None:
             return link
         return None
     if link.startswith(PAGE_PREFIX):
-        output = unquote(url.path.removeprefix("/datacenter-cloud-model/"))
-        if output not in ARTIFACT_SOURCES:
+        output = unquote(url.path.removeprefix("/datacenter-cloud-model/")) or "index.html"
+        if output != "index.html" and output not in ARTIFACT_SOURCES:
             raise ValueError(f"Unapproved Pages target in public guide: {link!r}")
         return urlunsplit(("", "", f"../{output}", url.query, url.fragment))
     if url.scheme or url.netloc:

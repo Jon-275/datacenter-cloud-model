@@ -143,9 +143,9 @@ class SiteAndExplorerTests(unittest.TestCase):
             ],
         )
         self.assertIn("live case with a dated reference snapshot", workflow)
-        self.assertIn("read-only", home)
-        self.assertIn("chart compares all nine accelerators", home)
-        self.assertIn("combined Years 3–6 DSCR", home)
+        self.assertIn("The Explorer compares fictional projects.", home)
+        self.assertIn("nine-accelerator cost and rate chart", home)
+        self.assertIn("Combined debt coverage for Years 3–6", home)
         self.assertNotIn("listing every active", home)
         self.assertNotIn(".steps li::before", (ROOT / "site/styles.css").read_text(encoding="utf-8"))
 
@@ -327,7 +327,7 @@ class SiteAndExplorerTests(unittest.TestCase):
         """Direct readers to the actual editable selectors and driver rows."""
         home = (ROOT / "site/index.html").read_text(encoding="utf-8")
         methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
-        self.assertIn("Choose a reference deal in <code>Inputs!C4</code>", home)
+        self.assertIn("Choose a deal in <code>Inputs!C4</code>", home)
         self.assertIn("<code>Inputs!E8:I8</code>", home)
         self.assertNotIn("Inputs!C8", home)
         self.assertIn("Inputs!E23:I28", methods)

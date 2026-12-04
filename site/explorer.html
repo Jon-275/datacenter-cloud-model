@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Deal &amp; Chip Explorer | Data Center &amp; Cloud Model</title>
-    <meta name="description" content="Side-by-side comparison across 5 reference data center cases, 9 AI accelerator SKUs, and 4 cooling tiers exported from the Excel model.">
+    <meta name="description" content="Compare example data center projects, equipment costs, and cooling needs.">
+    <meta name="workbook-sha256" content="9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32">
     <meta property="og:title" content="5 Reference Cases &amp; 9 Accelerator SKUs | Data Center &amp; Cloud Model">
     <meta property="og:description" content="Compare $/chip-hr TCO, $/1M token costs, GAAP vs. burdened margins, debt coverage, and IRR/MOIC across operating modes.">
     <meta property="og:type" content="website">
@@ -31,19 +32,18 @@
         <a href="#deals">1. Base Case snapshots</a>
         <a href="#chips">2. Nine Accelerator SKUs</a>
         <a href="#cooling">3. Four Cooling Tiers</a>
-        <a href="#methodology">4. Checksums &amp; Details</a>
+        <a href="#methodology">4. About these examples</a>
       </nav>
     </div>
     <main id="main">
       <section class="page-hero wrap">
         <p class="eyebrow">Reference Case &amp; Hardware Benchmarks</p>
-        <h1>Compare 5 reference cases, 9 chips, and 4 cooling tiers.</h1>
-        <p class="lead">Every figure on this page comes directly from the 17-tab Excel workbook (ModelContracts/v2, catalog 2026.11.v2). Download the workbook to edit <code>Inputs</code>, queue collateral on <code>Pre-NTP &amp; Queue Security</code>, or multi-site portfolios on <code>Corporate Roll-Up</code>.</p>
+        <h1>Compare example projects and equipment</h1>
+        <p class="lead">These are fictional workbook examples. Compare results here, or download the workbook to test your own assumptions.</p>
         <div class="actions">
-          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
-          <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF)</a>
+          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
+          <a class="button secondary" href="downloads/datacenter-ic-example.pdf">View the summary (PDF)</a>
         </div>
-        <!-- active-workbook-version -->
         <div class="kpi-strip">
           <div class="kpi-card">
             <span class="kpi-label">Default Campus Capacity</span>
@@ -158,7 +158,7 @@
       </section>
 
       <section id="chips" class="wrap section-tight">
-        <h2 id="chips-heading">2. Nine accelerator SKUs compared on equal utility power</h2>
+        <h2 id="chips-heading">2. Compare chips at the same power limit</h2>
         <p>Matches <code>Unit Economics</code> under Deal 1 defaults (Reasoning SLA <code>75 tok/s/user</code>, native FP4 where supported, <code>5-year</code> GPU useful life, ASHRAE W45 cooling, scaled to the active campus utility envelope).</p>
         <div class="story-callout">
           <strong>Hardware &amp; Token Cost:</strong> Warm-water <strong>GB300 NVL72</strong> (shaded) lowers token cost by <strong>82%</strong> relative to air-cooled <strong>H200</strong> (<strong>$0.21</strong> vs. <strong>$1.14 / 1M tokens</strong>) despite higher rack CapEx, because 72-GPU NVLink domains and native FP4 increase token output per megawatt.
@@ -422,21 +422,13 @@
       </section>
 
       <section id="methodology" class="wrap section-tight">
-        <h2 id="methodology-heading">4. File checksums and model verification</h2>
-        <p>All tables above are exported directly from the tracked synthetic workbook. Download the <code>.xlsx</code> file to enter private contract schedules, power tariffs, or financing terms offline.</p>
+        <h2 id="methodology-heading">4. About these examples</h2>
+        <p>The tables use example inputs from the workbook. Enter private figures in a local copy.</p>
         <div class="provenance-box">
           <dl class="provenance-grid">
             <div>
-              <dt>Contract &amp; Catalog Schema</dt>
-              <dd>ModelContracts/v2 · 2026.11.v2 (xlsx_17tab)</dd>
-            </div>
-            <div>
-              <dt>Workbook SHA-256 Digest</dt>
-              <dd><code>9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32</code></dd>
-            </div>
-            <div>
-              <dt>Formula Count &amp; Horizon</dt>
-              <dd>15,072 formulas across 17 sheets (40 quarters, FY2027E-FY2036E)</dd>
+              <dt>Forecast</dt>
+              <dd>Quarterly results from 2027 through 2036</dd>
             </div>
             <div>
               <dt>Balance Sheet Check</dt>
@@ -445,14 +437,14 @@
           </dl>
         </div>
         <div class="actions">
-          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook</a>
+          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
           <a class="button secondary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md">Read Calculation Methods</a>
           <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/input-reference.md">Browse Inputs Reference &rarr;</a>
         </div>
       </section>
     </main>
     <footer class="wrap">
-      <span>Data Center &amp; Cloud Model · Modular 1 to N data centers</span>
+      <span>Data Center &amp; Cloud Model</span>
       <div>
         <a href="index.html">Home</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
