@@ -363,6 +363,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     u_hw_da = _sref(wb, u, "active_hw_da_hr", "Unit Economics")
     u_fac_pwr = _sref(wb, u, "active_fac_pwr_hr", "Unit Economics")
     u_int_hr = _sref(wb, u, "active_int_hr", "Unit Economics")
+    u_billing_hw = _sref(wb, u, "billing_hw_cost", "Unit Economics", u_hw_da)
+    u_billing_site = _sref(wb, u, "billing_site_cost", "Unit Economics", u_fac_pwr)
+    u_billing_interest = _sref(wb, u, "billing_debt_cost", "Unit Economics", u_int_hr)
     u_price_hr = _sref(wb, u, "active_price_hr", "Unit Economics")
     u_marg_pct = _sref(wb, u, "active_unit_margin_pct", "Unit Economics")
     u_tco_mtok = _sref(wb, u, "active_tco_mtok", "Unit Economics")
@@ -418,10 +421,13 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         _set_link(ws, f"K{row}", label, f"{qsheet(target_sheet)}!{address}", label)
 
     _set_link(ws, "K21", "Compare with a reference case", "'Sensitivities'!A65", "Open the named case comparison")
+    _set_link(ws, "K44", "All nine chart cost components", f"{sh_ue}!A5", "Open the accelerator reference table")
+    _set_link(ws, "K45", "Active billing basis and price", f"{sh_ue}!E18", "Open the active unit economics panel")
     evidence_links = (
         (22, "Peak debt and lender evidence", "Debt & Preferred", "debt_evidence_row"),
         (23, "Peak collateral and year-end", "Pre-NTP & Queue Security", "collateral_evidence_row"),
         (24, "Sponsor cash-flow bridge", "Valuation & Returns", "sponsor_bridge_row"),
+        (25, "Phase handoff", "Capacity & Power", "phase_handoff_row"),
     )
     for row, label, sheet, key in evidence_links:
         if key in ref:
@@ -811,14 +817,14 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     _merge_write(ws, 41, 5, 41, 5, "Active", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
     _merge_write(ws, 41, 6, 41, 7, "Year-3 Margin Bridge (FY29E)", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     _merge_write(ws, 41, 8, 41, 8, "$M", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
-    _merge_write(ws, 41, 9, 41, 9, "% Rev", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 41, 9, 41, 9, "% of revenue", font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
 
     p2_start_r = 42
     p2_bridge = [
         (
             f'=IF({is_prop_only}=1,"Scenario base rent","Server, GPU & Fabric Book D&A")',
-            f'=IF({is_prop_only}=1,"$/kW-mo","$/Chip-hr")',
-            f'=IF({is_prop_only}=1,E10,IF({has_op}=1,{u_hw_da},"N/A"))',
+            f'=IF({is_prop_only}=1,"$/kW-mo",{compute_unit})',
+            f'=IF({is_prop_only}=1,E10,IF({has_op}=1,{u_billing_hw},"N/A"))',
             FMT_CURR_2,
             False,
             "Gross GAAP Revenue (FY29E)",
@@ -827,8 +833,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ),
         (
             f'=IF({is_prop_only}=1,"Annual base rent per MW","Facility D&A / Colo, Power & Ops")',
-            f'=IF({is_prop_only}=1,"$M/MW-yr","$/Chip-hr")',
-            f'=IF({is_prop_only}=1,E11,IF({has_op}=1,{u_fac_pwr},"N/A"))',
+            f'=IF({is_prop_only}=1,"$M/MW-yr",{compute_unit})',
+            f'=IF({is_prop_only}=1,E11,IF({has_op}=1,{u_billing_site},"N/A"))',
             FMT_CURR_2,
             False,
             "Less: Direct Site Cash COGS",
@@ -836,9 +842,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             False,
         ),
         (
-            "Allocated Infrastructure Debt Interest",
-            "$/Chip-hr",
-            f'=IF({has_op}=1,{u_int_hr},"N/A")',
+            f'=IF({is_prop_only}=1,"Year-3 site NOI","Allocated debt interest")',
+            f'=IF({is_prop_only}=1,"$M",{compute_unit})',
+            f'=IF({is_prop_only}=1,{sh_ts}!{fy3}{f["site_noi"]},IF({has_op}=1,{u_billing_interest},"N/A"))',
             FMT_CURR_2,
             False,
             "Site Net Operating Income (NOI)",
@@ -846,9 +852,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             True,
         ),
         (
-            f'=IF({is_tok}=1,"All-In Serving Cost ($/1M Tok)","All-In Burdened Unit TCO")',
-            f"={compute_unit}",
-            f'=IF({has_op}=0,"N/A",{unit_cost})',
+            f'=IF({is_prop_only}=1,"Year-3 site cash costs",IF({is_tok}=1,"All-in serving cost","All-in chip-hour cost"))',
+            f'=IF({is_prop_only}=1,"$M",{compute_unit})',
+            f"=IF({is_prop_only}=1,{sh_ts}!{fy3}{f['cash_cogs']},{unit_cost})",
             FMT_CURR_2,
             True,
             "Less: Facility Core/Shell & MEP D&A",
@@ -856,9 +862,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             False,
         ),
         (
-            f'=IF({is_tok}=1,"Realized API Price ($/1M Tok)","Target Committed Contract Rate")',
-            f"={compute_unit}",
-            f'=IF({has_op}=0,"N/A",{unit_price})',
+            f'=IF({is_prop_only}=1,"Power pass-through",IF({is_tok}=1,"Realized API price","Effective committed rate"))',
+            f'=IF({is_prop_only}=1,"",{compute_unit})',
+            f'=IF({is_prop_only}=1,IF({_sref(wb, a, "propco_nnn_passthrough", "Inputs", "0")}=1,"On","Off"),{unit_price})',
             FMT_CURR_2,
             True,
             "GAAP Gross Profit (Unburdened)",
@@ -866,9 +872,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             True,
         ),
         (
-            f'=IF({is_tok}=1,"Implied Token Gross Margin %","Unit Operating Margin (Pre-SG&A)")',
+            f'=IF({is_prop_only}=1,"Stabilized Year-3 NOI yield on cost","Unit contribution / unit price")',
             "%",
-            f'=IF({has_op}=0,"N/A",IF({is_tok}=1,{u_tok_gm_pct},{u_marg_pct}))',
+            f'=IF({is_prop_only}=1,{v_yoc},IF({unit_price}>0,IF({is_tok}=1,{u_tok_gm_pct},{u_marg_pct}),"N/A"))',
             FMT_PCT,
             False,
             "Less: Server, GPU & Fabric Book D&A",
@@ -876,9 +882,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             False,
         ),
         (
-            "All-In Serving Cost per 1M Tokens",
-            "$/1M Tok",
-            f'=IF({has_op}=1,{u_tco_mtok},"N/A")',
+            "Unit contribution after interest",
+            f'=IF({is_prop_only}=1,"",{compute_unit})',
+            f'=IF({has_op}=1,{unit_price}-{unit_cost},"N/A")',
             FMT_CURR_2,
             True,
             "Burdened Compute Gross Profit",
@@ -1011,8 +1017,10 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[58].height = 22
     p2_takeaway_formula = (
         f"=IF({is_prop_only}=1,"
-        '"Summary: Accelerator values are a reference only. The tenant owns the fleet and bears its hardware costs.",'
-        '"Summary: The accelerator reference uses the current campus, financing and scenario settings.")'
+        '"Tenant accelerator reference. The tenant owns the fleet and bears hardware costs.",'
+        f"IF({_sref(wb, a, 'commit_rate_override_hr', 'Inputs', '0')}>0,"
+        '"Accelerator reference uses the same stressed override for every SKU.",'
+        '"Accelerator reference uses each catalog rate after the active stress."))'
     )
     _merge_write(
         ws,
@@ -1391,7 +1399,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[94].height = 22
     p3_takeaway = (
-        "Annual DSCR is diagnostic. The covenant combines FY29–FY32. "
+        "Annual DSCR is diagnostic. + marks FY29–FY32, the combined covenant. "
         "An asterisk marks years without material debt service."
     )
     _merge_write(

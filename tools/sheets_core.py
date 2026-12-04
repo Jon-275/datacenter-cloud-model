@@ -144,7 +144,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     write_cell(ws, 4, 1, "Active deal (1-5)", bold=True)
     write_cell(ws, 4, 2, f'=IF({deal_valid},"Edit "&{deal_column},"Invalid ID")', bold=True, align=ALIGN_CENTER)
-    write_cell(ws, 4, 3, 1, is_input=True, bold=True, fill=FILL_INPUT)
+    write_cell(ws, 4, 3, 1, num_fmt=FMT_INT, is_input=True, bold=True, fill=FILL_INPUT)
     ws.merge_cells("D4:F4")
     write_cell(
         ws,
@@ -164,7 +164,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     write_cell(ws, 5, 1, "Active scenario (1-4)", bold=True)
     write_cell(ws, 5, 2, f'=IF({scenario_valid},"Edit "&{scenario_column},"Invalid ID")', bold=True, align=ALIGN_CENTER)
-    write_cell(ws, 5, 3, 1, is_input=True, bold=True, fill=FILL_INPUT)
+    write_cell(ws, 5, 3, 1, num_fmt=FMT_INT, is_input=True, bold=True, fill=FILL_INPUT)
     ws.merge_cells("D5:F5")
 
     a_map["scenario_id"] = f"{q_in}!$C$5"
@@ -179,7 +179,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     col_headers = [
         (1, "Parameter / Assumption"),
         (2, "Units"),
-        (3, "Active value\nRead-only"),
+        (3, "Assumption\nRead-only"),
         (4, "Comparison"),
         (5, DEAL_PRESETS[0].short_label),
         (6, DEAL_PRESETS[1].short_label),

@@ -2,13 +2,13 @@
 
 This Excel model links grid power, hardware specs, cooling design, and financing in one file across `1` to `N` modular data centers of any megawatt size so you can see what unit price and debt structure meet your target return. Open it in desktop Excel with **Automatic** calculation enabled and save a private copy before entering your numbers. See the [desktop verification results](development/desktop-verification.md) for application and print limitations.
 
-**[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
+**[Download the Excel workbook (.xlsx)](../workbook/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](examples/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
 
 ## Getting started
 
 | What you want to do | Time | Where to go |
 | --- | --- | --- |
-| **Review project returns and export a PDF** | `5 min` | [5-minute walkthrough](getting-started.md) · [4-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf) |
+| **Review project returns and export a PDF** | `5 min` | [5-minute walkthrough](getting-started.md) · [4-page summary (PDF)](examples/datacenter-ic-example.pdf) |
 | **Compare cases, chip costs, and portfolios** | `15 min` | [Workbook guide](model-guide.md) · [Key & full inputs](input-reference.md) |
 | **Check 40-quarter schedules, debt, and accounting** | `30 min` | [Schedules](workbook-schedules.md) · [Methods](model-methods.md) · [Benchmarks](requirements-and-benchmarks.md) |
 | **Look up a term, acronym, or input range** | `1 min` | [174-term glossary](glossary.md) · [Inputs reference](input-reference.md) |

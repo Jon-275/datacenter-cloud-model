@@ -85,6 +85,33 @@ class ModelDecisionViewsTests(unittest.TestCase):
         self.assertEqual(no_debt[("Summary", "I14")], 0)
         self.assertIn("No debt", no_debt[("Summary", "B14")])
         self.assertIn("no material debt service", no_debt[("Summary", "B85")])
+        review = self.compiled.evaluate(self.literals | {("Inputs", "C5"): 3, ("Inputs", "G120"): 0.4})
+        self.assertIn("DSCR: REVIEW", review[("Summary", "B5")])
+        self.assertIn("cash debt service", review[("Summary", "B85")])
+
+    def test_sponsor_and_lender_evidence_reconcile_with_live_schedules(self) -> None:
+        """Show exit cash flows and the debt-peak ratios for the same active case."""
+        debt = "Debt & Preferred"
+        ltv = self._find_row(debt, "Debt / net PP&E")
+        rpo = self._find_row(debt, "RPO / GPU debt")
+        base = self.compiled.evaluate(self.literals)
+        self.assertAlmostEqual(base[(debt, f"D{ltv}")], base[(debt, "V38")])
+        self.assertAlmostEqual(base[(debt, f"D{rpo}")], base[(debt, "V39")])
+        for evidence_row, schedule_row in ((ltv, 38), (rpo, 39)):
+            peak = base[(debt, f"C{evidence_row}")]
+            quarter = next(q for q in range(1, 41) if base[(debt, f"{q_col(q)}{schedule_row}")] == peak)
+            label = base[(debt, f"{q_col(quarter)}4")].replace("'", " 20")
+            self.assertEqual(base[(debt, f"B{evidence_row}")], label)
+        returns = "Valuation & Returns"
+        exit_row = self._find_row(returns, "Net common equity exit proceeds")
+        terminal_row = self._find_row("Inputs", "Neocloud / Token Terminal EV/EBITDA Multiple")
+        revised = self.compiled.evaluate(
+            self.literals | {("Inputs", f"E{terminal_row}"): float(self.literals[("Inputs", f"E{terminal_row}")]) + 1}
+        )
+        self.assertAlmostEqual(base[(returns, f"C{exit_row}")], base[(returns, "D14")])
+        self.assertAlmostEqual(revised[(returns, f"C{exit_row}")], revised[(returns, "D14")])
+        self.assertGreater(revised[(returns, f"C{exit_row}")], base[(returns, f"C{exit_row}")])
+        self.assertGreater(revised[("Summary", "I10")], base[("Summary", "I10")])
 
     def test_peak_security_reads_all_components_at_the_same_quarter(self) -> None:
         """Use the gross peak period and a separately labeled year-end snapshot."""
@@ -108,3 +135,49 @@ class ModelDecisionViewsTests(unittest.TestCase):
         values = compile_workbook(formulas, self.sheets).evaluate(literals)
         self.assertEqual(values[("Summary", "I14")], 10_000)
         self.assertIn("Q1 2027", values[("Summary", "B14")])
+
+    def test_phase_handoff_uses_actual_effective_capacity_and_utility_power(self) -> None:
+        """Keep the prerequisite basis explicit and reconcile each live RFS quarter."""
+        sheet = "Capacity & Power"
+        first = self._find_row(sheet, "Phase 1")
+        for stress, base_quarters, effective_quarters in (
+            (1, (3, 5, 8), (3, 5, 8)),
+            (4, (3, 5, 8), (5, 7, 10)),
+        ):
+            with self.subTest(stress=stress):
+                values = self.compiled.evaluate(self.literals | {("Inputs", "C5"): stress})
+                for offset, (original, actual, cumulative, facility) in enumerate(
+                    zip(base_quarters, effective_quarters, (25, 60, 100), (28.5, 68.4, 114.0), strict=True)
+                ):
+                    row = first + offset
+                    self.assertEqual(
+                        values[(sheet, f"B{row}")], values[(sheet, f"{q_col(original)}4")].replace("'", " 20")
+                    )
+                    self.assertEqual(
+                        values[(sheet, f"C{row}")], values[(sheet, f"{q_col(actual)}4")].replace("'", " 20")
+                    )
+                    self.assertEqual(values[(sheet, f"E{row}")], cumulative)
+                    self.assertAlmostEqual(values[(sheet, f"F{row}")], facility)
+                self.assertIn("Lead-time start unspecified", values[(sheet, f"A{first - 2}")])
+        inactive = self.compiled.evaluate(self.literals | {("Inputs", "E23"): 0})
+        self.assertEqual(inactive[(sheet, f"C{first}")], "Inactive")
+        self.assertEqual(inactive[(sheet, f"D{first}")], 0)
+
+    def test_active_billing_basis_and_report_use_reconciled_mode_values(self) -> None:
+        """Keep token components additive and landlord economics out of compute margins."""
+        sheet = "Unit Economics"
+        for deal, basis in ((1, "Chip-hour"), (2, "Chip-hour"), (3, "Million blended tokens"), (4, "kW-month")):
+            with self.subTest(deal=deal):
+                values = self.compiled.evaluate(self.literals | {("Inputs", "C4"): deal})
+                self.assertIn(basis, values[(sheet, "H18")])
+                if deal == 4:
+                    self.assertIn("rent", values[("Summary", "B42")].lower())
+                    self.assertIn("NOI", values[("Summary", "B44")])
+                    self.assertEqual(values[(sheet, "I25")], "N/A")
+                    continue
+                components = sum(values[("Summary", f"E{row}")] for row in (42, 43, 44))
+                self.assertAlmostEqual(components, values[("Summary", "E45")], places=10)
+                self.assertAlmostEqual(components, values[(sheet, "I22")], places=10)
+                self.assertAlmostEqual(values[(sheet, "I24")], values[("Summary", "E46")] - values[("Summary", "E45")])
+                if deal == 3:
+                    self.assertTrue(all(values[("Summary", f"D{row}")] == "$/1M Tok" for row in (42, 43, 44)))

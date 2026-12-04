@@ -176,6 +176,15 @@ class DocsAndClaimsTests(unittest.TestCase):
         cls.wb_formulas.close()
         cls.wb_values.close()
 
+    def test_walkthrough_uses_all_in_chip_costs(self) -> None:
+        """Cross-check exported deal and useful-life costs against the report's all-in metric."""
+        summary = self.wb_values["Summary"]
+        self.assertAlmostEqual(self.fixtures.deals[0].tco_chip_hr, summary["E10"].value)
+        probes = self.fixtures.probes
+        for life, fixture in ((4, probes.life_4yr_tco_hr), (6, probes.life_6yr_tco_hr)):
+            expected = self.compiled.evaluate(self.literals | {("Inputs", "E12"): life})
+            self.assertAlmostEqual(fixture, expected[("Summary", "E10")])
+
     def _repo_files_by_suffix(self, suffixes: set[str]) -> list[Path]:
         """Return sorted tracked + owned untracked repository files matching `suffixes`."""
         found: set[Path] = set()
@@ -818,7 +827,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
             ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.2f}/hr committed rate"),
             ClaimContract("site/index.html", "hero", f"${(d1.tco_per_mtok or 0.0):.2f}/1M tokens"),
-            ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x average DSCR"),
+            ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x combined DSCR"),
             ClaimContract("site/index.html", "page2", f"({d1.y3_gaap_gm_pct:.1%})"),
             ClaimContract("site/index.html", "page2", f"({d1.y3_burdened_gm_pct:.1%})"),
             ClaimContract("site/index.html", "page3", f"${d1.sources_uses.total_m:,.1f}M"),
@@ -901,7 +910,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertEqual(deals_map["Levered Sponsor Equity IRR"][ci], f"{float(ev[('Summary', 'I10')]):.1%}")
             self.assertEqual(deals_map["Levered Sponsor MOIC"][ci], f"{float(ev[('Summary', 'I11')]):.2f}x")
             self.assertEqual(deals_map["Sponsor Common Equity"][ci], f"${float(ev[('Summary', 'I12')]):,.1f}M")
-            self.assertEqual(deals_map["Average Stabilized DSCR"][ci], f"{float(ev[('Summary', 'I13')]):.2f}x")
+            self.assertEqual(deals_map["Combined DSCR (Years 3–6)"][ci], f"{float(ev[('Summary', 'I13')]):.2f}x")
             self.assertEqual(deals_map["Year-3 Total Revenue"][ci], f"${float(ev[('Summary', 'H42')]):,.1f}M")
             self.assertEqual(deals_map["Year-3 GAAP Gross Margin"][ci], f"{float(ev[('Summary', 'I46')]):.1%}")
             self.assertEqual(deals_map["Year-3 Burdened Compute GM"][ci], f"{float(ev[('Summary', 'I48')]):.1%}")
@@ -1214,12 +1223,18 @@ class DocsAndClaimsTests(unittest.TestCase):
         """Enforce cognitive chunking, Top-10 discrimination, working GitHub downloads, and natural prose."""
         std_hint = "Remediation: see docs/publishing.md#visual-report-and-dashboard-design-standards."
 
-        # 1. All entry points link to the active download.
-        for name in ("README.md", "docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
+        # 1. The released walkthrough and repository guides lead to their matching workbook.
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html", readme)
+        self.assertIn("(workbook/datacenter-neocloud-model.xlsx)", readme)
+        self.assertIn(
+            "https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx", readme
+        )
+        for name in ("docs/README.md", "docs/getting-started.md", "docs/model-guide.md"):
             self.assertIn(
-                "https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx",
+                "(../workbook/datacenter-neocloud-model.xlsx)",
                 (ROOT / name).read_text(encoding="utf-8"),
-                f"{name} must link to the approved workbook on Pages. {std_hint}",
+                f"{name} must link to the workbook at the same repository revision. {std_hint}",
             )
         self.assertFalse(
             (ROOT / "docs" / "development" / "enhancement-plan.md").exists(),

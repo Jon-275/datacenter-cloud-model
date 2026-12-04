@@ -66,6 +66,7 @@ class InputsNavigationTests(unittest.TestCase):
             with self.subTest(address=address):
                 cell = self.inputs[address]
                 self.assertEqual((cell.data_type, cell.value), ("n", 1))
+                self.assertNotIn("$", cell.number_format)
                 self.assertFalse(cell.protection.locked)
                 (rule,) = [rule for rule in self.inputs.data_validations.dataValidation if address in rule]
                 self.assertEqual(
@@ -75,7 +76,7 @@ class InputsNavigationTests(unittest.TestCase):
         display_coords = ("B4", "B5", "D4", "D5")
         for address in display_coords:
             self.assertTrue(self.inputs[address].protection.locked)
-        self.assertEqual(self.inputs["C6"].value, "Active value\nRead-only")
+        self.assertEqual(self.inputs["C6"].value, "Assumption\nRead-only")
         formulas = {
             key: formula for key, formula in self.formulas.items() if key[0] == "Inputs" and key[1] in display_coords
         }

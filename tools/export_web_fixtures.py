@@ -1968,7 +1968,7 @@ def _load_from_15tab_xlsx(
     c_jt = pick_ue_col("joule")
     c_tm = pick_ue_col("1m") or "P"
 
-    r_act_tco = _find_row(ws_ue, "active", "cost", exclude=("serving",))
+    r_act_tco = _find_row(ws_ue, "primary chip", "all-in burdened cost")
     r_act_rate = _find_row(ws_ue, "committed", "rate")
     r_act_jt = _find_row(ws_ue, "energy", "token", exclude=("cost",))
     r_act_mtok = _find_row(ws_ue, "serving cost", "1m")

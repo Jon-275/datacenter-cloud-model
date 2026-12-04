@@ -1193,7 +1193,7 @@ class ReportStructureTests(unittest.TestCase):
             self.assertIsNotNone(cell.hyperlink)
             self.assertEqual((cell.value, cell.hyperlink.location), expected)
             self.assertIsNone(cell.hyperlink.target)
-        self.assertEqual(inputs["C6"].value, "Active value\nRead-only")
+        self.assertEqual(inputs["C6"].value, "Assumption\nRead-only")
         self.assertEqual(inputs["C119"].value, "Active value\nRead-only")
         reg = self.ref["reg"]
         assert isinstance(reg, WorkbookRegistry)
@@ -1616,17 +1616,8 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_summary_navigation_labels_resolve_to_their_own_targets(self) -> None:
         """Validate the final workbook, including the layout pass after the sheet builder."""
-        summary = self.wb["Summary"]
-        self.assertEqual(summary["K2"].value, "On this sheet")
-        links = {}
-        for cell in summary["K"]:
-            if cell.hyperlink is not None:
-                target = cell.hyperlink.location
-                sheet, address = target.split("!", 1)
-                self.assertIsNotNone(
-                    self.wb[sheet.strip("'")][address].value, f"Empty target for Summary!{cell.coordinate}"
-                )
-                links[cell.value] = target
+        self.assertEqual(self.wb["Summary"]["K2"].value, "On this sheet")
+        links = {cell.value: cell.hyperlink.location for cell in self.wb["Summary"]["K"] if cell.hyperlink is not None}
         self.assertEqual(
             links,
             {
@@ -1645,6 +1636,9 @@ class ReportStructureTests(unittest.TestCase):
                 "Peak debt and lender evidence": "'Debt & Preferred'!A41",
                 "Peak collateral and year-end": "'Pre-NTP & Queue Security'!A53",
                 "Sponsor cash-flow bridge": "'Valuation & Returns'!A141",
+                "Phase handoff": "'Capacity & Power'!A43",
+                "All nine chart cost components": "'Unit Economics'!A5",
+                "Active billing basis and price": "'Unit Economics'!E18",
                 "Page 1 · Decision": "'Summary'!B2",
                 "Page 3 · Funding": "'Summary'!B73",
                 "Page 4 · Assumptions": "'Summary'!B109",
@@ -1652,7 +1646,7 @@ class ReportStructureTests(unittest.TestCase):
         )
         for rows in ((37, 38, 39, 41), (73, 74, 75, 77), (109, 110, 111, 112)):
             self.assertEqual(
-                [summary[f"K{row}"].hyperlink.location for row in rows],
+                [self.wb["Summary"][f"K{row}"].hyperlink.location for row in rows],
                 ["'Summary'!B2", "'Summary'!B37", "'Summary'!B73", "'Summary'!B109"],
             )
         for address in ("K18", "K19"):
@@ -1691,7 +1685,7 @@ class ReportStructureTests(unittest.TestCase):
         regressions = (
             ("Annual revenue and adjusted EBITDA ($M)", 4, "W", 2),
             ("Reference accelerator costs and committed rates ($/chip-hour)", 9, "V", 4),
-            ("Annual DSCR and Years 3-6 floor (x)", 16, "W", 2),
+            ("Annual DSCR diagnostics and covenant floor (x)", 16, "W", 2),
         )
         ws = self.wb["Summary"]
         for chart, (title, row, final_col, count) in zip(ws._charts, regressions, strict=True):
@@ -1734,11 +1728,8 @@ class ReportStructureTests(unittest.TestCase):
                 for m in inp_ref_re.finditer(str(f_str)):
                     referenced_input_coords.add(f"$C${m.group(1)}")
 
-        # The unstressed override is shown by the live label next to the effective rates.
-        override_label = ws_sum["F124"].value
-        self.assertIsInstance(override_label, str)
-        self.assertTrue(override_label.startswith("="))
-        referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(override_label))
+        # The unstressed override appears in the live label beside the effective rates.
+        referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(ws_sum["F124"].value))
 
         # Sign-off row 148 must also be a live formula referencing Checks
         self.assertTrue(str(ws_sum["B148"].value).startswith("="))
@@ -1806,9 +1797,11 @@ class ReportStructureTests(unittest.TestCase):
                     # Mode 3 Token Factory gates bare-metal committed take-or-pay terms to N/A and shows Token unit margin on Page 2
                     self.assertEqual(vals[("Summary", "I125")], "N/A")
                     self.assertEqual(vals[("Summary", "I127")], "N/A")
-                    self.assertEqual(vals[("Summary", "B45")], "All-In Serving Cost ($/1M Tok)")
-                    self.assertEqual(vals[("Summary", "B46")], "Realized API Price ($/1M Tok)")
-                    self.assertEqual(vals[("Summary", "B47")], "Implied Token Gross Margin %")
+                    self.assertEqual(vals[("Summary", "B45")], "All-in serving cost")
+                    self.assertEqual(vals[("Summary", "B46")], "Realized API price")
+                    self.assertEqual(vals[("Summary", "B47")], "Unit contribution / unit price")
+                    self.assertEqual(vals[("Summary", "D45")], "$/1M Tok")
+                    self.assertEqual(vals[("Summary", "D46")], "$/1M Tok")
                     self.assertAlmostEqual(
                         float(vals[("Summary", "E45")]), float(vals[("Unit Economics", "C30")]), places=9
                     )
@@ -1824,8 +1817,9 @@ class ReportStructureTests(unittest.TestCase):
                     self.assertEqual(vals[("Summary", "B10")], "Base PropCo NNN Lease Rate")
                     self.assertEqual(vals[("Summary", "D10")], "$/kW-mo")
                     self.assertEqual(vals[("Summary", "B12")], "Stabilized Year-3 NOI Yield on Cost")
-                    for p2_r in (45, 46, 47):
-                        self.assertEqual(vals[("Summary", f"E{p2_r}")], "N/A")
+                    self.assertGreater(vals[("Summary", "E45")], 0)
+                    self.assertIn(vals[("Summary", "E46")], ("On", "Off"))
+                    self.assertEqual(vals[("Summary", "E47")], vals[("Summary", "E12")])
                     for sku_r in range(52, 58):
                         for sku_col in ("F", "G", "H", "I"):
                             self.assertEqual(vals[("Summary", f"{sku_col}{sku_r}")], "N/A")

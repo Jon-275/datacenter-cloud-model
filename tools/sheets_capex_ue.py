@@ -1329,7 +1329,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Section 2: Active Selected Architecture Deal-Desk Summary & Thermodynamic Identity
     set_row_height(ws, 15, 8.0)
     set_row_height(ws, 16, 8.0)
-    add_section_row(ws, 17, "2. Active costs, price and power", 8, reg=reg)
+    add_section_row(ws, 17, "2. Active billing economics and compute reference", 10, reg=reg)
     g1 = a["primary_chip_id"]
 
     sr = 18
@@ -1472,6 +1472,27 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "%",
         f"=IFERROR(C{r_fslot}/MAX(0.01,{s['spot_rate_hr']}*{a['scen_price_mult']}-C{r_pwr_inf}),0)",
         FMT_PCT,
+    )
+
+    serving_tps = _ix_ue(f"{q_sp}!AA{cs}:AA{s['chip_end_r']}", g1)
+    serving_scale = f"MAX(0.0001,{serving_tps}*3600/1000000)"
+    serving_hours = f"({u_mode}/MAX(0.001,{inf_u}))"
+    u_map["billing_token_hw"] = f"({u_map['active_hw_da_hr']}*{serving_hours}/{serving_scale})"
+    u_map["billing_token_site"] = (
+        f"(({u_map['active_fac_pwr_hr']}-{pwr_mode_act})*{serving_hours}+C{r_pwr_inf})/{serving_scale}"
+    )
+    u_map["billing_token_interest"] = f"({u_map['active_int_hr']}*{serving_hours}/{serving_scale})"
+    ws[f"A{r_tco}"] = (
+        f"=IF(OR({a['is_token_mode']}=1,{a['has_opco']}=0),"
+        '"Compute reference — primary chip cost","Primary chip — all-in burdened cost")'
+    )
+    ws[f"A{r_price}"] = (
+        f"=IF(OR({a['is_token_mode']}=1,{a['has_opco']}=0),"
+        '"Reference chip-hour rate","Effective committed chip-hour rate")'
+    )
+    ws[f"A{r_umarg + 1}"] = (
+        f"=IF(OR({a['is_token_mode']}=1,{a['has_opco']}=0),"
+        '"Reference contribution / chip-hour rate","Unit contribution / chip-hour rate")'
     )
 
     # Section 3: 4-Regime Throughput-vs-Interactivity Pareto SLA Table across all 9 SKUs (EC-09)
