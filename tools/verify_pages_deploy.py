@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import asdict, dataclass
+from filecmp import cmp
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -13,8 +14,16 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
+from build_site import ROOT, build_from_source
 from check_public_release import MANIFEST_PATH, PAGES, PagesContentMismatch, verify_pages
-from release_manifest import WORKBOOK, read_manifest
+from release_manifest import (
+    CONTENT_NAME,
+    MANIFEST_NAME,
+    WORKBOOK,
+    ContentRevision,
+    read_content_revision,
+    read_manifest,
+)
 
 RETRY_DELAYS = (5, 10, 20)
 VERIFICATION_SECONDS = 120
@@ -51,7 +60,26 @@ def _write_receipt(path: Path, evidence: dict[str, object]) -> None:
         staged.replace(path)
 
 
-def verify_deployment(site: Path, receipt: Path, identity: DeploymentIdentity) -> None:
+def _bind_content_to_stage(site: Path, root: Path, deployed: str) -> ContentRevision | None:
+    """Confirm the caller's staged files came from the reviewed content selection."""
+    pointer = root / "site" / CONTENT_NAME
+    if not (pointer.exists() or pointer.is_symlink()):
+        return None
+    manifest_path = pointer.with_name(MANIFEST_NAME)
+    raw = manifest_path.read_bytes()
+    content = read_content_revision(pointer, raw, read_manifest(raw).source_commit)
+    if content is not None:
+        with TemporaryDirectory() as temporary:
+            expected = Path(temporary) / "site"
+            build_from_source(expected, manifest_path, root=root, reviewed_ref=deployed)
+            files = {path.relative_to(expected) for path in expected.rglob("*") if path.is_file()}
+            staged_files = {path.relative_to(site) for path in site.rglob("*") if path.is_file()}
+            if files != staged_files or any(not cmp(expected / name, site / name, shallow=False) for name in files):
+                raise ValueError("Staged site differs from the reviewed content revision")
+    return content
+
+
+def verify_deployment(site: Path, receipt: Path, identity: DeploymentIdentity, *, root: Path | None = None) -> None:
     """Verify one approved site within a single deadline and retain the last outcome."""
     if identity.pages_url not in (PAGES, f"{PAGES}/"):
         raise ValueError("Pages deployment URL differs from the configured public site")
@@ -75,6 +103,11 @@ def verify_deployment(site: Path, receipt: Path, identity: DeploymentIdentity) -
     deadline = monotonic() + VERIFICATION_SECONDS
     last_error: Exception | None = None
     try:
+        content = _bind_content_to_stage(site, root, identity.deployment_revision) if root is not None else None
+        if content:
+            evidence.update(
+                site_revision=content.commit, guides_revision=content.commit, content_pointer_sha256=content.sha256
+            )
         for attempt in range(len(RETRY_DELAYS) + 1):
             evidence["checks"] = attempt + 1
             try:
@@ -124,7 +157,7 @@ def main() -> None:
         args.pages_url,
     )
     try:
-        verify_deployment(args.site, args.receipt, identity)
+        verify_deployment(args.site, args.receipt, identity, root=ROOT)
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         parser.exit(1, f"{error}\n")
 
