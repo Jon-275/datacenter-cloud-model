@@ -243,7 +243,8 @@ class ManifestTests(unittest.TestCase):
             shutil.copyfile(guide, self.root / "docs" / guide.name)
         git = ["git", "-C", str(self.root)]
         home = self.root / "site/index.html"
-        marker = '<meta name="datacenter-public-guides" content="v1">'
+        guide_v1 = '<meta name="datacenter-public-guides" content="v1">'
+        guide_v2 = '<meta name="datacenter-public-guides" content="v2">'
         release_marker = "<!-- active-workbook-version -->"
         explorer = self.root / "site/explorer.html"
 
@@ -268,7 +269,11 @@ class ManifestTests(unittest.TestCase):
 
         for source in (home, explorer):
             source.write_text(
-                source.read_text(encoding="utf-8").replace(marker, "").replace(release_marker, ""), encoding="utf-8"
+                source.read_text(encoding="utf-8")
+                .replace(guide_v1, "")
+                .replace(guide_v2, "")
+                .replace(release_marker, ""),
+                encoding="utf-8",
             )
         subprocess.run([*git, "init", "-q"], check=True, timeout=10)
         legacy = commit("Legacy source")
@@ -279,7 +284,7 @@ class ManifestTests(unittest.TestCase):
         old_files = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
 
         home.write_text(
-            home.read_text(encoding="utf-8").replace("<head>", f"<head>\n  {marker}"),
+            home.read_text(encoding="utf-8").replace("<head>", f"<head>\n  {guide_v1}"),
             encoding="utf-8",
         )
         for source in (home, explorer):
@@ -348,7 +353,7 @@ class ManifestTests(unittest.TestCase):
 
         home.write_text(
             home.read_text(encoding="utf-8")
-            .replace('content="v1"', 'content="v2"')
+            .replace(guide_v1, guide_v2)
             .replace(
                 '<a href="#overview">Getting Started</a>',
                 '<a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">'
