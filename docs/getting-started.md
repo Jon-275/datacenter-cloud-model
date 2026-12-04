@@ -10,17 +10,17 @@ On **Start Here**, select **Review the baseline** to open Summary. The sample op
 
 ## 2. Select a case and edit its drivers
 
-1. Set `Inputs!C4` to `2` for **GB300 Leased-Colo** and `C5` to `3` for **Downside Case**.
-2. Select **Committed chip-hour pricing**. The row says **Edit F51** because column F belongs to Deal 2. Enter `$6.10` in `F51`. Column G is the separate set of Downside stress drivers.
-3. Select **Review Summary**. The caption now includes **Custom assumptions**. Pages 1 and 2 show `$5.185` per chip-hour. Page 4 shows both generations at that rate and labels the `$6.10` override separately.
+1. Select **Edit case** on Summary. Set `Inputs!C4` to `2` for **GB300 Leased-Colo** and `C5` to `3` for **Downside Case**.
+2. Select **Committed chip-hour pricing** and enter `$6.10` in `F51`, the cell named by **Edit F51**. The Downside price multiplier is in `Inputs!G120` in the separate **Scenario drivers** section.
+3. Select **Review Summary**. The caption now includes **Custom assumptions**. Downside applies the multiplier as `$6.10 × 0.85 = $5.185` per chip-hour. Pages 1 and 2 show the effective rate. Page 4 shows both generations at that rate and labels the override separately.
 
 ## 3. Check exceptions
 
-Select **Open reviews** on Summary or **Check results** on Inputs. Follow the links under **Open reviews and modeled adjustments**. The **Air review** link on Summary opens the emissions check. In this example, ask the site host for emissions data and floor-load ratings. A pass for model integrity and required debt coverage can coexist with open reviews. See the [check codes and their meaning](workbook-schedules.md#checks).
+Select **Open reviews** on Summary or **Check results** on Inputs. Follow the links under **Open reviews and modeled adjustments**. The emissions estimate shows **Pending host data**. Ask the site host for emissions data and floor-load ratings. On either evidence tab, select **Back to open reviews** to continue. A pass for model integrity and required debt coverage can coexist with open reviews. See the [check codes and their meaning](workbook-schedules.md#checks).
 
 ## 4. Compare with a reference
 
-On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Read the live result, the fixed snapshot, and the change side by side. The snapshot date is below the table. Use **Edit active case** to return to Inputs or **Review Summary** to prepare the report.
+On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Live sponsor IRR is `42.30%`, or 27.44 percentage points below the fixed snapshot. The difference includes both the Downside stress and the price override. The snapshot date is below the table. Select **Review Summary** to prepare the report.
 
 ## 5. Export Summary
 
@@ -65,7 +65,7 @@ Use **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` for a
 
 ### Review a portfolio
 
-On **Corporate Roll-Up**, the sample shows `1,200 MW` managed, `800 MW` consolidated, and a `2,975 MW` pipeline. The `400 MW` equity-method joint venture appears in managed capacity only.
+On **Corporate Roll-Up**, the sample shows `1,200 MW` of managed capacity and `800 MW` of consolidated capacity. The `400 MW` equity-method joint venture appears in managed capacity only. The `2,975 MW` of total power runway includes the managed capacity and `1,775 MW` of pre-construction pipeline.
 
 To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Consolidated capacity rises to `1,200 MW`. Ten-year consolidated revenue moves from `$153,464.3M` to `$162,802.0M`. Restore `I9 = 3` and `J9 = 25%`.
 

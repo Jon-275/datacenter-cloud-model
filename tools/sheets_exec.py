@@ -860,7 +860,15 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 1, "ADV-02", align=ALIGN_CENTER, border=BORDER_GRID)
         _set_link(ws, f"B{r}", "Air planning screen", p["nox_screen_result"], "See the synthetic emissions comparison")
         ws.cell(r, 2).border = BORDER_GRID
-        write_cell(ws, r, 3, f"={p['nox_tpy']}", num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        write_cell(
+            ws,
+            r,
+            3,
+            f'=IF({p["nox_screen_result"]}="Host review","Pending host data",{p["nox_tpy"]})',
+            num_fmt=FMT_DEC_2,
+            align=ALIGN_L_WRAP,
+            border=BORDER_GRID,
+        )
         cd = write_cell(ws, r, 4, "SITE REVIEW REQUIRED", bold=True, border=BORDER_GRID)
         cd.alignment = ALIGN_L_WRAP
         ce = ws.cell(

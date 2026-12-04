@@ -168,9 +168,9 @@ def _collateral_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistr
     ref["collateral_evidence_row"] = start
 
 
-def add_evidence_link(ws: Worksheet, address: str, sheet: str, target: str) -> None:
+def add_evidence_link(ws: Worksheet, address: str, sheet: str, target: str, *, tooltip: str | None = None) -> None:
     """Attach one internal worksheet location to a visible result or label."""
-    ws[address].hyperlink = Hyperlink(ref=address, location=f"{qsheet(sheet)}!{target}")
+    ws[address].hyperlink = Hyperlink(ref=address, location=f"{qsheet(sheet)}!{target}", tooltip=tooltip)
 
 
 def build_financing_views(wb: Workbook, ref: dict[str, Any]) -> None:
@@ -178,6 +178,18 @@ def build_financing_views(wb: Workbook, ref: dict[str, Any]) -> None:
     reg: WorkbookRegistry = ref["reg"]
     _debt_evidence(wb, ref, reg)
     _collateral_evidence(wb, ref, reg)
+    for evidence, address, cells in (
+        ("Pre-NTP & Queue Security", "F3", "F3:G3"),
+        ("Chip & Cooling Specs", "G3", "G3:H3"),
+    ):
+        ws = wb[evidence]
+        ws.merge_cells(cells)
+        ws[address] = "Back to open reviews"
+        ws[address].font = FONT_REPORT_LINK
+        add_evidence_link(
+            ws, address, "Checks", f"A{ref['checks']['action_row']}", tooltip="Return to the list of open reviews"
+        )
+
     sheet = "Valuation & Returns"
     ws = wb[sheet]
     start = ws.max_row + 2

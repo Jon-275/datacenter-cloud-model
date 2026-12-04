@@ -1319,7 +1319,12 @@ class ReportStructureTests(unittest.TestCase):
         routes = {
             "Checks": {"B15": "'Debt & Preferred'!A47", "B17": "'Debt & Preferred'!A37"},
             "Unit Economics": {"B3": "'Unit Economics'!A17", "F3": "'Chip & Cooling Specs'!A24"},
-            "Chip & Cooling Specs": {"A3": "'Chip & Cooling Specs'!A24", "F3": "'Unit Economics'!A17"},
+            "Chip & Cooling Specs": {
+                "A3": "'Chip & Cooling Specs'!A24",
+                "F3": "'Unit Economics'!A17",
+                "G3": "'Checks'!A20",
+            },
+            "Pre-NTP & Queue Security": {"F3": "'Checks'!A20"},
             "Sensitivities": {"A3": "'Summary'!B3", "B3": "'Sensitivities'!A5"},
             "Corporate Roll-Up": {"A3": "'Summary'!B3", "D3": "'Checks'!A27"},
         }
@@ -1347,6 +1352,9 @@ class ReportStructureTests(unittest.TestCase):
         self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_PORTRAIT)
         self.assertEqual(ws.page_setup.fitToWidth, 1)
         self.assertEqual(ws.page_setup.fitToHeight, 0)
+        self.assertEqual(ws["F120"].value, "Data Centers / IT MW / Last RFS")
+        self.assertTrue(ws["I120"].alignment.wrap_text)
+        self.assertGreaterEqual(ws.row_dimensions[120].height, 22.5)
 
         # Navigation rail sits strictly in non-printing Col K (Col J gutter empty)
         rail_locs: set[str] = set()

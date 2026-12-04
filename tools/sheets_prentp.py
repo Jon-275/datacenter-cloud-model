@@ -13,11 +13,13 @@ from model_input_rules import MODEL_INPUT_RULES, RULE_AIR_PATH, RULE_ESA_LIFE, R
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_CENTER,
     BORDER_GRID,
     BORDER_HDR,
     COL_FY_START,
     COL_LABEL,
     COL_NOTE,
+    COL_Q_END,
     COL_Q_START,
     COL_TOTAL,
     COL_UNIT,
@@ -224,6 +226,9 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Calculated Pre-NTP Physics & Critical Path Rows (Cols D..I)
     hp = a["has_propco"]
 
+    def _raw_air_column(col: int) -> str:
+        return get_column_letter(COL_Q_END + col - 3)
+
     def add_prentp_calc_row(
         key: str,
         label: str,
@@ -234,9 +239,10 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         note: str,
         *,
         is_sub: bool = False,
+        host_value: str | None = None,
     ) -> str:
         nonlocal r
-        set_row_height(ws, r, HT_INPUT_ROW)
+        set_row_height(ws, r, 27 if host_value else HT_INPUT_ROW)
         fill_c = FILL_SUBTOTAL if is_sub else None
         write_cell(ws, r, 1, label, bold=is_sub, fill=fill_c, border=BORDER_GRID)
         write_cell(ws, r, 2, unit, align=ALIGN_CENTER, fill=fill_c, border=BORDER_GRID)
@@ -250,12 +256,19 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         for col_c in range(4, 10):
             col_ltr = get_column_letter(col_c)
             f_str = col_formula_fn(col_ltr, col_c == 4)
+            if host_value:
+                # Preserve the numeric source for other schedules and the scenario engine.
+                raw_col = _raw_air_column(col_c)
+                ws.column_dimensions[raw_col].hidden = True
+                ws[f"{raw_col}{r}"] = f_str
+                f_str = f'=IF({_mode_has_prop(col_ltr, col_c == 4)},{raw_col}${r},"{host_value}")'
             write_cell(
                 ws,
                 r,
                 col_c,
                 f_str,
                 num_fmt=fmt,
+                align=ALIGN_WRAP_CENTER if host_value else None,
                 bold=(col_c == 4 or is_sub),
                 fill=FILL_ACTIVE_DEAL if col_c == 4 else fill_c,
                 border=BORDER_GRID,
@@ -270,9 +283,10 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 ws.cell(r, cc).fill = fill_c
             ws.cell(r, cc).border = BORDER_GRID
 
+        active_col = _raw_air_column(4) if host_value else "D"
         if reg is not None:
-            reg.register_cell("prentp", key, SH_PRENTP, "D", r, editable=False)
-        ref_str = f"{q_pr}!$D${r}"
+            reg.register_cell("prentp", key, SH_PRENTP, active_col, r, editable=False)
+        ref_str = f"{q_pr}!${active_col}${r}"
         p[key] = ref_str
         p[f"{key}_row"] = r
         r += 1
@@ -313,6 +327,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ),
         FMT_DEC_2,
         "Estimate from modeled capacity and runtime. Collect emissions data from the host for leased facilities.",
+        host_value="Pending host data",
     )
     r_nox = p["nox_tpy_row"]
     add_prentp_calc_row(
@@ -323,6 +338,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         lambda cl, _act: f"=IF({cl}${r_air}=2,{PHYSICS.nox_tier2_screen_tpy},{PHYSICS.nox_default_screen_tpy})",
         FMT_DEC_2,
         "Use the applicable site threshold and source inventory for the permitting review.",
+        host_value="N/A",
     )
     r_screen = p["nox_screen_row"]
     add_prentp_calc_row(

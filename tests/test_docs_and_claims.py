@@ -234,6 +234,20 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn(f"`{coordinate}`", reset)
         self.assertIn("[Example Summary PDF for Deal 1 Base](examples/datacenter-ic-example.pdf)", walkthrough)
 
+    def test_walkthrough_explains_the_price_override_and_reference_delta(self) -> None:
+        """Bind the guided case to the displayed rate and the signed comparison."""
+        guide = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
+        inputs = self.literals | {("Inputs", "C4"): 2, ("Inputs", "C5"): 3, ("Inputs", "F51"): 6.10}
+        case = self.compiled.evaluate(inputs | {("Sensitivities", "B66"): 2})
+        factor = case[("Inputs", "G120")]
+        rate = case[("Summary", "E11")]
+        delta = case[("Sensitivities", "E70")]
+        self.assertIn("**Edit case** on Summary", guide)
+        self.assertIn("`Inputs!G120`", guide)
+        self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
+        self.assertIn(f"{abs(delta):.2f} percentage points below", guide)
+        self.assertIn("both the Downside stress and the price override", guide)
+
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
         self._assert_markdown_and_site_links()
@@ -732,7 +746,14 @@ class DocsAndClaimsTests(unittest.TestCase):
                 "docs/getting-started.md", "UC4 ConsolMW", f"{float(ev_base[('Corporate Roll-Up', 'D30')]):,.0f} MW"
             ),
             ClaimContract(
-                "docs/getting-started.md", "UC4 RunwayMW", f"{float(ev_base[('Corporate Roll-Up', 'D31')]):,.0f} MW"
+                "docs/getting-started.md",
+                "UC4 RunwayMW",
+                f"`{float(ev_base[('Corporate Roll-Up', 'D31')]):,.0f} MW` of total power runway",
+            ),
+            ClaimContract(
+                "docs/getting-started.md",
+                "UC4 PreNTPPipelineMW",
+                f"`{float(ev_base[('Corporate Roll-Up', 'L11')]):,.0f} MW` of pre-construction pipeline",
             ),
             ClaimContract(
                 "docs/getting-started.md", "UC4 BaseRev", f"${float(ev_base[('Corporate Roll-Up', 'D38')]):,.1f}M"

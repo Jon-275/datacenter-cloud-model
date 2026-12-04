@@ -1,0 +1,1 @@
+- **First-time analyst walkthrough.** Clarified portfolio capacity, kept the quarter visible on Summary page 4, explained Downside pricing, and made the leased-site data and return links explicit.
