@@ -1,6 +1,6 @@
 # Documentation
 
-This Excel model links grid power, hardware specs, cooling design, and financing in one file across `1` to `N` modular data centers of any megawatt size so you can see what unit price and debt structure meet your target return. Open it in desktop Excel with **Automatic** calculation enabled and save a private copy before entering your numbers. See the [desktop verification results](development/desktop-verification.md) for application and print limitations.
+Use the walkthrough for a first pass, the workbook guide to find a tab, and the reference guides to look up inputs and calculations. Check [desktop verification](development/desktop-verification.md) for tested applications and paper sizes.
 
 **[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Try the 5-minute walkthrough](getting-started.md)**
 
@@ -8,7 +8,7 @@ This Excel model links grid power, hardware specs, cooling design, and financing
 
 | What you want to do | Time | Where to go |
 | --- | --- | --- |
-| **Review project returns and export a PDF** | `5 min` | [5-minute walkthrough](getting-started.md) · [4-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf) |
+| **Review, edit, check, compare, and export** | `5 min` | [Five-minute walkthrough](getting-started.md) |
 | **Compare cases, chip costs, and portfolios** | `15 min` | [Workbook guide](model-guide.md) · [Key & full inputs](input-reference.md) |
 | **Check 40-quarter schedules, debt, and accounting** | `30 min` | [Schedules](workbook-schedules.md) · [Methods](model-methods.md) · [Benchmarks](requirements-and-benchmarks.md) |
 | **Look up a term, acronym, or input range** | `1 min` | [174-term glossary](glossary.md) · [Inputs reference](input-reference.md) |
@@ -19,12 +19,12 @@ This Excel model links grid power, hardware specs, cooling design, and financing
 | --- | --- |
 | Start Here | [Save a working copy and run the 5-minute walkthrough](getting-started.md) |
 | Inputs | [Size 1 to N data centers, switch cases, and apply stresses](model-guide.md#inputs) · [Key drivers and row reference](input-reference.md) |
-| Summary | [Read the four-page financial summary](model-guide.md#summary) · [Print or export PDF](model-guide.md#print-the-four-page-report) |
+| Summary | [Read returns, peak debt, and open reviews](model-guide.md#summary) |
 | Unit Economics | [Compare 9 chips scaled to active campus power and check cost floors](model-guide.md#unit-economics) |
 | Chip & Cooling Specs | [Match rack kW and cooling tiers to avoid hall retrofits](model-guide.md#chip-and-cooling-specs) |
-| Sensitivities | [Check breakeven pricing, utilization, build cost, and power rates](model-guide.md#sensitivities) |
+| Sensitivities | [Compare with a fixed reference or test pairs of inputs](model-guide.md#sensitivities) |
 | Corporate Roll-Up | [Scale 1 to N data centers across Owned, VIE, and JV clusters](model-guide.md#corporate-roll-up) |
-| Appendix | [Trace Pre-NTP & Queue Security plus eight 40-quarter schedules](workbook-schedules.md) |
+| Appendix | [Find the schedules and check codes](workbook-schedules.md) |
 
 ## Reference guides
 

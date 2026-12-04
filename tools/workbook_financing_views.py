@@ -107,14 +107,25 @@ def _debt_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistry) -> 
         write_cell(ws, dest, 4, f'=IF({no_debt},"N/A",IF({denom_at_peak}>{minimum},{ratio_at_peak},"N/A"))', fmt)
         write_cell(ws, dest, 5, "Maxima are measured on their own dates. The fourth column uses the debt peak.")
         write_cell(ws, dest, 6, f'=IF(ISNUMBER(C{dest}),{ratio_peak_index},"N/A")')
-    write_cell(ws, row + 3, 1, "Required DSCR cash flow")
-    write_cell(ws, row + 3, 2, "Years 3–6")
+    bridge = row + 4
+    add_section_row(ws, bridge, "Required DSCR bridge", 6, reg=reg)
+    table_header(
+        ws, bridge + 1, ("Measure", "Period", "Combined CFADS ($M)", "Combined cash debt service ($M)", "Basis")
+    )
+    set_row_height(ws, bridge + 1, 38)
+    total = bridge + 2
+    write_cell(ws, total, 1, "Required DSCR cash flow")
+    write_cell(ws, total, 2, "Years 3–6")
     for col, key in (("C", "cfads"), ("D", "tot_debt_svc")):
-        address = f"{col}{row + 3}"
+        address = f"{col}{total}"
         ws[address] = f"=SUM({quarter_range(reg.row('debt', key), 9, 24)})"
         ws[address].number_format = FMT_CURR_M
-        reg.register_cell("debt", f"required_{key}", sheet, col, row + 3)
-    write_cell(ws, row + 3, 5, "Total cash available for debt service / total cash debt service.")
+        reg.register_cell("debt", f"required_{key}", sheet, col, total)
+    write_cell(ws, total, 5, "Total cash available for debt service / total cash debt service.")
+    write_cell(ws, total + 1, 1, "Review Summary covenant").font = FONT_REPORT_LINK
+    add_evidence_link(ws, f"A{total + 1}", "Summary", "B85")
+    add_evidence_link(wb["Checks"], f"B{ref['checks']['dscr_check_row']}", sheet, f"A{bridge}")
+    ref["required_dscr_bridge_row"] = bridge
     ref["debt_evidence_row"] = start
 
 
@@ -138,6 +149,22 @@ def _collateral_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistr
     write_cell(ws, row + 1, 2, f"={quarter_label(sheet, '4', reg)}")
     for col, key in ((3, "gross_sec"), (4, "restr_cash_end"), (5, "lc_posted")):
         write_cell(ws, row + 1, col, f"={q_col(4)}{p[key]}", "$#,##0.0")
+    write_cell(ws, 3, 5, "Exposure").font = FONT_REPORT_LINK
+    add_evidence_link(ws, "E3", sheet, f"A{start}")
+    share_addr = f"A{p['lc_share_row']}"
+    ws[share_addr].font = FONT_REPORT_LINK
+    add_evidence_link(ws, share_addr, sheet, f"A{start}")
+    write_cell(ws, row + 2, 1, "Edit L/C substitution share").font = FONT_REPORT_LINK
+    add_evidence_link(ws, f"A{row + 2}", sheet, share_addr)
+    ws.merge_cells(start_row=row + 2, start_column=2, end_row=row + 2, end_column=5)
+    deal = ref["assump"]["active_deal_id"]
+    write_cell(
+        ws,
+        row + 2,
+        2,
+        f"=IF(IF(ISNUMBER({deal}),AND({deal}=INT({deal}),{deal}>=1,{deal}<=5),FALSE),"
+        f'"Editable source: "&CHOOSE({deal},"E","F","G","H","I")&"{p["lc_share_row"]}","Check Inputs C4")',
+    )
     ref["collateral_evidence_row"] = start
 
 

@@ -174,7 +174,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         ov_mod[("Inputs", f"E{r_p2}")] = 25.0
         ov_mod[("Inputs", f"E{r_p3}")] = 0.0
         ev_mod = compiled.evaluate(ov_mod)
-        self.assertEqual(ev_mod[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertEqual(ev_mod[("Checks", "D18")], "PASS")
         self.assertAlmostEqual(float(ev_mod[("Summary", "E8")]), 135.0, places=6)
         self.assertAlmostEqual(float(ev_mod[("Unit Economics", "E9")]), 135.0, places=6)
 
@@ -185,7 +185,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         for sr_off in (7, 8, 9, 10):
             ov_corp_dc[("Corporate Roll-Up", f"B{sr_off}")] = 0
         ev_corp_dc = compiled.evaluate(ov_corp_dc)
-        self.assertEqual(ev_corp_dc[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertEqual(ev_corp_dc[("Checks", "D18")], "PASS")
         self.assertAlmostEqual(float(ev_corp_dc[("Corporate Roll-Up", "G6")]), 240.0, places=6)
         self.assertEqual(int(round(float(ev_corp_dc[("Corporate Roll-Up", "E11")]))), 4)
 
@@ -202,7 +202,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         ov_norm[("Inputs", f"E{r_p3q}")] = 10
         ov_norm[("Inputs", f"E{r_ref6}")] = 0
         ev_norm = compiled.evaluate(ov_norm)
-        self.assertEqual(ev_norm[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertEqual(ev_norm[("Checks", "D18")], "PASS")
 
         # Verify Deal 5 FFO includes non-cash ARO accretion
         d5 = run_model(deal_id=5)

@@ -14,6 +14,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 from contracts import ACCOUNTING, DEAL_PRESETS, TAB_COLORS, WorkbookRegistry, qsheet
 from model_data import SCENARIOS
 from report_spec import SKU_LABELS
+from workbook_navigation import custom_caption_suffix
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
@@ -335,7 +336,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         scen_id, len(SCENARIOS), f"CHOOSE({scen_id},{scenario_names})", "Invalid scenario ID"
     )
     active_deal = _selected_label(deal_sel, len(DEAL_PRESETS), deal_lbl, "Invalid deal ID")
-    case_caption = f'{active_deal}&"  •  "&{active_scenario}'
+    case_caption = f'{active_deal}&"  •  "&{active_scenario}{custom_caption_suffix(a)}'
 
     cs, ce = int(s["chip_start_r"]), int(s["chip_end_r"])
     ts, te = int(s["cool_start_r"]), int(s["cool_end_r"])
@@ -450,7 +451,15 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ==================================================================
     # PAGE 1 (Rows 2–36): Financial Summary, Unit Economics & Trajectory
     # ==================================================================
-    ws.row_dimensions[1].height = 6
+    ws.row_dimensions[1].height = 23
+    for area, addr, label, target in (
+        ("B1:C1", "B1", "Check results", "'Checks'!A20"),
+        ("D1:E1", "D1", "Compare cases", "'Sensitivities'!A65"),
+        ("F1:G1", "F1", "Edit case", "'Inputs'!C4"),
+        ("H1:I1", "H1", "Start Here", "'Start Here'!B3"),
+    ):
+        ws.merge_cells(area)
+        _set_link(ws, addr, label, target, label)
     ws.row_dimensions[2].height = 18
     ws.row_dimensions[3].height = 28
     ws.row_dimensions[4].height = 20
@@ -960,7 +969,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Compact Cross-SKU Benchmark Table (Rows 51–57)
     ws.row_dimensions[51].height = 20
-    _merge_write(ws, 51, 2, 51, 3, "Accelerator reference", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 51, 2, 51, 3, "Selected accelerators", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     for ci, htxt in (
         (4, "Crit IT MW"),
         (5, "Billable Chips"),
@@ -1273,7 +1282,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f'&"M CFADS / "&TEXT({required_service},"$#,##0.0")&"M cash debt service")'
         )
         bridge_link = _merge_write(ws, 85, 2, 85, 9, bridge, font=FONT_NAV_LINK, align=ALIGN_L_WRAP)
-        bridge_link.hyperlink = Hyperlink(ref="B85", location=f"{sh_db}!A{ref['debt_evidence_row']}")
+        bridge_link.hyperlink = Hyperlink(ref="B85", location=f"{sh_db}!A{ref['required_dscr_bridge_row']}")
 
     # Lender Covenant, Debt Sizing & REIT AFFO Strip (Rows 86–93)
     ws.row_dimensions[86].height = 20
@@ -1865,7 +1874,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         2,
         148,
         9,
-        f'="Audit Sign-Off: "&{verdict_cell}&"  •  B/S difference: $"&TEXT({chk_bs_val},"0.00")&"M"',
+        f'="Model checks: "&{verdict_cell}&"  •  B/S difference: $"&TEXT({chk_bs_val},"0.00")&"M"',
         font=FONT_P4_SIGN,
         align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,

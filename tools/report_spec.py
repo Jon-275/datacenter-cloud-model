@@ -52,7 +52,7 @@ REPORT_CHARTS = (
     ),
     ReportChart(
         title="Reference accelerator costs and committed rates ($/chip-hour)",
-        caption="Nine accelerator references. Pale bars are allocated debt interest.",
+        caption="All nine accelerators. Pale bars are allocated debt interest.",
         alt_text="Stacked hardware depreciation, facility and operating costs, and debt interest per chip-hour, compared with the committed rate for each of nine accelerator references under the current inputs.",
         anchor=("B59", "I72"),
         row=9,

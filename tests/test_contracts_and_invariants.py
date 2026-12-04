@@ -548,7 +548,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 np.testing.assert_array_equal(py_early[key], py_late[key])
         self.assertEqual(early[("Valuation & Returns", "D22")], late[("Valuation & Returns", "D22")])
         self.assertEqual(py_early["lev_irr"], py_late["lev_irr"])
-        self.assertEqual(late[("Checks", "D18")], "ALL CHECKS PASS")
+        self.assertEqual(late[("Checks", "D18")], "PASS")
         self.assertGreater(float(py_late["propco_debt_repay"][2]), 0)
         self.assertGreater(float(py_late["pref_cash_div"][2]), 0)
         self.assertEqual(float(py_late["pref_pik"][2]), 0)
@@ -750,7 +750,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 g1_da_20q = float(np.sum(py["it_book_da"][rq - 1 : rq - 1 + 20]))
                 self.assertGreater(g1_capex, 100.0)
                 self.assertAlmostEqual(g1_da_20q, g1_capex, places=6)
-                self.assertEqual(vals[("Checks", "D18")], "ALL CHECKS PASS")
+                self.assertEqual(vals[("Checks", "D18")], "PASS")
                 self._assert_full_parity(
                     vals,
                     py,
@@ -1326,7 +1326,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             self.assertTrue(min(exp_pue1, exp_pue2) < pue_q24 < max(exp_pue1, exp_pue2))
 
             self.assertEqual(vals[("Checks", "D12")], "PASS")
-            self.assertEqual(vals[("Checks", "D18")], "ALL CHECKS PASS")
+            self.assertEqual(vals[("Checks", "D18")], "PASS")
             self._assert_full_parity(
                 vals,
                 py,

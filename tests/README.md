@@ -67,7 +67,7 @@ Run lint, privacy, workbook DAG, and unit test suites before opening or updating
 After changing sheet builders or formatting, run three quick checks in desktop Excel (macOS or Windows):
 
 1. **Clean launch:** Open `workbook/datacenter-neocloud-model.xlsx` and confirm zero repair warnings, **Start Here** selected first, and working jump links to **Inputs**, **Summary**, and **Appendix**.
-2. **Deal, Pre-NTP and Corporate toggles:** Step `Inputs!C4` across Deals `1..5` and `C5` across Stress `1..4`, test `Pre-NTP & Queue Security!E23`, and toggle a cluster mode on `Corporate Roll-Up`; confirm `Checks!D18` stays `ALL CHECKS PASS`.
+2. **Deal, Pre-NTP and Corporate toggles:** Step `Inputs!C4` across Deals `1..5` and `C5` across Stress `1..4`, test `Pre-NTP & Queue Security!E23`, and toggle a cluster mode on `Corporate Roll-Up`; confirm the scoped result in `Checks!D18` stays `PASS`.
 3. **Four-page print preview:** Select **Summary** and open **File -> Print -> Active Sheets** (`Letter` or `A4`); confirm four clean portrait pages ending with Page 4 (**Active Model Assumptions**).
 
 ## Pull-request workflow

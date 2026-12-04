@@ -176,6 +176,15 @@ class DocsAndClaimsTests(unittest.TestCase):
         cls.wb_formulas.close()
         cls.wb_values.close()
 
+    def test_walkthrough_uses_all_in_chip_costs(self) -> None:
+        """Cross-check exported deal and useful-life costs against the report's all-in metric."""
+        summary = self.wb_values["Summary"]
+        self.assertAlmostEqual(self.fixtures.deals[0].tco_chip_hr, summary["E10"].value)
+        probes = self.fixtures.probes
+        for life, fixture in ((4, probes.life_4yr_tco_hr), (6, probes.life_6yr_tco_hr)):
+            expected = self.compiled.evaluate(self.literals | {("Inputs", "E12"): life})
+            self.assertAlmostEqual(fixture, expected[("Summary", "E10")])
+
     def _repo_files_by_suffix(self, suffixes: set[str]) -> list[Path]:
         """Return sorted tracked + owned untracked repository files matching `suffixes`."""
         found: set[Path] = set()
@@ -207,6 +216,13 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertIn("tenant cooling review", guide)
         self.assertIn("host slab review", guide)
         self.assertIn("first affected quarter", guide)
+
+    def test_walkthrough_follows_start_here_actions_in_workbook_order(self) -> None:
+        """Keep the five walkthrough headings aligned with the labels analysts can click."""
+        walkthrough = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
+        tasks = re.findall(r"^## (\d\. .+)$", walkthrough, flags=re.MULTILINE)
+        start = self.wb_values["Start Here"]
+        self.assertEqual(tasks, [start[f"B{row}"].value for row in (6, 8, 10, 12, 14)])
 
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""

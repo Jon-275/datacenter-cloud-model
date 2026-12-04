@@ -49,7 +49,7 @@ class WorkbookBuildStagingTests(unittest.TestCase):
             workbook = load_workbook(final, data_only=True, read_only=True)
             try:
                 self.assertEqual(len(workbook.sheetnames), 17)
-                self.assertEqual(workbook["Checks"]["D18"].value, "ALL CHECKS PASS")
+                self.assertEqual(workbook["Checks"]["D18"].value, "PASS")
             finally:
                 workbook.close()
 

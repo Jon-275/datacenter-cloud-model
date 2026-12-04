@@ -18,20 +18,20 @@ The workbook links utility queue collateral, four cooling tiers, and nine accele
 
 ## Quick start
 
-Follow the [five-minute walkthrough](docs/getting-started.md): pick a case (`1` to `5`) in **Inputs!C4**, set `1` to `N` data centers and megawatts, pick a stress (`1` to `4`) in **Inputs!C5**, and review **Summary**.
+Open **Start Here** and follow the [five-minute walkthrough](docs/getting-started.md) to review the baseline, edit a case, check exceptions, compare results, and export Summary.
 
 ## Follow the workbook
 
 | Tab | What you do here |
 | --- | --- |
-| Start Here | Save a local copy and jump to main tabs. |
-| Inputs | Pick a case (`C4`), size `1` to `N` data centers at any MW, and edit blue cells. |
-| Summary | Check returns, unit costs, covenants, and print four pages. |
+| Start Here | Open each step in the analyst workflow. |
+| Inputs | Choose a deal in `C4` and a stress in `C5`. Edit the indicated source. |
+| Summary | See returns, peak debt, open reviews, and the four-page report. |
 | Unit Economics | Compare 9 chips on campus power and check cost floors. |
 | Chip & Cooling Specs | Review rack kW, 4 cooling tiers, PUE, and floor limits. |
-| Sensitivities | Test five 2D tables across chips, SLAs, life, CapEx, and power. |
+| Sensitivities | Compare the live case with a fixed reference or test pairs of inputs. |
 | Corporate Roll-Up | Scale `1` to `N` variable-MW data centers across Owned, VIE, and JV clusters. |
-| Appendix | Jump to Pre-NTP & Queue Security and eight schedules (`Tabs 9-17`). |
+| Appendix | Find supporting schedules and Checks by question. |
 
 [Workbook guide](docs/model-guide.md) · [Inputs reference](docs/input-reference.md) · [Glossary](docs/glossary.md) · [Calculation methods](docs/model-methods.md) · [All documentation](docs/README.md)
 

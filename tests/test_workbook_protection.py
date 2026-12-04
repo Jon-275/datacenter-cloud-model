@@ -255,7 +255,7 @@ class WorkbookProtectionAndValidationTests(unittest.TestCase):
                 clean_vals = compiled.evaluate(literals)
                 self.assertEqual(clean_vals[("Checks", f"C{chk11_r}")], 0.0)
                 self.assertEqual(clean_vals[("Checks", f"D{chk11_r}")], "PASS")
-                self.assertEqual(clean_vals[("Checks", f"D{master_r}")], "ALL CHECKS PASS")
+                self.assertEqual(clean_vals[("Checks", f"D{master_r}")], "PASS")
 
                 for label, bad_coord, bad_val in (
                     ("operating_mode=99", f"E{mode_r}", 99),

@@ -625,7 +625,7 @@ def _build_deal_from_python(
     debt_yield_flag = "PASS" if y3_dy >= inp["propco_min_debt_yield"] else "REVIEW"
     if tot_debt_vec[q12_idx] <= ACCOUNTING.debt_ratio_min_denom_m:
         debt_yield_flag = "N/A"
-    master_status = "REVIEW — COVENANT WARNING" if dscr_flag == "REVIEW" else "ALL CHECKS PASS"
+    master_status = "REVIEW — COVENANT WARNING" if dscr_flag == "REVIEW" else "PASS"
 
     # Sources & Uses 10-Yr
     s_propco = float(rm["propco_debt_draw"].sum())
@@ -1968,7 +1968,7 @@ def _load_from_15tab_xlsx(
     c_jt = pick_ue_col("joule")
     c_tm = pick_ue_col("1m") or "P"
 
-    r_act_tco = _find_row(ws_ue, "active", "cost", exclude=("serving",))
+    r_act_tco = _find_row(ws_ue, "primary chip", "all-in burdened cost")
     r_act_rate = _find_row(ws_ue, "committed", "rate")
     r_act_jt = _find_row(ws_ue, "energy", "token", exclude=("cost",))
     r_act_mtok = _find_row(ws_ue, "serving cost", "1m")

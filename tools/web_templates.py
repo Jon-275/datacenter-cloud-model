@@ -731,7 +731,7 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         irr_col = f"{d.unlev_irr_pct:.1%} / {d.lev_irr_pct:.1%} ({d.lev_moic_x:.2f}x MOIC)"
         debt_col = f"${d.peak_debt_m:,.1f}M / {d.avg_dscr:.2f}x"
         stat_col = (
-            "`ALL CHECKS PASS`"
+            "Model integrity and required debt coverage pass"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
             else ", ".join(
                 _CHECK_REVIEW_LABELS.get(flag, f"`{flag}`")
