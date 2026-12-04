@@ -1616,8 +1616,17 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_summary_navigation_labels_resolve_to_their_own_targets(self) -> None:
         """Validate the final workbook, including the layout pass after the sheet builder."""
-        self.assertEqual(self.wb["Summary"]["K2"].value, "On this sheet")
-        links = {cell.value: cell.hyperlink.location for cell in self.wb["Summary"]["K"] if cell.hyperlink is not None}
+        summary = self.wb["Summary"]
+        self.assertEqual(summary["K2"].value, "On this sheet")
+        links = {}
+        for cell in summary["K"]:
+            if cell.hyperlink is not None:
+                target = cell.hyperlink.location
+                sheet, address = target.split("!", 1)
+                self.assertIsNotNone(
+                    self.wb[sheet.strip("'")][address].value, f"Empty target for Summary!{cell.coordinate}"
+                )
+                links[cell.value] = target
         self.assertEqual(
             links,
             {
@@ -1632,8 +1641,19 @@ class ReportStructureTests(unittest.TestCase):
                 "Open Sensitivities": "'Sensitivities'!A1",
                 "Open Appendix": "'Appendix'!B3",
                 "Open Checks": "'Checks'!A1",
+                "Peak debt and lender evidence": "'Debt & Preferred'!A41",
+                "Peak collateral and year-end": "'Pre-NTP & Queue Security'!A53",
+                "Sponsor cash-flow bridge": "'Valuation & Returns'!A141",
+                "Page 1 · Decision": "'Summary'!B2",
+                "Page 3 · Funding": "'Summary'!B73",
+                "Page 4 · Assumptions": "'Summary'!B109",
             },
         )
+        for rows in ((37, 38, 39, 41), (73, 74, 75, 77), (109, 110, 111, 112)):
+            self.assertEqual(
+                [summary[f"K{row}"].hyperlink.location for row in rows],
+                ["'Summary'!B2", "'Summary'!B37", "'Summary'!B73", "'Summary'!B109"],
+            )
         for address in ("K18", "K19"):
             self.assertIn("Print", self.wb["Summary"][address].value)
             self.assertIsNone(self.wb["Summary"][address].hyperlink)
@@ -1712,6 +1732,12 @@ class ReportStructureTests(unittest.TestCase):
                 self.assertTrue(str(f_str).startswith("="), f"Expected '=' formula at Summary!{vcol}{rr}")
                 for m in inp_ref_re.finditer(str(f_str)):
                     referenced_input_coords.add(f"$C${m.group(1)}")
+
+        # The unstressed override is shown by the live label next to the effective rates.
+        override_label = ws_sum["F124"].value
+        self.assertIsInstance(override_label, str)
+        self.assertTrue(override_label.startswith("="))
+        referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(override_label))
 
         # Sign-off row 148 must also be a live formula referencing Checks
         self.assertTrue(str(ws_sum["B148"].value).startswith("="))

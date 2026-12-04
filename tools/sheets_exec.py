@@ -544,15 +544,16 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             address = reg.cell("specs", target).coord
             _set_link(ws, f"B{check_row}", label, f"{sh_sp}!{address}", "Open measured values and design limits")
             ws.row_dimensions[check_row].height = 38
-        first_service = []
-        for gen, capacity_key in enumerate(("g1_tot_mw", "g2_tot_mw"), 1):
-            gen_row = c[capacity_key]
-            terms = [f"IF({sh_cp}!{q_col(q)}{gen_row}>0,{q},41)" for q in range(1, 41)]
-            first_service.append(first_rfs if gen == 1 else f"MIN({','.join(terms)})")
+        gen2_service_row = c["g2_tot_mw"]
+        gen2_dates = [f"IF({sh_cp}!{q_col(q)}{gen2_service_row}>0,{q},41)" for q in range(1, 41)]
+        gen2_period = f"H{retro_chk_row}"
+        ws.column_dimensions["H"].hidden = True
+        ws["H5"] = "Gen-2 first modeled service quarter"
+        ws[gen2_period] = f"=MIN({','.join(gen2_dates)})"
         cooling_parts = []
         slab_parts = []
         for gen, suffix, present, service in zip(
-            (1, 2), ("", "_g2"), (gen1_active, gen2_active), first_service, strict=True
+            (1, 2), ("", "_g2"), (gen1_active, gen2_active), (first_rfs, gen2_period), strict=True
         ):
             prefix = f'"Gen-{gen} Q"&{service}&" · "'
             kw = _sref(wb, s, f"rack_it_kw{suffix}", "Chip & Cooling Specs")

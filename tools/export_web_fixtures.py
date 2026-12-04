@@ -1781,6 +1781,8 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
             row_kind = "CALC"
 
         pkey = _match_label_to_key(lbl)
+        # The frozen selector rows use column B for an edit cue instead of units.
+        unit = {"active_deal_id": "Deal ID", "scenario_id": "Scenario ID"}.get(pkey, unit)
         meta_bounds, meta_note = INPUT_METADATA.get(pkey, ("Validated", ""))
         note = meta_note
         if not note and pkey.startswith("scen_"):

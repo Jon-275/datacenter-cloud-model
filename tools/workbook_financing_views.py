@@ -8,7 +8,7 @@ from openpyxl import Workbook
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import WorkbookRegistry, qsheet
+from contracts import ACCOUNTING, WorkbookRegistry, qsheet
 from workbook_navigation import active_case_caption
 from xl_styles import (
     ALIGN_WRAP_LEFT,
@@ -39,14 +39,15 @@ def quarter_label(sheet: str, index: str, reg: WorkbookRegistry) -> str:
     return f'LEFT({label},2)&" 20"&RIGHT({label},2)'
 
 
-def first_peak_quarter(row: int, peak: str, eligible_row: int | None = None) -> str:
+def first_peak_quarter(row: int, peak: str, denominator: tuple[str, int] | None = None) -> str:
     """Find the earliest quarter with the peak balance, allowing a denominator guard."""
     terms = []
     for quarter in range(1, 41):
         col = q_col(quarter)
         condition = f"{col}{row}={peak}"
-        if eligible_row is not None:
-            condition = f"AND({condition},{col}{eligible_row}>0.1)"
+        if denominator is not None:
+            sheet, denom_row = denominator
+            condition = f"AND({condition},{sheet}{col}{denom_row}>{ACCOUNTING.debt_ratio_min_denom_m})"
         terms.append(f"IF({condition},{quarter},41)")
     return f"MIN({','.join(terms)})"
 
@@ -69,17 +70,18 @@ def _debt_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistry) -> 
     ws["A2"] = active_case_caption(ref["assump"]) + '&" · Debt terms, cash service and lender tests"'
     d = ref["debt"]
     start = ws.max_row + 2
-    add_section_row(ws, start, "Quarter-end debt evidence", 5, reg=reg)
-    table_header(ws, start + 1, ("Measure", "Period", "Maximum", "At peak debt", "Basis"))
+    add_section_row(ws, start, "Quarter-end debt evidence", 6, reg=reg)
+    table_header(ws, start + 1, ("Measure", "Period", "Maximum", "At peak debt", "Basis", "Model quarter"))
     row = start + 2
     debt_row = reg.row("debt", "tot_debt_end")
     peak = f"C{row}"
-    peak_quarter = first_peak_quarter(debt_row, peak)
+    peak_quarter = f"F{row}"
     no_debt = f"{peak}<=0"
     write_cell(ws, row, 1, "Peak ending senior + SPV debt")
     write_cell(ws, row, 2, f'=IF({no_debt},"N/A",{quarter_label(sheet, peak_quarter, reg)})')
     write_cell(ws, row, 3, f"=MAX({quarter_range(debt_row)})", "$#,##0.0", bold=True, fill=FILL_ZEBRA)
     write_cell(ws, row, 5, "Combined PropCo senior and GPU DDTL debt. Earliest quarter on a tie.")
+    write_cell(ws, row, 6, f'=IF({no_debt},"N/A",{first_peak_quarter(debt_row, peak)})')
     reg.register_cell("debt", "peak_review_quarter", sheet, "B", row)
     reg.register_cell("debt", "peak_review_amount", sheet, "C", row)
     for offset, (label, key, denom_sheet, denom_row, fmt) in enumerate(
@@ -95,15 +97,16 @@ def _debt_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistry) -> 
         denom_range = f"{qsheet(denom_sheet)}!{quarter_range(denom_row)}"
         denom_at_peak = f"INDEX({denom_range},1,{peak_quarter})"
         ratio_at_peak = f"INDEX({numerator},1,{peak_quarter})"
-        if denom_sheet == sheet:
-            ratio_peak_quarter = first_peak_quarter(ratio_row, f"C{dest}", denom_row)
-        else:
-            ratio_peak_quarter = first_peak_quarter(ratio_row, f"C{dest}")
+        denom_prefix = "" if denom_sheet == sheet else f"{qsheet(denom_sheet)}!"
+        ratio_peak_quarter = f"F{dest}"
+        ratio_peak_index = first_peak_quarter(ratio_row, f"C{dest}", (denom_prefix, denom_row))
+        minimum = ACCOUNTING.debt_ratio_min_denom_m
         write_cell(ws, dest, 1, label)
         write_cell(ws, dest, 2, f'=IF(ISNUMBER(C{dest}),{quarter_label(sheet, ratio_peak_quarter, reg)},"N/A")')
-        write_cell(ws, dest, 3, f'=IF(MAX({denom_range})>0.1,MAX({numerator}),"N/A")', fmt)
-        write_cell(ws, dest, 4, f'=IF({no_debt},"N/A",IF({denom_at_peak}>0.1,{ratio_at_peak},"N/A"))', fmt)
+        write_cell(ws, dest, 3, f'=IF(MAX({denom_range})>{minimum},MAX({numerator}),"N/A")', fmt)
+        write_cell(ws, dest, 4, f'=IF({no_debt},"N/A",IF({denom_at_peak}>{minimum},{ratio_at_peak},"N/A"))', fmt)
         write_cell(ws, dest, 5, "Maxima are measured on their own dates. The fourth column uses the debt peak.")
+        write_cell(ws, dest, 6, f'=IF(ISNUMBER(C{dest}),{ratio_peak_index},"N/A")')
     write_cell(ws, row + 3, 1, "Required DSCR cash flow")
     write_cell(ws, row + 3, 2, "Years 3–6")
     for col, key in (("C", "cfads"), ("D", "tot_debt_svc")):
