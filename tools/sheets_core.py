@@ -106,7 +106,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         2,
         4,
-        f"Edit the named source column. Active value is read-only.\nScenarios · {scenario_choices}",
+        f"Edit the column shown. Stress IDs below.\n{scenario_choices}",
         align=ALIGN_WRAP_LEFT,
     )
     write_cell(ws, 3, 1, "On this sheet", font=FONT_TBL_HDR)
