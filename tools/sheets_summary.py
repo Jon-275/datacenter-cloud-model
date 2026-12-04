@@ -417,6 +417,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     for row, label, target_sheet, address in nav_links:
         _set_link(ws, f"K{row}", label, f"{qsheet(target_sheet)}!{address}", label)
 
+    _set_link(ws, "K21", "Compare with a reference case", "'Sensitivities'!A65", "Open the named case comparison")
     evidence_links = (
         (22, "Peak debt and lender evidence", "Debt & Preferred", "debt_evidence_row"),
         (23, "Peak collateral and year-end", "Pre-NTP & Queue Security", "collateral_evidence_row"),

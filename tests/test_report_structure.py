@@ -1641,6 +1641,7 @@ class ReportStructureTests(unittest.TestCase):
                 "Open Sensitivities": "'Sensitivities'!A1",
                 "Open Appendix": "'Appendix'!B3",
                 "Open Checks": "'Checks'!A1",
+                "Compare with a reference case": "'Sensitivities'!A65",
                 "Peak debt and lender evidence": "'Debt & Preferred'!A41",
                 "Peak collateral and year-end": "'Pre-NTP & Queue Security'!A53",
                 "Sponsor cash-flow bridge": "'Valuation & Returns'!A141",
