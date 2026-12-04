@@ -1,0 +1,1 @@
+- Publish the final analyst wording with the existing workbook, report, and previews.
