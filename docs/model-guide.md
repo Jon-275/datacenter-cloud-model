@@ -37,14 +37,14 @@ Use **Sizing** to find the campus count and capacity by phase. Capacity is enter
 
 ## Summary
 
-Use the links above page 1 to check results, compare cases, or return to Inputs. Each page shows the active deal and stress. **Custom assumptions** appears when the selected settings differ from the preset. See which edits count in the [Inputs reference](input-reference.md).
+Use **Open reviews** above page 1 to inspect site and engineering actions. **Air review** on page 1 opens the emissions evidence. Use **Compare cases** or **Edit case** to continue. Each page shows the active deal and stress. **Custom assumptions** appears when the selected settings differ from the preset. See which edits count in the [Inputs reference](input-reference.md).
 
 | Page | What to read |
 | --- | --- |
 | 1. Decision and returns | Project and sponsor returns, peak debt and its quarter, and any open reviews. Select peak debt to trace it to the lending schedule. |
-| 2. Unit economics | Active pricing and costs use chip-hours, tokens, or rent, depending on the case. The table shows selected accelerators. The chart shows all nine. |
+| 2. Unit economics | Active pricing and costs use chip-hours, tokens, or rent. The landlord view shows property gross profit and its percentage of revenue. The table shows selected accelerators. The chart shows all nine. |
 | 3. Funding and covenants | Ten-year sources and uses and the combined Years 3–6 debt service coverage ratio (DSCR). The chart shows annual ratios for context. A plus sign marks the years in the combined test. |
-| 4. Assumptions and checks | The active inputs and check results. The rates after stress are shown beside any raw price override. |
+| 4. Assumptions and checks | The active inputs and check results. Effective committed chip-hour rates use three decimals and appear beside any raw price override. |
 
 The **Sponsor cash-flow bridge** links to equity contributions, interim distributions, and net exit proceeds in Valuation & Returns.
 

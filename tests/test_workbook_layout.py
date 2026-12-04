@@ -861,7 +861,8 @@ class WorkbookLayoutTests(unittest.TestCase):
                         for hl in sroot.iter(MAIN_NS + "hyperlink")
                         if hl.get("ref", "").endswith("3") and len(hl.get("ref", "")) == 2
                     }
-                    self.assertIn("'Summary'!B3", r3_locs, f"Missing Summary Row-3 back-link on {sched}")
+                    summary_target = "B1" if sched == "Checks" else "B3"
+                    self.assertIn(f"'Summary'!{summary_target}", r3_locs, f"Missing Summary Row-3 back-link on {sched}")
                     self.assertIn("'Appendix'!B3", r3_locs, f"Missing Appendix Row-3 back-link on {sched}")
 
                 # Start Here and Appendix must carry internal jump hyperlinks

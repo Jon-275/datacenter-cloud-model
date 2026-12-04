@@ -224,6 +224,16 @@ class DocsAndClaimsTests(unittest.TestCase):
         start = self.wb_values["Start Here"]
         self.assertEqual(tasks, [start[f"B{row}"].value for row in (6, 8, 10, 12, 14)])
 
+    def test_walkthrough_returns_to_summary_and_restores_reference(self) -> None:
+        """Let the reader continue from Checks and return all edited cells to their sample values."""
+        walkthrough = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
+        compare = walkthrough.split("## 4. Compare with a reference", 1)[1].split("## 5. Export Summary", 1)[0]
+        self.assertRegex(compare, r"\*\*Back to Summary\*\*.*\*\*Compare cases\*\*")
+        reset = walkthrough.split("## 5. Export Summary", 1)[1].split("## Worked examples", 1)[0]
+        for coordinate in ("Inputs!F51", "Inputs!C4", "Inputs!C5", "Sensitivities!B66"):
+            self.assertIn(f"`{coordinate}`", reset)
+        self.assertIn("[Example Summary PDF for Deal 1 Base](examples/datacenter-ic-example.pdf)", walkthrough)
+
     def test_pillar1_markdown_and_site_links_and_anchors(self) -> None:
         """Verify 100% of Markdown and HTML relative links and `#fragment` targets resolve."""
         self._assert_markdown_and_site_links()
@@ -754,11 +764,11 @@ class DocsAndClaimsTests(unittest.TestCase):
             ),
             # Deal 1..5 in docs/getting-started.md answer key
             ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.2f}/hr rate"),
+            ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.3f}/hr rate"),
             ClaimContract(
                 "docs/getting-started.md",
                 "Deal 1",
-                f"{d1.y3_gaap_gm_pct:.1%} GAAP / {d1.y3_burdened_gm_pct:.1%} Burdened",
+                f"{d1.y3_gaap_gm_pct:.1%} GAAP / {d1.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
                 "docs/getting-started.md",
@@ -767,11 +777,11 @@ class DocsAndClaimsTests(unittest.TestCase):
             ),
             ClaimContract("docs/getting-started.md", "Deal 1", f"${d1.peak_debt_m:,.1f}M / {d1.avg_dscr:.2f}x"),
             ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.committed_rate_hr or 0.0):.2f}/hr rate"),
+            ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.committed_rate_hr or 0.0):.3f}/hr rate"),
             ClaimContract(
                 "docs/getting-started.md",
                 "Deal 2",
-                f"{d2.y3_gaap_gm_pct:.1%} GAAP / {d2.y3_burdened_gm_pct:.1%} Burdened",
+                f"{d2.y3_gaap_gm_pct:.1%} GAAP / {d2.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
                 "docs/getting-started.md",
@@ -784,7 +794,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract(
                 "docs/getting-started.md",
                 "Deal 3",
-                f"{d3.y3_gaap_gm_pct:.1%} GAAP / {d3.y3_burdened_gm_pct:.1%} Burdened",
+                f"{d3.y3_gaap_gm_pct:.1%} GAAP / {d3.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
                 "docs/getting-started.md",
@@ -796,7 +806,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract(
                 "docs/getting-started.md",
                 "Deal 4",
-                f"{d4.y3_gaap_gm_pct:.1%} GAAP / {d4.y3_burdened_gm_pct:.1%} Burdened",
+                f"{d4.y3_gaap_gm_pct:.1%} property GAAP",
             ),
             ClaimContract(
                 "docs/getting-started.md",
@@ -805,11 +815,11 @@ class DocsAndClaimsTests(unittest.TestCase):
             ),
             ClaimContract("docs/getting-started.md", "Deal 4", f"${d4.peak_debt_m:,.1f}M / {d4.avg_dscr:.2f}x"),
             ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.committed_rate_hr or 0.0):.2f}/hr rate"),
+            ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.committed_rate_hr or 0.0):.3f}/hr rate"),
             ClaimContract(
                 "docs/getting-started.md",
                 "Deal 5",
-                f"{d5.y3_gaap_gm_pct:.1%} GAAP / {d5.y3_burdened_gm_pct:.1%} Burdened",
+                f"{d5.y3_gaap_gm_pct:.1%} GAAP / {d5.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
                 "docs/getting-started.md",
@@ -832,14 +842,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("site/index.html", "hero", f"{fx.formula_count:,} live formulas"),
             ClaimContract("site/index.html", "hero", f"{d1.unlev_irr_pct:.1%} Unlev / {d1.lev_irr_pct:.1%} Lev IRR"),
             ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.2f}/hr committed rate"),
+            ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.3f}/hr committed rate"),
             ClaimContract("site/index.html", "hero", f"${(d1.tco_per_mtok or 0.0):.2f}/1M tokens"),
             ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x combined DSCR"),
             ClaimContract("site/index.html", "page2", f"({d1.y3_gaap_gm_pct:.1%})"),
             ClaimContract("site/index.html", "page2", f"({d1.y3_burdened_gm_pct:.1%})"),
             ClaimContract("site/index.html", "page3", f"${d1.sources_uses.total_m:,.1f}M"),
-            ClaimContract("site/index.html", "page3", f"${d1.peak_debt_m:,.1f}M peak debt"),
-            ClaimContract("site/index.html", "page3", f"${d1.peak_rpo_m:,.1f}M peak RPO"),
+            ClaimContract("site/index.html", "page3", f"{d1.avg_dscr:.2f}x against a {d1.min_dscr:.2f}x floor"),
         ]
         self.assertGreaterEqual(len(contracts), 45)
 
@@ -919,8 +928,15 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertEqual(deals_map["Sponsor Common Equity"][ci], f"${float(ev[('Summary', 'I12')]):,.1f}M")
             self.assertEqual(deals_map["Combined DSCR (Years 3–6)"][ci], f"{float(ev[('Summary', 'I13')]):.2f}x")
             self.assertEqual(deals_map["Year-3 Total Revenue"][ci], f"${float(ev[('Summary', 'H42')]):,.1f}M")
-            self.assertEqual(deals_map["Year-3 GAAP Gross Margin"][ci], f"{float(ev[('Summary', 'I46')]):.1%}")
-            self.assertEqual(deals_map["Year-3 Burdened Compute GM"][ci], f"{float(ev[('Summary', 'I48')]):.1%}")
+            is_property = d_idx == 4
+            self.assertEqual(
+                deals_map["Year-3 GAAP Gross Margin"][ci],
+                f"{float(ev[('Summary', 'I46')]):.1%}" + (" (property)" if is_property else ""),
+            )
+            self.assertEqual(
+                deals_map["Year-3 Burdened Compute GM"][ci],
+                "N/A" if is_property else f"{float(ev[('Summary', 'I48')]):.1%}",
+            )
             self.assertEqual(deals_map["Year-3 Adjusted EBITDA Margin"][ci], f"{float(ev[('Summary', 'I49')]):.1%}")
             self.assertEqual(deals_map["Year-3 Annualized Debt Yield"][ci], f"{float(ev[('Summary', 'G89')]):.1%}")
             self.assertEqual(deals_map["Year-3 REIT / PropCo AFFO"][ci], f"${float(ev[('Summary', 'G92')]):,.1f}M")

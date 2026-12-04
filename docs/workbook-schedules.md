@@ -112,7 +112,7 @@ This schedule builds the unlevered project and levered common equity cash-flow w
 
 ## Checks: how to audit a status flag
 
-Select **Check results** to open **Open reviews and modeled adjustments**. Each row gives a next action and links to its evidence. The **Model integrity and required debt coverage** verdict is in the master row (`D18`) above this section. Review debt yield and site, host, and engineering findings on their own rows.
+Select **Open reviews** on Summary or **Check results** on Inputs to open **Open reviews and modeled adjustments**. Each row gives a next action and links to its evidence. **Air review** on Summary opens the emissions evidence. The **Model integrity and required debt coverage** verdict is in the master row (`D18`) above this section. Review debt yield and site, host, and engineering findings on their own rows.
 
 Checks use the full precision of each ratio and threshold. Summary marks values as rounded when a ratio below its threshold displays as equal.
 

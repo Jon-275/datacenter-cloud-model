@@ -21,6 +21,7 @@ from xl_styles import (
     FILL_SUBTOTAL,
     FILL_ZEBRA,
     FMT_CURR_2,
+    FMT_CURR_3,
     FMT_CURR_M,
     FMT_DEC_1,
     FMT_DEC_2,
@@ -1295,7 +1296,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             r,
             14,
             f"=IF({a['commit_rate_override_hr']}>0,{a['commit_rate_override_hr']},{q_sp}!W{cr})*{a['scen_price_mult']}",
-            FMT_CURR_2,
+            FMT_CURR_3,
             border=BORDER_GRID,
         )
         # Col O (15): Millions of Tokens/sec at Active Campus Utility Envelope (at Serving Utilization)
@@ -1402,7 +1403,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Target Committed Contract Rate",
         "$/Chip-hr",
         f"={a['eff_g1_commit_rate_hr']}",
-        FMT_CURR_2,
+        FMT_CURR_3,
         True,
     )
     r_umarg = add_u_row(

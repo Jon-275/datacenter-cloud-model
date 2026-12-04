@@ -7,7 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 
 from contracts import WorkbookRegistry
-from xl_styles import ALIGN_WRAP_LEFT, BORDER_GRID, FILL_SUBTOTAL, FMT_CURR_2, FMT_PCT, write_cell
+from xl_styles import ALIGN_WRAP_LEFT, BORDER_GRID, FILL_SUBTOTAL, FMT_CURR_2, FMT_CURR_3, FMT_PCT, write_cell
 
 
 def build_billing_view(wb: Workbook, ref: dict[str, Any]) -> None:
@@ -90,7 +90,7 @@ def build_billing_view(wb: Workbook, ref: dict[str, Any]) -> None:
         label.alignment = ALIGN_WRAP_LEFT
         compute_unit = '"%"' if key == "billing_margin" else text_by_mode("$/Chip-hr", "$/1M Tok", "")
         write_cell(ws, row, 8, f'=IF({landlord}=1,"{property_unit}",{compute_unit})', border=BORDER_GRID)
-        fmt = FMT_PCT if key == "billing_margin" else FMT_CURR_2
+        fmt = {"billing_margin": FMT_PCT, "billing_price": FMT_CURR_3}.get(key, FMT_CURR_2)
         write_cell(ws, row, 9, "=" + expression, fmt, bold=row >= 22, border=BORDER_GRID)
         u[key] = reg.register_cell("unit", key, ws.title, "I", row).abs_ref
     ws.merge_cells("E27:J27")

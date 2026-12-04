@@ -1,43 +1,45 @@
 # Five-minute walkthrough
 
-Use the analyst workflow workbook for this walkthrough. Open it in desktop Excel and save a working copy. Check that **Formulas → Calculation Options** is set to **Automatic**.
+Use the workbook linked from this guide. Open it in desktop Excel and save a working copy. Check that **Formulas → Calculation Options** is set to **Automatic**.
 
-[Workbook for this guide](../workbook/datacenter-neocloud-model.xlsx) · [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md)
+[Workbook for this walkthrough](../workbook/datacenter-neocloud-model.xlsx) · [Example Summary PDF for Deal 1 Base](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md)
 
 ## 1. Review the baseline
 
-From **Start Here**, open **Summary**. The sample opens on Deal 1, GB300 Self-Build, in the Base Case. On page 1, read the returns, peak debt and its quarter, and the open review below the check results.
+On **Start Here**, select **Review the baseline** to open Summary. The sample opens on Deal 1, GB300 Self-Build, in the Base Case. On page 1, read the returns, peak debt and its quarter, and the air review below the check results.
 
 ## 2. Select a case and edit its drivers
 
 1. Set `Inputs!C4` to `2` for **GB300 Leased-Colo** and `C5` to `3` for **Downside Case**.
 2. Select **Committed chip-hour pricing**. The row says **Edit F51** because column F belongs to Deal 2. Enter `$6.10` in `F51`. Column G is the separate set of Downside stress drivers.
-3. Select **Review Summary**. The caption now includes **Custom assumptions**. Page 4 shows both effective rates at `$5.185` per chip-hour and labels the `$6.10` override separately.
+3. Select **Review Summary**. The caption now includes **Custom assumptions**. Pages 1 and 2 show `$5.185` per chip-hour. Page 4 shows both generations at that rate and labels the `$6.10` override separately.
 
 ## 3. Check exceptions
 
-Select **Check results** from Inputs or Summary. Start at **Open reviews and modeled adjustments** and follow the links to the evidence. In this example, ask the site host for emissions data and floor-load ratings. A pass for model integrity and required debt coverage can coexist with open reviews. See the [check codes and their meaning](workbook-schedules.md#checks).
+Select **Open reviews** on Summary or **Check results** on Inputs. Follow the links under **Open reviews and modeled adjustments**. The **Air review** link on Summary opens the emissions check. In this example, ask the site host for emissions data and floor-load ratings. A pass for model integrity and required debt coverage can coexist with open reviews. See the [check codes and their meaning](workbook-schedules.md#checks).
 
 ## 4. Compare with a reference
 
-Select **Compare cases**, then enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Read the live result, the fixed snapshot, and the change side by side. The snapshot date is below the table. Use **Edit active case** to return to Inputs or **Review Summary** to prepare the report.
+On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Read the live result, the fixed snapshot, and the change side by side. The snapshot date is below the table. Use **Edit active case** to return to Inputs or **Review Summary** to prepare the report.
 
 ## 5. Export Summary
 
-Select **Summary** alone. In **File → Print**, choose **Active Sheets**, Letter paper, and portrait. Confirm four pages and check the case name on page 4 before saving a PDF. To restore the sample after this exercise, set `Sensitivities!B66` back to `1`, reset `F51` to `0`, and set `C4` and `C5` back to `1`.
+Select **Summary** alone. In **File → Print**, choose **Active Sheets**, Letter paper, and portrait. Confirm four pages. Look for **GB300 Leased-Colo**, **Downside Case**, and **Custom assumptions** on page 4 before saving a PDF.
+
+To restore the sample, set `Inputs!F51` to `0`. Set `Inputs!C4`, `Inputs!C5`, and `Sensitivities!B66` to `1`.
 
 ## Worked examples
 
 The table shows the five unedited deals under Base stress. Use it to check your results after restoring the preset values.
 
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
-| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |
+| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.79/chip-hr TCO / $5.45/hr rate | 89.2% GAAP / 55.8% Burdened | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | Model integrity and required debt coverage pass · Site air review required |
-| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.45/hr rate | 82.5% GAAP / 54.5% Burdened | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | Host slab review · Host review required |
-| **3: Rubin Token Factory** | 3: Full-Stack Token Factory, Tier 4: ASHRAE W45 DLC | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% Burdened | 49.7% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x | Model integrity and required debt coverage pass · Site air review required |
-| **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% GAAP / 42.1% Burdened | 20.0% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | Model integrity and required debt coverage pass · Site air review required |
-| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.28/chip-hr TCO / $5.45/hr rate | 89.0% GAAP / 47.3% Burdened | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
+| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.79/chip-hr TCO / $5.450/hr rate | 89.2% GAAP / 55.8% burdened compute | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | Model integrity and required debt coverage pass · Site air review required |
+| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.450/hr rate | 82.5% GAAP / 54.5% burdened compute | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | Host slab review · Host review required |
+| **3: Rubin Token Factory** | 3: Full-Stack Token Factory, Tier 4: ASHRAE W45 DLC | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% burdened compute | 49.7% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x | Model integrity and required debt coverage pass · Site air review required |
+| **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% property GAAP | 20.0% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | Model integrity and required debt coverage pass · Site air review required |
+| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.28/chip-hr TCO / $5.450/hr rate | 89.0% GAAP / 47.3% burdened compute | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
 
 - **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** Unlevered IRR moves to `26.0%`, Levered IRR moves to `44.6%`, Sponsor Common Equity rises to `$1,254.2M`, and combined Years 3–6 DSCR moves to `2.24x`.
 - **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** All-in unit TCO moves from `$3.28/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$2.47/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) does not change.

@@ -32,7 +32,7 @@ def render_index_html(fx: Any) -> str:
     """Render `site/index.html` deterministically from `ModelFixtures`."""
     d1 = fx.deals[0]
     tco_hr_s = f"${d1.tco_chip_hr:.2f}" if d1.tco_chip_hr is not None else "N/A"
-    rate_hr_s = f"${d1.committed_rate_hr:.2f}" if d1.committed_rate_hr is not None else "N/A"
+    rate_hr_s = f"${d1.committed_rate_hr:.3f}" if d1.committed_rate_hr is not None else "N/A"
     mtok_s = f"${d1.tco_per_mtok:.2f}" if d1.tco_per_mtok is not None else "N/A"
 
     return f"""<!doctype html>
@@ -40,7 +40,7 @@ def render_index_html(fx: Any) -> str:
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="datacenter-public-guides" content="v1">
+    <meta name="datacenter-public-guides" content="v2">
     <title>Data Center, Cloud &amp; Compute Financial Model | Excel</title>
     <meta name="description" content="Model 1 to N modular data centers across variable megawatt capacities, colocation leases, GPU cluster costs, token margins, and project debt covenants in Excel with no macros required.">
     <meta property="og:title" content="Model power, GPU clusters, and token economics in Excel">
@@ -58,7 +58,7 @@ def render_index_html(fx: Any) -> str:
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
-        <a href="#overview">Getting Started</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Getting Started</a>
         <a href="#modes">Operating Modes</a>
         <a href="#report">Summary Report</a>
         <a href="explorer.html">Deal &amp; Chip Explorer</a>
@@ -77,7 +77,7 @@ def render_index_html(fx: Any) -> str:
           </div>
           {RELEASE_LABEL_MARKER}
           <p class="requirements">Desktop Excel for Mac &amp; Windows · LibreOffice Calc · No macros required<br>Modular 1 to N data centers · {fx.formula_count:,} live formulas · Apache 2.0</p>
-          <p><a class="text-link" href="explorer.html">Compare all 5 reference cases &amp; 9 accelerator SKUs in your browser &rarr;</a></p>
+          <p><a class="text-link" href="explorer.html">Browse five reference cases in the read-only Explorer &rarr;</a></p>
         </div>
         <figure class="hero-report">
           <div class="report-label">
@@ -91,35 +91,37 @@ def render_index_html(fx: Any) -> str:
         </figure>
       </section>
 
-      <section id="overview" class="wrap section-tight">
-        <p class="eyebrow">Getting Started</p>
-        <h2>Four ways to use the model.</h2>
-        <p class="lead">Jump directly to the summary, browser benchmarks, workbook schedules, or definitions depending on what you need to check.</p>
-        <div class="guide-grid">
-          <article class="guide-card">
-            <span class="guide-time">5 min · Summary Review</span>
-            <h3>Read the 4-page financial summary</h3>
-            <p>Review check status, Levered and Project IRR, unit cost floors, debt coverage, and active model assumptions.</p>
-            <a class="text-link" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF) &rarr;</a>
-          </article>
-          <article class="guide-card">
-            <span class="guide-time">15 min · Pricing &amp; Scenarios</span>
-            <h3>Compare 5 cases &amp; 9 chips in browser</h3>
-            <p>Compare Self-Build, Leased-Colo, Token Factory, and PropCo cases alongside $/chip-hr and $/1M-token costs across 9 GPUs and ASICs.</p>
-            <a class="text-link" href="explorer.html">Open Deal &amp; Chip Explorer &rarr;</a>
-          </article>
-          <article class="guide-card">
-            <span class="guide-time">30 min · Debt, Power &amp; Schedules</span>
-            <h3>Test assumptions &amp; 40-quarter cash flows</h3>
-            <p>Adjust utility queue security on Tab 9, energization timing, useful lives, and debt terms across all {fx.tab_count} sheets in Excel.</p>
-            <a class="text-link" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook &rarr;</a>
-          </article>
-          <article class="guide-card">
-            <span class="guide-time">Reference · Portfolio &amp; Terms</span>
-            <h3>Consolidate JVs or look up definitions</h3>
-            <p>Combine Wholly-Owned, VIE, and Joint Venture sites on Tab 7 or check 174 plain-English power, hardware, tax, and credit definitions.</p>
-            <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Browse 174-Term Glossary &rarr;</a>
-          </article>
+      <section id="start" class="start section">
+        <div id="overview" class="wrap start-layout">
+          <div>
+            <h2>Work through a case in desktop Excel.</h2>
+            <p class="lead">Save a local copy of the workbook and open <strong>Start Here</strong>. The workbook recalculates as you edit. The browser Explorer shows published reference figures.</p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Open the five-minute walkthrough</a>
+            </div>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Review the baseline</h3>
+              <p>Open Summary to see the case, returns, peak debt and open reviews.</p>
+            </li>
+            <li>
+              <h3>Select a case and edit its drivers</h3>
+              <p>Set the deal and stress in <code>Inputs!C4:C5</code>, then edit the indicated source cell.</p>
+            </li>
+            <li>
+              <h3>Check exceptions</h3>
+              <p>Open Checks to review model integrity, required debt coverage and any open actions.</p>
+            </li>
+            <li>
+              <h3>Compare with a reference</h3>
+              <p>Use Sensitivities to compare the live case with a dated reference snapshot.</p>
+            </li>
+            <li>
+              <h3>Export Summary</h3>
+              <p>Print Summary alone on Letter paper. Confirm four portrait pages before saving a PDF.</p>
+            </li>
+          </ol>
         </div>
       </section>
 
@@ -213,11 +215,11 @@ def render_index_html(fx: Any) -> str:
         <div class="report-grid">
           <figure>
             <a href="assets/unit-economics.png">
-              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Page 2 of the four-page financial summary showing unit TCO breakdown, GAAP versus burdened compute gross margin, and the 9-SKU 100 MW benchmark table">
+              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Summary page 2 showing chip-hour economics, the gross margin bridge, a six-accelerator benchmark table, and a nine-accelerator cost and rate chart">
             </a>
             <figcaption>
               <h3>Page 2: Unit Costs &amp; Margin Bridge</h3>
-              <p>Bridges Year-3 GAAP Gross Margin ({d1.y3_gaap_gm_pct:.1%}) to True Burdened Compute Gross Margin ({d1.y3_burdened_gm_pct:.1%}) and compares active GB300 against 8 peer chips.</p>
+              <p>Shows the active chip-hour price and cost and bridges Year 3 GAAP gross margin ({d1.y3_gaap_gm_pct:.1%}) to burdened compute gross margin ({d1.y3_burdened_gm_pct:.1%}). The table lists six accelerators. The chart compares all nine accelerators on cost and rate.</p>
             </figcaption>
           </figure>
           <figure>
@@ -226,7 +228,7 @@ def render_index_html(fx: Any) -> str:
             </a>
             <figcaption>
               <h3>Page 3: Sources, Uses &amp; Debt Coverage</h3>
-              <p>Tracks ${d1.sources_uses.total_m:,.1f}M of 10-year capital sources and uses, ${d1.peak_debt_m:,.1f}M peak debt, and ${d1.peak_rpo_m:,.1f}M peak RPO against the lender DSCR floor.</p>
+              <p>Reconciles ${d1.sources_uses.total_m:,.1f}M in 10-year sources and uses. The required combined Years 3–6 DSCR is {d1.avg_dscr:.2f}x against a {d1.min_dscr:.2f}x floor. The chart shows annual coverage for context.</p>
             </figcaption>
           </figure>
           <figure>
@@ -235,43 +237,11 @@ def render_index_html(fx: Any) -> str:
             </a>
             <figcaption>
               <h3>Page 4: Active Model Assumptions</h3>
-              <p>Highlights the primary return and cost drivers in teal while listing every active capacity, hardware, cooling, pricing, and debt setting from <code>Inputs</code>.</p>
+              <p>Shows key active capacity, hardware, cooling, pricing and debt settings. The committed rates reflect the selected stress. The report shows any price override separately.</p>
             </figcaption>
           </figure>
         </div>
         <a class="text-link" href="downloads/datacenter-ic-example.pdf">Open the four-page financial summary (PDF) &rarr;</a>
-      </section>
-
-      <section id="start" class="start section">
-        <div class="wrap start-layout">
-          <div>
-            <p class="eyebrow">Five-Minute Walkthrough</p>
-            <h2>Test the five reference cases first.</h2>
-            <p class="lead">You do not need Python or source code. Explore the preloaded synthetic cases first, then save a separate local copy before entering your own data center count, MW capacity, and contract terms.</p>
-            <div class="actions">
-              <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Follow the 5-minute guide</a>
-              <a class="button secondary" href="explorer.html">Open Web Explorer</a>
-            </div>
-          </div>
-          <ol class="steps">
-            <li>
-              <h3>Save a private .xlsx copy</h3>
-              <p>Open <code>datacenter-neocloud-model.xlsx</code> in desktop Excel, confirm calculation is set to Automatic, and save a local working copy.</p>
-            </li>
-            <li>
-              <h3>Switch across Cases 1 to 5 on Inputs</h3>
-              <p>Change <code>Inputs!C4</code> from <code>1</code> through <code>5</code> to compare Self-Build, Leased-Colo, Token Factory, Turnkey PropCo, and Brownfield Air Retrofit side by side.</p>
-            </li>
-            <li>
-              <h3>Test schedule delays and useful life</h3>
-              <p>Set <code>Inputs!C5</code> to <code>4</code> to test a 6-month energization delay, or change GPU useful life across 4, 5, and 6 years to check burdened margin impact.</p>
-            </li>
-            <li>
-              <h3>Export the four-page PDF</h3>
-              <p>Select <code>Summary</code> and choose <code>File &rarr; Print &rarr; Active Sheets</code> to export all four portrait pages with Page 4 assumptions included.</p>
-            </li>
-          </ol>
-        </div>
       </section>
 
       <section id="compatibility" class="wrap section compatibility">
@@ -417,7 +387,7 @@ def render_explorer_html(fx: Any) -> str:
             return f"${d.propco_lease_kw_mo:.0f}/kW-mo"
         if d.mode_id == 3:
             return f"${d.api_rev_per_mtok:.2f}/1M tok"
-        return f"${(d.committed_rate_hr or 0.0):.2f}/hr"
+        return f"${(d.committed_rate_hr or 0.0):.3f}/hr"
 
     def fmt_mtok(d: Any) -> str:
         return (
@@ -469,7 +439,7 @@ def render_explorer_html(fx: Any) -> str:
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
-        <a href="index.html#overview">Getting Started</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Getting Started</a>
         <a href="index.html#report">Summary Report</a>
         <a href="explorer.html" aria-current="page">Deal &amp; Chip Explorer</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
@@ -547,8 +517,8 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Primary Commercial Rate</th><td class="unit">Contract</td>{deal_cols(fmt_rate)}</tr>
               <tr><th scope="row">Serving Cost per 1M Tokens</th><td class="unit">$/1M Tok</td>{deal_cols(fmt_mtok)}</tr>
               <tr><th scope="row">Year-3 Total Revenue</th><td class="unit">$M / yr</td>{deal_cols(lambda d: f"${d.y3_rev_m:,.1f}M")}</tr>
-              <tr><th scope="row">Year-3 GAAP Gross Margin</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_gaap_gm_pct:.1%}")}</tr>
-              <tr><th scope="row">Year-3 Burdened Compute GM</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_burdened_gm_pct:.1%}", "num strong")}</tr>
+              <tr><th scope="row">Year-3 GAAP Gross Margin</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_gaap_gm_pct:.1%}" + (" (property)" if d.mode_id == 4 else ""))}</tr>
+              <tr><th scope="row">Year-3 Burdened Compute GM</th><td class="unit">% Rev</td>{deal_cols(lambda d: "N/A" if d.mode_id == 4 else f"{d.y3_burdened_gm_pct:.1%}", "num strong")}</tr>
               <tr><th scope="row">Year-3 Adjusted EBITDA Margin</th><td class="unit">% Rev</td>{deal_cols(lambda d: f"{d.y3_ebitda_margin_pct:.1%}")}</tr>
               <tr><th scope="row">Year-3 REIT / PropCo AFFO</th><td class="unit">$M / yr</td>{deal_cols(lambda d: f"${d.y3_affo_m:,.1f}M")}</tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Metrics</th></tr>
@@ -716,7 +686,7 @@ def render_explorer_html(fx: Any) -> str:
 def render_deal_answer_key_markdown(fx: Any) -> str:
     """Render the synchronized Reference Deal Answer-Key block for `docs/getting-started.md`."""
     lines = [
-        "| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Yr-3 GAAP vs. Burdened GM | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |",
+        "| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for d in fx.deals:
@@ -725,9 +695,13 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         elif d.mode_id == 3:
             unit_col = f"${(d.tco_per_mtok or 0.0):.2f}/1M tok TCO / ${d.api_rev_per_mtok:.2f}/1M tok API"
         else:
-            unit_col = f"${(d.tco_chip_hr or 0.0):.2f}/chip-hr TCO / ${(d.committed_rate_hr or 0.0):.2f}/hr rate"
+            unit_col = f"${(d.tco_chip_hr or 0.0):.2f}/chip-hr TCO / ${(d.committed_rate_hr or 0.0):.3f}/hr rate"
 
-        gm_col = f"{d.y3_gaap_gm_pct:.1%} GAAP / {d.y3_burdened_gm_pct:.1%} Burdened"
+        gm_col = (
+            f"{d.y3_gaap_gm_pct:.1%} property GAAP"
+            if d.mode_id == 4
+            else f"{d.y3_gaap_gm_pct:.1%} GAAP / {d.y3_burdened_gm_pct:.1%} burdened compute"
+        )
         irr_col = f"{d.unlev_irr_pct:.1%} / {d.lev_irr_pct:.1%} ({d.lev_moic_x:.2f}x MOIC)"
         debt_col = f"${d.peak_debt_m:,.1f}M / {d.avg_dscr:.2f}x"
         stat_col = (

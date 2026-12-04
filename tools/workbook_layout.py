@@ -435,7 +435,8 @@ def _apply_working_navigation(
                 sum_cell = "A3" if "A3" not in existing_r3_text else "D3"
                 if sum_cell not in existing_r3_text:
                     _set_inline_str(sheet_data, sum_cell, "Back to Summary", nav_styles["link"], min_ht=20.0)
-            explicit_links[sum_cell] = "'Summary'!B3"
+            summary_target = "B1" if sheet_name == "Checks" else "B3"
+            explicit_links[sum_cell] = f"'Summary'!{summary_target}"
 
         if "Appendix" in valid_sheets:
             app_cell = next((coord for coord, txt in existing_r3_text.items() if "Appendix" in txt), None)

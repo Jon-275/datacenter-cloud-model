@@ -41,6 +41,7 @@ from workbook_navigation import active_case_caption
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_CENTER,
     BORDER_GRID,
     BORDER_HDR,
     BORDER_TOTAL,
@@ -224,7 +225,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[3].height = 20
     ws.cell(1, 1, "Checks").font = FONT_DTL_TITLE
 
-    _set_link(ws, "A3", "← Back to Summary", "Summary!B3", "Return to 4-page IC Summary")
+    _set_link(ws, "A3", "← Back to Summary", "Summary!B1", "Return to Summary and its navigation links")
     _set_link(ws, "C3", "← Back to Appendix", "Appendix!B3", "Return to Appendix schedule index")
 
     a = ref["assump"]
@@ -511,9 +512,10 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     chk_start_row = r
     chk_rows_by_code: dict[str, int] = {}
     for code, name, f_val, f_stat_fn, fmt, desc in checks:
-        ws.row_dimensions[r].height = 20
+        long_name = code in {"CHK-02", "CHK-04", "CHK-05"}
+        ws.row_dimensions[r].height = 30 if long_name else 20
         write_cell(ws, r, 1, code, align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, r, 2, name, bold=True, border=BORDER_GRID)
+        write_cell(ws, r, 2, name, bold=True, align=ALIGN_L_WRAP if long_name else ALIGN_LEFT, border=BORDER_GRID)
         write_cell(ws, r, 3, f_val, num_fmt=fmt, border=BORDER_GRID)
         write_cell(ws, r, 4, f_stat_fn(r), bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
         cn = ws.cell(r, 5, desc)
@@ -530,7 +532,8 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     retro_chk_row = chk_rows_by_code["CHK-08"]
     retro_cell = f"C{retro_chk_row}"
     oversized_detail = engineering_detail(f"OR({retro_cell}=2,{retro_cell}=4)", f"{retro_cell}>=3", "")
-    ws.row_dimensions[retro_chk_row].height = 28
+    ws.row_dimensions[retro_chk_row].height = 30
+    ws.cell(retro_chk_row, 4).alignment = ALIGN_WRAP_CENTER
     retro_note = ws.cell(retro_chk_row, 5)
     retro_note.value = f'=IF({retro_cell}>=2,"Rack exceeds modeled CDU rating. "&{oversized_detail},{cooling_detail})'
     retro_note.alignment = ALIGN_L_WRAP
@@ -621,7 +624,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Row 18: MASTER Verdict Row (fail_count in C18, master_status in D18)
     master_row = r
-    ws.row_dimensions[master_row].height = 22
+    ws.row_dimensions[master_row].height = 30
     write_cell(ws, master_row, 1, "MASTER", bold=True, align=ALIGN_CENTER, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
     write_cell(
         ws,
@@ -648,7 +651,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         4,
         f'=IF(C{master_row}>0,"AUDIT FAIL",IF(D{dscr_chk_row}="REVIEW","REVIEW — COVENANT WARNING","PASS"))',
         bold=True,
-        align=ALIGN_CENTER,
+        align=ALIGN_WRAP_CENTER,
         border=BORDER_TOTAL,
     )
     cn_m = ws.cell(
@@ -784,7 +787,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r += 1
 
     if has_cr:
-        ws.row_dimensions[r].height = 20
+        ws.row_dimensions[r].height = 30
         pt_r = cr["port_tot_row"]
         run_col = cr.get("runway_col", "K")
         chk13_f = (
@@ -793,7 +796,15 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"+MAX(0,-MIN({sh_cr}!E{cr['nol_end']}:N{cr['nol_end']}))"
         )
         write_cell(ws, r, 1, "CHK-13", align=ALIGN_CENTER, border=BORDER_GRID)
-        write_cell(ws, r, 2, "Corporate Multi-Campus Funnel, L/C Cap & NOL Conservation", bold=True, border=BORDER_GRID)
+        write_cell(
+            ws,
+            r,
+            2,
+            "Corporate Multi-Campus Funnel, L/C Cap & NOL Conservation",
+            bold=True,
+            align=ALIGN_L_WRAP,
+            border=BORDER_GRID,
+        )
         write_cell(ws, r, 3, chk13_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
         write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
         cn13 = ws.cell(r, 5, "0 = 5-Stage MW funnel reconciles, HoldCo L/C within limit & NOL pool >= $0")

@@ -1319,6 +1319,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     q_rev = qsheet(SH_REV)
     q_opex = qsheet(SH_OPEX)
     q_debt = qsheet(SH_DEBT)
+    landlord_only = a["is_pure_propco"]
     q_fin = qsheet(SH_FIN)
 
     r = 6
@@ -1417,7 +1418,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     f["burd_gp"] = write_ts_row(
         ws,
         r,
-        "True Burdened Compute Gross Profit (Memo)",
+        f'=IF({landlord_only}=1,"Property Gross Profit (Memo)","True Burdened Compute Gross Profit (Memo)")',
         "$M",
         "GAAP Gross Profit - Server/GPU/Networking D&A",
         lambda q, cl, pl: f"={cl}{f['gaap_gp']}-{cl}{f['it_da']}",
@@ -1432,7 +1433,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     f["burd_gm_pct"] = write_ts_row(
         ws,
         r,
-        "  True Burdened Compute Gross Margin %",
+        f'=IF({landlord_only}=1,"  Property Gross Margin %","  True Burdened Compute Gross Margin %")',
         "%",
         "Period Burdened Gross Profit / Period Revenue",
         lambda q, cl, pl: f"=IF({cl}{f['rev']}>0.001,{cl}{f['burd_gp']}/{cl}{f['rev']},0)",
