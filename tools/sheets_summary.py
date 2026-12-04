@@ -22,6 +22,7 @@ from xl_styles import (
     FILL_ALERT,
     FILL_WARN,
     FMT_CURR_2,
+    FMT_CURR_3,
     FMT_CURR_M,
     FMT_DEC_1,
     FMT_DEC_2,
@@ -453,7 +454,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ==================================================================
     ws.row_dimensions[1].height = 23
     for area, addr, label, target in (
-        ("B1:C1", "B1", "Check results", "'Checks'!A20"),
+        ("B1:C1", "B1", "Open reviews", "'Checks'!A20"),
         ("D1:E1", "D1", "Compare cases", "'Sensitivities'!A65"),
         ("F1:G1", "F1", "Edit case", "'Inputs'!C4"),
         ("H1:I1", "H1", "Start Here", "'Start Here'!B3"),
@@ -483,8 +484,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p1_title_formula = (
         '=IF(ISNUMBER(I10),TEXT(I10,"0.0%"),I10)&" Equity IRR ("&IF(ISNUMBER(I8),TEXT(I8,"0.0%"),I8)&" Project)  •  "'
         f'&IF({is_prop_only}=1,TEXT(E10,"$0")&"/kW-mo NNN Lease ("&TEXT(E12,"0.0%")&" YoC)",'
-        f'IF({is_tok}=1,TEXT(E10,"$0.00")&"/1M Tok Cost vs. "&TEXT(E11,"$0.00")&" API Price",'
-        'TEXT(E10,"$0.00")&"/hr TCO vs. "&TEXT(E11,"$0.00")&"/hr Rate"))'
+        f'IF({is_tok}=1,TEXT(E10,"$0.00")&"/1M Tok Cost vs. "&TEXT(E11,"$0.000")&" API Price",'
+        'TEXT(E10,"$0.00")&"/hr TCO vs. "&TEXT(E11,"$0.000")&"/hr Rate"))'
     )
     _merge_write(ws, 3, 2, 3, 9, p1_title_formula, font=FONT_RPT_PAGE_TITLE)
 
@@ -531,8 +532,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     if "air_review_row" in cov:
         air = ref["prentp"]["nox_screen_result"]
         action = (
-            f'=IF({air}="Host review","Host review required · Get emissions data from the site host.",'
-            f'"Site air review required · "&{air}&" (synthetic NOx screen).")'
+            f'=IF({air}="Host review","Air review: Get emissions data from the site host.",'
+            f'"Site air review required. "&{air}&" (synthetic NOx screen).")'
         )
         air_link = _merge_write(ws, 6, 2, 6, 9, action, font=FONT_NAV_LINK, align=ALIGN_L_WRAP, fill=FILL_RPT_BAND)
         air_link.hyperlink = Hyperlink(ref="B6", location=f"{qsheet('Checks')}!B{cov['air_review_row']}")
@@ -581,7 +582,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f'=IF({is_prop_only}=1,"Annualized Base Rent per MW",IF({is_tok}=1,"Realized Blended API Price","Contracted Cluster Rate"))',
             f'=IF({is_prop_only}=1,"$M/MW-yr",{compute_unit})',
             f"=IF({is_prop_only}=1,{rent_kw_month}*12/1000,{unit_price})",
-            FMT_CURR_2,
+            FMT_CURR_3,
             "Levered Sponsor Common MOIC",
             "x",
             f"={v_l_moic}",
@@ -770,7 +771,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         24,
         9,
         p1_takeaway_formula,
-        font=FONT_RPT_LABEL_B,
+        font=FONT_NAV_LINK if "sponsor_bridge_row" in ref else FONT_RPT_LABEL_B,
         align=ALIGN_L_WRAP,
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
@@ -801,7 +802,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p2_title_formula = (
         f'=IF({is_prop_only}=1,"Base rent: "&TEXT(E42,"$0.00")&" per kW-month",'
         f'IF({is_tok}=1,"Serving cost: ","Chip-hour cost: ")&TEXT(E45,"$0.00")&'
-        f'IF({is_tok}=1," vs. realized price "," vs. committed rate ")&TEXT(E46,"$0.00")&'
+        f'IF({is_tok}=1," vs. realized price "," vs. committed rate ")&TEXT(E46,"$0.000")&'
         f'IF({is_tok}=1," per 1M tokens"," per chip-hour"))'
     )
     _merge_write(ws, 38, 2, 38, 9, p2_title_formula, font=FONT_RPT_PAGE_TITLE)
@@ -874,7 +875,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f'=IF({is_prop_only}=1,"Power pass-through",IF({is_tok}=1,"Realized API price","Effective committed rate"))',
             f'=IF({is_prop_only}=1,"",{compute_unit})',
             f'=IF({is_prop_only}=1,IF({_sref(wb, a, "propco_nnn_passthrough", "Inputs", "0")}=1,"On","Off"),{unit_price})',
-            FMT_CURR_2,
+            FMT_CURR_3,
             True,
             "GAAP Gross Profit (Unburdened)",
             f"={sh_ts}!{fy3}{f['gaap_gp']}",
@@ -896,7 +897,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f'=IF({has_op}=1,{unit_price}-{unit_cost},"N/A")',
             FMT_CURR_2,
             True,
-            "Burdened Compute Gross Profit",
+            f'=IF({is_prop_only}=1,"Property Gross Profit","Burdened Compute Gross Profit")',
             f"={sh_ts}!{fy3}{f['burd_gp']}",
             True,
         ),

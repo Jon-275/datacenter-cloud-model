@@ -238,7 +238,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual((output / "assets/summary.png").read_bytes(), prior_bytes)
 
     def test_candidate_serves_pinned_public_guides_and_preserves_rollback(self) -> None:
-        """Publish the six guides only on opt-in and compare every Page without credentials."""
+        """Verify both guide inventories, local evidence, anonymous parity, and rollback."""
         for guide in (ROOT / "docs").glob("*.md"):
             shutil.copyfile(guide, self.root / "docs" / guide.name)
         git = ["git", "-C", str(self.root)]
@@ -318,6 +318,7 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("Pinned guide revision proof.", quick)
         self.assertNotIn("Pending guide", quick)
         self.assertIn('href="../downloads/datacenter-neocloud-model.xlsx"', quick)
+        self.assertNotIn("workbook-schedules.md#checks", quick)
         self.assertIn("Excel for Windows is unverified.", (output / "index.html").read_text(encoding="utf-8"))
         scope = (output / "guides/model-guide.html").read_text(encoding="utf-8")
         self.assertIn('id="items-to-estimate-separately"', scope)
@@ -345,7 +346,53 @@ class ManifestTests(unittest.TestCase):
                 verify_pages(output, read_manifest(candidate.read_bytes()), deadline=120)
         curl.assert_not_called()
 
+        home.write_text(
+            home.read_text(encoding="utf-8")
+            .replace('content="v1"', 'content="v2"')
+            .replace(
+                '<a href="#overview">Getting Started</a>',
+                '<a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">'
+                "Getting Started</a>",
+            ),
+            encoding="utf-8",
+        )
+        v2_source = commit("Opt in to the public evidence pages")
+        payload = {**payload, "source_commit": v2_source}
+        candidate.write_text(json.dumps(payload), encoding="utf-8")
+        build_from_source(output, candidate, root=self.root, reviewed_ref=v2_source)
+        evidence_pages = {"workbook-schedules.html", "requirements-and-benchmarks.html"}
+        self.assertEqual({p.name for p in (output / "guides").iterdir()}, published | evidence_pages)
+        self.assertIn(
+            '<a href="guides/getting-started.html">Getting Started</a>',
+            (output / "index.html").read_text(encoding="utf-8"),
+        )
+        quick = (output / "guides/getting-started.html").read_text(encoding="utf-8")
+        self.assertIn('href="workbook-schedules.html#checks"', quick)
+        self.assertIn('href="../downloads/datacenter-neocloud-model.xlsx"', quick)
+        self.assertIn('id="checks"', (output / "guides/workbook-schedules.html").read_text(encoding="utf-8"))
+        self.assertIn(
+            'href="workbook-schedules.html"',
+            (output / "guides/model-guide.html").read_text(encoding="utf-8"),
+        )
+        self.assertIn(
+            'href="requirements-and-benchmarks.html"',
+            (output / "guides/index.html").read_text(encoding="utf-8"),
+        )
+        with patch("check_public_release.subprocess.run", side_effect=download) as curl:
+            verify_pages(output, read_manifest(candidate.read_bytes()))
+        urls = {call.args[0][-1] for call in curl.call_args_list}
+        self.assertTrue({f"{PAGES}/guides/{name}" for name in evidence_pages} <= urls)
+
         candidate_pages = {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}
+        quick_start.write_text("# Quick start\n\n[Evidence](workbook-schedules.md#missing-anchor)\n", encoding="utf-8")
+        missing_anchor_revision = commit("A guide points to missing evidence")
+        candidate.write_text(json.dumps({**payload, "guides_revision": missing_anchor_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "missing fragment #missing-anchor"):
+            build_from_source(output, candidate, root=self.root, reviewed_ref=missing_anchor_revision)
+        self.assertEqual(
+            {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
+        )
+
         quick_start.write_text(
             "# Quick start\n\n[Download the workbook][sample]\n\n"
             "[sample]: ../workbook/datacenter-neocloud-model.xlsx?raw=1\n",

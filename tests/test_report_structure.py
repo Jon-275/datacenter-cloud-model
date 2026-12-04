@@ -24,6 +24,7 @@ from contracts import DEAL_PRESETS, TAB_ORDER, WorkbookRegistry, qsheet  # noqa:
 from excel_eval import compile_workbook, evaluate_workbook_dict, load_workbook_cells, tokenize  # noqa: E402
 from irr_policy import annualized_irr  # noqa: E402
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS, SCENARIOS, run_model  # noqa: E402
+from render_ic_report import format_cell_display  # noqa: E402
 from sheets_corporate import build_corporate_rollup_sheet  # noqa: E402
 from sheets_core import (  # noqa: E402
     build_assumptions_sheet,
@@ -1405,8 +1406,10 @@ class ReportStructureTests(unittest.TestCase):
                             }
                             values = self.compiled.evaluate(self.literals | edits)
                             g1, g2 = (values[("Inputs", address)] for address in ("C52", "C53"))
-                            second = f"${g2:.3f}" if refresh else "N/A"
-                            self.assertEqual(values[("Summary", "I124")], f"${g1:.3f} / {second}")
+                            displayed_g1 = format_cell_display(g1, self.wb["Inputs"]["C52"].number_format)
+                            displayed_g2 = format_cell_display(g2, self.wb["Inputs"]["C53"].number_format)
+                            second = displayed_g2 if refresh else "N/A"
+                            self.assertEqual(values[("Summary", "I124")], f"{displayed_g1} / {second}")
                             label = values[("Summary", "F124")]
                             self.assertIn("after stress", label)
                             if override:
@@ -1663,6 +1666,52 @@ class ReportStructureTests(unittest.TestCase):
             self.assertIn("Print", self.wb["Summary"][address].value)
             self.assertIsNone(self.wb["Summary"][address].hyperlink)
 
+    def test_long_check_labels_fit_without_widening_the_frozen_columns(self) -> None:
+        """Keep the complete audit labels readable beside their values and status."""
+        checks = self.wb["Checks"]
+        self.assertEqual(checks.freeze_panes, "C6")
+        self.assertEqual(checks.column_dimensions["B"].width, 40)
+        for row, code in ((7, "CHK-02"), (9, "CHK-04"), (10, "CHK-05"), (27, "CHK-13")):
+            with self.subTest(code=code):
+                label = checks[f"B{row}"]
+                self.assertEqual(checks[f"A{row}"].value, code)
+                self.assertTrue(label.alignment.wrap_text)
+                self.assertFalse(label.alignment.shrink_to_fit)
+                self.assertGreaterEqual(checks.row_dimensions[row].height, 30)
+        self.assertEqual(checks.row_dimensions[8].height, 20)
+        for row in (13, 18):
+            with self.subTest(status_row=row):
+                status = checks[f"D{row}"]
+                self.assertEqual(status.alignment.horizontal, "center")
+                self.assertTrue(status.alignment.wrap_text)
+                self.assertGreaterEqual(checks.row_dimensions[row].height, 30)
+
+    def test_summary_rates_and_review_routes_agree_for_custom_leased_case(self) -> None:
+        """Keep the committed price readable at the same precision on every report page."""
+        summary = self.wb["Summary"]
+        self.assertEqual(summary["B1"].value, "Open reviews")
+        self.assertEqual(summary["B1"].hyperlink.location, "'Checks'!A20")
+        self.assertEqual(summary["B6"].hyperlink.location, "'Checks'!B29")
+        self.assertIn(self.wb["Checks"]["A3"].hyperlink.location, ("Summary!B1", "'Summary'!B1"))
+        self.assertEqual(summary["B24"].font.underline, "single")
+        for override, expected in ((6.10, "$5.185"), (6.01, "$5.109")):
+            with self.subTest(override=override):
+                values = self.compiled.evaluate(
+                    {**self.literals, ("Inputs", "C4"): 2, ("Inputs", "C5"): 3, ("Inputs", "F51"): override}
+                )
+                self.assertEqual(values[("Summary", "B6")], "Air review: Get emissions data from the site host.")
+                for address in ("B3", "B38"):
+                    self.assertIn(expected, values[("Summary", address)])
+                self.assertEqual(values[("Summary", "I124")], f"{expected} / {expected}")
+                for s, addresses in (
+                    ("Summary", ("E11", "E46")),
+                    ("Unit Economics", ("I23", "N6", "N14")),
+                ):
+                    for address in addresses:
+                        value = values[(s, address)]
+                        self.assertAlmostEqual(value, override * 0.85)
+                        self.assertEqual(format_cell_display(value, self.wb[s][address].number_format), expected)
+
     def test_summary_case_labels_and_report_sources_follow_active_inputs(self) -> None:
         """Both renderers can use one data block without changing model calculations."""
         token = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 3, ("Inputs", "C5"): 3})
@@ -1673,6 +1722,7 @@ class ReportStructureTests(unittest.TestCase):
         for headline, detail in ((10, 45), (11, 46)):
             self.assertEqual(token[("Summary", f"D{headline}")], "$/1M Tok")
             self.assertEqual(token[("Summary", f"E{headline}")], token[("Summary", f"E{detail}")])
+        self.assertEqual(token[("Summary", "F48")], "Burdened Compute Gross Profit")
         self.assertEqual(
             [token[("Summary", f"B{r}")] for r in range(52, 58)], ["H200", "B200", "GB300", "Rubin", "Helios", "TPU v7"]
         )
@@ -1827,6 +1877,8 @@ class ReportStructureTests(unittest.TestCase):
                     self.assertEqual(vals[("Summary", "B10")], "Base PropCo NNN Lease Rate")
                     self.assertEqual(vals[("Summary", "D10")], "$/kW-mo")
                     self.assertEqual(vals[("Summary", "B12")], "Stabilized Year-3 NOI Yield on Cost")
+                    self.assertEqual(vals[("Summary", "F48")], "Property Gross Profit")
+                    self.assertEqual(vals[("Summary", "I48")], vals[("Summary", "I46")])
                     self.assertGreater(vals[("Summary", "E45")], 0)
                     self.assertIn(vals[("Summary", "E46")], ("On", "Off"))
                     self.assertEqual(vals[("Summary", "E47")], vals[("Summary", "E12")])

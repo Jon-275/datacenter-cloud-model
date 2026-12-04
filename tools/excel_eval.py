@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP, localcontext
 import math
 import os
 from pathlib import Path
@@ -96,6 +97,14 @@ def extract_dependencies(formula: str, sheet: str) -> set[tuple[str, str]]:
     return deps
 
 
+def format_three_decimal_amount(value: float, *, group_digits: bool) -> str:
+    """Match Excel's midpoint rounding for three-decimal currency displays."""
+    amount = Decimal(format(value, ".15g"))
+    with localcontext() as context:
+        context.rounding = ROUND_HALF_UP
+        return format(amount, ",.3f" if group_digits else ".3f")
+
+
 def format_excel_text(value: Any, fmt_code: str) -> str:
     """Format a scalar using common Excel TEXT() format codes."""
     if isinstance(value, str) and not fmt_code.startswith("@"):
@@ -138,6 +147,8 @@ def format_excel_text(value: Any, fmt_code: str) -> str:
     use_comma = "," in core
     dec_m = re.search(r"\.([0#]+)", core)
     nd = len(dec_m.group(1)) if dec_m else 0
+    if prefix == "$" and nd == 3 and not is_pct:
+        return f"{prefix}{format_three_decimal_amount(num, group_digits=use_comma)}{suffix}"
     fmt_str = f",.{nd}f" if use_comma else f".{nd}f"
     return f"{prefix}{format(num, fmt_str)}{suffix}"
 

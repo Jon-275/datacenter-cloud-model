@@ -1,4 +1,4 @@
-"""Render the six reviewed workbook guides as portable static Pages content."""
+"""Render reviewed workbook guides as portable static Pages content."""
 
 from __future__ import annotations
 
@@ -23,8 +23,18 @@ PUBLIC_GUIDES = {
 }
 PAGE_PREFIX = "https://jon-275.github.io/datacenter-cloud-model/"
 REPO_PREFIX = "https://github.com/Jon-275/datacenter-cloud-model/"
-PRIVATE_GUIDES = frozenset({"requirements-and-benchmarks.md", "workbook-schedules.md"})
+EVIDENCE_GUIDES = {
+    "requirements-and-benchmarks.md": "guides/requirements-and-benchmarks.html",
+    "workbook-schedules.md": "guides/workbook-schedules.html",
+}
 ANCHOR = re.compile(r'<a id="([a-z0-9-]+)">(?:</a>)?')
+
+
+def guide_routes(version: str | None) -> dict[str, str]:
+    """Return the route inventory selected by the reviewed site's opt-in marker."""
+    if version is None:
+        return {}
+    return PUBLIC_GUIDES | EVIDENCE_GUIDES if version == "v2" else PUBLIC_GUIDES
 
 
 class RenderedGuide(NamedTuple):
@@ -45,10 +55,12 @@ def _render_guide_html(tokens: list[Token], index: int, *_args: object) -> str:
     raise ValueError("Public guide contains HTML other than a named anchor or a comment")
 
 
-def _public_link(link: str) -> str | None:
-    """Resolve a guide link or keep repository-only references as plain text."""
+def _public_link(link: str, routes: dict[str, str]) -> str | None:
+    """Route published guides and downloads locally and omit repository-only references."""
     url = urlsplit(link)
     if link.startswith(REPO_PREFIX):
+        if EVIDENCE_GUIDES.keys() <= routes.keys() and link == f"{REPO_PREFIX}issues":
+            return link
         return None
     if link.startswith(PAGE_PREFIX):
         output = unquote(url.path.removeprefix("/datacenter-cloud-model/"))
@@ -63,7 +75,7 @@ def _public_link(link: str) -> str | None:
         return link
 
     source = normpath(unquote(url.path))
-    if source in PRIVATE_GUIDES:
+    if source in EVIDENCE_GUIDES and source not in routes:
         return None
     if source == "development/desktop-verification.md":
         return "../index.html#compatibility"
@@ -71,12 +83,12 @@ def _public_link(link: str) -> str | None:
     output = next((name for name, path in ARTIFACT_SOURCES.items() if path == repo_path), None)
     if output is not None:
         return urlunsplit(("", "", f"../{output}", "", url.fragment))
-    if source not in PUBLIC_GUIDES:
+    if source not in routes:
         raise ValueError(f"Unapproved local target in public guide: {link!r}")
-    return urlunsplit(("", "", basename(PUBLIC_GUIDES[source]), url.query, url.fragment))
+    return urlunsplit(("", "", basename(routes[source]), url.query, url.fragment))
 
 
-def _link_tokens(tokens: list[Token], source_links: set[str]) -> list[Token]:
+def _link_tokens(tokens: list[Token], source_links: set[str], routes: dict[str, str]) -> list[Token]:
     """Record and route the same parsed links through the public inventory."""
     result = []
     skip_close = False
@@ -86,7 +98,7 @@ def _link_tokens(tokens: list[Token], source_links: set[str]) -> list[Token]:
             if not isinstance(href, str):
                 raise ValueError("Public guide link is missing href")
             source_links.add(href)
-            link = _public_link(href)
+            link = _public_link(href, routes)
             if link is None:
                 skip_close = True
                 continue
@@ -98,7 +110,7 @@ def _link_tokens(tokens: list[Token], source_links: set[str]) -> list[Token]:
     return result
 
 
-def _guide_page(markdown: str) -> RenderedGuide:
+def _guide_page(markdown: str, routes: dict[str, str]) -> RenderedGuide:
     """Render Markdown, preserve heading slugs, and wrap wide tables for keyboard scrolling."""
     md = MarkdownIt("commonmark", {"html": True}).enable("table")
     md.renderer.rules.update(html_inline=_render_guide_html, html_block=_render_guide_html)
@@ -129,7 +141,7 @@ def _guide_page(markdown: str) -> RenderedGuide:
         if token.type == "table_open":
             token.meta["section"] = table_section
         if token.children is not None:
-            token.children = _link_tokens(token.children, source_links)
+            token.children = _link_tokens(token.children, source_links, routes)
     if title is None:
         raise ValueError("Public guide is missing a level-one heading")
 
@@ -172,6 +184,6 @@ def _guide_page(markdown: str) -> RenderedGuide:
     return RenderedGuide(html, frozenset(source_links))
 
 
-def render_public_guides(guides: dict[str, str]) -> dict[str, RenderedGuide]:
+def render_public_guides(guides: dict[str, str], routes: dict[str, str]) -> dict[str, RenderedGuide]:
     """Compile the approved guides and capture their links by source filename."""
-    return {source: _guide_page(guides[source]) for source in PUBLIC_GUIDES}
+    return {source: _guide_page(guides[source], routes) for source in routes}

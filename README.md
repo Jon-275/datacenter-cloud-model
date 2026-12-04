@@ -4,11 +4,11 @@ This 17-tab Excel model evaluates data center, cloud, and compute projects acros
 
 The workbook links utility queue collateral, four cooling tiers, and nine accelerators to four operating models: self-built GPU cloud, [ASC 842](docs/glossary.md#asc-842) colocation leases, token APIs, and wholesale [PropCo](docs/glossary.md#propco) landlords. Schedules reconcile [RPO](docs/glossary.md#rpo) backlogs, [GAAP](docs/glossary.md#gaap) statements, and debt covenants ([scope](docs/model-guide.md#items-to-estimate-separately)).
 
-**[Download the Excel workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the four-page summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Open the website](https://jon-275.github.io/datacenter-cloud-model/)**
+**[Download the released workbook (.xlsx)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the released Deal 1 Base summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Open the website](https://jon-275.github.io/datacenter-cloud-model/)**
 
 <a href="https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf"><img src="https://jon-275.github.io/datacenter-cloud-model/assets/summary.png" alt="Page 1 of the four-page financial summary showing check status, IRRs, unit TCO, and ten-year cash flows" width="680"></a>
 
-*Page 1 of the four-page synthetic financial summary.*
+*Page 1 of the released four-page Deal 1 Base summary.*
 
 ## Before you start
 
@@ -18,7 +18,9 @@ The workbook links utility queue collateral, four cooling tiers, and nine accele
 
 ## Quick start
 
-Open **Start Here** and follow the [five-minute walkthrough](docs/getting-started.md) to review the baseline, edit a case, check exceptions, compare results, and export Summary.
+For the released download, follow the [website walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) that ships with it.
+
+For this checkout, open **Start Here** in the [workbook at this revision](workbook/datacenter-neocloud-model.xlsx) and follow the [repository walkthrough](docs/getting-started.md).
 
 ## Follow the workbook
 

@@ -126,7 +126,7 @@ class ModelDecisionViewsTests(unittest.TestCase):
             self.assertEqual(summary[addr].hyperlink.location, "'Summary'!B2")
         for deal, stress, air, case_word in (
             (1, 1, "Site air review required", "Base"),
-            (2, 1, "Host review", "Base"),
+            (2, 1, "Get emissions data from the site host", "Base"),
             (5, 4, "Site air review required", "Delay"),
         ):
             with self.subTest(deal=deal, stress=stress):

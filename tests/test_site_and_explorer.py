@@ -126,6 +126,29 @@ class _AccessibilityParser(HTMLParser):
 class SiteAndExplorerTests(unittest.TestCase):
     """Verify zero-JS/tracker posture, WCAG 2.2 AA structure, SHA-256 download parity, and 1:1 Explorer figures."""
 
+    def test_homepage_opens_the_workbook_workflow_and_describes_the_report(self) -> None:
+        """Keep the primary route, sequence, and preview captions aligned with the workbook."""
+        home = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        guide = "https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md"
+        self.assertIn(f'<a href="{guide}">Getting Started</a>', home)
+        workflow = home.split('<ol class="steps">', 1)[1].split("</ol>", 1)[0]
+        self.assertEqual(
+            re.findall(r"<h3>([^<]+)</h3>", workflow),
+            [
+                "Review the baseline",
+                "Select a case and edit its drivers",
+                "Check exceptions",
+                "Compare with a reference",
+                "Export Summary",
+            ],
+        )
+        self.assertIn("live case with a dated reference snapshot", workflow)
+        self.assertIn("read-only", home)
+        self.assertIn("chart compares all nine accelerators", home)
+        self.assertIn("combined Years 3–6 DSCR", home)
+        self.assertNotIn("listing every active", home)
+        self.assertNotIn(".steps li::before", (ROOT / "site/styles.css").read_text(encoding="utf-8"))
+
     def test_python_fallback_reports_only_active_engineering_exceptions(self) -> None:
         """Export the same Gen-2 and hosted slab decisions in the explicit Python fallback."""
         refresh = {
@@ -423,7 +446,15 @@ class SiteAndExplorerTests(unittest.TestCase):
         row_map = {r[0]: r[2:] for r in deals_rows[1:] if len(r) == 7}
         self.assertEqual(row_map["Unlevered Project IRR"], [f"{d.unlev_irr_pct:.1%}" for d in fx.deals])
         self.assertEqual(row_map["Levered Sponsor Equity IRR"], [f"{d.lev_irr_pct:.1%}" for d in fx.deals])
-        self.assertEqual(row_map["Year-3 Burdened Compute GM"], [f"{d.y3_burdened_gm_pct:.1%}" for d in fx.deals])
+        self.assertEqual(
+            row_map["Year-3 Burdened Compute GM"],
+            ["N/A" if d.mode_id == 4 else f"{d.y3_burdened_gm_pct:.1%}" for d in fx.deals],
+        )
+        self.assertEqual(
+            row_map["Year-3 GAAP Gross Margin"],
+            [f"{d.y3_gaap_gm_pct:.1%}" + (" (property)" if d.mode_id == 4 else "") for d in fx.deals],
+        )
+        self.assertEqual(row_map["Primary Commercial Rate"][1], f"${fx.deals[1].committed_rate_hr:.3f}/hr")
         self.assertEqual(row_map["Combined DSCR (Years 3–6)"], [f"{d.avg_dscr:.2f}x" for d in fx.deals])
         self.assertEqual(
             row_map["Air diligence"],
@@ -460,9 +491,8 @@ class SiteAndExplorerTests(unittest.TestCase):
             self.assertEqual(r_cells[2], f"{ct.base_pue:.2f}")
             self.assertEqual(r_cells[3], f"{ct.max_rack_kw_native:.0f} kW")
 
-        # Verify 4-card Getting Started grid + 4-mode Operating Models table on index.html and summary callouts on explorer.html
+        # Verify the Operating Models table and the Explorer callouts.
         idx_html = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-        self.assertEqual(idx_html.count('class="guide-card"'), 4)
         self.assertIn('id="canvas-heading"', idx_html)
         exp_html = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
         self.assertEqual(exp_html.count('class="story-callout"'), 3)

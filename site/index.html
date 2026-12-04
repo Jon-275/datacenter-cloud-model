@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="datacenter-public-guides" content="v1">
+    <meta name="datacenter-public-guides" content="v2">
     <title>Data Center, Cloud &amp; Compute Financial Model | Excel</title>
     <meta name="description" content="Model 1 to N modular data centers across variable megawatt capacities, colocation leases, GPU cluster costs, token margins, and project debt covenants in Excel with no macros required.">
     <meta property="og:title" content="Model power, GPU clusters, and token economics in Excel">
@@ -21,7 +21,7 @@
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
-        <a href="#overview">Getting Started</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Getting Started</a>
         <a href="#modes">Operating Modes</a>
         <a href="#report">Summary Report</a>
         <a href="explorer.html">Deal &amp; Chip Explorer</a>
@@ -39,8 +39,8 @@
             <a class="button secondary" href="downloads/datacenter-ic-example.pdf">Preview 4-Page Summary</a>
           </div>
           <!-- active-workbook-version -->
-          <p class="requirements">Desktop Excel for Mac &amp; Windows · LibreOffice Calc · No macros required<br>Modular 1 to N data centers · 15,057 live formulas · Apache 2.0</p>
-          <p><a class="text-link" href="explorer.html">Compare all 5 reference cases &amp; 9 accelerator SKUs in your browser &rarr;</a></p>
+          <p class="requirements">Desktop Excel for Mac &amp; Windows · LibreOffice Calc · No macros required<br>Modular 1 to N data centers · 15,060 live formulas · Apache 2.0</p>
+          <p><a class="text-link" href="explorer.html">Browse five reference cases in the read-only Explorer &rarr;</a></p>
         </div>
         <figure class="hero-report">
           <div class="report-label">
@@ -50,39 +50,41 @@
           <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
             <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
           </a>
-          <figcaption>Key results: $2.79/chip-hr TCO, $5.45/hr committed rate, $0.21/1M tokens in serving cost, and 2.55x combined DSCR.</figcaption>
+          <figcaption>Key results: $2.79/chip-hr TCO, $5.450/hr committed rate, $0.21/1M tokens in serving cost, and 2.55x combined DSCR.</figcaption>
         </figure>
       </section>
 
-      <section id="overview" class="wrap section-tight">
-        <p class="eyebrow">Getting Started</p>
-        <h2>Four ways to use the model.</h2>
-        <p class="lead">Jump directly to the summary, browser benchmarks, workbook schedules, or definitions depending on what you need to check.</p>
-        <div class="guide-grid">
-          <article class="guide-card">
-            <span class="guide-time">5 min · Summary Review</span>
-            <h3>Read the 4-page financial summary</h3>
-            <p>Review check status, Levered and Project IRR, unit cost floors, debt coverage, and active model assumptions.</p>
-            <a class="text-link" href="downloads/datacenter-ic-example.pdf">Open 4-Page Summary (PDF) &rarr;</a>
-          </article>
-          <article class="guide-card">
-            <span class="guide-time">15 min · Pricing &amp; Scenarios</span>
-            <h3>Compare 5 cases &amp; 9 chips in browser</h3>
-            <p>Compare Self-Build, Leased-Colo, Token Factory, and PropCo cases alongside $/chip-hr and $/1M-token costs across 9 GPUs and ASICs.</p>
-            <a class="text-link" href="explorer.html">Open Deal &amp; Chip Explorer &rarr;</a>
-          </article>
-          <article class="guide-card">
-            <span class="guide-time">30 min · Debt, Power &amp; Schedules</span>
-            <h3>Test assumptions &amp; 40-quarter cash flows</h3>
-            <p>Adjust utility queue security on Tab 9, energization timing, useful lives, and debt terms across all 17 sheets in Excel.</p>
-            <a class="text-link" href="downloads/datacenter-neocloud-model.xlsx" download>Download .xlsx Workbook &rarr;</a>
-          </article>
-          <article class="guide-card">
-            <span class="guide-time">Reference · Portfolio &amp; Terms</span>
-            <h3>Consolidate JVs or look up definitions</h3>
-            <p>Combine Wholly-Owned, VIE, and Joint Venture sites on Tab 7 or check 174 plain-English power, hardware, tax, and credit definitions.</p>
-            <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Browse 174-Term Glossary &rarr;</a>
-          </article>
+      <section id="start" class="start section">
+        <div id="overview" class="wrap start-layout">
+          <div>
+            <h2>Work through a case in desktop Excel.</h2>
+            <p class="lead">Save a local copy of the workbook and open <strong>Start Here</strong>. The workbook recalculates as you edit. The browser Explorer shows published reference figures.</p>
+            <div class="actions">
+              <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Open the five-minute walkthrough</a>
+            </div>
+          </div>
+          <ol class="steps">
+            <li>
+              <h3>Review the baseline</h3>
+              <p>Open Summary to see the case, returns, peak debt and open reviews.</p>
+            </li>
+            <li>
+              <h3>Select a case and edit its drivers</h3>
+              <p>Set the deal and stress in <code>Inputs!C4:C5</code>, then edit the indicated source cell.</p>
+            </li>
+            <li>
+              <h3>Check exceptions</h3>
+              <p>Open Checks to review model integrity, required debt coverage and any open actions.</p>
+            </li>
+            <li>
+              <h3>Compare with a reference</h3>
+              <p>Use Sensitivities to compare the live case with a dated reference snapshot.</p>
+            </li>
+            <li>
+              <h3>Export Summary</h3>
+              <p>Print Summary alone on Letter paper. Confirm four portrait pages before saving a PDF.</p>
+            </li>
+          </ol>
         </div>
       </section>
 
@@ -176,11 +178,11 @@
         <div class="report-grid">
           <figure>
             <a href="assets/unit-economics.png">
-              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Page 2 of the four-page financial summary showing unit TCO breakdown, GAAP versus burdened compute gross margin, and the 9-SKU 100 MW benchmark table">
+              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Summary page 2 showing chip-hour economics, the gross margin bridge, a six-accelerator benchmark table, and a nine-accelerator cost and rate chart">
             </a>
             <figcaption>
               <h3>Page 2: Unit Costs &amp; Margin Bridge</h3>
-              <p>Bridges Year-3 GAAP Gross Margin (89.2%) to True Burdened Compute Gross Margin (55.8%) and compares active GB300 against 8 peer chips.</p>
+              <p>Shows the active chip-hour price and cost and bridges Year 3 GAAP gross margin (89.2%) to burdened compute gross margin (55.8%). The table lists six accelerators. The chart compares all nine accelerators on cost and rate.</p>
             </figcaption>
           </figure>
           <figure>
@@ -189,7 +191,7 @@
             </a>
             <figcaption>
               <h3>Page 3: Sources, Uses &amp; Debt Coverage</h3>
-              <p>Tracks $8,305.3M of 10-year capital sources and uses, $2,488.7M peak debt, and $7,997.2M peak RPO against the lender DSCR floor.</p>
+              <p>Reconciles $8,305.3M in 10-year sources and uses. The required combined Years 3–6 DSCR is 2.55x against a 1.25x floor. The chart shows annual coverage for context.</p>
             </figcaption>
           </figure>
           <figure>
@@ -198,43 +200,11 @@
             </a>
             <figcaption>
               <h3>Page 4: Active Model Assumptions</h3>
-              <p>Highlights the primary return and cost drivers in teal while listing every active capacity, hardware, cooling, pricing, and debt setting from <code>Inputs</code>.</p>
+              <p>Shows key active capacity, hardware, cooling, pricing and debt settings. The committed rates reflect the selected stress. The report shows any price override separately.</p>
             </figcaption>
           </figure>
         </div>
         <a class="text-link" href="downloads/datacenter-ic-example.pdf">Open the four-page financial summary (PDF) &rarr;</a>
-      </section>
-
-      <section id="start" class="start section">
-        <div class="wrap start-layout">
-          <div>
-            <p class="eyebrow">Five-Minute Walkthrough</p>
-            <h2>Test the five reference cases first.</h2>
-            <p class="lead">You do not need Python or source code. Explore the preloaded synthetic cases first, then save a separate local copy before entering your own data center count, MW capacity, and contract terms.</p>
-            <div class="actions">
-              <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Follow the 5-minute guide</a>
-              <a class="button secondary" href="explorer.html">Open Web Explorer</a>
-            </div>
-          </div>
-          <ol class="steps">
-            <li>
-              <h3>Save a private .xlsx copy</h3>
-              <p>Open <code>datacenter-neocloud-model.xlsx</code> in desktop Excel, confirm calculation is set to Automatic, and save a local working copy.</p>
-            </li>
-            <li>
-              <h3>Switch across Cases 1 to 5 on Inputs</h3>
-              <p>Change <code>Inputs!C4</code> from <code>1</code> through <code>5</code> to compare Self-Build, Leased-Colo, Token Factory, Turnkey PropCo, and Brownfield Air Retrofit side by side.</p>
-            </li>
-            <li>
-              <h3>Test schedule delays and useful life</h3>
-              <p>Set <code>Inputs!C5</code> to <code>4</code> to test a 6-month energization delay, or change GPU useful life across 4, 5, and 6 years to check burdened margin impact.</p>
-            </li>
-            <li>
-              <h3>Export the four-page PDF</h3>
-              <p>Select <code>Summary</code> and choose <code>File &rarr; Print &rarr; Active Sheets</code> to export all four portrait pages with Page 4 assumptions included.</p>
-            </li>
-          </ol>
-        </div>
       </section>
 
       <section id="compatibility" class="wrap section compatibility">
@@ -251,7 +221,7 @@
           </details>
           <details>
             <summary>How does the workbook avoid circular references?</summary>
-            <p>All 15,057 formulas calculate in a single forward pass across 17 sheets (40 quarters, FY2027E to FY2036E). Construction IDC and cash interest calculate on beginning-of-quarter debt balances, and equity cures fund minimum cash balances directly from pre-equity cash.</p>
+            <p>All 15,060 formulas calculate in a single forward pass across 17 sheets (40 quarters, FY2027E to FY2036E). Construction IDC and cash interest calculate on beginning-of-quarter debt balances, and equity cures fund minimum cash balances directly from pre-equity cash.</p>
           </details>
           <details>
             <summary>How do GAAP Gross Margin and Burdened Compute Gross Margin differ?</summary>

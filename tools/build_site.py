@@ -15,7 +15,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from public_guides import PUBLIC_GUIDES, render_public_guides
+from public_guides import guide_routes, render_public_guides
 from release_manifest import (
     ARTIFACT_SOURCES,
     CHECKSUMS_NAME,
@@ -61,7 +61,7 @@ class _SiteAuditParser(HTMLParser):
         self.duplicate_ids: list[str] = []
         self.references: list[tuple[str, str, str, dict[str, str]]] = []
         self.violations: list[str] = []
-        self.public_guides = False
+        self.public_guides: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         tag_l = tag.lower()
@@ -83,9 +83,10 @@ class _SiteAuditParser(HTMLParser):
         if tag_l == "meta" and "http-equiv" in attr_map:
             self.violations.append(f"{self.source_name}: forbidden <meta http-equiv=...> directive")
         if tag_l == "meta" and attr_map.get("name") == "datacenter-public-guides":
-            if self.public_guides or attr_map.get("content") != "v1":
+            guide_version = attr_map.get("content")
+            if self.public_guides or guide_version not in {"v1", "v2"}:
                 self.violations.append(f"{self.source_name}: invalid public guide format marker")
-            self.public_guides = True
+            self.public_guides = guide_version
 
         if "style" in attr_map:
             style_low = attr_map["style"].lower()
@@ -141,9 +142,16 @@ def _audit_css_and_svg_assets(output: Path) -> None:
                 raise ValueError(f"{rel_name}: forbidden external href in SVG")
 
 
+def _site_guide_routes(index: Path) -> dict[str, str]:
+    """Read the homepage marker to select the guide inventory."""
+    parser = _SiteAuditParser(index.name)
+    parser.feed(index.read_text(encoding="utf-8"))
+    return guide_routes(parser.public_guides)
+
+
 def guide_html_files(output: Path) -> tuple[str, ...]:
-    """List all six guide routes if the output includes the public guide section."""
-    return tuple(PUBLIC_GUIDES.values()) if (output / "guides").is_dir() else ()
+    """List the guide routes declared by the rendered homepage."""
+    return tuple(_site_guide_routes(output / "index.html").values()) if (output / "guides").is_dir() else ()
 
 
 def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) -> None:
@@ -278,6 +286,7 @@ def build(
 
     skipped_optional: set[str] = set()
     verified_hashes: dict[str, str] = {}
+    routes = _site_guide_routes(root / "site" / "index.html") if guide_pages else {}
     try:
         stage_dir.mkdir(parents=True, exist_ok=True)
         (stage_dir / SITE_MARKER).touch()
@@ -298,7 +307,7 @@ def build(
                     f'<p class="requirements"><a href="downloads/{MANIFEST_NAME}">{label}</a></p>',
                 )
                 if guide_pages:
-                    for source, public in PUBLIC_GUIDES.items():
+                    for source, public in routes.items():
                         html = html.replace(f"{GUIDE_PREFIX}main/docs/{source}", public)
                 else:
                     html = pin_guides(html, manifest.guides_revision)
@@ -308,7 +317,7 @@ def build(
             else:
                 shutil.copy2(src_file, stage_dir / name)
         if guide_pages:
-            if guide_pages.keys() != set(PUBLIC_GUIDES.values()):
+            if guide_pages.keys() != set(routes.values()):
                 raise ValueError("Public guide pages do not match the approved inventory")
             (stage_dir / "guides").mkdir()
             for name, page in guide_pages.items():
@@ -416,7 +425,7 @@ def build_from_source(
     with TemporaryDirectory() as temporary:
         snapshot = Path(temporary)
         guides: set[tuple[str, str]] = set()
-        public_guides = False
+        public_guides: str | None = None
         for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
             destination = snapshot / relative
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -434,10 +443,11 @@ def build_from_source(
                     if attribute == "href" and href.startswith(prefix):
                         target = urlsplit(href.removeprefix(prefix))
                         guides.add((unquote(target.path), unquote(target.fragment)))
-        if public_guides:
-            if any(guide not in PUBLIC_GUIDES for guide, _ in guides):
+        routes = guide_routes(public_guides)
+        if routes:
+            if any(guide not in routes for guide, _ in guides):
                 raise ValueError("A site guide link points outside the public guide inventory")
-            guides.update((name, "") for name in PUBLIC_GUIDES)
+            guides.update((name, "") for name in routes)
         markdown_docs: dict[str, str] = {}
         for guide, fragment in sorted(guides):
             path = f"docs/{guide}"
@@ -447,9 +457,9 @@ def build_from_source(
             if fragment and fragment not in markdown_anchors(markdown):
                 raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
 
-        rendered = render_public_guides(markdown_docs) if public_guides else {}
+        rendered = render_public_guides(markdown_docs, routes) if routes else {}
         for guide, markdown in markdown_docs.items():
-            links = sorted(rendered[guide].source_links) if public_guides else re.findall(r"\]\(([^\s)]+)", markdown)
+            links = sorted(rendered[guide].source_links) if routes else re.findall(r"\]\(([^\s)]+)", markdown)
             for link in links:
                 url = urlsplit(link)
                 if url.scheme or url.netloc:
@@ -463,7 +473,7 @@ def build_from_source(
                     ):
                         raise ValueError(f"Pinned guide {guide} links to different bytes for {source}")
         (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
-        pages = {PUBLIC_GUIDES[guide]: page.html for guide, page in rendered.items()}
+        pages = {routes[guide]: page.html for guide, page in rendered.items()}
         return build(output, root=snapshot, guide_pages=pages)
 
 

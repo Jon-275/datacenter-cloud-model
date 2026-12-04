@@ -26,7 +26,7 @@ from PIL import Image
 from PIL.PngImagePlugin import PngInfo
 import pypdfium2 as pdfium
 
-from excel_eval import evaluate_workbook_dict, load_workbook_cells
+from excel_eval import evaluate_workbook_dict, format_three_decimal_amount, load_workbook_cells
 from report_spec import REPORT_CHARTS, SOURCE_COL
 from sheets_summary import SUMMARY_STATUS_ROWS
 
@@ -393,15 +393,18 @@ def format_cell_display(value: Any, number_format: str | None) -> str:
         sign = ""
         mag = abs(abs_num)
 
-    # Guard -0.0 rounding artifacts
-    if round(mag, decimals) == 0:
-        mag = 0.0
+    if prefix == "$" and decimals == 3 and not is_pct:
+        num_str = format_three_decimal_amount(mag, group_digits=use_comma)
+        rounds_to_zero = num_str == "0.000"
+    else:
+        num_str = format(mag, f",.{decimals}f" if use_comma else f".{decimals}f")
+        rounds_to_zero = round(mag, decimals) == 0
+    if rounds_to_zero:
         if len(sections) >= 3 and sections[2].replace('"', "").strip() == "-":
             return "-"
         use_parens = False
         sign = ""
 
-    num_str = format(mag, f",.{decimals}f" if use_comma else f".{decimals}f")
     body = f"{sign}{prefix}{num_str}{suffix}"
     return f"({body})" if use_parens else body
 
