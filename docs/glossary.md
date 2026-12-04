@@ -157,7 +157,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="convertible-notes"></a>**Convertible Notes** | Convertible Senior Notes | Low-coupon parent HoldCo debt that can convert into parent stock at maturity or above a strike price. | `Corporate Roll-Up` |
 | <a id="ddtl"></a>**DDTL** | Delayed Draw Term Loan | A loan that the borrower draws in stages as equipment becomes available. | `Inputs`, `Debt & Preferred` |
 | <a id="debt-yield"></a>**Debt Yield** | Lender Debt Yield Ratio | Annualized adjusted EBITDA divided by the outstanding debt balance. | `Debt & Preferred`, `Summary` |
-| <a id="development-spread"></a>**Development Spread** | Build Yield Minus Exit Cap Rate | Value-creation margin (`Stabilized Yield on Cost - Exit Cap Rate`) earned by developing rather than buying a site. | `Valuation & Returns` |
+| <a id="development-spread"></a>**Development Spread** | Build Yield Minus Exit Cap Rate | Stabilized yield on cost minus the assumed exit cap rate. | `Valuation & Returns` |
 | <a id="dscr"></a>**DSCR** | Debt Service Coverage Ratio | Cash available for debt service divided by scheduled principal and interest. A ratio of 1.25x means cash is 25% above the payments. | `Debt & Preferred`, `Summary` |
 | <a id="equity-cure"></a>**Equity Cure** | Minimum-Cash Sponsor Injection | Extra cash the sponsor puts in when cash would otherwise fall below the minimum. | `Three Statements` |
 | <a id="ev-ebitda"></a>**EV/EBITDA** | Enterprise Value Multiple | Horizon exit valuation multiple applied to Year-10 `Adjusted EBITDA` in compute operating modes (`Modes 1-3`). | `Inputs`, `Valuation & Returns` |

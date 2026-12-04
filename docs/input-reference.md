@@ -26,7 +26,7 @@ Start with the assumptions that have the most effect on returns, unit costs, and
 | `Inputs!E22:I28` | Data Centers (`1..N`), Phase MW & RFS | `1` x `25/35/40 MW` (`Q3/Q5/Q8`) | Total campus megawatts, construction `IDC`, and sponsor equity cures |
 | `Inputs!E51:I51` | Committed Rate Override (`$/hr`) | `$0.00` (`$5.45` cat.) | Contracted [RPO](glossary.md#rpo) backlog, `DSCR`, `Debt Yield`, and project IRR |
 | `Inputs!E56:I56` | Upfront Customer Prepayment (`%`) | `20.0%` | Net unprepaid GPU [DDTL](glossary.md#ddtl) loan size and upfront sponsor equity |
-| `Inputs!E75:I75` | Utility Grid Power Tariff (`$/MWh`) | `$62.00` | Metered site power COGS, `Joules / Token` energy cost, and unit margin |
+| `Inputs!E75:I75` | Utility Grid Power Tariff (`$/MWh`) | `$62.00` | Changes grid electricity costs and unit margins. |
 | `Pre-NTP & Queue Security!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | Off-balance-sheet L/Cs vs. trapped Balance Sheet `Restricted Cash` |
 | `Corporate Roll-Up!I6:I10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
 
