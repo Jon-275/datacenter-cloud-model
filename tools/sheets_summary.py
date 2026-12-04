@@ -611,7 +611,37 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 border=BDR_RPT_CELL,
             )
 
-    ws.row_dimensions[14].height = 6
+    peak_debt_row = 14
+    ws.row_dimensions[peak_debt_row].height = 18.5
+    debt_end_row = d["tot_debt_end"]
+    peak_debt = f"=MAX({sh_db}!{q1_l}{debt_end_row}:{q40_l}{debt_end_row})"
+    _merge_write(
+        ws,
+        peak_debt_row,
+        2,
+        peak_debt_row,
+        5,
+        "Highest quarter-end balance of PropCo senior and GPU DDTL debt.",
+        font=FONT_RPT_LABEL,
+    )
+    _merge_write(
+        ws, peak_debt_row, 6, peak_debt_row, 7, "Peak debt (Q1–Q40)", font=FONT_RPT_LABEL_B, fill=FILL_RPT_BAND
+    )
+    _merge_write(
+        ws, peak_debt_row, 8, peak_debt_row, 8, "$M", font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=FILL_RPT_BAND
+    )
+    _merge_write(
+        ws,
+        peak_debt_row,
+        9,
+        peak_debt_row,
+        9,
+        peak_debt,
+        font=FONT_RPT_KEY_VALUE,
+        align=ALIGN_RIGHT,
+        num_fmt="$#,##0.0;($#,##0.0)",
+        fill=FILL_RPT_BAND,
+    )
 
     # 5-Checkpoint Financial Table (Rows 15–23)
     ws.row_dimensions[15].height = 20
@@ -1797,6 +1827,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("summary", "unlev_irr", "Summary", "I", 8, editable=False)
         reg.register_cell("summary", "lev_irr", "Summary", "I", 10, editable=False)
         reg.register_cell("summary", "avg_dscr", "Summary", "I", 13, editable=False)
+        reg.register_cell("summary", "peak_debt", "Summary", "I", peak_debt_row, editable=False)
         reg.register_cell("summary", "tco_hr", "Summary", "E", p2_start_r + 3, editable=False)
         reg.register_cell("summary", "unit_price", "Summary", "E", p2_start_r + 4, editable=False)
         reg.register_cell("summary", "unit_margin_pct", "Summary", "E", p2_start_r + 5, editable=False)

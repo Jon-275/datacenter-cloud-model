@@ -1348,6 +1348,38 @@ class ReportStructureTests(unittest.TestCase):
         self.assertTrue(any("Inputs" in loc for loc in rail_locs))
         self.assertIsNone(ws.cell(5, 10).value)
 
+    def test_summary_peak_debt_uses_active_quarter_end_balances(self) -> None:
+        """Show the printable maximum of all 40 debt balances for the active case."""
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+        result = reg.cell("summary", "peak_debt")
+        ws = self.wb[result.sheet]
+        row = result.row
+        self.assertLessEqual(row, SUMMARY_PAGE_BREAKS[0])
+        self.assertEqual(ws[f"F{row}"].value, "Peak debt (Q1–Q40)")
+        self.assertEqual(ws[f"H{row}"].value, "$M")
+        cell = ws[result.coord]
+        self.assertTrue(cell.protection.locked)
+        self.assertFalse(cell.protection.hidden)
+
+        debt_sheet = "Debt & Preferred"
+        debt_row = reg.row("debt", "tot_debt_end")
+        quarters = [(debt_sheet, f"{q_col(q)}{debt_row}") for q in range(1, 41)]
+        self.assertEqual(
+            cell.value,
+            f"=MAX({qsheet(debt_sheet)}!{quarters[0][1]}:{quarters[-1][1]})",
+        )
+
+        no_debt = {f"E{reg.cell('inputs', key).row}": 0 for key in ("propco_max_ltc", "ddtl_advance_rate")}
+        for edits, expected in (({}, 2488.7), ({"C4": 2}, 1645.6), ({"C5": 2}, 2363.3), (no_debt, 0.0)):
+            with self.subTest(edits=edits):
+                values = self.compiled.evaluate({**self.literals, **{("Inputs", addr): v for addr, v in edits.items()}})
+                amount = values[(result.sheet, result.coord)]
+                self.assertEqual(amount, max(values[key] for key in quarters))
+                self.assertAlmostEqual(amount, expected, places=1)
+                if edits.get("C4") == 2:
+                    self.assertGreater(amount, max(values[key] for key in quarters[3::4]))
+
     def test_merges_never_overlap_or_discard_populated_cells_across_w2_sheets(self) -> None:
         for sname in ("Start Here", "Summary", "Sensitivities", "Appendix", "Checks"):
             ws = self.wb[sname]
