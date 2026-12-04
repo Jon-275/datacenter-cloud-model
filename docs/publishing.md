@@ -85,7 +85,9 @@ For a manual follow-up, rebuild with the active manifest and run `.venv/bin/pyth
 
 Merge the site and guide edits first. In a second PR, set `site/content-revision.json` to the active manifest's `source_commit`, its SHA-256 as `manifest_sha256`, and the reviewed copy commit as `content_commit`. The site uses that commit for pages and guides. Downloads and the public release manifest still come from the approved release.
 
-Rehearse the update with `tools/build_site.py --content scratch/content-revision.json --reviewed-ref origin/main`. Verify the deployment receipt identifies the content commit and pointer digest. To restore the earlier copy, restore or remove the pointer through a PR. If a later release selects a different source commit, the site uses that release's pages and guides until a matching pointer is approved.
+Save a draft pointer to `scratch/content-revision.json`. Build the preview with `.venv/bin/python tools/build_site.py --content scratch/content-revision.json --reviewed-ref origin/main`. Verify that the deployment receipt identifies the content commit and pointer digest.
+
+To restore the earlier copy, restore or remove the pointer through a PR. If a later release selects a different source commit, the site uses that release's pages and guides until a matching pointer is approved.
 
 To roll back downloads, restore the prior active manifest through a PR and verify Pages against that build. Leave published tags and release assets intact.
 

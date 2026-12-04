@@ -44,6 +44,7 @@ class ReleaseManifest:
     release_tag: str | None
     artifacts: dict[str, str]
     verified_builds: dict[str, tuple[str, str]]
+    evidence_links: tuple[str, ...]
 
 
 def sha256_file(path: Path) -> str:
@@ -119,7 +120,8 @@ def read_manifest(raw: bytes) -> ReleaseManifest:
     if not all(isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest) for digest in artifacts.values()):
         raise ValueError("Invalid release manifest artifact digest")
     platforms = _check_platforms(data["platforms"], artifacts[WORKBOOK])
-    return ReleaseManifest(data["source_commit"], data["guides_revision"], tag, artifacts, platforms)
+    evidence_links = tuple(dict.fromkeys(data["platforms"][name]["evidence"] for name in platforms))
+    return ReleaseManifest(data["source_commit"], data["guides_revision"], tag, artifacts, platforms, evidence_links)
 
 
 @dataclass(frozen=True)

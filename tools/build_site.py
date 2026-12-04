@@ -15,11 +15,12 @@ import subprocess
 from tempfile import TemporaryDirectory
 from urllib.parse import unquote, urlsplit
 
-from public_guides import guide_routes, render_public_guides
+from public_guides import PAGE_PREFIX, guide_routes, render_public_guides
 from release_manifest import (
     ARTIFACT_SOURCES,
     CHECKSUMS_NAME,
     CONTENT_NAME,
+    ContentRevision,
     EXPECTED_REPORT_PNGS,
     GUIDE_PREFIX,
     MANIFEST_NAME,
@@ -156,7 +157,9 @@ def guide_html_files(output: Path) -> tuple[str, ...]:
     return tuple(_site_guide_routes(output / "index.html").values()) if (output / "guides").is_dir() else ()
 
 
-def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) -> None:
+def verify_site_html(
+    output: Path, *, skipped_optional: set[str] | None = None, evidence_links: tuple[str, ...] = ()
+) -> None:
     """Parse generated HTML/CSS/SVG assets and assert zero forbidden constructs and 100% local link validity."""
     output = output.resolve()
     skipped = skipped_optional or set()
@@ -177,6 +180,11 @@ def verify_site_html(output: Path, *, skipped_optional: set[str] | None = None) 
         if parser.duplicate_ids:
             raise ValueError(f"{html_name}: duplicate id attributes: {parser.duplicate_ids}")
         parsers[html_path] = parser
+
+    home = parsers[output / "index.html"]
+    for link in evidence_links:
+        if link.startswith(PAGE_PREFIX):
+            home.references.append(("a", "href", link.removeprefix(PAGE_PREFIX) or "./", {}))
 
     for html_path, parser in parsers.items():
         for tag_l, ref_attr, raw_val, _attr_map in parser.references:
@@ -269,7 +277,7 @@ def build(
     root: Path = ROOT,
     allow_missing_pdf: bool = False,
     guide_pages: dict[str, str] | None = None,
-    guide_revision: str | None = None,
+    content: ContentRevision | None = None,
 ) -> dict[str, str]:
     """Stage static site into a sibling temp dir, verify HTML/CSS/SVG & hashes, and atomically swap into `output`."""
     root = root.resolve()
@@ -321,7 +329,7 @@ def build(
                     for source, public in routes.items():
                         html = html.replace(f"{GUIDE_PREFIX}main/docs/{source}", public)
                 else:
-                    html = pin_guides(html, guide_revision or manifest.guides_revision)
+                    html = pin_guides(html, content.commit if content else manifest.guides_revision)
                 if name == "index.html":
                     html = _render_compatibility(html, manifest)
                 (stage_dir / name).write_text(html, encoding="utf-8")
@@ -386,7 +394,11 @@ def build(
             (downloads / CHECKSUMS_NAME).write_bytes(release_checksums(manifest))
 
         (stage_dir / ".nojekyll").touch()
-        verify_site_html(stage_dir, skipped_optional=skipped_optional)
+        verify_site_html(
+            stage_dir,
+            skipped_optional=skipped_optional,
+            evidence_links=manifest.evidence_links if manifest and content else (),
+        )
 
         backup_dir = output.parent / f".{output.name}.old"
         if backup_dir.exists():
@@ -506,7 +518,7 @@ def build_from_source(
                         raise ValueError(f"Pinned guide {guide} links to different bytes for {source}")
         (snapshot / "site" / MANIFEST_NAME).write_bytes(raw)
         pages = {routes[guide]: page.html for guide, page in rendered.items()}
-        return build(output, root=snapshot, guide_pages=pages, guide_revision=guides_revision)
+        return build(output, root=snapshot, guide_pages=pages, content=copy)
 
 
 def main() -> None:

@@ -211,6 +211,13 @@ class ManifestTests(unittest.TestCase):
 
         git("init", "-q")
         self.payload["source_commit"] = self.payload["guides_revision"] = commit("Approved snapshot")
+        self.payload["platforms"]["excel_macos"] = {
+            "status": "verified",
+            "build": "16.115.3",
+            "date": "2026-12-04",
+            "evidence": f"{PAGES}/guides/model-guide.html#desktop-verification-v031",
+            "workbook_sha256": self.payload["artifacts"][WORKBOOK],
+        }
         active = self.path
         active.write_text(json.dumps(self.payload), encoding="utf-8")
         output = self.work / "output"
@@ -242,12 +249,33 @@ class ManifestTests(unittest.TestCase):
             build_from_source(output, active, root=self.root, reviewed_ref=copy_revision)
         self.assertEqual((output / "index.html").read_bytes(), prior_home)
         pointer.write_text(json.dumps(pointer_data), encoding="utf-8")
+        identity = DeploymentIdentity(copy_revision, 1, 1, 1, PAGES)
+        receipt = self.work / "copy-receipt.json"
+        with patch("verify_pages_deploy.verify_pages") as remote:
+            with self.assertRaisesRegex(ValueError, "Staged site differs from the reviewed content"):
+                verify_deployment(output, receipt, identity, root=self.root)
+        remote.assert_not_called()
         build_from_source(output, active, root=self.root, reviewed_ref=copy_revision)
         self.assertIn(b"Copy proof", (output / "index.html").read_bytes())
         self.assertIn(b"Guide copy proof.", (output / "guides/getting-started.html").read_bytes())
         self.assertEqual((output / "downloads" / MANIFEST_NAME).read_bytes(), prior_manifest)
         self.assertEqual((output / "downloads" / "SHA256SUMS.txt").read_bytes(), prior_checksum)
         self.assertEqual((output / WORKBOOK).read_bytes(), prior_workbook)
+        with patch("verify_pages_deploy.verify_pages"):
+            verify_deployment(output, receipt, identity, root=self.root)
+        self.assertEqual(json.loads(receipt.read_bytes())["site_revision"], copy_revision)
+
+        evidence_guide = self.root / "docs/model-guide.md"
+        full_guide = evidence_guide.read_text(encoding="utf-8")
+        evidence_guide.write_text(
+            full_guide.replace('id="desktop-verification-v031"', 'id="renamed"'), encoding="utf-8"
+        )
+        missing_evidence_revision = commit("Copy missing the existing evidence target")
+        pointer.write_text(json.dumps({**pointer_data, "content_commit": missing_evidence_revision}), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "missing fragment #desktop-verification-v031"):
+            build_from_source(output, active, root=self.root, reviewed_ref=missing_evidence_revision)
+        self.assertIn(b"Copy proof", (output / "index.html").read_bytes())
+        evidence_guide.write_text(full_guide, encoding="utf-8")
         pointer.unlink()
         build_from_source(output, active, root=self.root)
         self.assertEqual((output / "index.html").read_bytes(), prior_home)
