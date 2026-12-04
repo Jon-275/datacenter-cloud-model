@@ -1502,7 +1502,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         }
     )
     # Give compound decision values two lines while keeping page 4 within its print-height budget.
-    p4_two_line_rows = frozenset({114, 116, 117, 118, 119, 124, 127, 134, 137, 139, 140, 146})
+    p4_two_line_rows = frozenset({114, 116, 117, 118, 119, 120, 124, 127, 134, 137, 139, 140, 146})
 
     def _write_p4_band(row_idx: int, left_title: str, right_title: str) -> None:
         ws.row_dimensions[row_idx].height = 17

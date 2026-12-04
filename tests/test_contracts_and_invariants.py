@@ -1058,6 +1058,7 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         self.assertNotRegex(equipment_rule.error_msg, r"(?i)Title V|PSD|Exempt")
         cases = (
             (1, 100, 50.0, 1, 0.67, 100, "Below screen"),
+            (1, 100, 0.0, 1, 0.0, 100, "Below screen"),
             (1, 100, 50.0, 2, 6.4, 250, "Below screen"),
             (1, 200, 300.0, 1, 0.67, 100, "At or over"),
             (2, 100, 50.0, 1, 0.0, 100, "Host review"),
@@ -1075,18 +1076,31 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     inputs[("Inputs", f"{col}{a[f'phase{phase}_mw_row']}")] = phase_mw
                 vals = self.compiled15.evaluate(self.literals15 | inputs)
                 expected_tpy = phase_mw * 3 * 1000 * runtime * factor / 907184.74
-                self.assertAlmostEqual(vals[(sheet, "D15")], expected_tpy)
-                self.assertEqual(vals[(sheet, "D16")], screen)
+                self.assertAlmostEqual(vals[strip_ref_coord(p["nox_tpy"])], expected_tpy)
+                self.assertEqual(vals[strip_ref_coord(p["nox_screen"])], screen)
                 self.assertEqual(vals[(sheet, "D19")], comparison)
                 accounting = self.reg15.cell("checks", "chk_12_status")
                 self.assertEqual(vals[(accounting.sheet, accounting.coord)], "PASS")
                 advisory = self.reg15.cell("checks", "air_site_review_status")
                 self.assertEqual(vals[(advisory.sheet, advisory.coord)], "SITE REVIEW REQUIRED")
+                display = "Pending host data" if deal == 2 else expected_tpy
+                self.assertEqual(vals[(sheet, "D15")], display)
+                self.assertEqual(vals[(sheet, "D16")], "N/A" if deal == 2 else screen)
+                self.assertEqual(vals[(sheet, "F15")], "Pending host data")
+                self.assertEqual(vals[(sheet, "F16")], "N/A")
+                if deal == 2:
+                    self.assertEqual(vals[("Checks", f"C{advisory.row}")], display)
+                else:
+                    self.assertAlmostEqual(vals[("Checks", f"C{advisory.row}")], display)
                 self.assertIn("Site air review required", vals[("Summary", "B111")])
                 if deal == 1:
                     self.assertIn(f"{expected_tpy:.2f} tpy", vals[("Summary", "B111")])
                     self.assertIn(comparison, vals[("Summary", "B111")])
         self.assertEqual(self.wb15[sheet]["A16"].value, "Synthetic NOx Comparison")
+        host = self.compiled15.evaluate(self.literals15 | {("Inputs", f"E{a['operating_mode_row']}"): 2})
+        self.assertEqual(host[(sheet, "D15")], "Pending host data")
+        self.assertEqual(host[(sheet, "D16")], "N/A")
+        self.assertEqual(host[(sheet, "D19")], "Host review")
 
         # A corrupted escrow close must still fail the independent accounting control.
         escrow_q40 = (sheet, f"{q_col(40)}{p['restr_cash_end']}")
