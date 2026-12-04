@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
-  "release_tag": "v0.3.0",
-  "source_commit": "ba56508fefa838b3aee2026c6b9b4ab4a7fa20b7",
-  "guides_revision": "ba56508fefa838b3aee2026c6b9b4ab4a7fa20b7",
+  "release_tag": "v0.3.1",
+  "source_commit": "de57ea0284a6890b2d1b25e0c0a35abb825bdd30",
+  "guides_revision": "de57ea0284a6890b2d1b25e0c0a35abb825bdd30",
   "artifacts": {
     "assets/capital-covenants.png": "170030e35b07930790c6033fc43b412306a376725d9ac25f63e3892ecf5691c7",
     "assets/input-decisions.png": "7ebe0d961e820fbb07ab9b6e376a12e60cc4ed880b026eb3c017d558c4747272",
@@ -11,15 +11,15 @@
     "assets/unit-economics.png": "e11bbe06bed865f54171048e8c3744c7cee1faa21eda1168d28f5a20acd215bc",
     "downloads/LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "downloads/datacenter-ic-example.pdf": "afd839f6e406ab865268a27161830ab6a201a05c094cbd6f798d056d52656189",
-    "downloads/datacenter-neocloud-model.xlsx": "23b7f8c6aa8f5d45bf26cd5209571916de801bd14d319316b07275a7590c612c"
+    "downloads/datacenter-neocloud-model.xlsx": "9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32"
   },
   "platforms": {
     "excel_macos": {
       "status": "verified",
       "build": "16.115.3 (16.115.26112915)",
       "date": "2026-12-04",
-      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/ba56508fefa838b3aee2026c6b9b4ab4a7fa20b7/docs/development/desktop-verification.md#release-v030-desktop-checks",
-      "workbook_sha256": "23b7f8c6aa8f5d45bf26cd5209571916de801bd14d319316b07275a7590c612c"
+      "evidence": "https://jon-275.github.io/datacenter-cloud-model/guides/model-guide.html#desktop-verification-v031",
+      "workbook_sha256": "9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32"
     },
     "excel_windows": {
       "status": "unverified"
@@ -28,8 +28,8 @@
       "status": "verified",
       "build": "26.8.3.1 macOS ARM64",
       "date": "2026-12-04",
-      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/ba56508fefa838b3aee2026c6b9b4ab4a7fa20b7/docs/development/desktop-verification.md#release-v030-desktop-checks",
-      "workbook_sha256": "23b7f8c6aa8f5d45bf26cd5209571916de801bd14d319316b07275a7590c612c"
+      "evidence": "https://jon-275.github.io/datacenter-cloud-model/guides/model-guide.html#desktop-verification-v031",
+      "workbook_sha256": "9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32"
     }
   }
 }
