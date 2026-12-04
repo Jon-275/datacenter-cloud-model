@@ -52,8 +52,8 @@ Use whole-number codes in selector rows:
 
 | Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
-| 4 | Active deal (1-5) | Deal ID | 1 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
-| 5 | Active scenario (1-4) | Scenario ID | 1 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
+| 4 | Active deal (1-5) | =IF(IF(ISNUMBER($C$4),AND($C$4=INT($C$4),$C$4>=1,$C$4<=5),FALSE),"Edit "&CHOOSE($C$4,"E","F","G","H","I"),"Invalid ID") | $1.00 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
+| 5 | Active scenario (1-4) | =IF(IF(ISNUMBER($C$5),AND($C$5=INT($C$5),$C$5>=1,$C$5<=4),FALSE),"Edit "&CHOOSE($C$5,"E","F","G","H"),"Invalid ID") | $1.00 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
 
 <a id="architecture-operating-mode-and-accounting-selectors"></a>
 
