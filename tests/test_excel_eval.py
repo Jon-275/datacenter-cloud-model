@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
-import time
+from typing import Any
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from excel_eval import (  # noqa: E402
     FormulaEvalError,
+    _eval_ast,
     compile_workbook,
     evaluate_and_inject_cached_values,
     evaluate_workbook_dict,
@@ -149,28 +150,53 @@ class ExcelEvalTests(unittest.TestCase):
         self.assertEqual(res[("S", "C2")], -1.0)
         self.assertEqual(res[("S", "C3")], 99.0)
 
-    def test_precompiled_ast_evaluates_12_scenarios_within_cpu_budget(self) -> None:
+    def test_precompiled_ast_reuses_the_formula_graph_across_12_scenarios(self) -> None:
         xlsx = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
         literals, formulas, valid_sheets = load_workbook_cells(xlsx)
-        t0 = time.process_time()
         compiled = compile_workbook(formulas, valid_sheets)
-        is_15tab = "Inputs" in valid_sheets
-        for mode_or_deal in (1, 2, 3, 4):
-            for scen in (1, 2, 3):
-                mut = dict(literals)
-                if is_15tab:
-                    mut[("Inputs", "C4")] = mode_or_deal
-                    mut[("Inputs", "C5")] = scen
-                else:
-                    mut[("02_Assumptions", "C6")] = mode_or_deal
-                    mut[("02_Assumptions", "C10")] = scen
-                res = compiled.evaluate(mut)
-                if is_15tab:
-                    self.assertIn(("Checks", "D18"), res)
-                else:
-                    self.assertIn(("00_Cover_Checks", "D16"), res)
-        elapsed = time.process_time() - t0
-        self.assertLess(elapsed, 8.0, f"Pre-compiled 12-scenario sweep used {elapsed:.2f}s CPU (expected < 8.0s)")
+        if "Inputs" in valid_sheets:
+            deal_key, stress_key, check_key = ("Inputs", "C4"), ("Inputs", "C5"), ("Checks", "D18")
+        else:
+            deal_key, stress_key, check_key = (
+                ("02_Assumptions", "C6"),
+                ("02_Assumptions", "C10"),
+                ("00_Cover_Checks", "D16"),
+            )
+        expected_nodes = tuple(node for _, _, node in compiled.compiled_nodes)
+        self.assertEqual(set(compiled.topo_order), set(formulas))
+        self.assertEqual(len(expected_nodes), len(formulas))
+        evaluated_nodes: list[tuple[Any, ...]] = []
+        depth = 0
+
+        def track_formula(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
+            nonlocal depth
+            if depth == 0:
+                evaluated_nodes.append(node)
+            depth += 1
+            try:
+                return _eval_ast(node, values)
+            finally:
+                depth -= 1
+
+        def unexpected_compilation(*_args: Any, **_kwargs: Any) -> None:
+            raise AssertionError("A scenario evaluation must reuse the compiled formula graph")
+
+        with (
+            patch("excel_eval.tokenize", unexpected_compilation),
+            patch("excel_eval.ASTCompiler.compile", unexpected_compilation),
+            patch("excel_eval.compile_workbook", unexpected_compilation),
+            patch("excel_eval._eval_ast", track_formula),
+        ):
+            for deal in (1, 2, 3, 4):
+                for stress in (1, 2, 3):
+                    with self.subTest(deal=deal, stress=stress):
+                        evaluated_nodes.clear()
+                        result = compiled.evaluate(literals | {deal_key: deal, stress_key: stress})
+                        self.assertIn(check_key, result)
+                        self.assertEqual(len(evaluated_nodes), len(expected_nodes))
+                        self.assertTrue(
+                            all(actual is expected for actual, expected in zip(evaluated_nodes, expected_nodes))
+                        )
 
 
 if __name__ == "__main__":
