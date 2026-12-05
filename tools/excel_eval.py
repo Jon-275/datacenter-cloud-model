@@ -699,6 +699,7 @@ def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], di
             formulas: dict[tuple[str, str], str] = {}
             for sname in wb.sheetnames:
                 ws = wb[sname]
+                ws.reset_dimensions()
                 for row in ws.iter_rows():
                     for cell in row:
                         if cell.value is None:
@@ -774,7 +775,10 @@ def evaluate_and_inject_cached_values(xlsx_path: Path) -> dict[tuple[str, str], 
                     f_el = c_el.find(MAIN_NS + "f")
                     if f_el is not None:
                         addr = c_el.get("r")
-                        val = values.get((sname, addr))
+                        key = (sname, addr)
+                        if key not in formulas or key not in values:
+                            raise FormulaEvalError(f"Missing evaluated formula at {sname}!{addr}")
+                        val = values[key]
                         for old_v in c_el.findall(MAIN_NS + "v"):
                             c_el.remove(old_v)
                         c_el.attrib.pop("t", None)

@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import time
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
+
+from openpyxl import Workbook
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -14,6 +18,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 from excel_eval import (  # noqa: E402
     FormulaEvalError,
     compile_workbook,
+    evaluate_and_inject_cached_values,
     evaluate_workbook_dict,
     load_workbook_cells,
     tokenize,
@@ -32,6 +37,33 @@ class ExcelEvalTests(unittest.TestCase):
         self.assertEqual(tokenization.call_count, len(formulas))
         self.assertEqual(order[-1], ("Model", "B1"))
         self.assertEqual(values[("Model", "B1")], 5)
+
+    def test_streaming_reader_uses_real_cells_when_sheet_dimensions_are_stale(self) -> None:
+        for source_value in (40, "=1/0"):
+            with self.subTest(source_value=source_value), TemporaryDirectory() as directory:
+                source = Path(directory) / "source.xlsx"
+                understated = Path(directory) / "understated.xlsx"
+                book = Workbook()
+                book.active["A1"] = "=D100+2"
+                book.active["D100"] = source_value
+                book.save(source)
+                book.close()
+                with ZipFile(source) as original, ZipFile(understated, "w") as modified:
+                    for name in original.namelist():
+                        contents = original.read(name)
+                        if name == "xl/worksheets/sheet1.xml":
+                            self.assertIn(b'<dimension ref="A1:D100"', contents)
+                            contents = contents.replace(b'<dimension ref="A1:D100"', b'<dimension ref="A1:A1"')
+                        modified.writestr(name, contents)
+
+                if source_value == 40:
+                    values = evaluate_and_inject_cached_values(understated)
+                    self.assertEqual(values[("Sheet", "A1")], 42)
+                else:
+                    before = understated.read_bytes()
+                    with self.assertRaisesRegex(FormulaEvalError, r"Sheet!D100.+#DIV/0!"):
+                        evaluate_and_inject_cached_values(understated)
+                    self.assertEqual(understated.read_bytes(), before)
 
     def test_string_concat_text_formatting_and_escaped_sheets(self) -> None:
         sheets = {"Inputs", "Chip & Cooling Specs", "O'Brien"}
