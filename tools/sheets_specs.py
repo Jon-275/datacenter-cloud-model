@@ -7,7 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import ValidationRule, WorkbookRegistry, qsheet
+from contracts import ACCOUNTING, PHYSICS, ValidationRule, WorkbookRegistry, demand_utilization_formula, qsheet
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from start_here import _set_internal_link
 from workbook_navigation import active_case_caption
@@ -598,8 +598,8 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # Non-circular 4-way PropCo Facility Debt Sizing (EC-05)
     eff_camp_mw = f"MAX(1,{a['total_campus_mw']})"
-    spot_u_s = f"MIN(0.98,MAX(0.25,{a['spot_base_util']}+{a['scen_util_delta']}))"
-    inf_u_s = f"MIN(0.90,MAX(0.25,{a['inference_fleet_util']}+{a['scen_util_delta']}))"
+    spot_u_s = demand_utilization_formula(a["spot_base_util"], a["scen_util_delta"], 0.98)
+    inf_u_s = demand_utilization_formula(a["inference_fleet_util"], a["scen_util_delta"], 0.9)
     chips_mw_s = f"(C{s_map['racks_per_mw_r']}*C{s_map['chips_per_rack_r']}*(1-{a['rma_spare_buffer']}))"
     rev_m4 = f"((1000*{a['propco_lease_kw_mo']}*{a['scen_price_mult']}*12+C{s_map['racks_per_mw_r']}*{a['cross_connect_rack_mo']}*12)/1000000)"
     rev_m3 = f"({chips_mw_s}*C{s_map['eff_tps_r']}*{inf_u_s}*8760*3600/1000000*{a['blended_tok_price']}/1000000)"
@@ -618,7 +618,8 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"IF({a['is_token_mode']}=1,{inf_u_s},MIN(0.98,{a['committed_share']}+(1-{a['committed_share']})*{spot_u_s}))"
     )
     lf_13 = f"IF({a['is_token_mode']}=1,C{s_map['infer_lf_r']},0.65*C{s_map['train_lf_r']}+0.35*C{s_map['infer_lf_r']})"
-    pwr_13 = f"({u_13}*{lf_13}*C{s_map['eff_pue_r']}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)"
+    metered_load_13 = f"MAX({u_13}*{lf_13},{PHYSICS.powered_idle_it_load_ratio:g})"
+    pwr_13 = f"({metered_load_13}*C{s_map['eff_pue_r']}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)"
     pwr_m4_leak = f"((0.95*0.80*C{s_map['eff_pue_r']}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)*({a['propco_nnn_passthrough']}-1))"
     ebitda_m4 = (
         f"(C{s_map['stab_ex_pwr_rev_mw_r']}*(1-{a['sga_pct_rev']})+{pwr_m4_leak}"
@@ -660,16 +661,31 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ddtl_ds_s = f"IF({ddtl_am_q}=0,0,{ddtl_init_s}*(4*{ddtl_qr_s}+4/{ddtl_am_q}))"
     prop_qr_s = f"(({a['base_sofr']}+({a['propco_spread_bps']}+{a['scen_spread_bps']})/10000)/4)"
     prop_const_s = f"(4*{prop_qr_s}+4/MAX(1,{a['propco_amort_qtrs']}))"
-    cfads_mw_s = f"(C{s_map['stab_ebitda_mw_r']}-C{s_map['stab_ex_pwr_rev_mw_r']}*{a['maint_capex_pct_rev']})"
-    dy_cap_s = f"MAX(0,(C{s_map['stab_ebitda_mw_r']}/MAX(0.001,{a['propco_min_debt_yield']})-{ddtl_init_s})/MAX(0.001,C{s_map['total_fac_m_mw_r']}))"
-    dscr_cap_s = f"MAX(0,({cfads_mw_s}/MAX(0.1,{a['propco_min_dscr_cov']})-{ddtl_ds_s})/MAX(0.001,{prop_const_s}*C{s_map['total_fac_m_mw_r']}))"
+    integrated_ebitda = f"C{s_map['stab_ebitda_mw_r']}"
+    integrated_cfads = f"({integrated_ebitda}-C{s_map['stab_ex_pwr_rev_mw_r']}*{a['maint_capex_pct_rev']})"
+    standalone_noi = f"({a['propco_underwriting_rent_kw_mo']}*0.012-{a['propco_underwriting_owner_cost_m_mw_yr']})"
+    standalone_cfads = f"({standalone_noi}-{a['propco_underwriting_reserve_m_mw_yr']})"
+    standalone = f"{a['propco_underwriting_basis']}=2"
+    sizing_earnings = f"IF({standalone},{standalone_noi},{integrated_ebitda})"
+    sizing_cfads = f"IF({standalone},{standalone_cfads},{integrated_cfads})"
+    gpu_principal = f"IF({standalone},0,{ddtl_init_s})"
+    gpu_service = f"IF({standalone},0,{ddtl_ds_s})"
+    facility_cost = f"C{s_map['total_fac_m_mw_r']}"
+    dy_cap_s = (
+        f"MAX(0,({sizing_earnings}/MAX(0.001,{a['propco_min_debt_yield']})-{gpu_principal})/MAX(0.001,{facility_cost}))"
+    )
+    dscr_cap_s = (
+        f"MAX(0,({sizing_cfads}/MAX(0.1,{a['propco_min_dscr_cov']})-{gpu_service})"
+        f"/MAX(0.001,{prop_const_s}*{facility_cost}))"
+    )
     eff_pref_s = f"IF(AND({a['has_propco']}=1,{a['enable_pref_equity']}=1),{a['pref_share_of_fac']},0)"
+    equity_cap = f"1-{eff_pref_s}-{ACCOUNTING.min_common_equity_cushion}"
 
     add_res(
         "eff_propco_ltc",
         "Effective Sized PropCo Facility LTC (4-Way Constrained)",
         "%",
-        f"=IF({a['has_propco']}=0,0,MAX(0,MIN({a['propco_max_ltc']},1-{eff_pref_s}-0.05,{dy_cap_s},{dscr_cap_s})))",
+        f"=IF({a['has_propco']}=0,0,MAX(0,MIN({a['propco_max_ltc']},{equity_cap},{dy_cap_s},{dscr_cap_s})))",
         None,
         FMT_PCT_2,
         "MIN(Max LTC, 1-Pref-5%, Debt Yield Cap, Min DSCR Cap)",
@@ -684,6 +700,44 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         FMT_INT,
         "Physical fit for each generation before any reinforcement",
     )
+
+    add_section_row(ws, rr, "4. Property Loan Cash-Flow Basis and Sizing Caps", 5, reg=reg)
+    rr += 1
+    for key, label, value, note in (
+        (
+            "integrated_propco_ebitda_mw",
+            "Integrated Operating EBITDA",
+            integrated_ebitda,
+            "Includes compute when owned.",
+        ),
+        ("integrated_propco_cfads_mw", "Integrated Sizing CFADS", integrated_cfads, "EBITDA less maintenance CapEx."),
+        ("standalone_propco_noi_mw", "Standalone Property NOI", standalone_noi, "Underwritten rent less owner costs."),
+        (
+            "standalone_propco_cfads_mw",
+            "Standalone Sizing CFADS",
+            standalone_cfads,
+            "NOI less cash tax and CapEx reserve.",
+        ),
+    ):
+        add_res(key, label, "$M/MW-yr", f"={value}", None, FMT_CURR_2, note)
+    add_res(
+        "selected_propco_underwriting_basis",
+        "Selected Property Loan Basis",
+        "Basis",
+        f'=IF({a["has_propco"]}=0,"N/A",IF({standalone},"Standalone property NOI","Integrated operating cash flow"))',
+        None,
+        FMT_INT,
+        "Sizing only. Consolidated coverage still uses actual project cash flows.",
+    )
+    for key, label, value in (
+        ("propco_ltc_cap", "Maximum Loan-to-Cost", a["propco_max_ltc"]),
+        ("propco_equity_cap", "Common Equity Cushion Cap", equity_cap),
+        ("propco_dy_cap", "Debt Yield Cap", dy_cap_s),
+        ("propco_dscr_cap", "Debt Coverage Cap", dscr_cap_s),
+    ):
+        add_res(
+            key, label, "%", f"=IF({a['has_propco']}=1,{value},0)", None, FMT_PCT_2, "LTC limit on the selected basis."
+        )
 
     ws.merge_cells("D1:F1")
     ws.merge_cells("D2:F2")

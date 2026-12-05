@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Deal &amp; Chip Explorer | Data Center &amp; Cloud Model</title>
     <meta name="description" content="Compare example data center projects, equipment costs, and cooling needs.">
-    <meta name="workbook-sha256" content="9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32">
+    <meta name="workbook-sha256" content="afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03">
     <meta property="og:title" content="5 Reference Cases &amp; 9 Accelerator SKUs | Data Center &amp; Cloud Model">
     <meta property="og:description" content="Compare $/chip-hr TCO, $/1M token costs, GAAP vs. burdened margins, debt coverage, and IRR/MOIC across operating modes.">
     <meta property="og:type" content="website">
@@ -52,7 +52,7 @@
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Burdened Unit TCO</span>
-            <span class="kpi-val">$2.79 / hr</span>
+            <span class="kpi-val">$2.80 / hr</span>
             <span class="kpi-note">$0.21 per 1M tokens in serving cost</span>
           </div>
           <div class="kpi-card">
@@ -62,7 +62,7 @@
           </div>
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Project / Equity IRR</span>
-            <span class="kpi-val">29.8% / 54.1%</span>
+            <span class="kpi-val">29.8% / 53.9%</span>
             <span class="kpi-note">10.66x MOIC · DSCR 2.55x</span>
           </div>
         </div>
@@ -72,8 +72,8 @@
         <h2 id="deals-heading">1. Five Base Case snapshots</h2>
         <p>Each snapshot uses <code>Inputs!C5 = 1</code>. Set <code>Inputs!C4</code> to a deal from <code>1</code> through <code>5</code> to reproduce it. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
         <div class="story-callout">
-          The leased case shows $6.85B in 10-year capital uses and a 69.7% sponsor equity IRR.
-          The self-build case shows $8.31B and 54.1%.
+          The leased case shows $6.85B in 10-year capital uses and a 69.3% sponsor equity IRR.
+          The self-build case shows $8.31B and 53.9%.
           The cases also differ in cooling, GPU life, and service timing.
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="deals-heading">
@@ -96,7 +96,7 @@
               <tr><th scope="row">Effective Facility PUE</th><td class="unit">PUE</td><td class="num focal-col">1.14</td><td class="num">1.20</td><td class="num">1.14</td><td class="num">1.20</td><td class="num">1.30</td></tr>
               <tr><th scope="row">Stabilized Billable Chips</th><td class="unit">Chips</td><td class="num focal-col">44,536</td><td class="num">44,536</td><td class="num">29,266</td><td class="num">0</td><td class="num">44,536</td></tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Unit Economics and Stabilized Year-3 Margins</th></tr>
-              <tr><th scope="row">All-In Burdened Unit TCO</th><td class="unit">$/Chip-hr</td><td class="num strong focal-col">$2.79</td><td class="num strong">$2.75</td><td class="num strong">$7.05</td><td class="num strong"><span class="badge badge-na">N/A - Tenant Fleet</span></td><td class="num strong">$3.28</td></tr>
+              <tr><th scope="row">All-In Burdened Unit TCO</th><td class="unit">$/Chip-hr</td><td class="num strong focal-col">$2.80</td><td class="num strong">$2.73</td><td class="num strong">$7.02</td><td class="num strong"><span class="badge badge-na">N/A - Tenant Fleet</span></td><td class="num strong">$3.29</td></tr>
               <tr><th scope="row">Primary Commercial Rate</th><td class="unit">Contract</td><td class="num focal-col">$5.450/hr</td><td class="num">$5.450/hr</td><td class="num">$0.49/1M tok</td><td class="num">$152/kW-mo</td><td class="num">$5.450/hr</td></tr>
               <tr><th scope="row">Serving Cost per 1M Tokens</th><td class="unit">$/1M Tok</td><td class="num focal-col">$0.21</td><td class="num">$0.21</td><td class="num">$0.14</td><td class="num"><span class="badge badge-na">N/A - Tenant Fleet</span></td><td class="num">$0.25</td></tr>
               <tr><th scope="row">Year-3 Total Revenue</th><td class="unit">$M / yr</td><td class="num focal-col">$2,161.5M</td><td class="num">$2,149.7M</td><td class="num">$3,111.0M</td><td class="num">$252.0M</td><td class="num">$2,161.5M</td></tr>
@@ -107,9 +107,9 @@
               <tr class="group-row"><th colspan="7" scope="colgroup">Capital Stack and Lender Metrics</th></tr>
               <tr><th scope="row">10-Year Total Capital Uses</th><td class="unit">$M</td><td class="num focal-col">$8,305.3M</td><td class="num">$6,847.1M</td><td class="num">$7,375.6M</td><td class="num">$1,329.2M</td><td class="num">$8,269.3M</td></tr>
               <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td><td class="num focal-col">$2,488.7M</td><td class="num">$1,645.6M</td><td class="num">$1,814.9M</td><td class="num">$812.2M</td><td class="num">$2,452.2M</td></tr>
-              <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td><td class="num focal-col">$1,040.4M</td><td class="num">$796.9M</td><td class="num">$1,218.0M</td><td class="num">$305.2M</td><td class="num">$1,023.8M</td></tr>
+              <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td><td class="num focal-col">$1,040.4M</td><td class="num">$827.4M</td><td class="num">$1,218.0M</td><td class="num">$305.2M</td><td class="num">$1,023.8M</td></tr>
               <tr><th scope="row">Peak Unsatisfied RPO Backlog</th><td class="unit">$M</td><td class="num focal-col">$7,997.2M</td><td class="num">$8,467.7M</td><td class="num">$0.0M</td><td class="num">$0.0M</td><td class="num">$7,997.2M</td></tr>
-              <tr><th scope="row">Combined DSCR (Years 3–6)</th><td class="unit">x</td><td class="num strong focal-col">2.55x</td><td class="num strong">2.82x</td><td class="num strong">5.00x</td><td class="num strong">1.85x</td><td class="num strong">2.55x</td></tr>
+              <tr><th scope="row">Combined DSCR (Years 3–6)</th><td class="unit">x</td><td class="num strong focal-col">2.55x</td><td class="num strong">2.86x</td><td class="num strong">5.00x</td><td class="num strong">1.85x</td><td class="num strong">2.55x</td></tr>
               <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td><td class="num focal-col">83.0%</td><td class="num">133.6%</td><td class="num">161.7%</td><td class="num">21.6%</td><td class="num">84.0%</td></tr>
               <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td><td class="num focal-col">40.84%</td><td class="num">48.96%</td><td class="num">68.18%</td><td class="num">14.25%</td><td class="num">41.15%</td></tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Lender and Engineering Decisions</th></tr>
@@ -121,10 +121,10 @@
               <tr><th scope="row">Unlevered Project IRR</th><td class="unit">%</td><td class="num strong focal-col">29.8%</td><td class="num strong">39.3%</td><td class="num strong">49.7%</td><td class="num strong">20.0%</td><td class="num strong">30.6%</td></tr>
               <tr><th scope="row">Unlevered Project NPV (@ WACC)</th><td class="unit">$M</td><td class="num focal-col">$4,289.2M</td><td class="num">$3,922.9M</td><td class="num">$9,763.1M</td><td class="num">$1,340.4M</td><td class="num">$4,344.3M</td></tr>
               <tr><th scope="row">Unlevered Project MOIC</th><td class="unit">x</td><td class="num focal-col">2.35x</td><td class="num">2.43x</td><td class="num">4.61x</td><td class="num">3.72x</td><td class="num">2.36x</td></tr>
-              <tr><th scope="row">Levered Sponsor Equity IRR</th><td class="unit">%</td><td class="num strong focal-col">54.1%</td><td class="num strong">69.7%</td><td class="num strong">70.5%</td><td class="num strong">32.7%</td><td class="num strong">54.7%</td></tr>
-              <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num focal-col">$3,042.1M</td><td class="num">$2,860.8M</td><td class="num">$6,922.9M</td><td class="num">$863.7M</td><td class="num">$3,028.0M</td></tr>
-              <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num focal-col">10.66x</td><td class="num">12.61x</td><td class="num">22.20x</td><td class="num">10.82x</td><td class="num">10.76x</td></tr>
-              <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td><td class="num focal-col">3.00 yrs</td><td class="num">2.50 yrs</td><td class="num">3.00 yrs</td><td class="num">7.00 yrs</td><td class="num">3.00 yrs</td></tr>
+              <tr><th scope="row">Levered Sponsor Equity IRR</th><td class="unit">%</td><td class="num strong focal-col">53.9%</td><td class="num strong">69.3%</td><td class="num strong">70.5%</td><td class="num strong">32.7%</td><td class="num strong">54.5%</td></tr>
+              <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td><td class="num focal-col">$3,040.4M</td><td class="num">$2,859.1M</td><td class="num">$6,922.9M</td><td class="num">$863.7M</td><td class="num">$3,026.3M</td></tr>
+              <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td><td class="num focal-col">10.66x</td><td class="num">12.18x</td><td class="num">22.20x</td><td class="num">10.82x</td><td class="num">10.76x</td></tr>
+              <tr><th scope="row">Sustained Sponsor Equity Payback</th><td class="unit">Years</td><td class="num focal-col">3.50 yrs</td><td class="num">2.75 yrs</td><td class="num">3.25 yrs</td><td class="num">7.25 yrs</td><td class="num">3.50 yrs</td></tr>
             </tbody>
           </table>
         </div>
@@ -145,8 +145,8 @@
 <tr><th scope="row">GPU DDTL SPV Debt Draws</th><td class="unit">$M</td><td class="num focal-col">$3,600.4M</td><td class="num">$3,557.0M</td><td class="num">$2,253.0M</td><td class="num">$0.0M</td><td class="num">$3,600.4M</td></tr>
 <tr><th scope="row">Customer Upfront Prepayments</th><td class="unit">$M</td><td class="num focal-col">$1,134.5M</td><td class="num">$1,201.2M</td><td class="num">$0.0M</td><td class="num">$0.0M</td><td class="num">$1,134.5M</td></tr>
 <tr><th scope="row">Perpetual Preferred Equity Draws</th><td class="unit">$M</td><td class="num focal-col">$129.9M</td><td class="num">$0.0M</td><td class="num">$0.0M</td><td class="num">$125.0M</td><td class="num">$124.2M</td></tr>
-<tr><th scope="row">Sponsor Common Equity Invested</th><td class="unit">$M</td><td class="num focal-col">$1,040.4M</td><td class="num">$796.9M</td><td class="num">$1,218.0M</td><td class="num">$305.2M</td><td class="num">$1,023.8M</td></tr>
-<tr><th scope="row">Operating Cash Flow Reinvested</th><td class="unit">$M</td><td class="num focal-col">$1,556.2M</td><td class="num">$1,292.0M</td><td class="num">$3,078.7M</td><td class="num">$86.9M</td><td class="num">$1,578.9M</td></tr>
+<tr><th scope="row">Sponsor Common Equity Invested</th><td class="unit">$M</td><td class="num focal-col">$1,040.4M</td><td class="num">$827.4M</td><td class="num">$1,218.0M</td><td class="num">$305.2M</td><td class="num">$1,023.8M</td></tr>
+<tr><th scope="row">Operating Cash Flow Reinvested</th><td class="unit">$M</td><td class="num focal-col">$1,556.2M</td><td class="num">$1,261.5M</td><td class="num">$3,078.7M</td><td class="num">$86.9M</td><td class="num">$1,578.9M</td></tr>
 <tr><th scope="row">Total 10-Year Capital Sources (= Uses)</th><td class="unit">$M</td><td class="num strong focal-col">$8,305.3M</td><td class="num strong">$6,847.1M</td><td class="num strong">$7,375.6M</td><td class="num strong">$1,329.2M</td><td class="num strong">$8,269.3M</td></tr>
 <tr><th scope="row">Facility Land, Shell, MEP &amp; IDC CapEx</th><td class="unit">$M</td><td class="num focal-col">$1,522.1M</td><td class="num">$95.2M</td><td class="num">$1,646.9M</td><td class="num">$1,278.0M</td><td class="num">$1,465.9M</td></tr>
 <tr><th scope="row">Gen-1 Initial GPU &amp; Fabric BOM</th><td class="unit">$M</td><td class="num focal-col">$3,605.8M</td><td class="num">$3,605.8M</td><td class="num">$3,067.7M</td><td class="num">$0.0M</td><td class="num">$3,605.8M</td></tr>
@@ -197,7 +197,7 @@
                 <td class="num">2,339.6</td>
                 <td class="num">54,465</td>
                 <td class="num">$3,754.2M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:47%"></span></span><span>$1.76</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:47%"></span></span><span>$1.77</span></span></td>
                 <td class="num">$2.65</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:8%"></span></span><span>21.44</span></span></td>
                 <td class="num">1.838</td>
@@ -213,7 +213,7 @@
                 <td class="num">1,701.5</td>
                 <td class="num">39,611</td>
                 <td class="num">$3,792.8M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:66%"></span></span><span>$2.45</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:66%"></span></span><span>$2.46</span></span></td>
                 <td class="num">$3.95</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:20%"></span></span><span>54.19</span></span></td>
                 <td class="num">0.747</td>
@@ -229,7 +229,7 @@
                 <td class="num">663.5</td>
                 <td class="num">46,338</td>
                 <td class="num">$3,764.2M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:55%"></span></span><span>$2.03</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:55%"></span></span><span>$2.04</span></span></td>
                 <td class="num">$5.20</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:57%"></span></span><span>152.49</span></span></td>
                 <td class="num">0.273</td>
@@ -245,7 +245,7 @@
                 <td class="num">637.7</td>
                 <td class="num">44,536</td>
                 <td class="num">$4,853.1M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:75%"></span></span><span>$2.79</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:75%"></span></span><span>$2.80</span></span></td>
                 <td class="num">$5.45</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:57%"></span></span><span>152.66</span></span></td>
                 <td class="num">0.269</td>
@@ -261,7 +261,7 @@
                 <td class="num">419.0</td>
                 <td class="num">29,266</td>
                 <td class="num">$4,314.9M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:100%"></span></span><span>$3.72</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:100%"></span></span><span>$3.74</span></span></td>
                 <td class="num">$7.85</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:75%"></span></span><span>200.64</span></span></td>
                 <td class="num">0.205</td>
@@ -277,7 +277,7 @@
                 <td class="num">785.7</td>
                 <td class="num">48,777</td>
                 <td class="num">$3,762.2M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:51%"></span></span><span>$1.90</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:51%"></span></span><span>$1.92</span></span></td>
                 <td class="num">$3.90</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:35%"></span></span><span>93.93</span></span></td>
                 <td class="num">0.431</td>
@@ -293,7 +293,7 @@
                 <td class="num">400.0</td>
                 <td class="num">27,936</td>
                 <td class="num">$3,812.0M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:91%"></span></span><span>$3.38</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:91%"></span></span><span>$3.40</span></span></td>
                 <td class="num">$7.90</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:100%"></span></span><span>266.47</span></span></td>
                 <td class="num">0.154</td>
@@ -309,7 +309,7 @@
                 <td class="num">1,229.4</td>
                 <td class="num">76,322</td>
                 <td class="num">$3,506.3M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:30%"></span></span><span>$1.13</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:31%"></span></span><span>$1.14</span></span></td>
                 <td class="num">$2.45</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:56%"></span></span><span>150.09</span></span></td>
                 <td class="num">0.263</td>
@@ -325,7 +325,7 @@
                 <td class="num">1,134.3</td>
                 <td class="num">70,419</td>
                 <td class="num">$2,836.4M</td>
-                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:26%"></span></span><span>$0.98</span></span></td>
+                <td class="num strong"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill bar-cost" style="width:27%"></span></span><span>$0.99</span></span></td>
                 <td class="num">$2.05</td>
                 <td class="num"><span class="bar-cell"><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="width:30%"></span></span><span>80.39</span></span></td>
                 <td class="num">0.483</td>

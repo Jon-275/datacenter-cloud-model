@@ -91,6 +91,9 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
         c_jv = run_corporate_portfolio(s_jv, HoldCoConfig(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
         self.assertEqual(float(c_jv["corp_ebit_m"].sum()), 0.0)
         self.assertEqual(float(c_jv["corp_cash_tax_m"].sum()), 0.0)
+        np.testing.assert_array_equal(c_jv["corp_fcff_vec"], np.zeros(N_QUARTERS))
+        self.assertEqual(c_jv["corp_term_ev"], 0.0)
+        self.assertGreater(c_jv["corp_net_exit_eq"], 0.0)
 
         s_own = (CampusSlotSpec(slot_id=1, name="C1", target_it_mw=300.0, consolidation_mode=1, sponsor_stake_pct=1.0),)
         s_vie = (CampusSlotSpec(slot_id=1, name="C1", target_it_mw=300.0, consolidation_mode=2, sponsor_stake_pct=0.6),)

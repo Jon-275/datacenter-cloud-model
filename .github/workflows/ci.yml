@@ -26,7 +26,7 @@ jobs:
     needs: [hygiene]
     if: ${{ always() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     env:
       CODE: ${{ needs.hygiene.outputs.code != 'false' }}
       DOC_TESTS: ${{ needs.hygiene.outputs.doc_tests }}
@@ -52,19 +52,24 @@ jobs:
         run: |
           .venv/bin/ruff check tools tests
           .venv/bin/ruff format --check tools tests
-      - name: Verify tracked artifacts and byte-for-byte rebuild reproducibility
-        id: parity
+      - name: Verify tracked workbook, report, and site
         if: env.CODE == 'true'
         run: |
           .venv/bin/python tools/check_workbook_privacy.py --tracked
           .venv/bin/python tests/verify_workbook.py
           .venv/bin/python tools/export_web_fixtures.py --check --sync-docs
           .venv/bin/python tools/build_site.py --output /tmp/datacenter-site-ci
-          .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Run the full repository test suite
+        if: env.CODE == 'true'
+        run: .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+      - name: Verify byte-for-byte rebuild reproducibility
+        id: parity
+        if: env.CODE == 'true'
+        run: |
           rebuilds="$(mktemp -d)"
           for attempt in first second; do
             bundle="$rebuilds/$attempt"
-            .venv/bin/python tools/build_workbook.py \
+            /usr/bin/time -p .venv/bin/python tools/build_workbook.py \
               --output "$bundle/workbook/datacenter-neocloud-model.xlsx"
             .venv/bin/python tools/render_ic_report.py \
               --workbook "$bundle/workbook/datacenter-neocloud-model.xlsx" \

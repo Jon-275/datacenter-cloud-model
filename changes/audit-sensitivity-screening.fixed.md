@@ -1,0 +1,1 @@
+- Include fixed corporate costs in the debt-spread margin and cooling-related depreciation and loan interest in the cooling screen. State the scope of each sensitivity grid.

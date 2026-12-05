@@ -153,11 +153,25 @@ def _strip_revision_uids(root: ET._Element) -> None:
 
 
 def _order_children(parent: ET._Element, order: tuple[str, ...]) -> None:
+    """Order metadata without reattaching all cells in a worksheet's data subtree."""
     rank = {name: idx for idx, name in enumerate(order)}
-    fallback = len(order)
-    indexed = list(enumerate(parent))
-    indexed.sort(key=lambda item: (rank.get(ET.QName(item[1]).localname, fallback), item[0]))
-    parent[:] = [el for _, el in indexed]
+    ordered = sorted(parent, key=lambda element: rank.get(ET.QName(element).localname, len(order)))
+    sheet_data = parent.find(MAIN_NS + "sheetData")
+    if sheet_data is None:
+        parent[:] = ordered
+        return
+
+    boundary = ordered.index(sheet_data)
+    cursor = sheet_data
+    for element in reversed(ordered[:boundary]):
+        if cursor.getprevious() is not element:
+            cursor.addprevious(element)
+        cursor = element
+    cursor = sheet_data
+    for element in ordered[boundary + 1 :]:
+        if cursor.getnext() is not element:
+            cursor.addnext(element)
+        cursor = element
 
 
 def _install_nav_styles(styles_root: ET._Element) -> dict[str, str]:

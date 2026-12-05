@@ -9,7 +9,15 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import CONTRACT_SCHEMA, PHYSICS, TAB_COLORS, ValidationRule, WorkbookRegistry, qsheet
+from contracts import (
+    CONTRACT_SCHEMA,
+    PHYSICS,
+    TAB_COLORS,
+    ValidationRule,
+    WorkbookRegistry,
+    demand_utilization_formula,
+    qsheet,
+)
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from reference_comparison import build_reference_comparison
@@ -961,11 +969,13 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     rma_buf = _sref(wb, a, "rma_spare_buffer", "Inputs")
     gpu_life = _sref(wb, a, "gpu_useful_life_yrs", "Inputs")
     sofr = _sref(wb, a, "base_sofr", "Inputs")
-    ddtl_sp = _sref(wb, a, "ddtl_spread_bps", "Inputs")
     sc_spread = _sref(wb, a, "scen_spread_bps", "Inputs", "0")
+    prop_spread = _sref(wb, a, "propco_spread_bps", "Inputs", "0")
     sre_pct = _sref(wb, a, "sre_infra_pct_rev", "Inputs")
     rd_pct = _sref(wb, a, "rd_pct_rev", "Inputs")
     sga_pct = _sref(wb, a, "sga_pct_rev", "Inputs")
+    rd_fixed = _sref(wb, a, "rd_base_qtr_m", "Inputs", "0")
+    sga_fixed = _sref(wb, a, "sga_base_qtr_m", "Inputs", "0")
     dc_staff = _sref(wb, a, "dc_ops_staff_mw_yr", "Inputs")
     ptax = _sref(wb, a, "prop_tax_ins_mw_yr", "Inputs")
     bl_mwh = _sref(wb, a, "blended_base_mwh", "Inputs")
@@ -977,6 +987,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     sc_capex = _sref(wb, a, "scen_capex_mult", "Inputs")
     tax_mult = _sref(wb, a, "eff_sales_tax_mult", "Inputs")
     mep_life = _sref(wb, a, "mep_life_yrs", "Inputs")
+    shell_life = _sref(wb, a, "shell_life_yrs", "Inputs")
 
     racks_mw = _sref(wb, s, "racks_per_mw", "Chip & Cooling Specs")
     chips_rk = _sref(wb, s, "chips_per_rack", "Chip & Cooling Specs")
@@ -988,14 +999,22 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     max_inlet = _sref(wb, s, "max_inlet_c", "Chip & Cooling Specs", "45")
     eff_pue = _sref(wb, s, "eff_pue", "Chip & Cooling Specs")
     mep_mw_active = _sref(wb, s, "mep_m_mw", "Chip & Cooling Specs", "0")
+    slab_mw_active = _sref(wb, s, "g1_slab_upg_m_mw", "Chip & Cooling Specs", "0")
+    rack_weight = _sref(wb, s, "rack_weight_kg", "Chip & Cooling Specs", "0")
+    floor_load = _sref(wb, s, "floor_load_knm2", "Chip & Cooling Specs", "0")
 
     u_tco_hr = _sref(wb, u, "active_tco_hr", "Unit Economics")
     u_hw_da = _sref(wb, u, "active_hw_da_hr", "Unit Economics")
     u_fac_pwr = _sref(wb, u, "active_fac_pwr_hr", "Unit Economics")
     u_int_hr = _sref(wb, u, "active_int_hr", "Unit Economics")
+    u_propco_int_hr = _sref(wb, u, "active_propco_int_hr", "Unit Economics", u_int_hr)
+    u_ddtl_balance_hr = _sref(wb, u, "active_ddtl_balance_hr", "Unit Economics", "0")
+    u_propco_ltc = _sref(wb, u, "active_propco_ltc", "Unit Economics", "0")
+    u_propco_balance = _sref(wb, u, "property_balance_factor", "Unit Economics", "0")
+    u_hours_yr = _sref(wb, u, "active_billable_hours_yr", "Unit Economics", "0")
     u_price_hr = _sref(wb, u, "active_price_hr", "Unit Economics")
-    spot_u_eff = f"MIN(0.98,MAX(0.25,{spot_u}+{sc_util}))"
-    inf_u = f"MIN(0.90,MAX(0.25,{inf_util}+{sc_util}))"
+    spot_u_eff = demand_utilization_formula(spot_u, sc_util, 0.98)
+    inf_u = demand_utilization_formula(inf_util, sc_util, 0.9)
     u_mode_s = f"IF({is_tok}=1,{inf_u},MIN(0.98,{comm_sh}+(1-{comm_sh})*{spot_u_eff}))"
     lf_mode_s = f"IF({is_tok}=1,{infer_lf},0.65*{train_lf}+0.35*{infer_lf})"
     u_fslot = _sref(wb, u, "active_fixed_slot_hr", "Unit Economics", f"(({u_hw_da}+{u_fac_pwr}+{u_int_hr})*{u_mode_s})")
@@ -1013,12 +1032,12 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     r = 4
     m1_sec_r = r
-    _sec_band(r, "1. Chip Architecture x Interactivity SLA -> All-In Serving TCO ($ / 1M Blended Tokens)", 6)
+    _sec_band(r, "1. Accelerator x Interactivity -> Serving Cost ($ / 1M Blended Tokens)", 6)
     r += 1
     ws.row_dimensions[r].height = 21
     m1_hdrs = (
         "Accelerator Platform",
-        "All-In $/hr",
+        "Site & Hardware $/hr",
         "1: Chat (60 tok/s/u)",
         "2: Reason (75 tok/s/u)",
         "3: Agentic (100 tok/s/u)",
@@ -1057,7 +1076,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             else:
                 dom_f = f"{sh_sp}!AB{cr}" if wl_i in (2, 3) else f"(0.85+0.15*{sh_sp}!AB{cr})"
                 tps_f = f"({sh_sp}!{tps_col}{cr}*IF(AND({fp4_on}=1,{sh_sp}!L{cr}=1),{fp4_m},1)*{pd_m}*{dom_f})"
-                cost_tok_f = f'=IF({has_op}=0,"N/A",({sh_ue}!M{ur}*{u_mode_s})/MAX(0.001,{tps_f}*{inf_u}*3600/1000000))'
+                cost_tok_f = f'=IF(OR({has_op}=0,{u_hours_yr}<=0,{inf_u}<=0),"N/A",({sh_ue}!M{ur}*{u_mode_s})/MAX(0.001,{tps_f}*{inf_u}*3600/1000000))'
             write_cell(ws, r, 2 + wl_i, cost_tok_f, num_fmt=FMT_CURR_2, border=BORDER_GRID)
         r += 1
     m1_end_r = r - 1
@@ -1068,7 +1087,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Matrix 2: Rental Pricing ($/Chip-hr) x Fleet Utilization (%)
     # ------------------------------------------------------------------
     m2_sec_r = r
-    _sec_band(r, "2. Rental Pricing ($/Chip-hr) x Fleet Utilization -> Burdened Unit Operating Margin (%)", 7)
+    _sec_band(r, "2. Price x Fleet Utilization -> Unit Margin Before Corporate Overhead (%)", 7)
     r += 1
     ws.row_dimensions[r].height = 21
     rates = (3.50, 4.50, 5.45, 6.50, 7.50)
@@ -1141,7 +1160,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Matrix 3: GPU Useful Life (4/5/6 Yrs) x Debt Credit Spread (bps)
     # ------------------------------------------------------------------
     m3_sec_r = r
-    _sec_band(r, "3. GPU Useful Life (4y / 5y / 6y) x Debt Spread (bps) -> Burdened Pre-Tax Margin (%)", 7)
+    _sec_band(r, "3. GPU Useful Life x GPU Debt Spread (bps) -> Burdened Pre-Tax Margin (%)", 7)
     r += 1
     ws.row_dimensions[r].height = 21
     spreads_bps = (175.0, 225.0, 275.0, 375.0, 475.0)
@@ -1158,12 +1177,13 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.add_editable_range(
             "Sensitivities",
             f"C{sp_hdr_r}:G{sp_hdr_r}",
-            ValidationRule("decimal", "between", "0", "2000", "Enter credit spread in bps between 0 and 2,000."),
+            ValidationRule("decimal", "between", "0", "2000", "Enter a GPU debt credit spread from 0 to 2,000 bps."),
         )
     r += 1
 
     m3_start_r = r
     eff_rev_hr = f"IF({is_tok}=1,{u_rev_mtok}*({eff_tps}*3600/1000000),{u_price_hr})"
+    fixed_overhead_hr = f"(4000000*({rd_fixed}+{sga_fixed})/{u_hours_yr})"
     for life_y in (4, 5, 6):
         ws.row_dimensions[r].height = 19
         write_cell(ws, r, 1, life_y, num_fmt=FMT_INT, is_input=True, bold=True, border=BORDER_GRID)
@@ -1171,20 +1191,20 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             2,
-            f'=IF({has_op}=0,"N/A",{u_hw_da}*({gpu_life}/MAX(1,$A{r})))',
+            f'=IF(OR({has_op}=0,{u_hours_yr}<=0),"N/A",{u_hw_da}*({gpu_life}/MAX(1,$A{r})))',
             num_fmt=FMT_CURR_2,
             fill=FILL_ZEBRA,
             border=BORDER_GRID,
         )
         for si in range(3, 3 + len(spreads_bps)):
             sl = get_column_letter(si)
-            int_adj = f"({u_int_hr}*(({sofr}+({sl}${sp_hdr_r}+{sc_spread})/10000)/MAX(0.001,{sofr}+({ddtl_sp}+{sc_spread})/10000)))"
-            tot_c = f"($B{r}+{u_fac_pwr}+{int_adj}+{eff_rev_hr}*({sre_pct}+{rd_pct}+{sga_pct}))"
+            int_adj = f"({u_propco_int_hr}+{u_ddtl_balance_hr}*({sofr}+({sl}${sp_hdr_r}+{sc_spread})/10000))"
+            tot_c = f"($B{r}+{u_fac_pwr}+{int_adj}+{eff_rev_hr}*({sre_pct}+{rd_pct}+{sga_pct})+{fixed_overhead_hr})"
             write_cell(
                 ws,
                 r,
                 si,
-                f'=IF({has_op}=0,"N/A",({eff_rev_hr}-{tot_c})/MAX(0.01,{eff_rev_hr}))',
+                f'=IF(OR({has_op}=0,{u_hours_yr}<=0,{eff_rev_hr}<=0),"N/A",({eff_rev_hr}-{tot_c})/{eff_rev_hr})',
                 num_fmt=FMT_PCT,
                 border=BORDER_GRID,
             )
@@ -1249,10 +1269,10 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     # ------------------------------------------------------------------
     # Matrix 5: Facility Cooling Tier (1-4) x Power Price ($/MWh) -> All-In $/Chip-hr TCO
-    # Includes BOTH full thermodynamic PUE resolution AND cooling-tier MEP/CDU/Retrofit book D&A delta!
+    # Hold the lending policy fixed and charge for the cooling-tier change in funded CapEx.
     # ------------------------------------------------------------------
     m5_sec_r = r
-    _sec_band(r, "5. Cooling Tier (PUE & MEP/CDU D&A) x Power Price ($/MWh) -> Active Chip All-In TCO ($/hr)", 7)
+    _sec_band(r, "5. Cooling Tier x Power Price ($/MWh) -> Active Chip Site & Hardware Cost ($/hr)", 7)
     r += 1
     ws.row_dimensions[r].height = 21
     pwr_prices = (45.0, 62.0, 75.0, 90.0, 110.0)
@@ -1275,6 +1295,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     m5_start_r = r
     ann_bill_hrs_mw = f"MAX(1,{chips_per_mw_g1}*8760*{u_mode_s})"
+    prop_ann_rate = f"({sofr}+({prop_spread}+{sc_spread})/10000)"
     for idx_t in range(len(COOLING_TIERS)):
         tr = ts + idx_t
         ws.row_dimensions[r].height = 19
@@ -1289,9 +1310,12 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
         tier_retro_m = f"IF({ret_t},IF({sh_sp}!A{tr}=1,0.75,0.35),0)"
         tier_mep_mw = f"(({base_mep}*{sh_sp}!E{tr}+{sh_sp}!F{tr}+{tier_retro_m})*{sc_capex}*{tax_mult})"
-        mep_da_delta_hr = (
-            f"IF({has_prop}=1,(({tier_mep_mw}-{mep_mw_active})*1000000)/(MAX(1,{mep_life})*{ann_bill_hrs_mw}),0)"
-        )
+        tier_slab_mw = f"IF(OR({rack_weight}>{sh_sp}!I{tr},{floor_load}>{sh_sp}!L{tr}),0.18,0)"
+        mep_delta = f"({tier_mep_mw}-{mep_mw_active})"
+        slab_delta = f"({tier_slab_mw}-{slab_mw_active})"
+        cooling_da = f"{mep_delta}/MAX(1,{mep_life})+{slab_delta}/MAX(1,{shell_life})"
+        cooling_interest = f"({mep_delta}+{slab_delta})*{u_propco_ltc}*{u_propco_balance}*{prop_ann_rate}"
+        cooling_cost_delta = f"IF({has_prop}=1,({cooling_da}+{cooling_interest})*1000000/{ann_bill_hrs_mw},0)"
 
         for pi in range(3, 3 + len(pwr_prices)):
             pl = get_column_letter(pi)
@@ -1300,7 +1324,7 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 ws,
                 r,
                 pi,
-                f'=IF({has_op}=0,"N/A",{u_tco_hr}+{pwr_delta_hr}+{mep_da_delta_hr})',
+                f'=IF(OR({has_op}=0,{u_hours_yr}<=0),"N/A",{u_tco_hr}+{pwr_delta_hr}+{cooling_cost_delta})',
                 num_fmt=FMT_CURR_2,
                 border=BORDER_GRID,
             )
@@ -1328,14 +1352,20 @@ def build_sensitivities_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ):
         _set_link(ws, f"{col}3", label, f"Sensitivities!A{target}", f"Open {label.lower()}")
     for row, note in (
-        (m1_end_r + 1, "Holds the active cooling, campus and utilization settings."),
+        (m1_end_r + 1, "Site, hardware and interest costs. Holds cooling, campus and utilization fixed."),
         (
             m2_end_r + 1,
-            "Rental revenue assumes 90% use. For tokens, rates index the active token price at active inference use.",
+            "Rental revenue assumes 90% use. Token rates index the active token price at active inference use.",
         ),
-        (m3_end_r + 1, "Holds the active price, site, power and overhead assumptions."),
+        (
+            m3_end_r + 1,
+            "Includes fixed and variable corporate overhead. Holds price, site costs and property loan interest fixed.",
+        ),
         (m4_end_r + 1, "Compares a standalone landlord case at the active staff and property costs."),
-        (m5_end_r + 1, "Holds the active fleet and varies cooling and power. Blue axes in tests 2 to 5 are editable."),
+        (
+            m5_end_r + 1,
+            "Includes cooling and slab depreciation and interest. Holds property leverage and GPU terms fixed.",
+        ),
     ):
         ws.row_dimensions[row].height = 18
         _merge_write(ws, row, 1, row, 7, note, font=FONT_NAV_NOTE)

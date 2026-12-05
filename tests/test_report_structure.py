@@ -1342,13 +1342,13 @@ class ReportStructureTests(unittest.TestCase):
     def test_summary_four_page_print_bounds_and_manual_row_breaks(self) -> None:
         ws = self.wb["Summary"]
         sum_meta: dict[str, object] = self.ref["summary"]  # type: ignore[assignment]
-        self.assertEqual(sum_meta["print_area"], "Summary!$B$2:$I$148")
+        self.assertEqual(sum_meta["print_area"], "Summary!$B$2:$I$151")
         self.assertEqual(sum_meta["page_breaks"], (36, 72, 108))
         self.assertEqual(SUMMARY_PAGE_BREAKS, (36, 72, 108))
 
         actual_breaks = tuple(b.id for b in ws.row_breaks.brk)
         self.assertEqual(actual_breaks, (36, 72, 108))
-        self.assertIn("$B$2:$I$148", str(ws.print_area))
+        self.assertIn("$B$2:$I$151", str(ws.print_area))
         self.assertEqual(ws.page_setup.orientation, ws.ORIENTATION_PORTRAIT)
         self.assertEqual(ws.page_setup.fitToWidth, 1)
         self.assertEqual(ws.page_setup.fitToHeight, 0)
@@ -1519,7 +1519,7 @@ class ReportStructureTests(unittest.TestCase):
             "contract_term_qtrs": 1,
         }
         expected = (
-            (short, short_overrides, -0.0230717979317346, -0.0448094069774019),
+            (short, short_overrides, -0.0230717979317346, -0.04661045553126),
             ({"E51": 0.10}, {"commit_rate_override_hr": 0.10}, -0.390291059247, "N/A"),
         )
         for edits, overrides, project, sponsor in expected:
@@ -1538,8 +1538,8 @@ class ReportStructureTests(unittest.TestCase):
                     self.assertEqual(vals[(result, "D22")], sponsor)
                 else:
                     self.assertAlmostEqual(vals[(result, "D22")], sponsor, places=9)
-                    self.assertAlmostEqual(vals[(result, "D23")], -608.6623113016723, places=9)
-                    self.assertAlmostEqual(vals[(result, "D24")], 0.7182297025359257, places=9)
+                    self.assertAlmostEqual(vals[(result, "D23")], -611.8362963987659, places=9)
+                    self.assertAlmostEqual(vals[(result, "D24")], 0.7083964172686019, places=9)
 
     def test_page4_signature_has_its_own_wrapped_print_row(self) -> None:
         """Keep the full signature and the verdict visible within the existing print area."""
@@ -1778,7 +1778,7 @@ class ReportStructureTests(unittest.TestCase):
         ws_sum = self.wb["Summary"]
         sum_meta: dict[str, object] = self.ref["summary"]  # type: ignore[assignment]
         self.assertEqual(sum_meta["p4_first_row"], 109)
-        self.assertEqual(sum_meta["p4_last_row"], 148)
+        self.assertEqual(sum_meta["p4_last_row"], 151)
 
         data_rows = [*range(113, 123), *range(124, 135), *range(136, 147)]
         self.assertEqual(len(data_rows), 32)
@@ -1798,6 +1798,24 @@ class ReportStructureTests(unittest.TestCase):
 
         # The unstressed override appears in the live label beside the effective rates.
         referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(ws_sum["F124"].value))
+
+        # The additional decisions read from live inputs in the printable report.
+        audit_rows = {
+            149: "Expiring host lease renewal off  •  $0.0M renewal  •  $0.0M exit GPU replacement  •  $0.0M closure",
+            150: (
+                "Integrated property loan sizing  •  Standalone inputs $0.0/kW-mo rent  •  "
+                "$0.00M/MW-yr owner cost  •  $0.00M/MW-yr tax and capex reserve"
+            ),
+            151: "Original GPU bonus eligibility 100%  •  Replacement GPU eligibility 100% at 60% bonus rate",
+        }
+        merges = {str(rng) for rng in ws_sum.merged_cells.ranges}
+        for rr, expected in audit_rows.items():
+            coord = f"B{rr}"
+            self.assertIn(f"{coord}:I{rr}", merges)
+            formula = str(ws_sum[coord].value)
+            self.assertTrue(formula.startswith("="))
+            self.assertEqual(self.base_vals[("Summary", coord)], expected)
+            referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(formula))
 
         # Sign-off row 148 must also be a live formula referencing Checks
         self.assertTrue(str(ws_sum["B148"].value).startswith("="))
@@ -1961,6 +1979,103 @@ class ReportStructureTests(unittest.TestCase):
         vals_cash, _ = evaluate_workbook_dict(self.literals, mut_cash_f, self.valid_sheets)
         self.assertEqual(vals_cash[("Checks", "D7")], "FAIL")
         self.assertEqual(vals_cash[("Checks", master_c)], "AUDIT FAIL")
+
+    def test_ddtl_spread_does_not_reprice_property_interest(self) -> None:
+        """Keep the spread sensitivity flat when the only financed assets are property assets."""
+        debt_row = self.ref["debt"]["prop_draw"]
+        spread_row = self.ref["sensitivities"]["m3_start_r"] + 1
+        sheet = "Sensitivities"
+        no_gpu_debt = self.literals | {("Inputs", f"E{self.ref['assump']['ddtl_advance_rate_row']}"): 0}
+        result = self.compiled.evaluate(no_gpu_debt)
+        self.assertGreater(float(result[("Debt & Preferred", f"D{debt_row}")]), 0.0)
+        self.assertGreater(float(result[("Unit Economics", "C21")]), 0.0)
+        self.assertAlmostEqual(
+            float(result[(sheet, f"C{spread_row}")]), float(result[(sheet, f"G{spread_row}")]), places=12
+        )
+
+        funded = self.compiled.evaluate(self.literals)
+        self.assertGreater(float(funded[(sheet, f"C{spread_row}")]), float(funded[(sheet, f"G{spread_row}")]))
+
+    def test_benchmark_property_debt_is_sized_from_each_sku(self) -> None:
+        """Changing the selected chip must leave a competing SKU's underwriting intact."""
+        a_map = self.ref["assump"]
+        sku_key = ("Inputs", f"E{a_map['primary_chip_id_row']}")
+        dscr_key = ("Inputs", f"E{a_map['propco_min_dscr_cov_row']}")
+        constrained = self.literals | {dscr_key: 1.7}
+        reference = self.compiled.evaluate(constrained)
+        h200 = self.compiled.evaluate(constrained | {sku_key: 1})
+        gb300 = self.compiled.evaluate(constrained | {sku_key: 4})
+        specs = "Chip & Cooling Specs"
+        sheet = "Unit Economics"
+        property_ltc = f"C{self.ref['specs']['eff_propco_ltc_r']}"
+        self.assertNotAlmostEqual(float(h200[(specs, property_ltc)]), float(gb300[(specs, property_ltc)]))
+        self.assertAlmostEqual(float(reference[(sheet, "X6")]), float(h200[(specs, property_ltc)]))
+        self.assertAlmostEqual(float(reference[(sheet, "X9")]), float(gb300[(specs, property_ltc)]))
+        for cell in ("Q6", "Q9", "X6", "X9"):
+            self.assertAlmostEqual(float(h200[(sheet, cell)]), float(gb300[(sheet, cell)]), places=12)
+
+    def test_benchmark_interest_uses_scheduled_opening_balances(self) -> None:
+        """Reconcile the normalized property and GPU balances with quarter-by-quarter principal."""
+        values = self.compiled.evaluate(self.literals)
+        timing = ((25, 3), (35, 5), (40, 8))
+        property_balance = 0.0
+        opening_balances = []
+        for quarter in range(1, 41):
+            opening_balances.append(property_balance)
+            for capacity, rfs in timing:
+                start = max(1, rfs - 4 + 1)
+                if start <= quarter <= rfs:
+                    property_balance += capacity / 100 / (rfs - start + 1)
+            if quarter > 8:
+                property_balance -= 1 / 80
+        gpu_opening_balances = [max(0, 1 - slot / 16) for slot in range(20)]
+        sheet = "Unit Economics"
+        self.assertAlmostEqual(float(values[(sheet, "Y2")]), sum(opening_balances) / 40, places=12)
+        self.assertAlmostEqual(float(values[(sheet, "Y3")]), sum(gpu_opening_balances) / 20, places=12)
+        self.assertAlmostEqual(float(values[(sheet, "C18")]), float(run_model(deal_id=1)["active_tco_hr"]), places=9)
+
+    def test_burdened_margin_includes_fixed_corporate_overhead(self) -> None:
+        """Charge fixed R&D and SG&A in Matrix 3 while keeping Matrix 2 a site-cost screen."""
+        a_map = self.ref["assump"]
+        no_debt = self.literals | {
+            ("Inputs", f"E{a_map['propco_max_ltc_row']}"): 0,
+            ("Inputs", f"E{a_map['ddtl_advance_rate_row']}"): 0,
+        }
+        baseline = self.compiled.evaluate(no_debt)
+        higher_overhead = dict(no_debt)
+        for key, additional_quarterly_cost in (("rd_base_qtr_m", 7), ("sga_base_qtr_m", 13)):
+            cell = ("Inputs", f"E{a_map[f'{key}_row']}")
+            higher_overhead[cell] = float(baseline[("Inputs", f"C{a_map[f'{key}_row']}")]) + additional_quarterly_cost
+        higher = self.compiled.evaluate(higher_overhead)
+        m2 = ("Sensitivities", f"E{self.ref['sensitivities']['m2_start_r']}")
+        m3 = ("Sensitivities", f"E{self.ref['sensitivities']['m3_start_r']}")
+        billable_hours = float(baseline[("Unit Economics", "H9")]) * 8760 * (0.85 + (1 - 0.85) * 0.68)
+        revenue = billable_hours * float(baseline[("Unit Economics", "C24")])
+        self.assertAlmostEqual(float(baseline[m3]) - float(higher[m3]), 4 * 20_000_000 / revenue, places=10)
+        self.assertEqual(baseline[m2], higher[m2])
+
+    def test_cooling_screen_matches_recalculated_cost_with_constant_leverage(self) -> None:
+        """Compare off-center cooling CapEx, D&A and interest with independently changed case inputs."""
+        a_map = self.ref["assump"]
+        sens = self.ref["sensitivities"]
+        base = self.compiled.evaluate(self.literals)
+        active_power = float(base[("Inputs", f"C{a_map['blended_base_mwh_row']}")])
+        screening = self.compiled.evaluate(self.literals | {("Sensitivities", f"D{sens['m5_hdr_r']}"): active_power})
+        ltc = ("Chip & Cooling Specs", f"C{self.ref['specs']['eff_propco_ltc_r']}")
+        power_cases = (
+            ("D", {}),
+            ("F", {("Inputs", f"E{a_map[f'{source}_power_mwh_row']}"): 90 for source in ("grid", "btm")}),
+        )
+        for column, power_overrides in power_cases:
+            for tier in (1, 2, 3):
+                with self.subTest(tier=tier, column=column):
+                    overrides = power_overrides | {("Inputs", f"E{a_map['cooling_tier_id_row']}"): tier}
+                    rerun = self.compiled.evaluate(self.literals | overrides)
+                    self.assertEqual(screening[ltc], rerun[ltc])
+                    off_center = ("Sensitivities", f"{column}{sens['m5_start_r'] + tier - 1}")
+                    self.assertAlmostEqual(
+                        float(screening[off_center]), float(rerun[("Unit Economics", "C18")]), places=9
+                    )
 
     def test_sensitivities_matrix_1_2_5_parity_with_unit_economics_across_deals_1_to_5(self) -> None:
         a_map: dict[str, object] = self.ref["assump"]  # type: ignore[assignment]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from decimal import Decimal, ROUND_HALF_UP, localcontext
+from functools import lru_cache
 import math
 import os
 from pathlib import Path
@@ -42,6 +43,7 @@ class FormulaEvalError(RuntimeError):
     """Raised on syntax, reference, or circularity error in a workbook formula."""
 
 
+@lru_cache(maxsize=16_384)
 def norm_addr(addr: str) -> str:
     col, row = coordinate_from_string(addr.replace("$", ""))
     return f"{col.upper()}{row}"
@@ -56,6 +58,7 @@ def split_sheet_ref(raw: str, default_sheet: str) -> tuple[str, str]:
     return default_sheet, raw
 
 
+@lru_cache(maxsize=4_096)
 def expand_range(sheet: str, start_addr: str, end_addr: str) -> tuple[tuple[tuple[str, str], ...], ...]:
     c1_str, r1 = coordinate_from_string(start_addr.replace("$", ""))
     c2_str, r2 = coordinate_from_string(end_addr.replace("$", ""))
@@ -71,15 +74,16 @@ def tokenize(formula: str) -> list[tuple[str, str]]:
     expr = formula[1:].strip() if formula.startswith("=") else formula.strip()
     pos = 0
     tokens: list[tuple[str, str]] = []
-    while pos < len(expr):
-        m = TOKEN_RE.match(expr, pos)
-        if not m:
+    for m in TOKEN_RE.finditer(expr):
+        if m.start() != pos:
             raise FormulaEvalError(f"Unexpected token at pos {pos} in formula: {formula!r}")
         kind = m.lastgroup
         val = m.group(0)
         pos = m.end()
         if kind != "WS" and kind is not None:
             tokens.append((kind, val))
+    if pos != len(expr):
+        raise FormulaEvalError(f"Unexpected token at pos {pos} in formula: {formula!r}")
     return tokens
 
 
@@ -231,6 +235,7 @@ class ASTCompiler:
         self.pos = 0
         self.sheet = sheet
         self.valid_sheets = valid_sheets
+        self.dependencies: set[tuple[str, str]] = set()
 
     def peek(self) -> tuple[str, str] | None:
         return self.tokens[self.pos] if self.pos < len(self.tokens) else None
@@ -324,13 +329,18 @@ class ASTCompiler:
             if sh not in self.valid_sheets:
                 raise FormulaEvalError(f"#REF! Unknown sheet {sh!r}")
             a, b = rng.split(":")
-            return ("RANGE", expand_range(sh, a, b))
+            grid = expand_range(sh, a, b)
+            for row in grid:
+                self.dependencies.update(row)
+            return ("RANGE", grid)
         if kind in ("REF", "LOCALREF"):
             self.consume()
             sh, addr = split_sheet_ref(val, self.sheet)
             if sh not in self.valid_sheets:
                 raise FormulaEvalError(f"#REF! Unknown sheet {sh!r}")
-            return ("REF", (sh, norm_addr(addr)))
+            reference = (sh, norm_addr(addr))
+            self.dependencies.add(reference)
+            return ("REF", reference)
         if kind == "FUNC":
             fn = self.consume()[1].upper()
             if fn.startswith("_XLFN."):
@@ -633,16 +643,17 @@ def compile_workbook(formulas: dict[tuple[str, str], str], valid_sheets: set[str
     """Validate sheet references, run Kahn topological sort, and pre-compile all formulas to AST."""
     rev_map: dict[tuple[str, str], list[tuple[str, str]]] = {k: [] for k in formulas}
     in_deg: dict[tuple[str, str], int] = {}
+    compiled: dict[tuple[str, str], tuple[Any, ...]] = {}
 
     for node, f_str in formulas.items():
-        f_unquoted = re.sub(r'"(?:""|[^"])*"', "", f_str)
-        if "None" in f_unquoted:
+        if "None" in f_str and "None" in re.sub(r'"(?:""|[^"])*"', "", f_str):
             raise FormulaEvalError(f"Unbound None coordinate in {node[0]}!{node[1]}: {f_str}")
-        raw_deps = extract_dependencies(f_str, node[0])
-        for sh, _ in raw_deps:
-            if sh not in valid_sheets:
-                raise FormulaEvalError(f"#REF! Invalid sheet {sh!r} in {node[0]}!{node[1]}: {f_str}")
-        f_deps = {d for d in raw_deps if d in formulas}
+        try:
+            compiler = ASTCompiler(tokenize(f_str), node[0], valid_sheets)
+            compiled[node] = compiler.compile()
+        except Exception as exc:
+            raise FormulaEvalError(f"Compile failed at {node[0]}!{node[1]} ({f_str}): {exc}") from exc
+        f_deps = {d for d in compiler.dependencies if d in formulas}
         in_deg[node] = len(f_deps)
         for d in f_deps:
             rev_map[d].append(node)
@@ -665,16 +676,8 @@ def compile_workbook(formulas: dict[tuple[str, str], str], valid_sheets: set[str
             f"Circular reference detected among {len(formulas) - len(topo_order)} cells, e.g. {cycled}"
         )
 
-    compiled_list: list[tuple[tuple[str, str], str, tuple[Any, ...]]] = []
-    for node in topo_order:
-        f_str = formulas[node]
-        try:
-            ast_node = ASTCompiler(tokenize(f_str), node[0], valid_sheets).compile()
-        except Exception as exc:
-            raise FormulaEvalError(f"Compile failed at {node[0]}!{node[1]} ({f_str}): {exc}") from exc
-        compiled_list.append((node, f_str, ast_node))
-
-    return CompiledWorkbook(topo_order=tuple(topo_order), compiled_nodes=tuple(compiled_list))
+    compiled_nodes = tuple((node, formulas[node], compiled[node]) for node in topo_order)
+    return CompiledWorkbook(topo_order=tuple(topo_order), compiled_nodes=compiled_nodes)
 
 
 def evaluate_workbook_dict(
@@ -689,13 +692,14 @@ def evaluate_workbook_dict(
 
 def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], dict[tuple[str, str], str], set[str]]:
     with Path(xlsx_path).open("rb") as fh:
-        wb = load_workbook(fh, data_only=False)
+        wb = load_workbook(fh, data_only=False, read_only=True)
         try:
             valid_sheets = set(wb.sheetnames)
             literals: dict[tuple[str, str], Any] = {}
             formulas: dict[tuple[str, str], str] = {}
             for sname in wb.sheetnames:
                 ws = wb[sname]
+                ws.reset_dimensions()
                 for row in ws.iter_rows():
                     for cell in row:
                         if cell.value is None:
@@ -771,7 +775,10 @@ def evaluate_and_inject_cached_values(xlsx_path: Path) -> dict[tuple[str, str], 
                     f_el = c_el.find(MAIN_NS + "f")
                     if f_el is not None:
                         addr = c_el.get("r")
-                        val = values.get((sname, addr))
+                        key = (sname, addr)
+                        if key not in formulas or key not in values:
+                            raise FormulaEvalError(f"Missing evaluated formula at {sname}!{addr}")
+                        val = values[key]
                         for old_v in c_el.findall(MAIN_NS + "v"):
                             c_el.remove(old_v)
                         c_el.attrib.pop("t", None)
