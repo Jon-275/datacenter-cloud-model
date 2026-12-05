@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import unittest
 
 import numpy as np
@@ -12,12 +14,135 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from contracts import DEAL_PRESETS, compute_active_digest  # noqa: E402
+from build_workbook import build_model_workbook  # noqa: E402
 from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO, run_corporate_portfolio  # noqa: E402
 from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
 from model_data import DEFAULT_INPUTS, run_model  # noqa: E402
+from xl_styles import q_col  # noqa: E402
 
 
 class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
+    def test_numbered_profiles_match_the_same_active_40_quarter_case(self) -> None:
+        """Recalculate the candidate's live profile rows across every deal and stress."""
+        with TemporaryDirectory() as temporary:
+            candidate = Path(temporary) / "model.xlsx"
+            build_model_workbook(candidate)
+            literals, formulas, sheets = load_workbook_cells(candidate)
+        compiled = compile_workbook(formulas, sheets)
+        sheet = "Corporate Roll-Up"
+        active_rows = {
+            str(label).split(" — ")[0]: int(address[1:])
+            for (tab, address), label in literals.items()
+            if tab == sheet and address.startswith("A") and str(label).endswith("[0: Active Schedule]")
+        }
+        money_tolerance = 0.01
+        closing_balances = {
+            "Ending Cash Utility & Queue Escrow",
+            "Ending Non-Recourse SPV Debt + Preferred",
+            "Ending Campus Book Tax Loss Carryforward",
+            "Ending Campus Cash Tax Loss Carryforward",
+        }
+        for stress in range(1, 5):
+            for deal in range(1, 6):
+                with self.subTest(stress=stress, deal=deal):
+                    values = compiled.evaluate(literals | {("Inputs", "C4"): deal, ("Inputs", "C5"): stress})
+                    for name, row in active_rows.items():
+                        for year, column in enumerate("EFGHIJKLMN"):
+                            active = values[sheet, f"{column}{row}"]
+                            self.assertAlmostEqual(
+                                active,
+                                values[sheet, f"{column}{row + deal}"],
+                                delta=money_tolerance,
+                                msg=f"{name} in column {column}",
+                            )
+                            if name.startswith(("Active Critical IT MW", "Campus Net Terminal Equity Value")):
+                                continue
+                            quarters = range(year * 4 + 1, year * 4 + 5)
+                            live = [values[sheet, f"{q_col(q)}{row}"] for q in quarters]
+                            numbered = [values[sheet, f"{q_col(q)}{row + deal}"] for q in quarters]
+                            np.testing.assert_allclose(numbered, live, rtol=0.0, atol=money_tolerance, err_msg=name)
+                            roll_up = live[-1] if name in closing_balances else sum(live)
+                            self.assertAlmostEqual(active, roll_up, delta=money_tolerance, msg=name)
+
+        revenue = active_rows["Annual GAAP Revenue (100 MW Base)"]
+        base = compiled.evaluate(literals)
+        edited = compiled.evaluate(literals | {("Inputs", "F51"): 6.10})
+        edited_active = compiled.evaluate(literals | {("Inputs", "F51"): 6.10, ("Inputs", "C4"): 2})
+        self.assertEqual(edited[sheet, f"D{revenue + 1}"], base[sheet, f"D{revenue + 1}"])
+        self.assertNotAlmostEqual(edited[sheet, f"D{revenue + 2}"], base[sheet, f"D{revenue + 2}"], delta=0.01)
+        self.assertAlmostEqual(edited[sheet, f"D{revenue + 2}"], edited_active[sheet, f"D{revenue}"], delta=0.01)
+
+    def test_workbook_and_python_portfolios_use_the_same_quarters(self) -> None:
+        """Compare cash flows, equity NPV, and signed ownership attribution on the same basis."""
+        with TemporaryDirectory() as temporary:
+            candidate = Path(temporary) / "model.xlsx"
+            build_model_workbook(candidate)
+            literals, formulas, sheets = load_workbook_cells(candidate)
+        compiled = compile_workbook(formulas, sheets)
+        sheet = "Corporate Roll-Up"
+        labels = {
+            label: int(address[1:])
+            for (tab, address), label in literals.items()
+            if tab == sheet and address.startswith("A") and address[1:].isdigit()
+        }
+        row_by_key = {
+            "corp_total_rev_m": "Total Consolidated Corporate Revenue",
+            "corp_adj_ebitda_m": "Consolidated Corporate Adjusted EBITDA",
+            "corp_cash_tax_m": "Consolidated Corporate Cash Income Taxes",
+            "corp_net_inc_parent_m": "Consolidated Net Income Attributable to Parent",
+            "corp_fcfe_vec": "Total Corporate Equity Cash Flow (incl. FY36 Terminal Exit)",
+            "jv_equity_income_m": "Memo: After-Tax Equity in Earnings of Unconsolidated JVs",
+            "nol_end_m": "Ending Corporate Federal NOL Carryforward Pool",
+            "net_restr_cash_end_m": "Net Trapped Corporate Utility Restricted Cash",
+        }
+        balance_keys = {"nol_end_m", "net_restr_cash_end_m"}
+        disabled = {(sheet, f"B{row}"): 0 for row in range(7, 11)}
+        for mode, stake in ((0, 1.0), (1, 1.0), (2, 0.60), (3, 0.25)):
+            with self.subTest(mode=mode):
+                if mode:
+                    archetype = 4 if mode == 3 else 1
+                    slot = {
+                        (sheet, "D6"): archetype,
+                        (sheet, "E6"): 1,
+                        (sheet, "F6"): 100.0,
+                        (sheet, "I6"): mode,
+                        (sheet, "J6"): stake,
+                    }
+                    edits = disabled | slot
+                    portfolio = (
+                        replace(
+                            DEFAULT_CORPORATE_SLOTS[0],
+                            archetype_id=archetype,
+                            dc_count=1,
+                            mw_per_dc=100.0,
+                            consolidation_mode=mode,
+                            sponsor_stake_pct=stake,
+                        ),
+                    )
+                else:
+                    edits = {}
+                    portfolio = DEFAULT_CORPORATE_SLOTS
+                view = compiled.evaluate(literals | edits)
+                result = run_corporate_portfolio(portfolio, DEFAULT_HOLDCO)
+                for key, label in row_by_key.items():
+                    row = labels[label]
+                    actual = [view[sheet, f"{q_col(q)}{row}"] for q in range(1, 41)]
+                    np.testing.assert_allclose(actual, result[key], rtol=0.0, atol=0.01, err_msg=label)
+                    yearly = result[key][3::4] if key in balance_keys else result[key].reshape(10, 4).sum(axis=1)
+                    annual = [view[sheet, f"{column}{row}"] for column in "EFGHIJKLMN"]
+                    np.testing.assert_allclose(annual, yearly, rtol=0.0, atol=0.01, err_msg=label)
+                npv_row = labels[row_by_key["corp_fcfe_vec"]]
+                self.assertAlmostEqual(view[sheet, f"D{npv_row}"], result["corp_lev_npv"], delta=0.01)
+                if mode == 2:
+                    self.assertLess(float(result["vie_nci_net_inc_m"].min()), 0.0)
+                if mode == 3:
+                    standalone = run_model(deal_id=4)
+                    np.testing.assert_allclose(
+                        result["jv_equity_income_m"], stake * standalone["net_income_common"], rtol=0.0, atol=0.01
+                    )
+                    unshielded_book_tax = np.maximum(0.0, standalone["ebt"]) * standalone["inp"]["corp_tax_rate"]
+                    self.assertGreater(float(np.max(unshielded_book_tax - standalone["book_tax_prov"])), 0.01)
+
     def test_air_screen_compares_generator_cases_on_a_300mw_campus(self) -> None:
         m_tier2 = run_model(
             {

@@ -162,6 +162,7 @@ class WorkbookPrivacyTests(unittest.TestCase):
         release = integrated_release_workbook()
         assert release is not None
         cases = (
+            ("Inputs", "E132", "125"),
             ("Corporate Roll-Up", "F6", "101"),
             ("Chip & Cooling Specs", "F6", "33"),
             ("Sensitivities", "C17", "0.66"),

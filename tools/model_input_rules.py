@@ -34,6 +34,7 @@ RULE_GPU_LIFE = ValidationRule("whole", "between", "4", "6", "Enter a whole GPU 
 RULE_WORKLOAD = ValidationRule("whole", "between", "1", "4", "Choose Workload Profile 1, 2, 3, or 4.")
 RULE_BIN = ValidationRule("whole", "between", "0", "1", "Enter 1 to enable this option or 0 to turn it off.")
 RULE_TERM_METH = ValidationRule("whole", "between", "1", "2", "Choose Terminal Method 1 (Multiple/Cap) or 2 (Salvage).")
+RULE_PROPCO_BASIS = ValidationRule("whole", "between", "1", "2", "Choose 1 for integrated or 2 for standalone NOI.")
 RULE_DC_COUNT = ValidationRule(
     "whole", "between", "1", "200", "Enter 1 to 200 modular data centers scaled across this campus or cluster."
 )
@@ -152,6 +153,10 @@ MODEL_INPUT_RULES: dict[str, ValidationRule] = {
     "propco_amort_qtrs": RULE_QTRS,
     "propco_min_dscr_cov": RULE_POS,
     "propco_min_debt_yield": RULE_RATE_HURDLE,
+    "propco_underwriting_basis": RULE_PROPCO_BASIS,
+    "propco_underwriting_rent_kw_mo": RULE_NONNEG,
+    "propco_underwriting_owner_cost_m_mw_yr": RULE_NONNEG,
+    "propco_underwriting_reserve_m_mw_yr": RULE_NONNEG,
     "enable_pref_equity": RULE_BIN,
     "pref_share_of_fac": RULE_PCT_0_1,
     "pref_pik_div_rate": RULE_PCT_0_1,
@@ -163,6 +168,9 @@ MODEL_INPUT_RULES: dict[str, ValidationRule] = {
     "fee_amort_qtrs": RULE_QTRS,
     "corp_tax_rate": RULE_PCT_0_1,
     "year1_bonus_depr_pct": RULE_PCT_0_1,
+    "original_gpu_bonus_eligible_share": RULE_PCT_0_1,
+    "refresh_bonus_depr_pct": RULE_PCT_0_1,
+    "refresh_gpu_bonus_eligible_share": RULE_PCT_0_1,
     "min_cash_buffer_m": RULE_NONNEG,
     "cash_sweep_threshold_m": RULE_NONNEG,
     "common_dist_sweep_pct": RULE_PCT_0_1,
@@ -172,6 +180,10 @@ MODEL_INPUT_RULES: dict[str, ValidationRule] = {
     "exit_ebitda_mult": RULE_POS,
     "terminal_method": RULE_TERM_METH,
     "hw_salvage_pct": RULE_PCT_0_1,
+    "exit_renew_expiring_host_lease": RULE_BIN,
+    "exit_host_renewal_cost_m": RULE_NONNEG,
+    "exit_gpu_replacement_cost_m": RULE_NONNEG,
+    "exit_closure_cost_m": RULE_NONNEG,
     # Pre-NTP & Queue Security
     "prentp_regime_id": RULE_REGIME,
     "zoning_water_lead_qtrs": RULE_LEAD_Q,

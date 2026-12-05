@@ -7,10 +7,13 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import ValidationRule, WorkbookRegistry, qsheet
+from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
+from excel_eval import norm_addr, split_sheet_ref
 from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO
 from model_input_rules import RULE_CORPORATE_ARCHETYPE
+from sheets_corporate_financials import CASH_FLOW_BRIDGE, write_corporate_financials
 from start_here import _set_internal_link
+from workbook_case_formulas import build_numbered_cases
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
@@ -20,6 +23,7 @@ from xl_styles import (
     BORDER_TOTAL,
     COL_FY_END,
     COL_FY_START,
+    COL_Q_START,
     FILL_COL_HDR,
     FILL_INPUT,
     FILL_SUBTOTAL,
@@ -37,6 +41,7 @@ from xl_styles import (
     HT_TBL_HDR,
     add_section_row,
     fy_col,
+    q_col,
     set_row_height,
     style_banner,
     write_cell,
@@ -95,6 +100,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.column_dimensions["D"].width = 14.5
     for c_i in range(COL_FY_START, COL_FY_END + 1):
         ws.column_dimensions[get_column_letter(c_i)].width = 12.5
+    for quarter in range(1, 41):
+        ws.column_dimensions[q_col(quarter)].width = 14.0
 
     cr: dict[str, Any] = {}
     ref["corp"] = cr
@@ -107,13 +114,6 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     f = ref["fin"]
 
     q_in = qsheet(SH_INPUTS)
-    q_sp = qsheet(SH_SPECS)
-    q_pr = qsheet(SH_PRENTP)
-    q_cap = qsheet(SH_CAP)
-    q_capex = qsheet(SH_CAPEX)
-    q_rev = qsheet(SH_REV)
-    q_debt = qsheet(SH_DEBT)
-    q_fin = qsheet(SH_FIN)
 
     # ------------------------------------------------------------------
     # Section 1: Modular Multi-Campus Portfolio Builder (Slots 1..8, 1..N DCs x Variable MW/DC)
@@ -532,7 +532,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # can cleanly INDEX Section 5's 6-Archetype Reference Block (0..5)
     # ------------------------------------------------------------------
     # Helper to write annual 10-year row (Cols A..N: Label | Units | Notes | 10-Yr/Peak | FY27..FY36)
-    def write_corp_10y_header(hdr_row: int, title_text: str) -> int:
+    def write_corp_10y_header(hdr_row: int, title_text: str, *, quarters: bool = False) -> int:
         add_section_row(ws, hdr_row, title_text, COL_FY_END, reg=reg)
         r_h = hdr_row + 1
         set_row_height(ws, r_h, 21.0)
@@ -553,6 +553,14 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             hc.fill = FILL_COL_HDR
             hc.alignment = ALIGN_CENTER
             hc.border = BORDER_HDR
+        if quarters:
+            for quarter in range(1, 41):
+                year, quarter_in_year = divmod(quarter - 1, 4)
+                cell = ws.cell(r_h, COL_Q_START + quarter - 1, f"FY{2027 + year} Q{1 + quarter_in_year}")
+                cell.font = FONT_TBL_HDR
+                cell.fill = FILL_COL_HDR
+                cell.alignment = ALIGN_CENTER
+                cell.border = BORDER_HDR
         return r_h + 1
 
     def write_corp_row(
@@ -613,7 +621,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # ------------------------------------------------------------------
     # Build Section 5 FIRST so we have exact row numbers for the 6x10 tables
     # ------------------------------------------------------------------
-    r5 = write_corp_10y_header(sec5_hdr_row, "5. Compare 100 MW archetypes")
+    r5 = write_corp_10y_header(sec5_hdr_row, "5. Compare 100 MW archetypes", quarters=True)
     cr["navigation_rows"] = (slot_rows[0], holdco_section, sec3_hdr_row, sec4_hdr_row, sec5_hdr_row)
     sec5_group_start = r5
 
@@ -621,22 +629,6 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     #   act_mw, rev, ex_rev, ebitda, da, spv_int, capex_net, restr_cash, spv_debt
     arch_blocks: dict[str, int] = {}
 
-    # Live annual parametric expressions for Deal column `dc` in ('E','F','G','H','I') on Inputs & Pre-NTP:
-    # Driven dynamically by Inputs!{dc}*, Pre-NTP!{dc}*, Chip & Cooling Specs, and Global Stress Overlay Inputs!$C$5!
-    sc_price = a["scen_price_mult"]
-    sc_util = a["scen_util_delta"]
-    sc_capex = a["scen_capex_mult"]
-    sc_delay = a["scen_delay_qtrs"]
-    sc_pwr = a["scen_power_mult"]
-    sc_spr = a["scen_spread_bps"]
-
-    def _d_in(dc: str, key_row: str) -> str:
-        return f"{q_in}!${dc}${a[key_row]}"
-
-    def _d_pr(dc: str, key_row: str) -> str:
-        return f"{q_pr}!${dc}${p[key_row]}"
-
-    # Write 9 contiguous 6-row archetype tables in Section 5
     metric_specs = [
         ("arch_act_mw", "Active Critical IT MW (100 MW Base)", "MW", FMT_DEC_1, "max"),
         ("arch_rev", "Annual GAAP Revenue (100 MW Base)", "$M", FMT_CURR_M, "sum"),
@@ -646,276 +638,119 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ("arch_capex", "Net Cash CapEx Outflow (Excl. Escrow)", "$M", FMT_CURR_M, "sum"),
         ("arch_restr", "Ending Cash Utility & Queue Escrow", "$M", FMT_CURR_M, "end"),
         ("arch_debt", "Ending Non-Recourse SPV Debt + Preferred", "$M", FMT_CURR_M, "end"),
+        ("arch_cash_int", "Campus Cash Interest", "$M", FMT_CURR_M, "sum"),
+        ("arch_wc", "Campus Working Capital & Prepayment Cash Flow", "$M", FMT_CURR_M, "sum"),
+        ("arch_lease_cfo", "Campus Operating Lease Cash Flow Adjustment", "$M", FMT_CURR_M, "sum"),
         ("arch_int", "SPV Debt Cash Interest & Fee Amortization", "$M", FMT_CURR_M, "sum"),
-        ("arch_op_inc", "Campus Pre-Tax Operating Income (EBITDA - D&A - Int)", "$M", FMT_CURR_M, "sum"),
-        ("arch_fcf_pre", "Campus Levered Pre-Tax Cash Flow (EBITDA - CapEx - Int + dDebt)", "$M", FMT_CURR_M, "sum"),
+        ("arch_op_inc", "Campus Earnings Before Tax", "$M", FMT_CURR_M, "sum"),
+        ("arch_fcf_pre", "Campus Levered Cash Flow Before Cash Taxes (Excl. Escrow)", "$M", FMT_CURR_M, "sum"),
         ("arch_exit_eq", "Campus Net Terminal Equity Value (EBITDA x Mult - Debt)", "$M", FMT_CURR_M, "end"),
+        ("arch_cfo", "Campus Operating Cash Flow", "$M", FMT_CURR_M, "sum"),
+        ("arch_tax", "Campus Cash Taxes", "$M", FMT_CURR_M, "sum"),
+        ("arch_book_nol", "Ending Campus Book Tax Loss Carryforward", "$M", FMT_CURR_M, "end"),
+        ("arch_cash_nol", "Ending Campus Cash Tax Loss Carryforward", "$M", FMT_CURR_M, "end"),
+        ("arch_draws", "Campus Senior and GPU Debt Draws", "$M", FMT_CURR_M, "sum"),
+        ("arch_principal", "Campus Senior and GPU Principal Payments", "$M", FMT_CURR_M, "sum"),
+        ("arch_financing", "Campus Financing Cash Flow Before Common Equity", "$M", FMT_CURR_M, "sum"),
+        ("arch_net_inc", "Campus Net Income Available to Common", "$M", FMT_CURR_M, "sum"),
+        ("arch_eq_contrib", "Campus Sponsor Common Equity Contributions", "$M", FMT_CURR_M, "sum"),
+        ("arch_eq_dist", "Campus Sponsor Common Equity Distributions", "$M", FMT_CURR_M, "sum"),
     ]
+    # Fiscal-year columns already sum or take the closing quarter on their owning schedule.
+    # Keep sources and signs identical for the active case and all five numbered cases.
+    cash_financing = ((SH_FIN, f["cff"], 1), (SH_FIN, f["eq_issued"], -1), (SH_FIN, f["eq_dist"], 1))
+    profile_sources = {
+        "arch_act_mw": ((SH_CAP, c["active_it_mw"], 1),),
+        "arch_rev": ((SH_REV, rv["tot_rev"], 1),),
+        "arch_ex_rev": ((SH_REV, rv["ex_pwr_rev"], 1),),
+        "arch_ebitda": ((SH_FIN, f["adj_ebitda"], 1),),
+        "arch_da": ((SH_CAPEX, x["tot_book_da"], 1), (SH_PRENTP, p["esa_amort"], 1), (SH_PRENTP, p["aro_acc"], 1)),
+        "arch_capex": ((SH_FIN, f["cfi"], -1), (SH_PRENTP, p["cfi_restr_cash"], 1)),
+        "arch_restr": ((SH_PRENTP, p["restr_cash_end"], 1),),
+        "arch_debt": ((SH_DEBT, d["tot_debt_end"], 1), (SH_DEBT, d["pref_end"], 1)),
+        "arch_cash_int": ((SH_FIN, f["cash_int"], 1),),
+        "arch_wc": ((SH_FIN, f["cfo_wc"], 1),),
+        "arch_lease_cfo": ((SH_OPEX, ref["opex"]["cfo_lease_adj"], 1),),
+        "arch_int": ((SH_FIN, f["cash_int"], 1), (SH_FIN, f["fee_amort"], 1)),
+        "arch_op_inc": ((SH_FIN, f["ebt"], 1),),
+        "arch_fcf_pre": (
+            (SH_FIN, f["cfo"], 1),
+            (SH_FIN, f["cash_tax"], 1),
+            (SH_FIN, f["cfi"], 1),
+            (SH_PRENTP, p["cfi_restr_cash"], -1),
+            *cash_financing,
+        ),
+        "arch_cfo": ((SH_FIN, f["cfo"], 1),),
+        "arch_tax": ((SH_FIN, f["cash_tax"], 1),),
+        "arch_book_nol": ((SH_FIN, f["book_nol_end"], 1),),
+        "arch_cash_nol": ((SH_FIN, f["tax_nol_end"], 1),),
+        "arch_draws": ((SH_DEBT, d["prop_draw"], 1), (SH_DEBT, d["ddtl_draw"], 1)),
+        "arch_principal": ((SH_DEBT, d["prop_repay"], 1), (SH_DEBT, d["ddtl_repay"], 1)),
+        "arch_financing": cash_financing,
+        "arch_net_inc": ((SH_FIN, f["net_inc_common"], 1),),
+        "arch_eq_contrib": ((SH_FIN, f["eq_issued"], 1),),
+        "arch_eq_dist": ((SH_FIN, f["eq_dist"], 1),),
+    }
+    deal_count = len(DEAL_PRESETS)
+    campus_mw = split_sheet_ref(a["total_campus_mw"], SH_INPUTS)
+    campus_mw = (campus_mw[0], norm_addr(campus_mw[1]))
+    deal_selector = split_sheet_ref(a["active_deal_id"], SH_INPUTS)
+    deal_selector = (deal_selector[0], norm_addr(deal_selector[1]))
+    profile_columns = [fy_col(y) for y in range(1, 11)] + [q_col(q) for q in range(1, 41)]
+    roots = {
+        (sheet, f"{column}{row}")
+        for terms in profile_sources.values()
+        for sheet, row, _ in terms
+        for column in profile_columns
+    } | {campus_mw}
+    cash_bridge_header_row = r5 + len(metric_specs) * (deal_count + 1) + 1
+    case_cells = ({cell: f"{qsheet(cell[0])}!{cell[1]}" for cell in roots},) + build_numbered_cases(
+        wb,
+        ws,
+        roots,
+        selector=deal_selector,
+        start_row=cash_bridge_header_row + 2 + len(CASH_FLOW_BRIDGE) + 1,
+        deal_count=deal_count,
+    )
 
-    for m_key, m_lbl, m_unit, m_fmt, m_agg in metric_specs:
-        arch_blocks[m_key] = r5
+    def profile_formula(metric: str, deal: int, column: str) -> str:
+        """Apply the same source reconciliation and scaling to each deal."""
+        if metric == "arch_exit_eq":
+            return (
+                f"=MAX(0,{column}{arch_blocks['arch_ebitda'] + deal}*{cr['corp_mult']}"
+                f"-{column}{arch_blocks['arch_debt'] + deal})"
+            )
+        sources = case_cells[deal]
+        subtotal = "".join(
+            f"{'+' if sign > 0 else '-'}{sources[sheet, f'{column}{row}']}"
+            for sheet, row, sign in profile_sources[metric]
+        ).removeprefix("+")
+        size = sources[campus_mw]
+        return f"=IF({size}>0,({subtotal})*100/MAX(0.001,{size}),0)"
 
-        # Row offset 0: Archetype 0 = Exact 1:1 link to Active Single-Campus Schedules normalized to 100 MW (Cols E..N)
-        norm0 = f"(100/MAX(1,{a['total_campus_mw']}))"
-
-        def _active_link_fn(y_i: int, cl: str, _pl: str | None, mk: str = m_key) -> str:
-            if mk == "arch_act_mw":
-                return f"=({q_cap}!{cl}{c['active_it_mw']})*{norm0}"
-            if mk == "arch_rev":
-                return f"=({q_rev}!{cl}{rv['tot_rev']})*{norm0}"
-            if mk == "arch_ex_rev":
-                return f"=({q_rev}!{cl}{rv['ex_pwr_rev']})*{norm0}"
-            if mk == "arch_ebitda":
-                return f"=({q_fin}!{cl}{f['adj_ebitda']})*{norm0}"
-            if mk == "arch_da":
-                return (
-                    f"=({q_capex}!{cl}{x['tot_book_da']}+{q_pr}!{cl}{p['esa_amort']}+{q_pr}!{cl}{p['aro_acc']})*{norm0}"
-                )
-            if mk == "arch_int":
-                return f"=({q_fin}!{cl}{f['cash_int']}+{q_fin}!{cl}{f['fee_amort']})*{norm0}"
-            if mk == "arch_capex":
-                return f"=-({q_fin}!{cl}{f['cfi']}-{q_pr}!{cl}{p['cfi_restr_cash']})*{norm0}"
-            if mk == "arch_restr":
-                return f"=({q_pr}!{cl}{p['restr_cash_end']})*{norm0}"
-            if mk == "arch_op_inc":
-                return f"={cl}{arch_blocks['arch_ebitda']}-{cl}{arch_blocks['arch_da']}-{cl}{arch_blocks['arch_int']}"
-            if mk == "arch_fcf_pre":
-                r_db0 = arch_blocks["arch_debt"]
-                d_chg = f"{cl}{r_db0}" if y_i == 1 else f"({cl}{r_db0}-{_pl}{r_db0})"
-                return (
-                    f"={cl}{arch_blocks['arch_ebitda']}-{cl}{arch_blocks['arch_capex']}"
-                    f"-{cl}{arch_blocks['arch_int']}+{d_chg}"
-                )
-            if mk == "arch_exit_eq":
-                return f"=MAX(0,{cl}{arch_blocks['arch_ebitda']}*{cr['corp_mult']}-{cl}{arch_blocks['arch_debt']})"
-            return f"=({q_debt}!{cl}{d['tot_debt_end']}+{q_debt}!{cl}{d['pref_end']})*{norm0}"
-
-        r5 = write_corp_row(
-            r5,
-            f"{m_key}_0",
-            f"{m_lbl} — [0: Active Schedule]",
-            m_unit,
-            "Exact 1:1 link to Tabs 9-15 FY columns",
-            _active_link_fn,
-            m_fmt,
-            m_agg,
-        )
-
-        # Rows offset 1..5: Deals 1..5 live stress-linked formulas from Inputs!E:I & Pre-NTP!E:I
-        for d_idx, dc in enumerate(("E", "F", "G", "H", "I"), start=1):
-            md = _d_in(dc, "operating_mode_row")
-            sku1 = _d_in(dc, "primary_chip_id_row")
-            ct_id = _d_in(dc, "cooling_tier_id_row")
-            dcc_d = _d_in(dc, "campus_dc_count_row")
-            p1m_d = _d_in(dc, "phase1_mw_row")
-            p2m_d = _d_in(dc, "phase2_mw_row")
-            p3m_d = _d_in(dc, "phase3_mw_row")
-            p1q_d = f"({_d_in(dc, 'phase1_rfs_q_row')}+{sc_delay})"
-            p2q_d = f"({_d_in(dc, 'phase2_rfs_q_row')}+{sc_delay})"
-            p3q_d = f"({_d_in(dc, 'phase3_rfs_q_row')}+{sc_delay})"
-
-            # Active MW at Q4 of year y_i (q_end = 4*y_i) and average active MW across the 4 quarters of year y_i
-            def _end_mw_expr(
-                y_i: int,
-                p1q_s: str = p1q_d,
-                p2q_s: str = p2q_d,
-                p3q_s: str = p3q_d,
-                m1: str = p1m_d,
-                m2: str = p2m_d,
-                m3: str = p3m_d,
-            ) -> str:
-                qe = y_i * 4
-                return f"(IF({qe}>={p1q_s},{m1},0)+IF({qe}>={p2q_s},{m2},0)+IF({qe}>={p3q_s},{m3},0))"
-
-            def _qtr_mw_sum_expr(
-                y_i: int,
-                p1q_s: str = p1q_d,
-                p2q_s: str = p2q_d,
-                p3q_s: str = p3q_d,
-                m1: str = p1m_d,
-                m2: str = p2m_d,
-                m3: str = p3m_d,
-            ) -> str:
-                # Number of active quarters in year y_i (0..4) for a phase with RFS pq: MAX(0, MIN(4, 4*y_i - pq + 1))
-                return (
-                    f"(MAX(0,MIN(4,{y_i * 4}-{p1q_s}+1))*{m1}"
-                    f"+MAX(0,MIN(4,{y_i * 4}-{p2q_s}+1))*{m2}"
-                    f"+MAX(0,MIN(4,{y_i * 4}-{p3q_s}+1))*{m3})"
-                )
-
-            # Chip specs via INDEX on Chip & Cooling Specs rows cs..ce & Cooling Tiers rows ts..te:
-            cs, ce = int(ref["specs"]["chip_start_r"]), int(ref["specs"]["chip_end_r"])
-            ts, te = int(ref["specs"]["cool_start_r"]), int(ref["specs"]["cool_end_r"])
-            c_cpr = f"INDEX({q_sp}!$E${cs}:$E${ce},{sku1})"
-            c_rkw = f"INDEX({q_sp}!$F${cs}:$F${ce},{sku1})"
-            c_bom = f"(INDEX({q_sp}!$U${cs}:$U${ce},{sku1})+INDEX({q_sp}!$V${cs}:$V${ce},{sku1}))"
-            c_crate = f"INDEX({q_sp}!$W${cs}:$W${ce},{sku1})"
-            c_srate = f"INDEX({q_sp}!$X${cs}:$X${ce},{sku1})"
-            c_tps_r = f"INDEX({q_sp}!$AD${cs}:$AD${ce},{sku1})"
-            cool_pue = f"INDEX({q_sp}!$D${ts}:$D${te},{ct_id})"
-            cool_mep_m = f"INDEX({q_sp}!$E${ts}:$E${te},{ct_id})"
-            cool_cdu_m = f"INDEX({q_sp}!$F${ts}:$F${te},{ct_id})"
-
-            racks_mw = f"(1000*{_d_in(dc, 'compute_it_share_row')}/{c_rkw})"
-            chips_mw = f"({racks_mw}*{c_cpr}*(1-{_d_in(dc, 'rma_spare_buffer_row')}))"
-            pwr_mwh = f"(((1-{_d_in(dc, 'btm_gas_share_row')})*{_d_in(dc, 'grid_power_mwh_row')}+{_d_in(dc, 'btm_gas_share_row')}*{_d_in(dc, 'btm_power_mwh_row')})*{sc_pwr}+{_d_in(dc, 'water_chem_mwh_row')})"
-
-            def _make_deal_fn(
-                mk: str = m_key,
-                dc_s: str = dc,
-                md_s: str = md,
-                chips_s: str = chips_mw,
-                racks_s: str = racks_mw,
-                crate_s: str = c_crate,
-                srate_s: str = c_srate,
-                tps_s: str = c_tps_r,
-                bom_s: str = c_bom,
-                pue_s: str = cool_pue,
-                cmep_s: str = cool_mep_m,
-                ccdu_s: str = cool_cdu_m,
-                pwr_s: str = pwr_mwh,
-                p1q_s: str = p1q_d,
-                p2q_s: str = p2q_d,
-                p3q_s: str = p3q_d,
-                dcc_s: str = dcc_d,
-                m1_s: str = p1m_d,
-                m2_s: str = p2m_d,
-                m3_s: str = p3m_d,
-            ) -> Any:
-                tot_m = f"({dcc_s}*({m1_s}+{m2_s}+{m3_s}))"
-                tax_m = f"(1+{_d_in(dc_s, 'sales_tax_rate_row')}*(1-{_d_in(dc_s, 'dc_tax_exemption_pct_row')}))"
-                fac_mw_e = (
-                    f"IF({md_s}=2,0,({_d_in(dc_s, 'land_interconnect_m_mw_row')}+{_d_in(dc_s, 'core_shell_m_mw_row')}"
-                    f"+({_d_in(dc_s, 'base_mep_m_mw_row')}*{cmep_s}+{ccdu_s})*{tax_m})*{sc_capex})"
-                )
-                it_mw_e = f"IF({md_s}=4,0,{racks_s}*{bom_s}*{sc_capex}*{tax_m})"
-
-                def _fn(y_i: int, cl: str, _pl: str | None) -> str:
-                    nm = f"(100/MAX(1,{tot_m}))"
-                    qmw = f"({dcc_s}*{_qtr_mw_sum_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
-                    emw = f"({dcc_s}*{_end_mw_expr(y_i, p1q_s, p2q_s, p3q_s, m1_s, m2_s, m3_s)}*{nm})"
-                    esc_p = f"((1+{_d_in(dc_s, 'power_annual_esc_row')})^{y_i - 1})"
-                    esc_l = f"((1+{_d_in(dc_s, 'propco_annual_escalator_row')})^{y_i - 1})"
-
-                    if mk == "arch_act_mw":
-                        return f"={emw}"
-                    if mk in ("arch_rev", "arch_ex_rev"):
-                        c_sh = _d_in(dc_s, "committed_share_row")
-                        s_ut = f"MIN(0.98,MAX(0.25,{_d_in(dc_s, 'spot_base_util_row')}+{sc_util}))"
-                        i_ut = f"MIN(0.90,MAX(0.25,{_d_in(dc_s, 'inference_fleet_util_row')}+{sc_util}))"
-                        bm_rev_q_mw = f"({chips_s}*2190*({c_sh}*{crate_s}*{sc_price}+(1-{c_sh})*{s_ut}*{srate_s}*{sc_price})/1000000)"
-                        tok_p = (
-                            f"((1-{_d_in(dc_s, 'output_token_share_row')})*{_d_in(dc_s, 'input_price_m_tok_row')}"
-                            f"*((1-{_d_in(dc_s, 'prompt_cache_hit_rate_row')})+{_d_in(dc_s, 'prompt_cache_hit_rate_row')}*{_d_in(dc_s, 'cached_input_disc_row')})"
-                            f"+{_d_in(dc_s, 'output_token_share_row')}*{_d_in(dc_s, 'output_price_m_tok_row')})*{sc_price}"
-                        )
-                        tok_rev_q_mw = f"({chips_s}*{tps_s}*1.55*{i_ut}*2190*3600/1000000*{tok_p}/1000000)"
-                        pr_base_q_mw = (
-                            f"((1000*{_d_in(dc_s, 'propco_lease_kw_mo_row')}*{sc_price}*{esc_l}*3"
-                            f"+{racks_s}*{_d_in(dc_s, 'cross_connect_rack_mo_row')}*3)/1000000)"
-                        )
-                        pr_pass_q_mw = (
-                            f"(0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*{_d_in(dc_s, 'propco_nnn_passthrough_row')})"
-                            if mk == "arch_rev"
-                            else "0"
-                        )
-                        return f"={qmw}*IF({md_s}=4,{pr_base_q_mw}+{pr_pass_q_mw},IF({md_s}=3,{tok_rev_q_mw},{bm_rev_q_mw}))"
-
-                    r_act = arch_blocks["arch_act_mw"] + d_idx
-                    r_exr = arch_blocks["arch_ex_rev"] + d_idx
-
-                    if mk == "arch_ebitda":
-                        pwr_q_mw = f"(0.82*{pue_s}*2190*{pwr_s}*{esc_p}/1000000)"
-                        colo_q_mw = f"IF({md_s}=2,1000*{_d_in(dc_s, 'colo_rent_kw_mo_row')}*3*{esc_l}/1000000,0)"
-                        fix_q_mw = (
-                            f"(({_d_in(dc_s, 'dc_ops_staff_mw_yr_row')}+IF({md_s}=2,0,{_d_in(dc_s, 'prop_tax_ins_mw_yr_row')})"
-                            f"+{it_mw_e}*{_d_in(dc_s, 'rma_maint_pct_it_row')})/4)"
-                        )
-                        var_pct = f"(IF({md_s}=4,0,{_d_in(dc_s, 'sre_infra_pct_rev_row')}+{_d_in(dc_s, 'rd_pct_rev_row')})+{_d_in(dc_s, 'sga_pct_rev_row')})"
-                        base_op_yr = f"IF({cl}{r_act}>0,4*(IF({md_s}=4,0,{_d_in(dc_s, 'rd_base_qtr_m_row')})+{_d_in(dc_s, 'sga_base_qtr_m_row')})*{nm},0)"
-                        pr_leak_mw = f"IF({md_s}=4,0.95*0.80*{pue_s}*2190*{pwr_s}*{esc_p}/1000000*(1-{_d_in(dc_s, 'propco_nnn_passthrough_row')}),{pwr_q_mw})"
-                        return f"={cl}{r_exr}*(1-{var_pct})-{qmw}*({pr_leak_mw}+{colo_q_mw}+{fix_q_mw})-{base_op_yr}"
-
-                    if mk == "arch_da":
-                        fac_da_mw_yr = f"IF({md_s}=2,0,{fac_mw_e}/20)"
-                        it_da_mw_yr = f"IF({md_s}=4,0,{it_mw_e}/MAX(1,{_d_in(dc_s, 'gpu_useful_life_yrs_row')}))"
-                        return f"=({qmw}/4)*({fac_da_mw_yr}+{it_da_mw_yr})"
-
-                    if mk == "arch_capex":
-                        it_add_yr = (
-                            f"({cl}{r_act}*{it_mw_e})" if y_i == 1 else f"(MAX(0,{cl}{r_act}-{_pl}{r_act})*{it_mw_e})"
-                        )
-                        fac_yr = f"(60*{fac_mw_e})" if y_i == 1 else (f"(40*{fac_mw_e})" if y_i == 2 else "0")
-                        ref_yr = (
-                            f"+IF(AND({md_s}<>4,{_d_in(dc_s, 'enable_yr6_refresh_row')}=1),60*{it_mw_e},0)"
-                            if y_i == 6
-                            else (
-                                f"+IF(AND({md_s}<>4,{_d_in(dc_s, 'enable_yr6_refresh_row')}=1),40*{it_mw_e},0)"
-                                if y_i == 7
-                                else ""
-                            )
-                        )
-                        maint_yr = f"({cl}{r_exr}*{_d_in(dc_s, 'maint_capex_pct_rev_row')})"
-                        return f"={fac_yr}+{it_add_yr}{ref_yr}+{maint_yr}"
-
-                    if mk == "arch_restr":
-                        qe = y_i * 4
-                        rel_q = f"(MAX({p1q_s},{p2q_s},{p3q_s})+{_d_pr(dc_s, 'release_qtrs_row')})"
-                        pre_s = f"(({_d_pr(dc_s, 'study_crd_mw_row')}+{_d_pr(dc_s, 'sub_upg_mw_row')})*IF({md_s}=2,0,1)+{_d_pr(dc_s, 'lease_sec_mw_row')})*{sc_capex}"
-                        post_s = f"({_d_pr(dc_s, 'lease_sec_mw_row')}*{sc_capex})"
-                        gross_s = f"(MAX(0,100-{cl}{r_act})*{pre_s}+IF({qe}<{rel_q},{cl}{r_act}*{post_s},0))"
-                        return f"={gross_s}*(1-{_d_pr(dc_s, 'lc_share_row')})"
-
-                    if mk == "arch_debt":
-                        prop_d = f"IF({md_s}=2,0,100*{fac_mw_e}*({_d_in(dc_s, 'propco_max_ltc_row')}+IF({_d_in(dc_s, 'enable_pref_equity_row')}=1,{_d_in(dc_s, 'pref_share_of_fac_row')},0))*MAX(0,1-MAX(0,{y_i}-2)/20))"
-                        ddtl_sched = (
-                            f"MAX(0,1-({y_i}-1)/4)"
-                            if y_i <= 5
-                            else f"IF({_d_in(dc_s, 'enable_yr6_refresh_row')}=1,MAX(0,1-({y_i}-6)/4),0)"
-                        )
-                        ddtl_d = (
-                            f"IF({md_s}=4,0,{cl}{r_act}*{it_mw_e}*{_d_in(dc_s, 'ddtl_advance_rate_row')}*{ddtl_sched})"
-                        )
-                        return f"={prop_d}+{ddtl_d}"
-
-                    if mk == "arch_op_inc":
-                        return (
-                            f"={cl}{arch_blocks['arch_ebitda'] + d_idx}"
-                            f"-{cl}{arch_blocks['arch_da'] + d_idx}"
-                            f"-{cl}{arch_blocks['arch_int'] + d_idx}"
-                        )
-                    if mk == "arch_fcf_pre":
-                        r_dbd = arch_blocks["arch_debt"] + d_idx
-                        d_chg = f"{cl}{r_dbd}" if y_i == 1 else f"({cl}{r_dbd}-{_pl}{r_dbd})"
-                        return (
-                            f"={cl}{arch_blocks['arch_ebitda'] + d_idx}-{cl}{arch_blocks['arch_capex'] + d_idx}"
-                            f"-{cl}{arch_blocks['arch_int'] + d_idx}+{d_chg}"
-                        )
-                    if mk == "arch_exit_eq":
-                        return (
-                            f"=MAX(0,{cl}{arch_blocks['arch_ebitda'] + d_idx}*{cr['corp_mult']}"
-                            f"-{cl}{arch_blocks['arch_debt'] + d_idx})"
-                        )
-
-                    # arch_int
-                    r_dbt = arch_blocks["arch_debt"] + d_idx
-                    rate_bl = (
-                        f"({_d_in(dc_s, 'base_sofr_row')}+({_d_in(dc_s, 'propco_spread_bps_row')}+{sc_spr})/10000)"
-                    )
-                    return f"={cl}{r_dbt}*{rate_bl}"
-
-                return _fn
-
+    for metric, label, unit, fmt, aggregation in metric_specs:
+        arch_blocks[metric] = r5
+        for deal in range(deal_count + 1):
             r5 = write_corp_row(
                 r5,
-                f"{m_key}_{d_idx}",
-                f"  Deal {d_idx} Reference Profile",
-                m_unit,
-                f"Live Deal {d_idx} x Active Stress",
-                _make_deal_fn(),
-                m_fmt,
-                m_agg,
+                f"{metric}_{deal}",
+                f"  Deal {deal} Reference Profile" if deal else f"{label} — [0: Active Schedule]",
+                unit,
+                f"Live Deal {deal} × active stress" if deal else "Live single-campus schedules",
+                lambda _year, column, _previous, key=metric, case=deal: profile_formula(key, case, column),
+                fmt,
+                aggregation,
             )
+            if metric != "arch_exit_eq":
+                for quarter in range(1, 41):
+                    write_cell(
+                        ws,
+                        r5 - 1,
+                        COL_Q_START + quarter - 1,
+                        profile_formula(metric, deal, q_col(quarter)),
+                        num_fmt=fmt,
+                        border=BORDER_GRID,
+                    )
 
     if reg is not None:
         reg.register_row_group(SH_CORP, sec5_group_start, r5 - 1)
@@ -926,16 +761,22 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         block_key: str,
         y_i: int,
         *,
-        mode_filter: str = "all",  # "all", "cons" (modes 1 & 2), "jv" (mode 3), "vie_nci" (mode 2 * (1-stake)), "jv_stake" (mode 3 * stake)
+        mode_filter: str = "all",  # Consolidation before or after the specified ownership share.
+        quarterly: bool = False,
     ) -> str:
         b_start = arch_blocks[block_key]
         b_end = b_start + 5
         parts: list[str] = []
         for sr in slot_rows:
-            tau = f"({y_i}-$H${sr}+1)"
+            if quarterly:
+                tau = f"({y_i}-($H${sr}-1)*4)"
+                start, end, periods = "O", "BB", 40
+            else:
+                tau = f"({y_i}-$H${sr}+1)"
+                start, end, periods = "E", "N", 10
             val_lookup = (
-                f"IF(OR({tau}<1,{tau}>10),0,"
-                f"IFERROR(INDEX($E${b_start}:$N${b_end},IF($D${sr}>=0,$D${sr}+1,99),{tau}),0))*MAX(0,$G${sr}/100)"
+                f"IF(OR({tau}<1,{tau}>{periods}),0,"
+                f"IFERROR(INDEX(${start}${b_start}:${end}${b_end},IF($D${sr}>=0,$D${sr}+1,99),{tau}),0))*MAX(0,$G${sr}/100)"
             )
             if mode_filter == "all":
                 cond = f"($B${sr}=1)"
@@ -1048,331 +889,9 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     set_row_height(ws, tot_run_row_num + 1, 8.0)
 
-    # ------------------------------------------------------------------
-    # Section 4: Consolidated Corporate P&L, HoldCo L/Cs, NOLs & Returns
-    # ------------------------------------------------------------------
-    r4 = write_corp_10y_header(sec4_hdr_row, "4. Review financial results")
-
-    r4 = write_corp_row(
-        r4,
-        "cons_campus_rev",
-        "Consolidated Campus Segment Revenue",
-        "$M",
-        "Modes 1 & 2 consolidated campus revenue",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_rev', y_i, mode_filter='cons')}",
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "cons_ex_pwr_rev",
-        "  Memo: Consolidated Ex-Power Revenue",
-        "$M",
-        "Drives variable HoldCo G&A",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_ex_rev', y_i, mode_filter='cons')}",
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "jv_mgmt_fees",
-        "Plus: Unconsolidated JV Asset & Development Mgmt Fees",
-        "$M",
-        "HoldCo fee % x 100% gross JV campus revenue",
-        lambda y_i, cl, pl: f"=({_portfolio_sum_expr('arch_rev', y_i, mode_filter='jv')})*{cr['jv_fee_pct']}",
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "corp_tot_rev",
-        "Total Consolidated Corporate Revenue",
-        "$M",
-        "Consolidated Campus Revenue + JV Management Fees",
-        lambda y_i, cl, pl: f"={cl}{cr['cons_campus_rev']}+{cl}{cr['jv_mgmt_fees']}",
-        FMT_CURR_M,
-        "sum",
-        is_sub=True,
-    )
-    r4 = write_corp_row(
-        r4,
-        "seg_adj_ebitda",
-        "Total Consolidated Segment Adjusted EBITDA",
-        "$M",
-        "Before unallocated HoldCo R&D and G&A",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_ebitda', y_i, mode_filter='cons')}",
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "holdco_opex",
-        "Less: Unallocated HoldCo Platform R&D & Executive G&A",
-        "$M",
-        "Fixed HoldCo R&D + G&A base + Variable % Ex-Power Rev",
-        lambda y_i, cl, pl: (
-            f"=IF($B${pt_r}>0,{cr['hc_rd_base']}+{cr['hc_ga_base']},0)+{cl}{cr['cons_ex_pwr_rev']}*{cr['hc_ga_pct']}"
-        ),
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "corp_adj_ebitda",
-        "Consolidated Corporate Adjusted EBITDA",
-        "$M",
-        "Segment EBITDA + JV Mgmt Fees - Unallocated HoldCo OpEx",
-        lambda y_i, cl, pl: f"={cl}{cr['seg_adj_ebitda']}+{cl}{cr['jv_mgmt_fees']}-{cl}{cr['holdco_opex']}",
-        FMT_CURR_M,
-        "sum",
-        is_sub=True,
-    )
-    r4 = write_corp_row(
-        r4,
-        "corp_ebitda_margin",
-        "Consolidated Corporate Adjusted EBITDA Margin",
-        "%",
-        "Demonstrates multi-campus HoldCo operating leverage",
-        lambda y_i, cl, pl: f"=IF({cl}{cr['corp_tot_rev']}>0.1,{cl}{cr['corp_adj_ebitda']}/{cl}{cr['corp_tot_rev']},0)",
-        FMT_PCT,
-        f"custom:=IF(D{cr['corp_tot_rev']}>0.1,D{cr['corp_adj_ebitda']}/D{cr['corp_tot_rev']},0)",
-    )
-    r4 = write_corp_row(
-        r4,
-        "cons_da_sbc",
-        "Less: Campus D&A, ESA Amort, ARO Accretion & HoldCo SBC",
-        "$M",
-        "Consolidated D&A + non-cash corporate SBC",
-        lambda y_i, cl, pl: (
-            f"=({_portfolio_sum_expr('arch_da', y_i, mode_filter='cons')})+{cl}{cr['cons_campus_rev']}*{cr['hc_sbc_pct']}"
-        ),
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "jv_eq_inc",
-        "Memo: After-Tax Equity in Earnings of Unconsolidated JVs",
-        "$M",
-        "Sponsor Stake % x Unconsolidated JV Net Earnings (ASC 323)",
-        lambda y_i, cl, pl: (
-            f"=({_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='jv_stake')})"
-            f"*(1-IF(({_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='jv_stake')})>0,{a['corp_tax_rate']},0))"
-        ),
-        FMT_CURR_M,
-        "sum",
-    )
-    r4 = write_corp_row(
-        r4,
-        "corp_ebit",
-        "Consolidated Corporate GAAP Operating Income (EBIT)",
-        "$M",
-        "Corporate Adj. EBITDA - Consolidated D&A & HoldCo SBC",
-        lambda y_i, cl, pl: f"={cl}{cr['corp_adj_ebitda']}-{cl}{cr['cons_da_sbc']}",
-        FMT_CURR_M,
-        "sum",
-        is_sub=True,
-    )
-
-    # Pre-register L/C escrow rows below so interest/fees can reference them cleanly
-    r_spv_int = r4
-    r_hc_fin = r4 + 1
-    r_ebt = r4 + 2
-    r_nol_used = r4 + 3
-    r_nol_end = r4 + 4
-    r_tax = r4 + 5
-    r_net_inc = r4 + 6
-    r_gross_esc = r4 + 7
-    r_lc_sub = r4 + 8
-    r_net_esc = r4 + 9
-    r_tot_debt = r4 + 10
-    r_vie_nci_cf = r4 + 11
-    r_fcfe = r4 + 12
-    r_exit_eq = r4 + 13
-
-    write_corp_row(
-        r_gross_esc,
-        "gross_escrow",
-        "Gross Consolidated Campus Cash Utility Escrows",
-        "$M",
-        "Before HoldCo Revolving L/C substitution",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_restr', y_i, mode_filter='cons')}",
-        FMT_CURR_M,
-        "max",
-    )
-    write_corp_row(
-        r_lc_sub,
-        "lc_sub_escrow",
-        "Less: HoldCo Revolving L/C Utility Escrow Substitution",
-        "$M",
-        "Unlocks trapped restricted cash up to L/C limit",
-        lambda y_i, cl, pl: f"=MIN({cr['lc_limit']},{cl}{r_gross_esc}*{cr['lc_sub_pct']})",
-        FMT_CURR_M,
-        "max",
-    )
-    write_corp_row(
-        r_net_esc,
-        "net_escrow",
-        "Net Trapped Corporate Utility Restricted Cash",
-        "$M",
-        "Remaining cash utility escrow on Corporate Balance Sheet",
-        lambda y_i, cl, pl: f"=MAX(0,{cl}{r_gross_esc}-{cl}{r_lc_sub})",
-        FMT_CURR_M,
-        "end",
-        is_sub=True,
-    )
-    write_corp_row(
-        r_spv_int,
-        "cons_spv_int",
-        "Less: Ring-Fenced SPV Debt Interest & Fee Amortization",
-        "$M",
-        "Non-recourse campus PropCo & GPU DDTL interest",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_int', y_i, mode_filter='cons')}",
-        FMT_CURR_M,
-        "sum",
-    )
-    write_corp_row(
-        r_hc_fin,
-        "holdco_fin_cost",
-        "Less: HoldCo Convertible Coupon & L/C Revolver Fees",
-        "$M",
-        "Convert coupon + issued/undrawn HoldCo L/C fees",
-        lambda y_i, cl, pl: (
-            f"=IF($B${pt_r}>0,{cr['conv_prin']}*{cr['conv_rate']},0)"
-            f"+{cl}{r_lc_sub}*({cr['lc_iss_bps']}/10000)"
-            f"+MAX(0,{cr['lc_limit']}-{cl}{r_lc_sub})*({cr['lc_und_bps']}/10000)"
-        ),
-        FMT_CURR_M,
-        "sum",
-    )
-    write_corp_row(
-        r_ebt,
-        "corp_ebt",
-        "Consolidated Pre-Tax Income (EBT)",
-        "$M",
-        "Corporate EBIT - SPV Interest - HoldCo Convert & L/C Cost",
-        lambda y_i, cl, pl: f"={cl}{cr['corp_ebit']}-{cl}{r_spv_int}-{cl}{r_hc_fin}",
-        FMT_CURR_M,
-        "sum",
-        is_sub=True,
-    )
-    write_corp_row(
-        r_nol_used,
-        "nol_used",
-        "Federal NOL Carryforward Utilized (IRC Sec. 172 Cap)",
-        "$M",
-        "Capped at 80% of positive EBT ($0 if Valuation Allowance=1)",
-        lambda y_i, cl, pl: (
-            f"=IF(OR({cr['va_flag']}=1,{cl}{r_ebt}<=0),0,MIN({cr['open_nol']},{cl}{r_ebt}*{cr['nol_cap_pct']}))"
-            if y_i == 1
-            else f"=IF(OR({cr['va_flag']}=1,{cl}{r_ebt}<=0),0,MIN({pl}{r_nol_end},{cl}{r_ebt}*{cr['nol_cap_pct']}))"
-        ),
-        FMT_CURR_M,
-        "sum",
-    )
-    write_corp_row(
-        r_nol_end,
-        "nol_end",
-        "Ending Corporate Federal NOL Carryforward Pool",
-        "$M",
-        "Beg NOL + Pre-Tax Losses Generated - NOL Utilized",
-        lambda y_i, cl, pl: (
-            f"={cr['open_nol']}+MAX(0,-{cl}{r_ebt})-{cl}{r_nol_used}"
-            if y_i == 1
-            else f"={pl}{r_nol_end}+MAX(0,-{cl}{r_ebt})-{cl}{r_nol_used}"
-        ),
-        FMT_CURR_M,
-        "end",
-    )
-    write_corp_row(
-        r_tax,
-        "corp_tax",
-        "Consolidated Corporate Cash Income Taxes",
-        "$M",
-        "Statutory Tax Rate x (Positive EBT - NOL Utilized)",
-        lambda y_i, cl, pl: f"=MAX(0,{cl}{r_ebt}-{cl}{r_nol_used})*{a['corp_tax_rate']}",
-        FMT_CURR_M,
-        "sum",
-    )
-    write_corp_row(
-        r_net_inc,
-        "corp_net_inc",
-        "Consolidated Net Income Attributable to Parent",
-        "$M",
-        "EBT - Cash Tax + JV Equity Income - VIE NCI Attribution",
-        lambda y_i, cl, pl: (
-            f"={cl}{r_ebt}-{cl}{r_tax}+{cl}{cr['jv_eq_inc']}"
-            f"-MAX(0,{_portfolio_sum_expr('arch_op_inc', y_i, mode_filter='vie_nci')})*(1-{a['corp_tax_rate']})"
-        ),
-        FMT_CURR_M,
-        "sum",
-        is_tot=True,
-    )
-    write_corp_row(
-        r_tot_debt,
-        "corp_tot_debt",
-        "Total Debt & Preferred (SPV Non-Recourse + HoldCo Convert)",
-        "$M",
-        "Consolidated SPV Debt/Pref + HoldCo Convertible Notes",
-        lambda y_i, cl, pl: (
-            f"=({_portfolio_sum_expr('arch_debt', y_i, mode_filter='cons')})+IF($B${pt_r}>0,{cr['conv_prin']},0)"
-        ),
-        FMT_CURR_M,
-        "end",
-    )
-    write_corp_row(
-        r_vie_nci_cf,
-        "vie_nci_cf",
-        "Less: VIE Noncontrolling Interest Cash Flow Attribution",
-        "$M",
-        "NCI partner (1 - Stake) share of consolidated VIE levered CF",
-        lambda y_i, cl, pl: f"={_portfolio_sum_expr('arch_fcf_pre', y_i, mode_filter='vie_nci')}",
-        FMT_CURR_M,
-        "sum",
-    )
-
-    def _fcfe_fn(y_i: int, cl: str, pl: str | None) -> str:
-        cons_capex = f"({_portfolio_sum_expr('arch_capex', y_i, mode_filter='cons')})"
-        jv_cf = f"({_portfolio_sum_expr('arch_fcf_pre', y_i, mode_filter='jv_stake')})"
-        debt_delta = f"{cl}{r_tot_debt}" if y_i == 1 else f"({cl}{r_tot_debt}-{pl}{r_tot_debt})"
-        esc_delta = f"(-{cl}{r_net_esc})" if y_i == 1 else f"(-({cl}{r_net_esc}-{pl}{r_net_esc}))"
-        return (
-            f"={cl}{cr['corp_adj_ebitda']}-{cl}{r_spv_int}-{cl}{r_hc_fin}-{cl}{r_tax}"
-            f"-{cons_capex}+{debt_delta}+{esc_delta}+{jv_cf}-{cl}{r_vie_nci_cf}"
-        )
-
-    write_corp_row(
-        r_fcfe,
-        "corp_fcfe",
-        "Annual Levered Free Cash Flow to Corporate Equity (FCFE)",
-        "$M",
-        "Parent Common OCF - CapEx + Net Debt + L/C Release - VIE NCI",
-        _fcfe_fn,
-        FMT_CURR_M,
-        "sum",
-        is_sub=True,
-    )
-    y10_cl = fy_col(10)
-    jv_y10_ev = f"({_portfolio_sum_expr('arch_exit_eq', 10, mode_filter='jv_stake')})"
-    vie_y10_ev = f"({_portfolio_sum_expr('arch_exit_eq', 10, mode_filter='vie_nci')})"
-    exit_eq_expr = (
-        f"MAX(0,MAX(0,{y10_cl}{cr['corp_adj_ebitda']}*{cr['corp_mult']})+{jv_y10_ev}"
-        f"+{y10_cl}{r_net_esc}-{y10_cl}{r_tot_debt}-{vie_y10_ev})"
-    )
-    write_corp_row(
-        r_exit_eq,
-        "corp_tot_eq_cf",
-        "Total Corporate Equity Cash Flow (incl. FY36 Terminal Exit)",
-        "$M",
-        "Drives Corporate Platform Equity NPV (@ Ke) & MOIC",
-        lambda y_i, cl, pl: f"={cl}{r_fcfe}" + (f"+{exit_eq_expr}" if y_i == 10 else ""),
-        FMT_CURR_M,
-        f"custom:=NPV({cr['corp_ke']},E{r_exit_eq}:N{r_exit_eq})",
-        is_tot=True,
-    )
-    # Clarify Col D note on row r_exit_eq: Col D holds Corporate Levered Equity NPV ($M)!
-    ws.cell(r_exit_eq, 3, "Col D = Corporate Equity NPV (@ Ke); Cols E:N = Annual Equity CF").font = FONT_NOTE
-    set_row_height(ws, r_exit_eq + 1, 8.0)
+    results_row = write_corp_10y_header(sec4_hdr_row, "4. Review financial results", quarters=True)
+    bridge_row = write_corp_10y_header(cash_bridge_header_row, "6. Trace equity cash flow", quarters=True)
+    write_corporate_financials(ws, results_row, bridge_row, cr, a["corp_tax_rate"], write_corp_row, _portfolio_sum_expr)
 
 
 def finalize_corporate_navigation(wb: Workbook, ref: dict[str, Any]) -> None:

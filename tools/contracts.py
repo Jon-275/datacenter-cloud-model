@@ -90,6 +90,11 @@ def qsheet(sheet_name: str) -> str:
     return f"'{escaped}'"
 
 
+def demand_utilization_formula(base: str, adjustment: str, ceiling: float) -> str:
+    """Apply the scenario range while preserving explicit zero demand."""
+    return f"IF({base}=0,0,MIN({ceiling:g},MAX(0,{base}+{adjustment})))"
+
+
 @dataclass(frozen=True, slots=True)
 class PhysicsConstants:
     n_quarters: int = 40
@@ -117,6 +122,7 @@ class PhysicsConstants:
     repower_mep_m_per_100kw: float = 0.45
     baremetal_train_lf_weight: float = 0.65
     baremetal_infer_lf_weight: float = 0.35
+    powered_idle_it_load_ratio: float = 0.25
     propco_default_thermal_lf: float = 0.80
     non_moe_domain_floor: float = 0.85
     non_moe_domain_slope: float = 0.15

@@ -43,6 +43,7 @@ from sheets_finance import (  # noqa: E402
 )
 from sheets_prentp import build_prentp_sheet  # noqa: E402
 from start_here import build_appendix_sheet, build_start_here_sheet  # noqa: E402
+from workbook_billing_view import build_billing_view  # noqa: E402
 from xl_styles import COLOR_LINK_GREEN, FONT_FAMILY, fy_col, q_col  # noqa: E402
 
 
@@ -124,6 +125,7 @@ def compile_full_15_tab_engine() -> tuple[
     build_valuation_sheet(wb, ref)
     build_corporate_rollup_sheet(wb, ref)
     build_cover_checks_sheet(wb, ref)
+    build_billing_view(wb, ref)
     build_appendix_sheet(wb, ref)
     build_dashboard_sheet(wb, ref)
     build_sensitivities_sheet(wb, ref)
@@ -294,6 +296,80 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             self.assertLess(
                 diff, tol, f"Scalar parity mismatch on {label} ({ctx}): xl={xl_val} py={py_val} diff={diff:.3e}"
             )
+
+    def test_zero_demand_does_not_remove_powered_idle_load(self) -> None:
+        """A valid zero input works even in an upside case, while equipment still draws power."""
+        capacity = self.ref["cap"]
+        revenue = self.ref["rev"]
+        for deal, inputs, overrides, measure, python_key in (
+            (1, {"E54": 0, "E57": 0}, {"committed_share": 0, "spot_base_util": 0}, "spot_rev", "spot_compute_rev_m"),
+            (3, {"G72": 0}, {"inference_fleet_util": 0}, "token_rev", "token_api_rev_m"),
+        ):
+            with self.subTest(deal=deal):
+                vals = self.compiled15.evaluate(
+                    self.literals15
+                    | {("Inputs", "C4"): deal, ("Inputs", "C5"): 2}
+                    | {("Inputs", cell): value for cell, value in inputs.items()}
+                )
+                py = model_data.run_model(overrides | {"scenario_id": 2}, deal_id=deal)
+                excel_billings = extract_q_vec(vals, "Revenue & RPO", revenue[measure])
+                excel_power = extract_q_vec(vals, "Capacity & Power", capacity["metered_mwh"])
+                np.testing.assert_allclose(excel_billings, 0, atol=1e-8)
+                np.testing.assert_allclose(py[python_key], 0, atol=1e-8)
+                self.assertGreater(float(excel_power.max()), 0)
+                specs = self.ref["specs"]
+                g1_mw = extract_q_vec(vals, "Capacity & Power", capacity["g1_tot_mw"])
+                g2_mw = extract_q_vec(vals, "Capacity & Power", capacity["g2_tot_mw"])
+                idle = (
+                    0.25
+                    * 2190
+                    * (
+                        g1_mw * vals[strip_ref_coord(specs["eff_pue"])]
+                        + g2_mw * vals[strip_ref_coord(specs["eff_pue_g2"])]
+                    )
+                )
+                np.testing.assert_allclose(excel_power, idle, atol=1e-8)
+                np.testing.assert_allclose(excel_power, py["metered_mwh"], atol=1e-8)
+
+                self.assertIsNone(py["active_tco_hr"])
+                self.assertTrue(vals[("Summary", "B3")].endswith("No billable volume"))
+                self.assertEqual(vals[("Summary", "B38")], "No billable volume in the active case")
+                for address in ("E42", "E43", "E44", "E45", "E47", "E48", "G52"):
+                    self.assertEqual(vals[("Summary", address)], "N/A", address)
+                for address in ("C18", "I19", "I20", "I21", "I22", "I24", "I25"):
+                    self.assertEqual(vals[("Unit Economics", address)], "N/A", address)
+                self.assertGreater(vals[strip_ref_coord(self.ref["unit"]["active_fixed_slot_hr"])], 0)
+                if deal == 3:
+                    self.assertIsNone(py["active_tco_mtok"])
+                    self.assertEqual(vals[("Summary", "I52")], "N/A")
+                    self.assertEqual(vals[("Sensitivities", "C6")], "N/A")
+
+    def test_half_megawatt_case_uses_its_own_unit_cost_capacity(self) -> None:
+        """Keep small positive sites distinct from a zero-capacity case."""
+        assumptions = self.ref["assump"]
+        inputs = {
+            ("Inputs", f"E{assumptions[f'phase{phase}_mw_row']}"): value
+            for phase, value in enumerate((0.5, 0, 0), start=1)
+        }
+        small = self.compiled.evaluate(self.literals | inputs)
+        self.assertGreater(small[("Unit Economics", "E9")], 0)
+        self.assertLess(small[("Unit Economics", "E9")], 0.6)
+
+    def test_payback_uses_the_first_quarter_after_the_last_deficit(self) -> None:
+        """Include later reinvestment and preserve the never-recovered boundary."""
+        sheet = "Valuation & Returns"
+        val = self.ref["val"]
+        payback = strip_ref_coord(val["lev_payback_yrs"])
+        cumulative_cells = [(sheet, f"{q_col(q)}{val['cum_lev_cf']}") for q in range(1, 41)]
+        synthetic = [0] * 2 + [-1] * 21 + [1] * 2 + [-1] + [1] * 2 + [-1] * 8 + [1] * 4
+        flows = self.literals | dict(zip(cumulative_cells, synthetic, strict=True))
+        formulas = {cell: formula for cell, formula in self.formulas.items() if cell not in cumulative_cells}
+        revised = compile_workbook(formulas, set(self.wb.sheetnames)).evaluate(flows)
+        self.assertEqual(revised[payback], 37 / 4)
+
+        model = model_data.run_model({"commit_rate_override_hr": 3.75}, deal_id=1)
+        active = self.compiled.evaluate(self.literals | {("Inputs", "E51"): 3.75})
+        self.assertEqual(active[payback], model["lev_payback_yrs"])
 
     def test_styles_canonical_tabs_and_registry_contracts(self) -> None:
         self.assertEqual(FONT_FAMILY, "Arial")
@@ -473,6 +549,38 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         py_dscr = model_data.run_model({"propco_min_dscr_cov": 1.85}, deal_id=4)
         self.assertLess(float(v_dscr[ltc_key]), 0.62)
         self._assert_full_parity(v_dscr, py_dscr, tol=1e-8, ctx="DSCR binding")
+
+    def test_standalone_property_debt_uses_its_own_cash_flows_and_caps(self) -> None:
+        """Price standalone property debt without GPU borrowing or operating revenue."""
+        inputs, specs = (self.ref[key] for key in ("assump", "specs"))
+        result_key = strip_ref_coord(specs["eff_propco_ltc"])
+        base = {
+            "propco_underwriting_basis": 2,
+            "propco_underwriting_rent_kw_mo": 150,
+            "propco_underwriting_owner_cost_m_mw_yr": 0.20,
+            "propco_underwriting_reserve_m_mw_yr": 0.20,
+        }
+
+        def evaluate(overrides: dict[str, Any]) -> dict[tuple[str, str], Any]:
+            """Calculate a standalone self-build case from the live Inputs cells."""
+            edits = {("Inputs", f"E{inputs[f'{key}_row']}"): value for key, value in (base | overrides).items()}
+            return self.compiled.evaluate(self.literals | edits)
+
+        result = evaluate({})
+        self.assertAlmostEqual(result[strip_ref_coord(specs["standalone_propco_noi_mw"])], 1.6)
+        self.assertAlmostEqual(result[strip_ref_coord(specs["standalone_propco_cfads_mw"])], 1.4)
+        self.assertEqual(result[result_key], evaluate({"ddtl_advance_rate": 0})[result_key])
+        for cap, overrides in (
+            ("propco_ltc_cap", {"propco_max_ltc": 0.50}),
+            ("propco_equity_cap", {"propco_max_ltc": 0.90, "pref_share_of_fac": 0.50}),
+            ("propco_dy_cap", {"propco_min_debt_yield": 0.30}),
+            ("propco_dscr_cap", {"propco_underwriting_reserve_m_mw_yr": 0.80}),
+        ):
+            with self.subTest(cap=cap):
+                result = evaluate(overrides)
+                self.assertAlmostEqual(result[result_key], result[strip_ref_coord(specs[cap])])
+                self.assertLess(result[result_key], 0.65)
+                self._assert_full_parity(result, model_data.run_model(base | overrides), ctx=cap)
 
     def test_ec07_causal_invariance_and_single_tranche_idc_cutoff(self) -> None:
         a = self.ref["assump"]
@@ -883,7 +991,8 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         windows = ((2, 25), (4, 35), (7, 40))
         term_input = f"F{a['colo_lease_term_qtrs_row']}"
         base = self.compiled15.evaluate(self.literals15 | {("Inputs", "C4"): 2})
-        self.assertAlmostEqual(base[strip_ref_coord(v["lev_irr"])], 0.6973477707668925, places=10)
+        # Annual NOL limits change after-tax equity returns. Lease revenue and gross exit proceeds stay on their own basis.
+        self.assertAlmostEqual(base[strip_ref_coord(v["lev_irr"])], 0.6925554450271325, places=10)
         self.assertAlmostEqual(base[("Revenue & RPO", f"{q_col(40)}{rv['tot_rev']}")], 508.6049072091429)
         for term in (12, 20, 35, 40, 48):
             with self.subTest(term=term):
@@ -1016,6 +1125,109 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     tol=1e-8,
                     ctx="Only one hall crosses the exit boundary",
                 )
+
+        idle = base | {"phase2_mw": 35, "committed_share": 0, "spot_base_util": 0.1}
+        survivor = evaluate(idle | {"phase1_mw": 0})
+        covered_earnings = strip_ref_coord(self.reg15.cell("val", "exit_covered_earnings").abs_ref)
+        result = evaluate(idle)
+        self.assertAlmostEqual(result[covered_earnings], 4 * survivor[ebitda], places=8)
+        self._assert_full_parity(
+            result, model_data.run_model(idle, deal_id=2), tol=1e-8, ctx="Powered idle hall expires at exit"
+        )
+
+    def test_exit_commitments_are_separate_from_terminal_proceeds(self) -> None:
+        """Apply an explicit Q40 renewal and reconcile each post-exit cash deduction."""
+        inputs = self.ref15["assump"]
+        val = self.ref15["val"]
+        quarter = q_col(40)
+        value = ("Valuation & Returns", f"{quarter}{val['term_ev_row']}")
+        cash_flow = ("Valuation & Returns", f"{quarter}{val['unlev_tot_cf']}")
+        equity = ("Valuation & Returns", f"{quarter}{val['lev_exit_eq']}")
+
+        def run(overrides: dict[str, Any]) -> dict[tuple[str, str], Any]:
+            """Evaluate deal 2 with independently editable source assumptions."""
+            edits = {("Inputs", f"F{inputs[f'{key}_row']}"): amount for key, amount in overrides.items()}
+            return self.compiled15.evaluate(self.literals15 | {("Inputs", "C4"): 2} | edits)
+
+        expiring = {"colo_lease_term_qtrs": 34}
+        self.assertEqual(run(expiring)[value], 0.0)
+        renewal = expiring | {"exit_renew_expiring_host_lease": 1}
+        renewed = run(renewal)
+        self.assertGreater(renewed[value], 0.0)
+        costs = {
+            "exit_host_renewal_cost_m": 20,
+            "exit_gpu_replacement_cost_m": 60,
+            "exit_closure_cost_m": 10,
+        }
+        adjusted = run(renewal | costs)
+        self.assertEqual(adjusted[value], renewed[value])
+        self.assertAlmostEqual(renewed[cash_flow] - adjusted[cash_flow], 90.0)
+        self.assertAlmostEqual(renewed[equity] - adjusted[equity], 90.0)
+        self._assert_full_parity(
+            adjusted, model_data.run_model(renewal | costs, deal_id=2), tol=1e-8, ctx="Q40 renewal and costs"
+        )
+        salvage = renewal | {"terminal_method": 2}
+        self.assertAlmostEqual(run(salvage)[cash_flow] - run(salvage | costs)[cash_flow], 10.0)
+
+    def test_zero_capacity_keeps_nonnegative_sale_proceeds(self) -> None:
+        """A failing zero-capacity case cannot report a negative gross sale price."""
+        inputs, val = (self.ref15[key] for key in ("assump", "val"))
+        edits = {("Inputs", f"E{inputs[f'phase{i}_mw_row']}"): 0 for i in range(1, 4)}
+        evaluated = self.compiled15.evaluate(self.literals15 | edits)
+        self.assertEqual(evaluated[("Valuation & Returns", f"{q_col(40)}{val['term_ev_row']}")], 0)
+        self.assertEqual(evaluated[("Checks", "D18")], "AUDIT FAIL")
+
+    def test_cash_tax_uses_fiscal_year_nol_and_true_up(self) -> None:
+        """True up a loss year and carry unused losses across annual limits."""
+        earnings = np.array([100, -200, 20, 30, 50, 0, 0, 0, 100, 0, 0, 0], dtype=float)
+        carry, cash = model_data.annual_cash_tax_schedule(earnings, 0.21)
+        np.testing.assert_allclose(carry[[3, 7, 11]], [50, 10, 0], atol=1e-8)
+        np.testing.assert_allclose(cash[:4], [21, 0, 0, -21], atol=1e-8)
+        np.testing.assert_allclose(cash.reshape(-1, 4).sum(axis=1), [0, 2.1, 18.9], atol=1e-8)
+
+        values = self.compiled.evaluate(self.literals)
+        fin = self.ref["fin"]
+        fy3 = fy_col(3)
+        self.assertGreater(values[("Three Statements", f"{fy3}{fin['tax_ebt']}")], 0)
+        self.assertAlmostEqual(
+            values[("Three Statements", f"{fy3}{fin['cash_tax']}")],
+            values[("Three Statements", f"{fy3}{fin['tax_ebt']}")] * 0.20 * model_data.DEFAULT_INPUTS["corp_tax_rate"],
+        )
+        model = model_data.run_model()
+        for key, series in (("cash_tax", "cash_tax_paid"), ("tax_nol_end", "tax_nol_end")):
+            np.testing.assert_allclose(extract_q_vec(values, "Three Statements", fin[key]), model[series], atol=1e-8)
+        current = extract_q_vec(values, "Three Statements", fin["cash_tax"])
+        deferred = extract_q_vec(values, "Three Statements", fin["def_tax"])
+        np.testing.assert_allclose(extract_q_vec(values, "Three Statements", fin["book_tax"]), current + deferred)
+        np.testing.assert_allclose(
+            extract_q_vec(values, "Three Statements", fin["dtl_end"]), deferred.cumsum(), atol=1e-8
+        )
+
+    def test_original_and_refresh_tax_basis_follow_separate_eligibility(self) -> None:
+        """Reconcile gross basis, bonus, scheduled depreciation and closing basis by fleet."""
+        assumptions, capex = (self.ref[key] for key in ("assump", "capex"))
+        options = {
+            "original_gpu_bonus_eligible_share": 0.5,
+            "refresh_bonus_depr_pct": 1,
+            "refresh_gpu_bonus_eligible_share": 0,
+        }
+        edits = {("Inputs", f"E{assumptions[f'{key}_row']}"): value for key, value in options.items()}
+        evaluated = self.compiled.evaluate(self.literals | edits)
+        model = model_data.run_model(options)
+
+        def series(name: str) -> np.ndarray:
+            """Read a quarterly CapEx row as numbers."""
+            return extract_q_vec(evaluated, "CapEx & D&A", capex[name])
+
+        for gen, effective_rate, service_quarters in (("g1", 0.30, [3, 5, 8]), ("g2", 0.0, [23, 25, 28])):
+            adds = series(f"it_{gen}_add")
+            bonus = series(f"tax_{gen}_bonus")
+            residual = series(f"tax_{gen}_residual_da")
+            closing = series(f"tax_{gen}_basis_end")
+            self.assertEqual((np.flatnonzero(adds) + 1).tolist(), service_quarters)
+            np.testing.assert_allclose(bonus, adds * effective_rate, atol=1e-8)
+            np.testing.assert_allclose(closing, np.cumsum(adds - bonus - residual), atol=1e-8)
+        self._assert_full_parity(evaluated, model, ctx="Dated IT cohorts with separate bonus eligibility")
 
     def test_domain_p2_01_unordered_rfs_and_annual_bs_check(self) -> None:
         a = self.ref15["assump"]

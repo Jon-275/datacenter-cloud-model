@@ -25,6 +25,8 @@ def build_billing_view(wb: Workbook, ref: dict[str, Any]) -> None:
         """Use the live model's operating mode to select a display expression."""
         return f"IF({landlord}=1,{property_},IF({token}=1,{serving},{chip}))"
 
+    has_volume = by_mode(f"ISNUMBER({u['active_tco_hr']})", f"ISNUMBER({u['active_tco_mtok']})", "TRUE")
+
     def text_by_mode(chip: str, serving: str, property_: str) -> str:
         """Quote display labels before passing them to the mode selector."""
         return by_mode(f'"{chip}"', f'"{serving}"', f'"{property_}"')
@@ -44,19 +46,19 @@ def build_billing_view(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "billing_hw_cost",
             ("Hardware depreciation", "Hardware depreciation", "Scenario base rent"),
-            by_mode(u["active_hw_da_hr"], u["billing_token_hw"], rent),
+            f'IF({has_volume},{by_mode(u["active_hw_da_hr"], u["billing_token_hw"], rent)},"N/A")',
             "$/kW-mo",
         ),
         (
             "billing_site_cost",
             ("Facility, power and operations", "Facility, power and operations", "Annual rent per MW"),
-            by_mode(u["active_fac_pwr_hr"], u["billing_token_site"], f"{rent}*12/1000"),
+            f'IF({has_volume},{by_mode(u["active_fac_pwr_hr"], u["billing_token_site"], f"{rent}*12/1000")},"N/A")',
             "$M/MW-yr",
         ),
         (
             "billing_debt_cost",
             ("Allocated debt interest", "Allocated debt interest", "Year 3 site NOI"),
-            by_mode(u["active_int_hr"], u["billing_token_interest"], noi),
+            f'IF({has_volume},{by_mode(u["active_int_hr"], u["billing_token_interest"], noi)},"N/A")',
             "$M",
         ),
         (
@@ -74,13 +76,13 @@ def build_billing_view(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "billing_contribution",
             ("Unit contribution after interest", "Unit contribution after interest", "Compute unit contribution"),
-            f'IF({landlord}=1,"N/A",I23-I22)',
+            f'IF(OR({landlord}=1,NOT({has_volume})),"N/A",I23-I22)',
             "",
         ),
         (
             "billing_margin",
             ("Unit contribution / unit price", "Unit contribution / unit price", "Compute unit margin"),
-            f'IF({landlord}=1,"N/A",IF(I23>0,I24/I23,"N/A"))',
+            f'IF(OR({landlord}=1,NOT({has_volume})),"N/A",IF(I23>0,I24/I23,"N/A"))',
             "",
         ),
     )

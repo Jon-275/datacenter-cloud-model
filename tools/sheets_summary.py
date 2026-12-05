@@ -7,6 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils.cell import absolute_coordinate
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.pagebreak import Break
 from openpyxl.worksheet.worksheet import Worksheet
@@ -88,8 +89,10 @@ ALIGN_L_WRAP = Alignment(horizontal="left", vertical="center", wrap_text=True)
 ALIGN_R_WRAP = Alignment(horizontal="right", vertical="center", wrap_text=True)
 
 SUMMARY_PAGE_BREAKS: tuple[int, int, int] = (36, 72, 108)
-SUMMARY_PRINT_AREA = "B2:I148"
-SUMMARY_STATUS_ROWS = (5, 75, 148)
+SUMMARY_PRINT_LAST_ROW = 151
+SUMMARY_PRINT_AREA = f"B2:I{SUMMARY_PRINT_LAST_ROW}"
+SUMMARY_AUDIT_SIGNOFF_ROW = 148
+SUMMARY_STATUS_ROWS = (5, 75, SUMMARY_AUDIT_SIGNOFF_ROW)
 
 LEGACY_TO_CANONICAL: dict[str, str] = {
     "00_Cover_Checks": "Checks",
@@ -251,7 +254,7 @@ def _selected_label(selector: str, count: int, valid: str, invalid: str) -> str:
 
 
 def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
-    """Build 4-page portrait print-ready IC & Deal-Desk 'Summary' (Tab 3, B2:I148)."""
+    """Build the four-page portrait Summary report."""
     ws = _get_or_create_sheet(wb, "Summary")
     _reset_sheet_registry(ref.get("reg"), "Summary")
     ws.sheet_properties.tabColor = TAB_COLORS["Summary"]
@@ -398,7 +401,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     advisory_yield = f'IF({cov["debt_yield_exempt"]},"N/A",{chk_dy_val})'
 
     # ------------------------------------------------------------------
-    # Non-Printing Navigation Rail in Column K (outside Print_Area B2:I148)
+    # Non-printing navigation rail in Column K, outside the print area.
     # ------------------------------------------------------------------
     ws.cell(2, 11, "On this sheet").font = FONT_NAV_HEAD
     ws.cell(2, 11).alignment = ALIGN_LEFT
@@ -484,8 +487,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p1_title_formula = (
         '=IF(ISNUMBER(I10),TEXT(I10,"0.0%"),I10)&" Equity IRR ("&IF(ISNUMBER(I8),TEXT(I8,"0.0%"),I8)&" Project)  •  "'
         f'&IF({is_prop_only}=1,TEXT(E10,"$0")&"/kW-mo NNN Lease ("&TEXT(E12,"0.0%")&" YoC)",'
+        'IF(NOT(ISNUMBER(E10)),"No billable volume",'
         f'IF({is_tok}=1,TEXT(E10,"$0.00")&"/1M Tok Cost vs. "&TEXT(E11,"$0.000")&" API Price",'
-        'TEXT(E10,"$0.00")&"/hr TCO vs. "&TEXT(E11,"$0.000")&"/hr Rate"))'
+        'TEXT(E10,"$0.00")&"/hr TCO vs. "&TEXT(E11,"$0.000")&"/hr Rate")))'
     )
     _merge_write(ws, 3, 2, 3, 9, p1_title_formula, font=FONT_RPT_PAGE_TITLE)
 
@@ -801,9 +805,10 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     p2_title_formula = (
         f'=IF({is_prop_only}=1,"Base rent: "&TEXT(E42,"$0.00")&" per kW-month",'
+        'IF(NOT(ISNUMBER(E45)),"No billable volume in the active case",'
         f'IF({is_tok}=1,"Serving cost: ","Chip-hour cost: ")&TEXT(E45,"$0.00")&'
         f'IF({is_tok}=1," vs. realized price "," vs. committed rate ")&TEXT(E46,"$0.000")&'
-        f'IF({is_tok}=1," per 1M tokens"," per chip-hour"))'
+        f'IF({is_tok}=1," per 1M tokens"," per chip-hour")))'
     )
     _merge_write(ws, 38, 2, 38, 9, p2_title_formula, font=FONT_RPT_PAGE_TITLE)
     _merge_write(
@@ -884,7 +889,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             f'=IF({is_prop_only}=1,"Stabilized Year-3 NOI yield on cost","Unit contribution / unit price")',
             "%",
-            f'=IF({is_prop_only}=1,{v_yoc},IF({unit_price}>0,IF({is_tok}=1,{u_tok_gm_pct},{u_marg_pct}),"N/A"))',
+            f'=IF({is_prop_only}=1,{v_yoc},IF(AND(ISNUMBER(E45),E46>0),IF({is_tok}=1,{u_tok_gm_pct},{u_marg_pct}),"N/A"))',
             FMT_PCT,
             False,
             "Less: Server, GPU & Fabric Book D&A",
@@ -894,7 +899,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         (
             "Unit contribution after interest",
             f'=IF({is_prop_only}=1,"",{compute_unit})',
-            f'=IF({has_op}=1,{unit_price}-{unit_cost},"N/A")',
+            f'=IF(AND({has_op}=1,ISNUMBER(E45)),E46-E45,"N/A")',
             FMT_CURR_2,
             True,
             f'=IF({is_prop_only}=1,"Property Gross Profit","Burdened Compute Gross Profit")',
@@ -1429,7 +1434,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws.row_dimensions[r_ch3].height = 18
 
     # ==================================================================
-    # PAGE 4 (Rows 109–148): Active Model Assumptions
+    # PAGE 4: Active Model Assumptions
     # ==================================================================
     p4_first_row = 109
     ws.row_dimensions[109].height = 16
@@ -1815,7 +1820,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Property Tax & Ins ($M/MW-yr)",
             f'=IF({has_prop}=1,{ar("prop_tax_ins_mw_yr")},"N/A")',
             FMT_CURR_2,
-            "Corp Tax Rate & Yr-1 Bonus %",
+            "Corp Tax Rate & Original IT Bonus",
             f'=TEXT({ar("corp_tax_rate")},"0.0%")&" / "&TEXT({ar("year1_bonus_depr_pct")},"0%")',
             None,
         ),
@@ -1855,8 +1860,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     _write_p4_rows(136, block_c_pairs)
 
     ws.row_dimensions[147].height = 22
-    ws.row_dimensions[148].height = 22
-    p4_last_row = 148
+    ws.row_dimensions[SUMMARY_AUDIT_SIGNOFF_ROW].height = 22
     _merge_write(
         ws,
         147,
@@ -1871,9 +1875,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     _merge_write(
         ws,
-        148,
+        SUMMARY_AUDIT_SIGNOFF_ROW,
         2,
-        148,
+        SUMMARY_AUDIT_SIGNOFF_ROW,
         9,
         f'="Model checks: "&{verdict_cell}&"  •  B/S difference: $"&TEXT({chk_bs_val},"0.00")&"M"',
         font=FONT_P4_SIGN,
@@ -1881,6 +1885,30 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         fill=FILL_RPT_BAND,
         border=BDR_RPT_BANNER,
     )
+    if "exit_renew_expiring_host_lease" in a:
+        audit_assumptions = (
+            (
+                f'="Expiring host lease renewal "&IF({ar("exit_renew_expiring_host_lease")}=1,"on","off")'
+                f'&"  •  "&TEXT({ar("exit_host_renewal_cost_m")},"$0.0")&"M renewal  •  "'
+                f'&TEXT({ar("exit_gpu_replacement_cost_m")},"$0.0")&"M exit GPU replacement  •  "'
+                f'&TEXT({ar("exit_closure_cost_m")},"$0.0")&"M closure"'
+            ),
+            (
+                f'=IF({ar("propco_underwriting_basis")}=2,"Standalone","Integrated")'
+                f'&" property loan sizing  •  Standalone inputs "&TEXT({ar("propco_underwriting_rent_kw_mo")},"$0.0")&"/kW-mo rent  •  "'
+                f'&TEXT({ar("propco_underwriting_owner_cost_m_mw_yr")},"$0.00")&"M/MW-yr owner cost  •  "'
+                f'&TEXT({ar("propco_underwriting_reserve_m_mw_yr")},"$0.00")&"M/MW-yr tax and capex reserve"'
+            ),
+            (
+                f'="Original GPU bonus eligibility "&TEXT({ar("original_gpu_bonus_eligible_share")},"0%")'
+                f'&"  •  Replacement GPU eligibility "&TEXT({ar("refresh_gpu_bonus_eligible_share")},"0%")'
+                f'&" at "&TEXT({ar("refresh_bonus_depr_pct")},"0%")&" bonus rate"'
+            ),
+        )
+        for row, formula in enumerate(audit_assumptions, start=SUMMARY_AUDIT_SIGNOFF_ROW + 1):
+            ws.row_dimensions[row].height = 13
+            _merge_write(ws, row, 2, row, 9, formula, font=FONT_P4_LBL, align=ALIGN_L_WRAP, border=BDR_RPT_CELL)
+
     for row in SUMMARY_STATUS_ROWS:
         for text, fill in (("AUDIT FAIL", FILL_ALERT), (": REVIEW", FILL_WARN)):
             rule = FormulaRule(
@@ -1909,10 +1937,10 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("summary", "burd_gm_y3", "Summary", "I", p2_start_r + 6, editable=False)
         reg.register_cell("summary", "tot_sources", "Summary", "D", su_tot_r, editable=False)
         reg.register_cell("summary", "tot_uses", "Summary", "H", su_tot_r, editable=False)
-        reg.register_cell("summary", "audit_signoff", "Summary", "B", p4_last_row, editable=False)
+        reg.register_cell("summary", "audit_signoff", "Summary", "B", SUMMARY_AUDIT_SIGNOFF_ROW, editable=False)
 
     ref["summary"] = {
-        "print_area": "Summary!$B$2:$I$148",
+        "print_area": f"Summary!{absolute_coordinate(SUMMARY_PRINT_AREA)}",
         "page_breaks": SUMMARY_PAGE_BREAKS,
         "unlev_irr_cell": "I8",
         "lev_irr_cell": "I10",
@@ -1927,5 +1955,5 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "tot_sources_cell": f"D{su_tot_r}",
         "tot_uses_cell": f"H{su_tot_r}",
         "p4_first_row": p4_first_row,
-        "p4_last_row": p4_last_row,
+        "p4_last_row": SUMMARY_PRINT_LAST_ROW,
     }
