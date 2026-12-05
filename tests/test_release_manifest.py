@@ -19,19 +19,21 @@ from check_public_release import PAGES, PagesContentMismatch, verify_github, ver
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, git_blob, read_manifest, sha256_file  # noqa: E402
 from verify_pages_deploy import DeploymentIdentity, verify_deployment  # noqa: E402
 
+LEGACY_ACTIVATION_REVISION = "37a7ec9683d9cd9cdc2bccc06b2cd9f7c7a3ff87"
+
 
 class ManifestTests(unittest.TestCase):
     """Verify the exact manifest contract and independent release checks."""
 
     def setUp(self) -> None:
-        """Make a disposable checkout with the approved fictional artifacts."""
+        """Make a disposable checkout from a fixed release with the legacy templates."""
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.work = Path(temp.name)
         self.root = self.work / "repo"
         self.path = self.root / "site" / MANIFEST_NAME
         self.path.parent.mkdir(parents=True)
-        self.payload = json.loads((ROOT / "site" / MANIFEST_NAME).read_text(encoding="utf-8"))
+        self.payload = json.loads(git_blob(ROOT, LEGACY_ACTIVATION_REVISION, f"site/{MANIFEST_NAME}"))
         self.payload["platforms"] = {platform: {"status": "unverified"} for platform in self.payload["platforms"]}
         self.path.write_text(json.dumps(self.payload), encoding="utf-8")
         for relative in (*SITE_SOURCES, *ARTIFACT_SOURCES.values()):
