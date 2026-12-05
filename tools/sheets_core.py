@@ -967,10 +967,10 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     add_inp(
         "year1_bonus_depr_pct",
-        "Year-1 Accelerated Tax Bonus Depreciation",
+        "Original Equipment Tax Bonus Rate",
         "%",
         FMT_PCT,
-        "Applied to IT gear; remainder over 20-qtr 5-yr MACRS",
+        "Applied to eligible original equipment at service. Remaining basis is spread over 20 quarters.",
     )
     add_inp(
         "min_cash_buffer_m",
@@ -1180,13 +1180,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ):
         _set_internal_link(ws, address, label, section_links[label], f"Move to {label.lower()}")
 
-    source_fill = conditional_status_fill(FILL_ACTIVE_DEAL)
-    for ranges, valid, selector in (
-        (" ".join(deal_edit_ranges), deal_valid, "$C$4"),
-        (f"E{scenario_header_row}:H{r - 1}", scenario_valid, "$C$5"),
-    ):
-        formula = f"IF({valid},COLUMN()-COLUMN($D$6)={selector},FALSE)"
-        ws.conditional_formatting.add(ranges, FormulaRule(formula=[formula], fill=source_fill))
+    last_scenario_row = r - 1
 
     # Backfill stress-dependent calculated cells on Inputs
     delay_local = f"$C${a_map['scen_delay_qtrs_row']}"
@@ -1214,6 +1208,97 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         FMT_INT,
         "Latest delayed date among positive-capacity phases. Zero means no active phase.",
     )
+
+    sec("10. Exit Assumptions")
+    add_inp(
+        "exit_renew_expiring_host_lease",
+        "Renew Host Leases Ending at Exit (0/1)",
+        "Flag",
+        FMT_INT,
+        "Mode 2 going concern only. Covers halls operating in Q40 with no term left in Q41.",
+    )
+    add_inp(
+        "exit_host_renewal_cost_m",
+        "Host Lease Renewal Cost at Exit",
+        "$M",
+        FMT_CURR_M,
+        "Enter the Q40 cash equivalent for the selected renewal. Exclude rent already in exit earnings.",
+    )
+    add_inp(
+        "exit_gpu_replacement_cost_m",
+        "Incremental GPU Replacement Cost at Exit",
+        "$M",
+        FMT_CURR_M,
+        "Compute going concern only. Enter commitments excluded from the forecast and multiple.",
+    )
+    add_inp(
+        "exit_closure_cost_m",
+        "Other Closure Cost at Exit",
+        "$M",
+        FMT_CURR_M,
+        "Enter separately identified Q40 obligations. Exclude ARO and lease charges already modeled.",
+    )
+
+    sec("11. Property Loan Sizing")
+    add_inp(
+        "propco_underwriting_basis",
+        "Property Loan Cash-Flow Basis",
+        "Code 1-2",
+        FMT_INT,
+        "1=Integrated operating cash flow. 2=Standalone property NOI; excludes GPU debt claims.",
+    )
+    add_inp(
+        "propco_underwriting_rent_kw_mo",
+        "Standalone Base Rent for Loan Sizing",
+        "$/kW-mo",
+        FMT_CURR_M,
+        "Use lender-supported annualized rent for the property at stabilization. Zero implies no rental NOI.",
+    )
+    add_inp(
+        "propco_underwriting_owner_cost_m_mw_yr",
+        "Annual Standalone Owner Operating Cost",
+        "$M/MW",
+        FMT_CURR_M,
+        "Annual property costs paid by the owner after tenant reimbursements, per critical IT MW.",
+    )
+    add_inp(
+        "propco_underwriting_reserve_m_mw_yr",
+        "Annual Standalone Cash Tax and CapEx Reserve",
+        "$M/MW",
+        FMT_CURR_M,
+        "Annual cash taxes and recurring capital reserves per critical IT MW, for the DSCR sizing test.",
+    )
+
+    sec("12. IT Tax Depreciation Eligibility")
+    add_inp(
+        "original_gpu_bonus_eligible_share",
+        "Original Equipment Eligible for Bonus",
+        "%",
+        FMT_PCT,
+        "Eligible share of original equipment placed in service. Verify the acquisition and service dates.",
+    )
+    add_inp(
+        "refresh_bonus_depr_pct",
+        "Replacement Equipment Tax Bonus Rate",
+        "%",
+        FMT_PCT,
+        "Separate rate for eligible replacements. Verify the law and elections for the placed-in-service date.",
+    )
+    add_inp(
+        "refresh_gpu_bonus_eligible_share",
+        "Replacement Equipment Eligible for Bonus",
+        "%",
+        FMT_PCT,
+        "Eligible share of replacement equipment placed in service. The rest uses the planning life.",
+    )
+
+    source_fill = conditional_status_fill(FILL_ACTIVE_DEAL)
+    for ranges, valid, selector in (
+        (" ".join(deal_edit_ranges), deal_valid, "$C$4"),
+        (f"E{scenario_header_row}:H{last_scenario_row}", scenario_valid, "$C$5"),
+    ):
+        formula = f"IF({valid},COLUMN()-COLUMN($D$6)={selector},FALSE)"
+        ws.conditional_formatting.add(ranges, FormulaRule(formula=[formula], fill=source_fill))
 
     ov_r = a_map["commit_rate_override_hr_row"]
     g1_r = a_map["primary_chip_id_row"]

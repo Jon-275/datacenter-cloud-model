@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import time
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -15,10 +16,23 @@ from excel_eval import (  # noqa: E402
     compile_workbook,
     evaluate_workbook_dict,
     load_workbook_cells,
+    tokenize,
 )
 
 
 class ExcelEvalTests(unittest.TestCase):
+    def test_compilation_tokenizes_each_formula_once(self) -> None:
+        formulas = {
+            ("Model", "B1"): "=SUM('Other sheet'!$A$2:$A$1)",
+            ("Other sheet", "A1"): "=2",
+            ("Other sheet", "A2"): "=3",
+        }
+        with patch("excel_eval.tokenize", wraps=tokenize) as tokenization:
+            values, order = evaluate_workbook_dict({}, formulas, {"Model", "Other sheet"})
+        self.assertEqual(tokenization.call_count, len(formulas))
+        self.assertEqual(order[-1], ("Model", "B1"))
+        self.assertEqual(values[("Model", "B1")], 5)
+
     def test_string_concat_text_formatting_and_escaped_sheets(self) -> None:
         sheets = {"Inputs", "Chip & Cooling Specs", "O'Brien"}
         literals = {

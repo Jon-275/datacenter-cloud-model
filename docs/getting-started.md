@@ -20,7 +20,7 @@ Select **Open reviews** on Summary or **Check results** on Inputs. Open **Air or
 
 ## 4. Compare with a reference
 
-On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Sponsor equity IRR is `42.30%` versus `69.73%` for Deal 2 Base. The 27.44 percentage-point gap uses unrounded values and reflects both the Downside stress and the price override. The snapshot date is below the table. Select **Review Summary** to prepare the report.
+On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. Sponsor equity IRR is `42.03%` versus `69.73%` for the December 3, 2026 Deal 2 Base snapshot. The 27.70 percentage-point gap uses unrounded values and reflects the Downside stress, the price override, and model changes since the snapshot. Select **Review Summary** to prepare the report.
 
 ## 5. Export Summary
 
@@ -35,13 +35,13 @@ The table shows the five unedited deals under Base stress. Use it to check your 
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
 | Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |
 | --- | --- | --- | --- | --- | --- | --- |
-| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.79/chip-hr TCO / $5.450/hr rate | 89.2% GAAP / 55.8% burdened compute | 29.8% / 54.1% (10.66x MOIC) | $2,488.7M / 2.55x | Model integrity and required debt coverage pass · Site air review required |
-| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.75/chip-hr TCO / $5.450/hr rate | 82.5% GAAP / 54.5% burdened compute | 39.3% / 69.7% (12.61x MOIC) | $1,645.6M / 2.82x | Host slab review · Host review required |
+| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.80/chip-hr TCO / $5.450/hr rate | 89.2% GAAP / 55.8% burdened compute | 29.8% / 53.9% (10.66x MOIC) | $2,488.7M / 2.55x | Model integrity and required debt coverage pass · Site air review required |
+| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.73/chip-hr TCO / $5.450/hr rate | 82.5% GAAP / 54.5% burdened compute | 39.3% / 69.3% (12.18x MOIC) | $1,645.6M / 2.86x | Host slab review · Host review required |
 | **3: Rubin Token Factory** | 3: Full-Stack Token Factory, Tier 4: ASHRAE W45 DLC | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% burdened compute | 49.7% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x | Model integrity and required debt coverage pass · Site air review required |
 | **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% property GAAP | 20.0% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | Model integrity and required debt coverage pass · Site air review required |
-| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.28/chip-hr TCO / $5.450/hr rate | 89.0% GAAP / 47.3% burdened compute | 30.6% / 54.7% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
+| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.29/chip-hr TCO / $5.450/hr rate | 89.0% GAAP / 47.3% burdened compute | 30.6% / 54.5% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
 
-- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** Unlevered IRR moves to `26.0%`, Levered IRR moves to `44.6%`, Sponsor Common Equity rises to `$1,254.2M`, and combined Years 3–6 DSCR moves to `2.24x`.
+- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** Unlevered IRR moves to `26.0%`, Levered IRR moves to `44.5%`, Sponsor Common Equity rises to `$1,244.1M`, and combined Years 3–6 DSCR moves to `2.24x`.
 - **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** All-in unit TCO moves from `$3.28/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$2.47/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) does not change.
 <!-- END SYNC:DEAL_ANSWER_KEY -->
 
@@ -59,7 +59,7 @@ Return to Deal 1 Base. On **Pre-NTP & Queue Security**, the air screen compares 
 
 Select **Exposure** to compare balances at the same date. At the Q1 2027 peak, the `$48.0M` requirement includes `$31.2M` in standby letters of credit and `$16.8M` in restricted cash. The sponsor contributes `$1,040.4M` under the default split.
 
-Use **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` for all cash. Sponsor equity is `$1,058.3M` and sponsor returns are `53.1%`. At `100%` letters of credit, these are `$1,030.7M` and `54.6%`. Restore `65%`.
+Use **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` for all cash. Sponsor equity is `$1,058.3M` and sponsor returns are `53.0%`. At `100%` letters of credit, these are `$1,030.7M` and `54.4%`. Restore `65%`.
 
 <a id="corporate-roll-up-scale-a-multi-campus-portfolio"></a>
 
@@ -67,7 +67,7 @@ Use **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` for a
 
 On **Corporate Roll-Up**, the sample shows `1,200 MW` of managed capacity and `800 MW` of consolidated capacity. The `400 MW` equity-method joint venture appears in managed capacity only. The `2,975 MW` of total power runway includes the managed capacity and `1,775 MW` of pre-construction pipeline.
 
-To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Consolidated capacity rises to `1,200 MW`. Ten-year consolidated revenue moves from `$153,464.3M` to `$162,802.0M`. Restore `I9 = 3` and `J9 = 25%`.
+To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Consolidated capacity rises to `1,200 MW`. Ten-year consolidated revenue moves from `$153,529.8M` to `$162,861.0M`. Restore `I9 = 3` and `J9 = 25%`.
 
 ## Troubleshooting
 

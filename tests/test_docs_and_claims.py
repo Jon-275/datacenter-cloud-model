@@ -293,9 +293,12 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertIn("**Edit case** on Summary", guide)
         self.assertIn("`Inputs!G120`", guide)
         self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
-        self.assertIn(f"Sponsor equity IRR is `{live:.2%}` versus `{reference:.2%}` for Deal 2 Base.", guide)
+        self.assertIn(
+            f"Sponsor equity IRR is `{live:.2%}` versus `{reference:.2%}` for the December 3, 2026 Deal 2 Base snapshot.",
+            guide,
+        )
         self.assertIn(f"The {abs(delta):.2f} percentage-point gap uses unrounded values", guide)
-        self.assertIn("both the Downside stress and the price override", guide)
+        self.assertIn("the Downside stress, the price override, and model changes since the snapshot", guide)
 
     def test_debt_schedule_explains_construction_interest(self) -> None:
         """Check the senior loan explanation names the balance and capacity share."""
@@ -767,7 +770,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("README.md", "intro", "No macros required"),
             ClaimContract("README.md", "intro", "a single site to a portfolio"),
             ClaimContract("README.md", "intro", "over 10 years"),
-            ClaimContract("docs/model-guide.md", "sensitivities", "five live formula-driven 2D matrices"),
+            ClaimContract("docs/model-guide.md", "sensitivities", "five formula-driven grids are screening estimates"),
             # UC-3 Pre-NTP & UC-4 Corporate Roll-Up walkthroughs in docs/getting-started.md
             ClaimContract(
                 "docs/getting-started.md",

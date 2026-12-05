@@ -7,7 +7,8 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import PHYSICS, ValidationRule, WorkbookRegistry, qsheet
+from benchmark_finance import gpu_balance_formula, property_balance_formula
+from contracts import ACCOUNTING, PHYSICS, ValidationRule, WorkbookRegistry, demand_utilization_formula, qsheet
 from model_data import CHIP_CATALOG
 from start_here import _set_internal_link
 from workbook_navigation import active_case_caption
@@ -460,13 +461,15 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="billable_chips",
     )
     r += 1
+    spot_utilization = demand_utilization_formula(a["spot_base_util"], a["scen_util_delta"], 0.98)
+    inference_utilization = demand_utilization_formula(a["inference_fleet_util"], a["scen_util_delta"], 0.9)
     c_map["spot_util"] = write_ts_row(
         ws,
         r,
         "Effective On-Demand / Spot Pool Utilization",
         "%",
-        "Bounded [25%, 98%]",
-        lambda q, cl, pl: f"=MIN(0.98,MAX(0.25,{a['spot_base_util']}+{a['scen_util_delta']}))",
+        "0% means no demand. Other inputs are bounded at 0% to 98% after stress.",
+        lambda q, cl, pl: f"={spot_utilization}",
         FMT_PCT,
         "avg",
         reg=reg,
@@ -479,8 +482,8 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Effective Managed Inference Serving Utilization",
         "%",
-        "Bounded [25%, 90%] for latency SLA",
-        lambda q, cl, pl: f"=MIN(0.90,MAX(0.25,{a['inference_fleet_util']}+{a['scen_util_delta']}))",
+        "0% means no demand. Other inputs are bounded at 0% to 90% after stress.",
+        lambda q, cl, pl: f"={inference_utilization}",
         FMT_PCT,
         "avg",
         reg=reg,
@@ -529,16 +532,24 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     lf_g1_expr = f"IF({a['is_token_mode']}=1,{s['infer_lf']},0.65*{s['train_lf']}+0.35*{s['infer_lf']})"
     lf_g2_expr = f"IF({a['is_token_mode']}=1,{s['infer_lf_g2']},0.65*{s['train_lf_g2']}+0.35*{s['infer_lf_g2']})"
+
+    def metered_power(_quarter: int, column: str, _previous: str | None) -> str:
+        """Apply a nameplate floor for the powered operator fleet only."""
+        g1_power = f"{column}{c_map['g1_tot_mw']}*{s['eff_pue']}"
+        g2_power = f"{column}{c_map['g2_tot_mw']}*{s['eff_pue_g2']}"
+        utilization = f"{column}{c_map['blended_util']}"
+        running = f"({g1_power}*{lf_g1_expr}+{g2_power}*{lf_g2_expr})*{utilization}"
+        idle = f"({g1_power}+{g2_power})*{PHYSICS.powered_idle_it_load_ratio:g}"
+        landlord = f"{column}{c_map['active_it_mw']}*{PHYSICS.propco_default_thermal_lf:g}*{s['eff_pue']}*{utilization}"
+        return f"=IF({has_op}=1,MAX({running},{idle}),{landlord})*{PHYSICS.hours_per_quarter:g}"
+
     c_map["metered_mwh"] = write_ts_row(
         ws,
         r,
         "Metered Facility Electricity Consumption",
         "MWh",
-        "(Gen-1 MW x LF1 x PUE1 + Gen-2 MW x LF2 x PUE2) x Util x 2,190h",
-        lambda q, cl, pl: (
-            f"=IF({has_op}=1,{cl}{c_map['g1_tot_mw']}*{lf_g1_expr}*{s['eff_pue']}+{cl}{c_map['g2_tot_mw']}*{lf_g2_expr}*{s['eff_pue_g2']},"
-            f"{cl}{c_map['active_it_mw']}*0.80*{s['eff_pue']})*{cl}{c_map['blended_util']}*2190"
-        ),
+        "Operating fleet draws at least 25% of nameplate IT power, plus facility overhead.",
+        metered_power,
         FMT_INT,
         "sum",
         is_subtotal=True,
@@ -821,7 +832,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     set_row_height(ws, r + 1, 8.0)
     r += 2
 
-    add_section_row(ws, r, "3. GAAP Straight-Line Depreciation (Starts at RFS) & IRS MACRS/Bonus Schedule", reg=reg)
+    add_section_row(ws, r, "3. GAAP Depreciation and Planning Tax Depreciation", reg=reg)
     r += 1
     for pkey in ("fac_shell_da", "fac_mep_da", "fac_book_da", "it_book_da", "tot_book_da", "tax_da"):
         x_map[pkey] = r
@@ -838,6 +849,16 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         if reg is not None:
             reg.register_ts_row("capex", pkey, SH_CAPEX, r)
         r += 1
+
+    add_section_row(ws, r + 1, "5. Original and Replacement IT Tax Basis", reg=reg)
+    r += 2
+    for gen in ("g1", "g2"):
+        for item in ("bonus", "residual_da", "basis_end"):
+            key = f"tax_{gen}_{item}"
+            x_map[key] = r
+            if reg is not None:
+                reg.register_ts_row("capex", key, SH_CAPEX, r)
+            r += 1
 
 
 def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
@@ -1035,10 +1056,55 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
         key="tot_book_da",
     )
 
-    # Exact 1:1 IRS MACRS Tax Depreciation: 156-qtr (39y) shell + 60-qtr (15y) MEP & repowering + 20-qtr (5y) maint + Bonus/20-qtr IT (EC-06)
+    def write_it_tax_cohort(gen: str, label: str, bonus_rate: str, eligible_share: str) -> None:
+        """Show the bonus claim, residual depreciation and closing basis by dated additions."""
+        additions = x[f"it_{gen}_add"]
+        bonus = x[f"tax_{gen}_bonus"]
+        residual = x[f"tax_{gen}_residual_da"]
+        basis = x[f"tax_{gen}_basis_end"]
+        life = ACCOUNTING.it_macrs_depr_qtrs
+
+        def residual_expense(quarter: int, column: str, _previous: str | None) -> str:
+            """Depreciate the non-bonus basis for additions still within their planning life."""
+            first = q_col(max(1, quarter - life + 1))
+            return f"=(SUM({first}{additions}:{column}{additions})-SUM({first}{bonus}:{column}{bonus}))/{life}"
+
+        def closing_basis(quarter: int, column: str, previous: str | None) -> str:
+            """Subtract both deductions from gross basis and roll the remaining amount forward."""
+            opening = f"{previous}{basis}" if quarter > 1 else "0"
+            return f"={opening}+{column}{additions}-{column}{bonus}-{column}{residual}"
+
+        rows = (
+            (
+                bonus,
+                "Bonus Depreciation",
+                "Placed-in-service additions × eligible share × bonus rate",
+                lambda q, cl, pl: f"={cl}{additions}*{eligible_share}*{bonus_rate}",
+                "sum",
+            ),
+            (
+                residual,
+                "Residual Depreciation",
+                "Straight-line life on the remaining tax basis",
+                residual_expense,
+                "sum",
+            ),
+            (
+                basis,
+                "Closing Tax Basis",
+                "Opening basis + additions − bonus − residual depreciation",
+                closing_basis,
+                "end",
+            ),
+        )
+        for row, measure, note, formula, aggregation in rows:
+            write_ts_row(ws, row, f"{label} {measure}", "$M", note, formula, FMT_CURR_M, aggregation)
+
+    write_it_tax_cohort("g1", "Original IT", a["year1_bonus_depr_pct"], a["original_gpu_bonus_eligible_share"])
+    write_it_tax_cohort("g2", "Replacement IT", a["refresh_bonus_depr_pct"], a["refresh_gpu_bonus_eligible_share"])
+
     def tax_da_f(q1: int, cl: str, _pl: str | None) -> str:
-        w20_it = f"SUM({q_col(max(1, q1 - 19))}{x['tot_it_add']}:{cl}{x['tot_it_add']})"
-        it_tax = f"({cl}{x['tot_it_add']}*{a['year1_bonus_depr_pct']}+{w20_it}*(1-{a['year1_bonus_depr_pct']})/20)"
+        it_tax = "+".join(f"{cl}{x[f'tax_{gen}_{item}']}" for gen in ("g1", "g2") for item in ("bonus", "residual_da"))
         w20_maint = f"SUM({q_col(max(1, q1 - 19))}{x['maint_capex']}:{cl}{x['maint_capex']})/20"
         sh_tax = (
             f"(IF(AND({cl}{qi}>={p1q},{cl}{qi}<{p1q}+156),{m1_raw},0)"
@@ -1063,7 +1129,7 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
     write_ts_row(
         ws,
         x["tax_da"],
-        "Accelerated Tax Depreciation (IRS MACRS & Bonus)",
+        "Planning Tax Depreciation (Bonus + Straight Line)",
         "$M",
         "39y Shell + 15y MEP/Repower + 5y Maint + Bonus/5y IT + ESA",
         tax_da_f,
@@ -1165,10 +1231,27 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         hc.alignment = ALIGN_LEFT if c_i == 2 else ALIGN_CENTER
         hc.border = BORDER_HDR
 
+    finance_headers = {
+        "Q": "Property loan interest per billable chip-hour",
+        "R": "Average GPU loan balance per annual billable chip-hour",
+        "S": "Facility CapEx per critical IT MW",
+        "T": "Hardware CapEx per critical IT MW",
+        "U": "Stabilized underwriting revenue per critical IT MW",
+        "V": "Stabilized underwriting EBITDA per critical IT MW",
+        "W": "Initial GPU loan per critical IT MW",
+        "X": "Property LTC by accelerator",
+        "Y": "Normalized opening loan balances",
+        "Z": "Balance calculation basis",
+        "AA": "Fixed infrastructure cost per provisioned chip-hour",
+    }
+    for col, label in finance_headers.items():
+        ws[f"{col}5"] = label
+        ws.column_dimensions[col].hidden = True
+
     cs = s["chip_start_r"]
     ts, te = s["cool_start_r"], s["cool_end_r"]
-    spot_u = f"MIN(0.98,MAX(0.25,{a['spot_base_util']}+{a['scen_util_delta']}))"
-    inf_u = f"MIN(0.90,MAX(0.25,{a['inference_fleet_util']}+{a['scen_util_delta']}))"
+    spot_u = demand_utilization_formula(a["spot_base_util"], a["scen_util_delta"], 0.98)
+    inf_u = demand_utilization_formula(a["inference_fleet_util"], a["scen_util_delta"], 0.9)
     u_mode = (
         f"IF({a['is_token_mode']}=1,{inf_u},"
         f"IF({a['has_opco']}=1,MIN(0.98,{a['committed_share']}+(1-{a['committed_share']})*{spot_u}),0.95))"
@@ -1179,6 +1262,22 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     prop_ann_r = f"({a['base_sofr']}+({a['propco_spread_bps']}+{a['scen_spread_bps']})/10000)"
     ddtl_ann_r = f"({a['base_sofr']}+({a['ddtl_spread_bps']}+{a['scen_spread_bps']})/10000)"
     unprep_f = f"(1-IF({a['is_token_mode']}=1,0,{a['committed_share']}*{a['customer_prepay_pct']}))"
+    ddtl_amort = s["eff_ddtl_amort_q"]
+    phase_timing = [(a[f"phase{i}_mw"], a[f"eff_p{i}_rfs_q"]) for i in (1, 2, 3)]
+    property_balance = property_balance_formula(
+        phase_timing, a["build_quarters"], a["last_active_rfs_q"], a["propco_amort_qtrs"]
+    )
+    ws["Y2"] = f"={property_balance}"
+    ws["Z2"] = "Property principal over the forecast, excluding financed construction interest"
+    ws["Y3"] = f"={gpu_balance_formula(a['contract_term_qtrs'], ddtl_amort)}"
+    ws["Z3"] = "One GPU loan cohort over the configured contract period"
+    property_basis = a.get("propco_underwriting_basis", "1")
+    property_rent = a.get("propco_underwriting_rent_kw_mo", "0")
+    property_cost = a.get("propco_underwriting_owner_cost_m_mw_yr", "0")
+    property_reserve = a.get("propco_underwriting_reserve_m_mw_yr", "0")
+    standalone_noi = f"({property_rent}*0.012-{property_cost})"
+    pref_share = f"IF({a['enable_pref_equity']}=1,{a['pref_share_of_fac']},0)"
+    overhead_mw = f"MAX(1,{a['total_campus_mw']})"
 
     def _ix_ue(rng_expr: str, sel_expr: str, fb: str = "0") -> str:
         return f"IFERROR(INDEX({rng_expr},IF({sel_expr}>=1,{sel_expr},99)),{fb})"
@@ -1202,7 +1301,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 4, pue_f, FMT_DEC_2, border=BORDER_GRID)
         # Col E (5): Critical IT MW from Facility Utility Envelope (total_campus_mw * cooling tier base_pue)
         cool_bpue = _ix_ue(f"{q_sp}!$D${ts}:$D${te}", a["cooling_tier_id"], "1.38")
-        u_env = f"MAX(1,{a['total_campus_mw']}*{cool_bpue})"
+        u_env = f"MAX(0,{a['total_campus_mw']}*{cool_bpue})"
         write_cell(ws, r, 5, f"={u_env}/MAX(0.01,D{r})", FMT_DEC_1, border=BORDER_GRID)
         # Col F (6): Compute Racks
         write_cell(
@@ -1238,19 +1337,21 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"(({a['base_mep_m_mw']}*{_ix_ue(f'{q_sp}!$E${ts}:$E${te}', f'C{r}', '1')}"
             f"+{_ix_ue(f'{q_sp}!$F${ts}:$F${te}', f'C{r}')}+{ret_cap_m})*{a['scen_capex_mult']}*{a['eff_sales_tax_mult']})"
         )
-        fac_mw_f = f"({a['land_interconnect_m_mw']}*{a['scen_capex_mult']}+{shell_m_f}+{mep_m_f})"
-        fac_tot_f = f"IF({a['has_propco']}=1,E{r}*{fac_mw_f},0)"
-        it_tot_f = (
-            f"IF({a['has_opco']}=1,F{r}*({q_sp}!U{cr}+{q_sp}!V{cr})*{a['scen_capex_mult']}*{a['eff_sales_tax_mult']},0)"
-        )
+        racks_mw = f"(1000*{a['compute_it_share']}/MAX(0.001,{q_sp}!F{cr}))"
+        ws[f"S{r}"] = f"={a['land_interconnect_m_mw']}*{a['scen_capex_mult']}+{shell_m_f}+{mep_m_f}"
+        ws[f"T{r}"] = f"={racks_mw}*({q_sp}!U{cr}+{q_sp}!V{cr})*{a['scen_capex_mult']}*{a['eff_sales_tax_mult']}"
+        fac_tot_f = f"IF({a['has_propco']}=1,E{r}*S{r},0)"
+        it_tot_f = f"IF({a['has_opco']}=1,E{r}*T{r},0)"
         write_cell(ws, r, 9, f"={fac_tot_f}+{it_tot_f}", FMT_CURR_M, border=BORDER_GRID)
+
+        billable_hours = f"(8760*H{r}*{u_mode})"
 
         # Col J (10): Hardware D&A ($/active-chip-hr = fixed slot $/hr / u_mode)
         write_cell(
             ws,
             r,
             10,
-            f"=({it_tot_f}*1000000)/MAX(1,{a['gpu_useful_life_yrs']}*8760*H{r}*{u_mode})",
+            f'=IF({billable_hours}<=0,"N/A",({it_tot_f}*1000000)/MAX(1,{a["gpu_useful_life_yrs"]}*{billable_hours}))',
             FMT_CURR_2,
             border=BORDER_GRID,
         )
@@ -1269,27 +1370,75 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             11,
-            f"=((({fac_fixed_yr}+{ops_fixed_yr})*1000000)/MAX(1,8760*H{r}*{u_mode}))+{pwr_active_mode_hr}",
+            f'=IF({billable_hours}<=0,"N/A",(({fac_fixed_yr}+{ops_fixed_yr})*1000000)/MAX(1,{billable_hours})+{pwr_active_mode_hr})',
             FMT_CURR_2,
             border=BORDER_GRID,
         )
 
-        # Col L (12): Mode-aware Allocated Debt Interest ($/active-chip-hr; 0 facility debt in Mode 2! EC-09)
-        fac_int_yr = f"IF({a['has_propco']}=1,({fac_tot_f})*{s['eff_propco_ltc']}*0.5*{prop_ann_r},0)"
-        ddtl_int_yr = (
-            f"IF({s['eff_ddtl_amort_q']}>0,({it_tot_f})*{unprep_f}*{a['ddtl_advance_rate']}*0.5*{ddtl_ann_r},0)"
+        # Apply the deal's four lender caps to this row's own costs, revenue and GPU loan.
+        chips_mw = f"({racks_mw}*{q_sp}!E{cr}*(1-{a['rma_spare_buffer']}))"
+        rental_rate = (
+            f"({a['committed_share']}*N{r}+(1-{a['committed_share']})*{spot_u}*{q_sp}!X{cr}*{a['scen_price_mult']})"
         )
-        write_cell(
-            ws,
-            r,
-            12,
-            f"=(({fac_int_yr}+{ddtl_int_yr})*1000000)/MAX(1,8760*H{r}*{u_mode})",
-            FMT_CURR_2,
-            border=BORDER_GRID,
+        rental_revenue = f"{chips_mw}*8760*{rental_rate}/1000000"
+        token_revenue = f"{chips_mw}*{q_sp}!AA{cr}*{inf_u}*8760*3600*{a['blended_tok_price']}/1000000000000"
+        property_revenue = (
+            f"(1000*{a['propco_lease_kw_mo']}*{a['scen_price_mult']}+{racks_mw}*{a['cross_connect_rack_mo']})"
+            "*12/1000000"
+        )
+        ws[f"U{r}"] = (
+            f"=IF({a['is_pure_propco']}=1,{property_revenue},IF({a['is_token_mode']}=1,{token_revenue},{rental_revenue}))"
+        )
+        power_cost = f"({u_mode}*{lf_mode_r}*D{r}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)"
+        facility_opex = f"({a['dc_ops_staff_mw_yr']}+{a['prop_tax_ins_mw_yr']})"
+        variable_overhead = f"({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']})"
+        fixed_overhead = f"(4*({a['rd_base_qtr_m']}+{a['sga_base_qtr_m']})/{overhead_mw})"
+        compute_ebitda = (
+            f"U{r}*(1-{variable_overhead})-{power_cost}-{facility_opex}-T{r}*{a['rma_maint_pct_it']}-{fixed_overhead}"
+        )
+        landlord_ebitda = (
+            f"U{r}*(1-{a['sga_pct_rev']})+{power_cost}*({a['propco_nnn_passthrough']}-1)"
+            f"-{facility_opex}-4*{a['sga_base_qtr_m']}/{overhead_mw}"
+        )
+        ws[f"V{r}"] = f"=IF({a['is_pure_propco']}=1,{landlord_ebitda},{compute_ebitda})"
+        ws[f"W{r}"] = f"=IF({ddtl_amort}>0,T{r}*{unprep_f}*{a['ddtl_advance_rate']},0)"
+        noi = f"IF({property_basis}=2,{standalone_noi},V{r})"
+        cfads = f"IF({property_basis}=2,{standalone_noi}-{property_reserve},V{r}-U{r}*{a['maint_capex_pct_rev']})"
+        gpu_exposure = f"IF({property_basis}=2,0,W{r})"
+        gpu_service = f"{gpu_exposure}*({ddtl_ann_r}+4/MAX(1,{ddtl_amort}))"
+        property_debt_const = f"({prop_ann_r}+4/MAX(1,{a['propco_amort_qtrs']}))"
+        debt_yield_cap = f"({noi}/MAX(0.001,{a['propco_min_debt_yield']})-{gpu_exposure})/MAX(0.001,S{r})"
+        debt_coverage_cap = (
+            f"({cfads}/MAX(0.1,{a['propco_min_dscr_cov']})-{gpu_service})/MAX(0.001,{property_debt_const}*S{r})"
+        )
+        ws[f"X{r}"] = (
+            f"=IF({a['has_propco']}=1,MAX(0,MIN({a['propco_max_ltc']},"
+            f"1-{pref_share}-{ACCOUNTING.min_common_equity_cushion},{debt_yield_cap},{debt_coverage_cap})),0)"
+        )
+
+        # Keep GPU and property exposures separate when allocating opening-balance interest.
+        annual_billable_hours = f"MAX(1,{billable_hours})"
+        ws[f"Q{r}"] = f"=({fac_tot_f})*X{r}*$Y$2*{prop_ann_r}*1000000/{annual_billable_hours}"
+        ws[f"R{r}"] = f"=E{r}*W{r}*$Y$3*1000000/{annual_billable_hours}"
+        write_cell(ws, r, 12, f'=IF({billable_hours}<=0,"N/A",Q{r}+R{r}*{ddtl_ann_r})', FMT_CURR_2, border=BORDER_GRID)
+        # Preserve a fixed cost basis for hypothetical utilization screens when active demand is zero.
+        ws[f"AA{r}"] = (
+            f"=IF({billable_hours}>0,(SUM(J{r}:L{r})-{pwr_active_mode_hr})*{u_mode},"
+            f"IF(H{r}>0,({it_tot_f}*1000000/MAX(1,{a['gpu_useful_life_yrs']})"
+            f"+({fac_fixed_yr}+{ops_fixed_yr})*1000000+Q{r}+R{r}*{ddtl_ann_r})/(8760*H{r}),0))"
         )
 
         # Col M (13): All-In TCO ($/active-chip-hr)
-        write_cell(ws, r, 13, f"=SUM(J{r}:L{r})", FMT_CURR_2, bold=True, fill=FILL_SUBTOTAL, border=BORDER_GRID)
+        write_cell(
+            ws,
+            r,
+            13,
+            f'=IF({billable_hours}<=0,"N/A",SUM(J{r}:L{r}))',
+            FMT_CURR_2,
+            bold=True,
+            fill=FILL_SUBTOTAL,
+            border=BORDER_GRID,
+        )
         # Col N (14): Market Committed Rate ($/chip-hr, honoring override if >0)
         write_cell(
             ws,
@@ -1310,13 +1459,12 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             border=BORDER_GRID,
         )
         # Col P (16): All-In Serving Cost per 1M Blended Tokens (fixed_slot_hr / inf_u + pwr_active_inf_hr)
-        fixed_slot_r = f"((M{r}-{pwr_active_mode_hr})*{u_mode})"
         pwr_active_inf_r = f"({u_env}*{q_sp}!Z{cr}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{r}))"
         write_cell(
             ws,
             r,
             16,
-            f"=({fixed_slot_r}/MAX(0.001,{inf_u})+{pwr_active_inf_r})/MAX(0.0001,{q_sp}!AA{cr}*3600/1000000)",
+            f'=IF(O{r}<=0,"N/A",(AA{r}/MAX(0.001,{inf_u})+{pwr_active_inf_r})/MAX(0.0001,{q_sp}!AA{cr}*3600/1000000))',
             FMT_CURR_2,
             bold=True,
             fill=FILL_SUBTOTAL,
@@ -1332,6 +1480,17 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     set_row_height(ws, 16, 8.0)
     add_section_row(ws, 17, "2. Active billing economics and compute reference", 10, reg=reg)
     g1 = a["primary_chip_id"]
+    for key, col in (("active_propco_int_hr", "Q"), ("active_ddtl_balance_hr", "R"), ("active_propco_ltc", "X")):
+        ws[f"{col}18"] = f"={_ix_ue(f'{col}{r_start}:{col}{r_end}', g1)}"
+        u_map[key] = f"{q_un}!${col}$18"
+        if reg is not None:
+            reg.register_cell("unit", key, SH_UNIT, col, 18, editable=False)
+    ws["S18"] = f"=8760*{_ix_ue(f'H{r_start}:H{r_end}', g1)}*{u_mode}"
+    u_map["active_billable_hours_yr"] = f"{q_un}!$S$18"
+    u_map["property_balance_factor"] = f"{q_un}!$Y$2"
+    if reg is not None:
+        reg.register_cell("unit", "active_billable_hours_yr", SH_UNIT, "S", 18, editable=False)
+        reg.register_cell("unit", "property_balance_factor", SH_UNIT, "Y", 2, editable=False)
 
     sr = 18
     u_rows: dict[str, int] = {}
@@ -1380,7 +1539,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         FMT_CURR_2,
     )
     cool_bpue_act = _ix_ue(f"{q_sp}!$D${ts}:$D${te}", a["cooling_tier_id"], "1.38")
-    u_env_act = f"MAX(1,{a['total_campus_mw']}*{cool_bpue_act})"
+    u_env_act = f"MAX(0,{a['total_campus_mw']}*{cool_bpue_act})"
     lf_mode_act = f"IF({a['has_opco']}=1,IF({a['is_token_mode']}=1,{s['infer_lf']},0.65*{s['train_lf']}+0.35*{s['infer_lf']}),0.80)"
     act_h_chips = f"MAX(1,{_ix_ue(f'H{r_start}:H{r_end}', g1, '1')})"
     pwr_mode_act = f"({u_env_act}*{lf_mode_act}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/{act_h_chips})"
@@ -1388,7 +1547,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "active_fixed_slot_hr",
         "  Memo: Fixed 24x7 Infrastructure Slot Cost (Idle Basis)",
         "$/Slot-hr",
-        f"=(C{r_tco}-{pwr_mode_act})*{u_mode}",
+        f"={_ix_ue(f'AA{r_start}:AA{r_end}', g1)}",
         FMT_CURR_2,
     )
     r_pwr_inf = add_u_row(
@@ -1410,7 +1569,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "active_unit_margin",
         "Unit Net Margin per Billable Chip-Hour (Pre-SG&A/R&D)",
         "$/Chip-hr",
-        f"=C{r_price}-C{r_tco}",
+        f'=IF(S18<=0,"N/A",C{r_price}-C{r_tco})',
         FMT_CURR_2,
         True,
     )
@@ -1418,7 +1577,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "active_unit_margin_pct",
         "Unit Net Margin %",
         "%",
-        f"=IFERROR(C{r_umarg}/C{r_price},0)",
+        f'=IF(S18<=0,"N/A",IFERROR(C{r_umarg}/C{r_price},0))',
         FMT_PCT,
         True,
     )
@@ -1463,7 +1622,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "active_tok_gm_pct",
         "Implied Token Gross Margin % (at Serving Util)",
         "%",
-        f"=IFERROR((C{r_rev_mtok}-C{r_tco_mtok})/C{r_rev_mtok},0)",
+        f'=IF(ISNUMBER(C{r_tco_mtok}),IFERROR((C{r_rev_mtok}-C{r_tco_mtok})/C{r_rev_mtok},0),"N/A")',
         FMT_PCT,
         True,
     )
@@ -1537,13 +1696,8 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, pr, 1, f"={q_sp}!A{cr}", FMT_INT, align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, pr, 2, f"={q_sp}!C{cr}", None, border=BORDER_GRID)
 
-        lf_m_ur = (
-            f"IF({a['has_opco']}=1,IF({a['is_token_mode']}=1,{q_sp}!Z{cr},0.65*{q_sp}!Y{cr}+0.35*{q_sp}!Z{cr}),0.80)"
-        )
-        pwr_m_ur = f"({u_env_act}*{lf_m_ur}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{ur}))"
-        fslot_ur = f"((M{ur}-{pwr_m_ur})*{u_mode})"
         pwr_inf_ur = f"({u_env_act}*{q_sp}!Z{cr}*({a['blended_base_mwh']}+{a['water_chem_mwh']})/MAX(1,H{ur}))"
-        act_serv_hr = f"({fslot_ur}/MAX(0.001,{inf_u})+{pwr_inf_ur})"
+        act_serv_hr = f"(AA{ur}/MAX(0.001,{inf_u})+{pwr_inf_ur})"
 
         for wl_i, tps_col in enumerate(("AC", "AD", "AE", "AF"), start=1):
             dom_f = f"{q_sp}!AB{cr}" if wl_i in (2, 3) else f"(0.85+0.15*{q_sp}!AB{cr})"
@@ -1558,7 +1712,8 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 ws,
                 pr,
                 6 + wl_i,
-                f"={act_serv_hr}/MAX(0.0001,{tps_col_ltr}{pr}*3600/1000000)",
+                f'=IF(OR(O{ur}<=0,{tps_col_ltr}{pr}<=0),"N/A",'
+                f"{act_serv_hr}/MAX(0.0001,{tps_col_ltr}{pr}*3600/1000000))",
                 FMT_CURR_2,
                 fill=FILL_ZEBRA if wl_i in (2, 4) else None,
                 border=BORDER_GRID,

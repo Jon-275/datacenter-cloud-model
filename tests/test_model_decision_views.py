@@ -241,6 +241,11 @@ class ModelDecisionViewsTests(unittest.TestCase):
                     self.assertEqual(values[(sheet, f"E{row}")], cumulative)
                     self.assertAlmostEqual(values[(sheet, f"F{row}")], facility)
                 self.assertIn("Lead-time start unspecified", values[(sheet, f"A{first - 2}")])
+                window = values[(sheet, f"A{first + 3}")]
+                if stress == 1:
+                    self.assertIn("Phase 1 uses 3 of 4 planned build quarters", window)
+                else:
+                    self.assertEqual(window, "Full build duration fits for active phases.")
         inactive = self.compiled.evaluate(self.literals | {("Inputs", "E23"): 0})
         self.assertEqual(inactive[(sheet, f"C{first}")], "Inactive")
         self.assertEqual(inactive[(sheet, f"D{first}")], 0)

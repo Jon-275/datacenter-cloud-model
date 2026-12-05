@@ -1,0 +1,1 @@
+- Reconcile the portfolio to live quarterly cases and align its ownership cash flows. Add explicit exit, property debt, annual tax, and tax cohort assumptions.

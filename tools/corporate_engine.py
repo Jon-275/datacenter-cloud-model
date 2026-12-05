@@ -420,20 +420,18 @@ def run_corporate_portfolio(
     nol_cap = float(holdco.nol_offset_cap_pct)
     tax_rate = float(holdco.corp_tax_rate)
 
-    for q in range(N_QUARTERS):
-        nol_beg_m[q] = float(holdco.opening_nol_pool_m) if q == 0 else nol_end_m[q - 1]
-        ebt_q = corp_ebt_m[q]
-        if ebt_q < 0.0:
-            nol_gen_m[q] = -ebt_q
-            nol_used_m[q] = 0.0
-            taxable_q = 0.0
-        else:
-            nol_gen_m[q] = 0.0
-            max_offset = 0.0 if va_on else (ebt_q * nol_cap)
-            nol_used_m[q] = min(nol_beg_m[q], max_offset)
-            taxable_q = ebt_q - nol_used_m[q]
-        nol_end_m[q] = nol_beg_m[q] + nol_gen_m[q] - nol_used_m[q]
-        corp_cash_tax_m[q] = taxable_q * tax_rate
+    # Settle HoldCo tax and carryforwards on annual EBT at the fourth-quarter close.
+    nol_pool = float(holdco.opening_nol_pool_m)
+    for start in range(0, N_QUARTERS, 4):
+        close = start + 3
+        ebt_year = float(corp_ebt_m[start : close + 1].sum())
+        nol_beg_m[start : close + 1] = nol_pool
+        nol_end_m[start:close] = nol_pool
+        nol_gen_m[close] = max(0.0, -ebt_year)
+        nol_used_m[close] = 0.0 if va_on else min(nol_pool, max(0.0, ebt_year) * nol_cap)
+        nol_pool += nol_gen_m[close] - nol_used_m[close]
+        nol_end_m[close] = nol_pool
+        corp_cash_tax_m[close] = max(0.0, ebt_year - nol_used_m[close]) * tax_rate
 
     corp_net_income_m = corp_ebt_m - corp_cash_tax_m + jv_equity_income_m
     corp_net_inc_parent_m = corp_net_income_m - vie_nci_net_inc_m
@@ -453,19 +451,18 @@ def run_corporate_portfolio(
         + cons_lease_cfo_m
         + jv_cash_div_in_m
     )
-    corp_cfi_m = cons_capex_cfi_ex_restr_m + corp_cfi_restr_cash_m - jv_equity_contrib_m
+    cons_cfi_m = cons_capex_cfi_ex_restr_m + corp_cfi_restr_cash_m
+    corp_cfi_m = cons_cfi_m - jv_equity_contrib_m
     unlev_tax_m = np.maximum(0.0, corp_ebit_m) * tax_rate
-    corp_fcff_m = (
-        corp_adj_ebitda_m - unlev_tax_m + cons_wc_prepay_cfo_m + cons_lease_cfo_m + jv_cash_div_in_m + corp_cfi_m
-    )
+    corp_fcff_m = corp_adj_ebitda_m - unlev_tax_m + cons_wc_prepay_cfo_m + cons_lease_cfo_m + cons_cfi_m
     corp_fcfe_m = corp_cfo_m + corp_cfi_m + cons_spv_cff_m + convert_draw_m - vie_nci_cf_leak_m
 
     y10_corp_ebitda = float(np.sum(corp_adj_ebitda_m[36:40]))
-    corp_term_ev = max(0.0, y10_corp_ebitda * float(holdco.corp_exit_ebitda_mult)) + jv_exit_proceeds_m
+    corp_term_ev = max(0.0, y10_corp_ebitda * float(holdco.corp_exit_ebitda_mult))
     tot_exit_debt_pref = float(cons_spv_debt_end_m[39] + cons_pref_end_m[39] + convert_bal_m[39])
     corp_net_exit_eq = max(
         0.0,
-        corp_term_ev + float(net_restr_cash_end_m[39]) - tot_exit_debt_pref - vie_exit_nci_leak_m,
+        corp_term_ev + jv_exit_proceeds_m + float(net_restr_cash_end_m[39]) - tot_exit_debt_pref - vie_exit_nci_leak_m,
     )
 
     fcff_vec = corp_fcff_m.copy()

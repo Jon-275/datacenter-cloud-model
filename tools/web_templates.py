@@ -532,7 +532,7 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Levered Sponsor Equity IRR</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.lev_irr_pct:.1%}", "num strong")}</tr>
               <tr><th scope="row">Levered Sponsor NPV (@ Ke)</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.lev_npv_m:,.1f}M")}</tr>
               <tr><th scope="row">Levered Sponsor MOIC</th><td class="unit">x</td>{deal_cols(lambda d: f"{d.lev_moic_x:.2f}x")}</tr>
-              <tr><th scope="row">Levered Equity Payback</th><td class="unit">Years</td>{deal_cols(lambda d: f"{d.payback_yrs:.2f} yrs")}</tr>
+              <tr><th scope="row">Sustained Sponsor Equity Payback</th><td class="unit">Years</td>{deal_cols(lambda d: f"{d.payback_yrs:.2f} yrs")}</tr>
             </tbody>
           </table>
         </div>

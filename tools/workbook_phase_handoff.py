@@ -43,6 +43,9 @@ def build_phase_handoff(wb: Workbook, ref: dict[str, Any]) -> None:
         start + 2,
         ("Phase", "Base RFS", "Effective RFS", "Added IT MW", "Total IT MW", "Utility MW", "PUE", "Open site action"),
     )
+    build_duration = inputs["build_quarters"]
+    shortened_phases = []
+    shortened_notes = []
     for phase in range(1, 4):
         row = start + 2 + phase
         base = inputs[f"phase{phase}_rfs_q"]
@@ -50,6 +53,11 @@ def build_phase_handoff(wb: Workbook, ref: dict[str, Any]) -> None:
         mw = f"({inputs['campus_dc_count']}*{inputs[f'phase{phase}_mw']})"
         valid_base = f"AND({base}>=1,{base}<=40)"
         in_horizon = f"AND({effective}>=1,{effective}<=40)"
+        shortened = f"AND({inputs['has_propco']}=1,{mw}>0,{in_horizon},{effective}<{build_duration})"
+        shortened_phases.append(shortened)
+        shortened_notes.append(
+            f'IF({shortened},"Phase {phase} uses "&{effective}&" of "&{build_duration}&" planned build quarters. ","")'
+        )
         write_cell(ws, row, 1, f"Phase {phase}")
         write_cell(
             ws,
@@ -75,4 +83,15 @@ def build_phase_handoff(wb: Workbook, ref: dict[str, Any]) -> None:
         )
         action.font = FONT_REPORT_LINK
         add_evidence_link(ws, f"H{row}", "Checks", f"B{ref['checks']['air_review_row']}")
+    timing_row = start + 6
+    ws.merge_cells(start_row=timing_row, start_column=1, end_row=timing_row, end_column=8)
+    timing = write_cell(
+        ws,
+        timing_row,
+        1,
+        f'=IF({inputs["has_propco"]}=0,"No owned-facility construction in this case.",'
+        f'IF(OR({",".join(shortened_phases)}),{"&".join(shortened_notes)},"Full build duration fits for active phases."))',
+    )
+    timing.alignment = ALIGN_WRAP_LEFT
+    set_row_height(ws, timing_row, 25)
     ref["phase_handoff_row"] = start

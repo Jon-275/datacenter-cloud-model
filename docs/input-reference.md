@@ -215,7 +215,7 @@ Use whole-number codes in selector rows:
 | 105 | Upfront Debt Arrangement / Structuring Fee | % | 1.50% | 0%..100% | All | Capitalized arrangement and structuring fee paid on debt draws. |
 | 106 | Debt Issuance Cost Amortization Period | Quarters | 20 | 1..120 | All | Straight-line non-cash amortization window for debt issuance fees. |
 | 107 | Effective Corporate Income Tax Rate | % | 21.0% | 0%..100% | All | Blended federal and state statutory corporate income tax rate. |
-| 108 | Year-1 Accelerated Tax Bonus Depreciation | % | 60.0% | 0%..100% | All | First-year accelerated tax bonus depreciation on qualified IT hardware. |
+| 108 | Original Equipment Tax Bonus Rate | % | 60.0% | 0%..100% | All | First-year accelerated tax bonus depreciation on qualified IT hardware. |
 | 109 | Minimum Operating Cash Balance Floor | $M | $25.0 | >= 0 | All | Minimum operating cash floor maintained via sponsor equity cures. |
 | 110 | Excess Cash Distribution Threshold | $M | $75.0 | >= 0 | All | Post-stabilization cash balance above which excess cash sweeps to equity. |
 | 111 | Quarterly Distributable Surplus Sweep Share | % | 75.0% | 0%..100% | All | Share of post-ramp surplus cash above threshold distributed quarterly. |
@@ -251,6 +251,44 @@ Use whole-number codes in selector rows:
 | Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 129 | Last Active Phase Ready-for-Service Quarter | Qtr # | 8 | Calculated | All | Latest delayed date among positive-capacity phases. Zero means no active phase. |
+
+<a id="exit-assumptions"></a>
+
+## Exit assumptions
+
+**Rows 131-134.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 131 | Renew Host Leases Ending at Exit (0/1) | Flag | 0 | 0..1 | All | Mode 2 going concern only. Covers halls operating in Q40 with no term left in Q41. |
+| 132 | Host Lease Renewal Cost at Exit | $M | $0.0 | >= 0 | All | Enter the Q40 cash equivalent for the selected renewal. Exclude rent already in exit earnings. |
+| 133 | Incremental GPU Replacement Cost at Exit | $M | $0.0 | >= 0 | All | Compute going concern only. Enter commitments excluded from the forecast and multiple. |
+| 134 | Other Closure Cost at Exit | $M | $0.0 | >= 0 | All | Enter separately identified Q40 obligations. Exclude ARO and lease charges already modeled. |
+
+<a id="property-loan-sizing"></a>
+
+## Property loan sizing
+
+**Rows 136-139.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 136 | Property Loan Cash-Flow Basis | Code 1-2 | 1 | 1..2 | All | 1=Integrated operating cash flow. 2=Standalone property NOI; excludes GPU debt claims. |
+| 137 | Standalone Base Rent for Loan Sizing | $/kW-mo | $0.00 | >= 0 | All | Use lender-supported annualized rent for the property at stabilization. Zero implies no rental NOI. |
+| 138 | Annual Standalone Owner Operating Cost | $M/MW | $0.00 | >= 0 | All | Annual property costs paid by the owner after tenant reimbursements, per critical IT MW. |
+| 139 | Annual Standalone Cash Tax and CapEx Reserve | $M/MW | $0.00 | >= 0 | All | Annual cash taxes and recurring capital reserves per critical IT MW, for the DSCR sizing test. |
+
+<a id="it-tax-depreciation-eligibility"></a>
+
+## IT tax depreciation eligibility
+
+**Rows 141-143.**
+
+| Row | Parameter | Units | Default | Bounds | Modes | Notes |
+| ---: | --- | --- | ---: | --- | --- | --- |
+| 141 | Original Equipment Eligible for Bonus | % | 100.0% | 0%..100% | All | Eligible share of original equipment placed in service. Verify the acquisition and service dates. |
+| 142 | Replacement Equipment Tax Bonus Rate | % | 60.0% | 0%..100% | All | Separate rate for eligible replacements. Verify the law and elections for the placed-in-service date. |
+| 143 | Replacement Equipment Eligible for Bonus | % | 100.0% | 0%..100% | All | Eligible share of replacement equipment placed in service. The rest uses the planning life. |
 <!-- END SYNC:INPUTS_DICTIONARY -->
 
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)

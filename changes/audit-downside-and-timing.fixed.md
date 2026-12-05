@@ -1,0 +1,1 @@
+- Support zero-demand scenarios with powered idle load, preserve fractional site capacity, and correct sustained sponsor equity payback and construction timing.
