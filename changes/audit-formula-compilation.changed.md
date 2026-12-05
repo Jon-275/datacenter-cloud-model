@@ -1,1 +1,0 @@
-- **Reduce workbook build time.** Parse each formula once for both dependency checks and evaluation.

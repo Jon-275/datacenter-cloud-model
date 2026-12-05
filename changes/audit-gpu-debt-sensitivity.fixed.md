@@ -1,1 +1,0 @@
-- Keep property loan interest fixed when testing GPU debt spreads.

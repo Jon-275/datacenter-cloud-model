@@ -274,3 +274,13 @@ December 4, 2026. Tested disposable copies of the Ubuntu 24.04 x64 workbook, SHA
 **Excel for Windows.** Unverified. A Windows test host was unavailable.
 
 Three agent evaluators independently downloaded the exact workbook from the staged website and followed the guide through edit, review, comparison, print, and reset. The desktop checks above are separate from the agent evaluation.
+
+<a id="release-v040-desktop-checks"></a>
+
+## Release v0.4.0 desktop checks
+
+December 5, 2026. Tested disposable copies of the Ubuntu 24.04 x64 workbook, SHA-256 `afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03`.
+
+**Excel for Mac 16.115.3 (16.115.26112915).** Opened on Start Here in a separate Excel process. A full recalculation matched base sponsor IRR of 53.91%, peak debt of $2,488.7M, portfolio equity cash flow before exit of $33,928.4M, and equity NPV of $32,137.1M. The leased Downside walkthrough returned 42.03% sponsor IRR and $1,727.9M peak debt against the fixed 69.73% IRR. The low-demand self-build case sized the property loan at 22.38% of cost in both the active case and the accelerator benchmark. Restoring the edits returned the original result. Excel printed four Letter pages with the exit, property loan, and tax assumptions visible on page 4. Native PDF SHA-256 `62b5214fe813b8d6d8c177c25103328740e20cf8e614fe731bedb04bb34a0fc7`.
+
+**LibreOfficeDev Calc 26.8.0.0.alpha0.** Seven copies recalculated with their formula caches cleared. The GPU debt spread, blended costs, and zero-demand cases matched the release checks. The low-demand property loan matched the 22.38% result in Excel. Both zero-demand cases kept powered idle load and displayed unavailable unit costs.
