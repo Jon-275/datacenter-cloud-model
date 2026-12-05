@@ -58,6 +58,7 @@ def split_sheet_ref(raw: str, default_sheet: str) -> tuple[str, str]:
     return default_sheet, raw
 
 
+@lru_cache(maxsize=4_096)
 def expand_range(sheet: str, start_addr: str, end_addr: str) -> tuple[tuple[tuple[str, str], ...], ...]:
     c1_str, r1 = coordinate_from_string(start_addr.replace("$", ""))
     c2_str, r2 = coordinate_from_string(end_addr.replace("$", ""))
@@ -73,15 +74,16 @@ def tokenize(formula: str) -> list[tuple[str, str]]:
     expr = formula[1:].strip() if formula.startswith("=") else formula.strip()
     pos = 0
     tokens: list[tuple[str, str]] = []
-    while pos < len(expr):
-        m = TOKEN_RE.match(expr, pos)
-        if not m:
+    for m in TOKEN_RE.finditer(expr):
+        if m.start() != pos:
             raise FormulaEvalError(f"Unexpected token at pos {pos} in formula: {formula!r}")
         kind = m.lastgroup
         val = m.group(0)
         pos = m.end()
         if kind != "WS" and kind is not None:
             tokens.append((kind, val))
+    if pos != len(expr):
+        raise FormulaEvalError(f"Unexpected token at pos {pos} in formula: {formula!r}")
     return tokens
 
 
@@ -690,7 +692,7 @@ def evaluate_workbook_dict(
 
 def load_workbook_cells(xlsx_path: Path) -> tuple[dict[tuple[str, str], Any], dict[tuple[str, str], str], set[str]]:
     with Path(xlsx_path).open("rb") as fh:
-        wb = load_workbook(fh, data_only=False)
+        wb = load_workbook(fh, data_only=False, read_only=True)
         try:
             valid_sheets = set(wb.sheetnames)
             literals: dict[tuple[str, str], Any] = {}

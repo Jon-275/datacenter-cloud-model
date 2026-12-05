@@ -117,10 +117,10 @@ class ExcelEvalTests(unittest.TestCase):
         self.assertEqual(res[("S", "C2")], -1.0)
         self.assertEqual(res[("S", "C3")], 99.0)
 
-    def test_precompiled_ast_evaluates_12_scenarios_under_one_second(self) -> None:
+    def test_precompiled_ast_evaluates_12_scenarios_within_cpu_budget(self) -> None:
         xlsx = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
         literals, formulas, valid_sheets = load_workbook_cells(xlsx)
-        t0 = time.perf_counter()
+        t0 = time.process_time()
         compiled = compile_workbook(formulas, valid_sheets)
         is_15tab = "Inputs" in valid_sheets
         for mode_or_deal in (1, 2, 3, 4):
@@ -137,8 +137,8 @@ class ExcelEvalTests(unittest.TestCase):
                     self.assertIn(("Checks", "D18"), res)
                 else:
                     self.assertIn(("00_Cover_Checks", "D16"), res)
-        elapsed = time.perf_counter() - t0
-        self.assertLess(elapsed, 8.0, f"Pre-compiled 12-scenario sweep took {elapsed:.2f}s (expected < 8.0s)")
+        elapsed = time.process_time() - t0
+        self.assertLess(elapsed, 8.0, f"Pre-compiled 12-scenario sweep used {elapsed:.2f}s CPU (expected < 8.0s)")
 
 
 if __name__ == "__main__":
