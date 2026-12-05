@@ -1,35 +1,35 @@
 {
   "schema_version": 1,
-  "release_tag": "v0.3.1",
-  "source_commit": "de57ea0284a6890b2d1b25e0c0a35abb825bdd30",
-  "guides_revision": "de57ea0284a6890b2d1b25e0c0a35abb825bdd30",
+  "release_tag": "v0.4.0",
+  "source_commit": "bb59f85c7fd6cd9e5ee057735c845fdf5e638e67",
+  "guides_revision": "bb59f85c7fd6cd9e5ee057735c845fdf5e638e67",
   "artifacts": {
-    "assets/capital-covenants.png": "170030e35b07930790c6033fc43b412306a376725d9ac25f63e3892ecf5691c7",
-    "assets/input-decisions.png": "7ebe0d961e820fbb07ab9b6e376a12e60cc4ed880b026eb3c017d558c4747272",
+    "assets/capital-covenants.png": "0ddacfde056dbee084af5a748e385d0bf3905175f06cd5e94bd681ad140c0858",
+    "assets/input-decisions.png": "df3009ca32f9ebe4d2d992ee9d17fca575256faa87f93355c061990d60ffda1b",
     "assets/social-preview.png": "0d834a1901ef24e07097aaa7839a8d2bd0bb3ff3ac4675c1928f4a8f04fec1c1",
-    "assets/summary.png": "64240f51103ece52ddf2c371183d579d353db0f208bc2907e5eacf172a8921fe",
-    "assets/unit-economics.png": "e11bbe06bed865f54171048e8c3744c7cee1faa21eda1168d28f5a20acd215bc",
+    "assets/summary.png": "66a617007a4fa5d9f55c5c5737d45833ac13c8b371875610583e37326793c02c",
+    "assets/unit-economics.png": "a5661bd4fe71fcb0d137fd7df3b3a778bfb93dfe930a1d99de8971e6d641388f",
     "downloads/LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "downloads/datacenter-ic-example.pdf": "afd839f6e406ab865268a27161830ab6a201a05c094cbd6f798d056d52656189",
-    "downloads/datacenter-neocloud-model.xlsx": "9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32"
+    "downloads/datacenter-ic-example.pdf": "cc1c49f7d7b86dacd53b21777d731632d48a75f947b14bcc12c068587f8d1299",
+    "downloads/datacenter-neocloud-model.xlsx": "afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03"
   },
   "platforms": {
     "excel_macos": {
       "status": "verified",
       "build": "16.115.3 (16.115.26112915)",
-      "date": "2026-12-04",
-      "evidence": "https://jon-275.github.io/datacenter-cloud-model/guides/model-guide.html#desktop-verification-v031",
-      "workbook_sha256": "9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32"
+      "date": "2026-12-05",
+      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/bb59f85c7fd6cd9e5ee057735c845fdf5e638e67/docs/development/desktop-verification.md#release-v040-desktop-checks",
+      "workbook_sha256": "afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03"
     },
     "excel_windows": {
       "status": "unverified"
     },
     "libreoffice_calc": {
       "status": "verified",
-      "build": "26.8.3.1 macOS ARM64",
-      "date": "2026-12-04",
-      "evidence": "https://jon-275.github.io/datacenter-cloud-model/guides/model-guide.html#desktop-verification-v031",
-      "workbook_sha256": "9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32"
+      "build": "LibreOfficeDev 26.8.0.0.alpha0 (2c87e51eeaa2b413ff4ae097b2705eea1995d8e5)",
+      "date": "2026-12-05",
+      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/bb59f85c7fd6cd9e5ee057735c845fdf5e638e67/docs/development/desktop-verification.md#release-v040-desktop-checks",
+      "workbook_sha256": "afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03"
     }
   }
 }
