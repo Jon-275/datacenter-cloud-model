@@ -1,1 +1,0 @@
-- Include the powered-idle electricity and water cost when sizing integrated property loans at low demand.

@@ -99,3 +99,8 @@ Estimate cross-border taxes and currency hedges, tenant defaults and hardware re
 <a id="desktop-verification-v031"></a>
 
 Mac testing for v0.3.1 on December 4, 2026 covered case edits, checks, and four-page Letter printing in Excel 16.115.3 (16.115.26112915) and LibreOffice Calc 26.8.3.1 on macOS ARM64. Tested workbook SHA-256 `9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32`.
+
+
+<a id="desktop-verification-v040"></a>
+
+Validated on Mac in Excel 16.115.3. Case edits, recalculation, and four-page Letter printing passed for v0.4.0.

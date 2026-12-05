@@ -1,1 +1,0 @@
-- Clarify the Explorer comparisons, the walkthrough IRR benchmark, and construction interest in the debt schedule.

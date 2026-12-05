@@ -18,6 +18,36 @@ All notable changes to this project are documented in this file.
 
 ### Security
 
+## [0.4.0] - 2026-12-05
+
+### Breaking changes
+
+
+### Added
+
+
+### Changed
+
+- Keep the workbook, Summary PDF, Explorer, and walkthrough on the website. Open detailed schedules, methods, and benchmarks on GitHub.
+- Reduce workbook build time by parsing formulas once and minimizing changes to worksheet XML.
+- Verify that all twelve scenario tests reuse the compiled formulas.
+
+
+### Fixed
+
+- Explain the Explorer comparisons, tariff, and development spread in plain language. Name both review links in the walkthrough and trim repeated instructions.
+- Include the powered-idle electricity and water cost when sizing integrated property loans at low demand.
+- Size benchmark debt separately for each accelerator and allocate interest over scheduled opening balances.
+- Support zero-demand scenarios with powered idle load, preserve fractional site capacity, and correct sustained sponsor equity payback and construction timing.
+- Keep property loan interest fixed when testing GPU debt spreads.
+- Reconcile the portfolio to live quarterly cases and align its ownership cash flows. Add explicit exit, property debt, annual tax, and tax cohort assumptions.
+- Include fixed corporate costs in the debt-spread margin and cooling-related depreciation and loan interest in the cooling screen. State the scope of each sensitivity grid.
+- Clarify the Explorer comparisons, the walkthrough IRR benchmark, and construction interest in the debt schedule.
+- Validate workbook case edits, recalculation, and four-page Letter printing in Excel for Mac.
+
+
+### Security
+
 ## [0.3.1] - 2026-12-04
 
 ### Breaking changes
