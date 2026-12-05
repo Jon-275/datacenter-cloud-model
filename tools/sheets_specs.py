@@ -7,7 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 
-from contracts import ACCOUNTING, ValidationRule, WorkbookRegistry, demand_utilization_formula, qsheet
+from contracts import ACCOUNTING, PHYSICS, ValidationRule, WorkbookRegistry, demand_utilization_formula, qsheet
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from start_here import _set_internal_link
 from workbook_navigation import active_case_caption
@@ -618,7 +618,8 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"IF({a['is_token_mode']}=1,{inf_u_s},MIN(0.98,{a['committed_share']}+(1-{a['committed_share']})*{spot_u_s}))"
     )
     lf_13 = f"IF({a['is_token_mode']}=1,C{s_map['infer_lf_r']},0.65*C{s_map['train_lf_r']}+0.35*C{s_map['infer_lf_r']})"
-    pwr_13 = f"({u_13}*{lf_13}*C{s_map['eff_pue_r']}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)"
+    metered_load_13 = f"MAX({u_13}*{lf_13},{PHYSICS.powered_idle_it_load_ratio:g})"
+    pwr_13 = f"({metered_load_13}*C{s_map['eff_pue_r']}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)"
     pwr_m4_leak = f"((0.95*0.80*C{s_map['eff_pue_r']}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)*({a['propco_nnn_passthrough']}-1))"
     ebitda_m4 = (
         f"(C{s_map['stab_ex_pwr_rev_mw_r']}*(1-{a['sga_pct_rev']})+{pwr_m4_leak}"

@@ -1389,15 +1389,16 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws[f"U{r}"] = (
             f"=IF({a['is_pure_propco']}=1,{property_revenue},IF({a['is_token_mode']}=1,{token_revenue},{rental_revenue}))"
         )
-        power_cost = f"({u_mode}*{lf_mode_r}*D{r}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000)"
+        running_load = f"{u_mode}*{lf_mode_r}"
+        power_cost_scale = f"D{r}*8760*({a['blended_base_mwh']}+{a['water_chem_mwh']})/1000000"
+        compute_power_cost = f"(MAX({running_load},{PHYSICS.powered_idle_it_load_ratio:g})*{power_cost_scale})"
+        landlord_power_cost = f"({running_load}*{power_cost_scale})"
         facility_opex = f"({a['dc_ops_staff_mw_yr']}+{a['prop_tax_ins_mw_yr']})"
         variable_overhead = f"({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']})"
         fixed_overhead = f"(4*({a['rd_base_qtr_m']}+{a['sga_base_qtr_m']})/{overhead_mw})"
-        compute_ebitda = (
-            f"U{r}*(1-{variable_overhead})-{power_cost}-{facility_opex}-T{r}*{a['rma_maint_pct_it']}-{fixed_overhead}"
-        )
+        compute_ebitda = f"U{r}*(1-{variable_overhead})-{compute_power_cost}-{facility_opex}-T{r}*{a['rma_maint_pct_it']}-{fixed_overhead}"
         landlord_ebitda = (
-            f"U{r}*(1-{a['sga_pct_rev']})+{power_cost}*({a['propco_nnn_passthrough']}-1)"
+            f"U{r}*(1-{a['sga_pct_rev']})+{landlord_power_cost}*({a['propco_nnn_passthrough']}-1)"
             f"-{facility_opex}-4*{a['sga_base_qtr_m']}/{overhead_mw}"
         )
         ws[f"V{r}"] = f"=IF({a['is_pure_propco']}=1,{landlord_ebitda},{compute_ebitda})"

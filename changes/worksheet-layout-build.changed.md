@@ -1,0 +1,1 @@
+- Keep the worksheet data in place when ordering Excel metadata so the workbook builds faster.

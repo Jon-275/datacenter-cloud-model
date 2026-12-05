@@ -928,8 +928,9 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
                     / 1e6
                 )
                 u_mw = min(0.98, inp["committed_share"] + (1.0 - inp["committed_share"]) * spot_util_scalar)
+            metered_load = max(u_mw * lf_g1, PHYSICS.powered_idle_it_load_ratio)
             pwr_mw_yr = (
-                u_mw * lf_g1 * eff_pue * PHYSICS.hours_per_year * (blended_base_mwh + inp["water_chem_mwh"]) / 1e6
+                metered_load * eff_pue * PHYSICS.hours_per_year * (blended_base_mwh + inp["water_chem_mwh"]) / 1e6
             )
             site_opex_mw = (
                 pwr_mw_yr

@@ -550,6 +550,26 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         self.assertLess(float(v_dscr[ltc_key]), 0.62)
         self._assert_full_parity(v_dscr, py_dscr, tol=1e-8, ctx="DSCR binding")
 
+    def test_integrated_property_debt_charges_powered_idle_load(self) -> None:
+        """Size the live campus and its accelerator benchmark with the metered power floor."""
+        inputs, specs, unit = (self.ref[key] for key in ("assump", "specs", "unit"))
+        cases = (
+            (1, {"committed_share": 0, "spot_base_util": 0.08}, 0.2237830211),
+            (3, {"inference_fleet_util": 0.05}, 0.2576292942),
+        )
+        for deal, utilization, expected in cases:
+            with self.subTest(deal=deal):
+                overrides = utilization | {"ddtl_advance_rate": 0, "propco_min_dscr_cov": 2.50}
+                column = get_column_letter(deal + 4)
+                edits = {("Inputs", f"{column}{inputs[f'{key}_row']}"): value for key, value in overrides.items()}
+                values = self.compiled.evaluate(self.literals | {("Inputs", "C4"): deal} | edits)
+                actual = values[strip_ref_coord(specs["eff_propco_ltc"])]
+                self.assertAlmostEqual(actual, expected, places=9)
+                self.assertAlmostEqual(values[strip_ref_coord(unit["active_propco_ltc"])], actual, places=10)
+                self.assertAlmostEqual(
+                    model_data.run_model(overrides, deal_id=deal)["eff_propco_ltc"], actual, places=10
+                )
+
     def test_standalone_property_debt_uses_its_own_cash_flows_and_caps(self) -> None:
         """Price standalone property debt without GPU borrowing or operating revenue."""
         inputs, specs = (self.ref[key] for key in ("assump", "specs"))
