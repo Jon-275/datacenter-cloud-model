@@ -1,0 +1,36 @@
+name: Repository administrative checks
+
+'on':
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  doctor:
+    # Preserve the existing required context, drift / Repository drift check.
+    name: Repository drift check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          version: '0.13.7'
+          python-version: '3.12.14'
+      - name: Install pinned devloop
+        run: uv tool install 'git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79'
+      - name: Check repository configuration and generated files
+        run: devloop doctor --check
+      - name: Check changelog
+        if: github.event_name == 'pull_request'
+        run: devloop changelog check --pr --config-from HEAD^1
+      - name: Check pull request size
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: devloop size --event "$GITHUB_EVENT_NAME" --config-from HEAD^1

@@ -3,7 +3,7 @@ name: Repository drift
 on:
   pull_request:
     branches: [main]
-    types: [opened, reopened, synchronize, ready_for_review, edited]
+    types: [opened, reopened, synchronize, ready_for_review, edited, labeled, unlabeled]
   push:
     branches: [main]
 
@@ -16,6 +16,7 @@ concurrency:
 
 jobs:
   drift:
-    uses: Jon-275/dev-loop/.github/workflows/drift-check.yml@59714a76d9919c544151806e15c3cae6854a9a79
-    with:
-      devloop: git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79
+    uses: ./.github/workflows/repository-admin.yml
+    permissions:
+      contents: read
+      pull-requests: read
