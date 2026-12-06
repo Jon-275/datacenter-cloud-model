@@ -23,13 +23,8 @@ jobs:
 
   checks:
     name: Model & Formula Checks
-    needs: [hygiene]
-    if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      CODE: ${{ needs.hygiene.outputs.code != 'false' }}
-      DOC_TESTS: ${{ needs.hygiene.outputs.doc_tests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,28 +38,34 @@ jobs:
       - name: Install locked environment
         # Tracked artifacts are generated with the Ubuntu 24.04 x64 system interpreter.
         run: uv sync --locked --python /usr/bin/python3.12
-      - name: Install pinned devloop CLI for council drift check
+      - name: Install pinned devloop CLI
         run: |
           uv tool install "git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Classify documentation-only changes
+        id: changes
+        # Keep the trusted base configuration used by the previous change-classifier job.
+        run: >-
+          uvx --from 'git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79'
+          devloop changes --event "$GITHUB_EVENT_NAME" --config-from HEAD^1
       - name: Lint Python model & test code (ruff)
-        if: env.CODE == 'true'
+        if: steps.changes.outputs.code != 'false'
         run: |
           .venv/bin/ruff check tools tests
           .venv/bin/ruff format --check tools tests
       - name: Verify tracked workbook, report, and site
-        if: env.CODE == 'true'
+        if: steps.changes.outputs.code != 'false'
         run: |
           .venv/bin/python tools/check_workbook_privacy.py --tracked
           .venv/bin/python tests/verify_workbook.py
           .venv/bin/python tools/export_web_fixtures.py --check --sync-docs
           .venv/bin/python tools/build_site.py --output /tmp/datacenter-site-ci
       - name: Run the full repository test suite
-        if: env.CODE == 'true'
+        if: steps.changes.outputs.code != 'false'
         run: .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
       - name: Verify byte-for-byte rebuild reproducibility
         id: parity
-        if: env.CODE == 'true'
+        if: steps.changes.outputs.code != 'false'
         run: |
           rebuilds="$(mktemp -d)"
           for attempt in first second; do
@@ -105,7 +106,9 @@ jobs:
           retention-days: 3
           if-no-files-found: error
       - name: Run documentation & claim verification suites
-        if: env.CODE != 'true'
+        if: steps.changes.outputs.code == 'false'
+        env:
+          DOC_TESTS: ${{ steps.changes.outputs.doc_tests }}
         run: |
           .venv/bin/python tools/check_workbook_privacy.py --tracked
           .venv/bin/python tests/verify_workbook.py

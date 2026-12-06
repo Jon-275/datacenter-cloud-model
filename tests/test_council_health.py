@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import subprocess
 import shutil
+import tomllib
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,6 +15,40 @@ DECISIONS_DIR = ROOT / "docs" / "decisions"
 
 
 class CouncilHealthTests(unittest.TestCase):
+    def test_review_scope_follows_model_and_release_risk(self) -> None:
+        """Route both reviewers by risk while leaving routine edits to automated tests."""
+        config = tomllib.loads((ROOT / "devloop.toml").read_text(encoding="utf-8"))
+        required_provider = config["labels"]["wait_for"][0].removesuffix(" review").lower()
+        expected_routes = {"1": [required_provider], "2": [required_provider], "3": []}
+        self.assertEqual(config["review"].get("providers"), expected_routes)
+        self.assertEqual(config["council"]["require_status"], [1, 2])
+        for release_input in ("site/release-manifest.json", "site/content-revision.json", "uv.lock"):
+            self.assertIn(release_input, config["review"]["files"])
+
+        devloop = shutil.which("devloop") or Path.home() / ".local" / "bin" / "devloop"
+        if not Path(devloop).is_file():
+            return
+        cases = (
+            (3, ["README.md", "docs/getting-started.md", "tests/test_excel_eval.py"]),
+            (1, ["docs/getting-started.md", "tools/model_data.py"]),
+            (1, ["workbook/datacenter-neocloud-model.xlsx"]),
+            (1, ["site/release-manifest.json"]),
+            (1, ["site/content-revision.json"]),
+            (1, ["tests/test_contracts_and_invariants.py"]),
+            (1, ["tests/test_corporate_engine.py"]),
+            (1, ["tests/test_release_manifest.py"]),
+            (1, ["tests/test_workbook_privacy.py"]),
+            (2, ["pyproject.toml", "uv.lock"]),
+            (2, [".github/workflows/pages.yml"]),
+            (2, ["unclassified-file"]),
+        )
+        for tier, paths in cases:
+            with self.subTest(paths=paths):
+                output = subprocess.check_output(
+                    [devloop, "council", "plan", "--paths", *paths], cwd=ROOT, text=True, timeout=15
+                )
+                self.assertTrue(output.startswith(f"Tier {tier}:"), output)
+
     def test_nine_role_cards_and_four_decisions_exist_and_align(self) -> None:
         expected_cards = {
             "architect": ("core", [1, 2]),

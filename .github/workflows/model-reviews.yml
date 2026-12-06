@@ -32,6 +32,7 @@ jobs:
         run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/labels/ai-review-approved"
 
   gemini:
+    if: github.event.action != 'labeled' || github.event.label.name == 'ai-review-approved'
     uses: Jon-275/dev-loop/.github/workflows/review.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
     permissions:
       contents: read
@@ -46,7 +47,7 @@ jobs:
 
   labels:
     needs: [gemini]
-    if: always()
+    if: always() && (github.event.action != 'labeled' || github.event.label.name == 'ai-review-approved')
     uses: Jon-275/dev-loop/.github/workflows/labels.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
     permissions:
       checks: read

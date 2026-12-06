@@ -9,8 +9,16 @@ exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx", "docs
 large_label = "large-pr-approved"
 
 [tiers]
-1 = ["tools/*", "tests/*", "workbook/*", "site/*", "docs/examples/*", "docs/images/*", "devloop/council/*", "docs/decisions/*"]
-3 = ["README.md", "CHANGELOG.md", "docs/*.md", "docs/development/*.md", "changes/*"]
+1 = [
+    "tools/*", "workbook/*", "site/*", "docs/examples/*", "docs/images/*",
+    "devloop/council/*", "docs/decisions/*", "docs/publishing.md", "docs/development/desktop-verification.md",
+    "tests/test_contracts_and_invariants.py", "tests/test_corporate_engine.py", "tests/test_council_health.py",
+    "tests/test_example_pdf.py", "tests/test_model_decision_views.py", "tests/test_prentp_and_corporate_rollup.py",
+    "tests/test_rebuild_parity.py", "tests/test_reference_comparison.py", "tests/test_release_manifest.py",
+    "tests/test_report_structure.py", "tests/test_workbook_build_staging.py", "tests/test_workbook_layout.py",
+    "tests/test_workbook_privacy.py", "tests/test_workbook_protection.py", "tests/verify_workbook.py",
+]
+3 = ["README.md", "CHANGELOG.md", "docs/*.md", "docs/development/*.md", "changes/*", "tests/*"]
 
 [council]
 roles_dir = "devloop/council"
@@ -18,10 +26,19 @@ max_reviewers = { 1 = 5, 2 = 2 }
 require_status = [1, 2]
 
 [review]
-files = ["*.py", "*.toml", "*.yml", "*.yaml", "*.sh"]
+files = [
+    "*.py", "*.toml", "*.yml", "*.yaml", "*.sh", "uv.lock",
+    "site/release-manifest.json", "site/content-revision.json", "docs/publishing.md",
+    "docs/development/desktop-verification.md", "docs/decisions/*.md", "devloop/council/*.md",
+]
 high_effort = ["tools/*", "tests/*"]
 blocking_severities = ["P1", "P2"]
 lenses_dir = "devloop/lenses"
+
+[review.providers]
+1 = ["gemini"]
+2 = ["gemini"]
+3 = []
 
 [labels]
 wait_for = ["Gemini review"]
