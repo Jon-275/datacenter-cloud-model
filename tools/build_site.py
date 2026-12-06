@@ -35,6 +35,7 @@ from release_manifest import (
     RELEASE_LABEL_MARKER,
     ReleaseManifest,
     git_blob,
+    markdown_anchor_targets,
     markdown_anchors,
     pin_guides,
     read_content_revision,
@@ -530,8 +531,14 @@ def build_from_source(
             if guide not in markdown_docs:
                 markdown_docs[guide] = git_blob(root, guides_revision, path).decode("utf-8")
             markdown = markdown_docs[guide]
-            if fragment and fragment not in markdown_anchors(markdown):
-                raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
+            if fragment:
+                anchors = (
+                    markdown_anchor_targets(markdown).values()
+                    if walkthrough_only and guide != WALKTHROUGH
+                    else markdown_anchors(markdown)
+                )
+                if fragment not in anchors:
+                    raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
 
         github_revision = guides_revision if github_references else None
         rendered = (

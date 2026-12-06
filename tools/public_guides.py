@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from release_manifest import ARTIFACT_SOURCES, markdown_anchors, markdown_heading_anchor
+from release_manifest import ARTIFACT_SOURCES, markdown_anchor_targets, markdown_anchors, markdown_heading_anchor
 
 PUBLIC_GUIDES = {
     "README.md": "guides/index.html",
@@ -247,6 +247,17 @@ def _guide_handoff(source: str, targets: dict[str, str]) -> str:
 """
 
 
+def _markdown_source_links(markdown: str) -> frozenset[str]:
+    """Collect links for the release asset check without rendering a repository guide."""
+    tokens = MarkdownIt("commonmark").enable("table").parse(markdown)
+    return frozenset(
+        href
+        for token in tokens
+        for child in token.children or ()
+        if child.type == "link_open" and (href := child.attrGet("href")) is not None
+    )
+
+
 def render_public_guides(
     guides: dict[str, str],
     routes: dict[str, str],
@@ -262,15 +273,21 @@ def render_public_guides(
         github_sources = routes.keys() - {WALKTHROUGH} if walkthrough_only else GITHUB_REFERENCE_SECTIONS
         for source in sorted(github_sources):
             url = f"{REPO_PREFIX}blob/{github_revision}/docs/{source}"
-            github_sections[source] = {
-                fragment: f"{url}#{fragment}" for fragment in sorted(markdown_anchors(guides[source]))
-            }
+            if walkthrough_only:
+                anchors = markdown_anchor_targets(guides[source])
+                for canonical in tuple(anchors.values()):
+                    anchors.setdefault(canonical, canonical)
+            else:
+                anchors = {anchor: anchor for anchor in markdown_anchors(guides[source])}
+            github_sections[source] = {fragment: f"{url}#{anchors[fragment]}" for fragment in sorted(anchors)}
             github_sections[source][""] = url
     documentation_url = github_sections["README.md"][""] if walkthrough_only else "index.html"
     rendered = {}
     for source in routes:
-        page = _guide_page(guides[source], routes, github_sections, documentation_url=documentation_url)
         if walkthrough_only and source != WALKTHROUGH:
-            page = RenderedGuide(_guide_handoff(source, github_sections[source]), page.source_links)
-        rendered[source] = page
+            rendered[source] = RenderedGuide(
+                _guide_handoff(source, github_sections[source]), _markdown_source_links(guides[source])
+            )
+        else:
+            rendered[source] = _guide_page(guides[source], routes, github_sections, documentation_url=documentation_url)
     return rendered

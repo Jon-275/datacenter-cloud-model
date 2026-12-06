@@ -572,9 +572,19 @@ class ManifestTests(unittest.TestCase):
         subprocess.run([*git, "switch", "--detach", v3_source], check=True, capture_output=True, timeout=10)
         guide_v4 = '<meta name="datacenter-public-guides" content="v4">'
         home.write_text(home.read_text(encoding="utf-8").replace(guide_v3, guide_v4), encoding="utf-8")
+        quick_start.write_bytes(git_blob(self.root, approved, "docs/getting-started.md"))
+        model_guide = self.root / "docs/model-guide.md"
+        with model_guide.open("a", encoding="utf-8") as guide:
+            guide.write("\n[Project README](../README.md)\n")
         walkthrough_source = commit("Keep only the full walkthrough on Pages")
-        candidate.write_text(json.dumps({**github_payload, "source_commit": walkthrough_source}), encoding="utf-8")
+        walkthrough_payload = {
+            **github_payload,
+            "source_commit": walkthrough_source,
+            "guides_revision": walkthrough_source,
+        }
+        candidate.write_text(json.dumps(walkthrough_payload), encoding="utf-8")
         build_from_source(output, candidate, root=self.root, reviewed_ref=walkthrough_source)
+        github_docs = f"https://github.com/Jon-275/datacenter-cloud-model/blob/{walkthrough_source}/docs/"
         for name in ("index.html", "explorer.html", "guides/getting-started.html"):
             text = (output / name).read_text(encoding="utf-8")
             self.assertIn(f'href="{github_docs}README.md"', text)
@@ -586,6 +596,9 @@ class ManifestTests(unittest.TestCase):
         schedule = (output / "guides/workbook-schedules.html").read_text(encoding="utf-8")
         self.assertIn('id="checks"', schedule)
         self.assertIn(f'href="{github_docs}workbook-schedules.md#checks-how-to-audit-a-status-flag"', schedule)
+        capacity = "power-where-do-megawatts-racks-and-floor-space-bottleneck"
+        self.assertIn(f'id="capacity-{capacity}"', schedule)
+        self.assertIn(f'href="{github_docs}workbook-schedules.md#capacity--{capacity}"', schedule)
         self.assertNotIn("<table", schedule)
         for guide, anchor in (("glossary", "acv"), ("model-guide", "desktop-verification-v031")):
             handoff = (output / f"guides/{guide}.html").read_text(encoding="utf-8")
