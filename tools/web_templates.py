@@ -37,7 +37,7 @@ def render_index_html(fx: Any) -> str:
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="datacenter-public-guides" content="v3">
+    <meta name="datacenter-public-guides" content="v4">
     <title>Data Center, Cloud &amp; Compute Financial Model | Excel</title>
     <meta name="description" content="Compare data center costs, cash flow, financing, and returns in Excel. Model one site or a portfolio.">
     <meta property="og:title" content="Compare data center projects in Excel">
@@ -59,7 +59,7 @@ def render_index_html(fx: Any) -> str:
         <a href="#modes">Operating Modes</a>
         <a href="#report">Summary Report</a>
         <a href="explorer.html">Deal &amp; Chip Explorer</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
       </nav>
     </header>
     <main id="main">
@@ -275,7 +275,7 @@ def render_index_html(fx: Any) -> str:
       <span>Data Center &amp; Cloud Model</span>
       <div>
         <a href="explorer.html">Explorer</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
         <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>
@@ -432,7 +432,7 @@ def render_explorer_html(fx: Any) -> str:
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Getting Started</a>
         <a href="index.html#report">Summary Report</a>
         <a href="explorer.html" aria-current="page">Deal &amp; Chip Explorer</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
       </nav>
     </header>
     <div class="subnav-bar">
@@ -656,7 +656,7 @@ def render_explorer_html(fx: Any) -> str:
       <span>Data Center &amp; Cloud Model</span>
       <div>
         <a href="index.html">Home</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
         <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>
