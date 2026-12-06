@@ -569,6 +569,48 @@ class ManifestTests(unittest.TestCase):
             {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()}, candidate_pages
         )
 
+        subprocess.run([*git, "switch", "--detach", v3_source], check=True, capture_output=True, timeout=10)
+        guide_v4 = '<meta name="datacenter-public-guides" content="v4">'
+        home.write_text(home.read_text(encoding="utf-8").replace(guide_v3, guide_v4), encoding="utf-8")
+        quick_start.write_bytes(git_blob(self.root, approved, "docs/getting-started.md"))
+        model_guide = self.root / "docs/model-guide.md"
+        with model_guide.open("a", encoding="utf-8") as guide:
+            guide.write("\n[Project README](../README.md)\n")
+        walkthrough_source = commit("Keep only the full walkthrough on Pages")
+        walkthrough_payload = {
+            **github_payload,
+            "source_commit": walkthrough_source,
+            "guides_revision": walkthrough_source,
+        }
+        candidate.write_text(json.dumps(walkthrough_payload), encoding="utf-8")
+        build_from_source(output, candidate, root=self.root, reviewed_ref=walkthrough_source)
+        github_docs = f"https://github.com/Jon-275/datacenter-cloud-model/blob/{walkthrough_source}/docs/"
+        for name in ("index.html", "explorer.html", "guides/getting-started.html"):
+            text = (output / name).read_text(encoding="utf-8")
+            self.assertIn(f'href="{github_docs}README.md"', text)
+            self.assertNotIn('href="guides/index.html"', text)
+        quick = (output / "guides/getting-started.html").read_text(encoding="utf-8")
+        self.assertIn("Pinned guide revision proof.", quick)
+        self.assertIn(f'href="{github_docs}model-guide.md"', quick)
+        self.assertIn(f'href="{github_docs}workbook-schedules.md#checks-how-to-audit-a-status-flag"', quick)
+        schedule = (output / "guides/workbook-schedules.html").read_text(encoding="utf-8")
+        self.assertIn('id="checks"', schedule)
+        self.assertIn(f'href="{github_docs}workbook-schedules.md#checks-how-to-audit-a-status-flag"', schedule)
+        capacity = "power-where-do-megawatts-racks-and-floor-space-bottleneck"
+        self.assertIn(f'id="capacity-{capacity}"', schedule)
+        self.assertIn(f'href="{github_docs}workbook-schedules.md#capacity--{capacity}"', schedule)
+        self.assertNotIn("<table", schedule)
+        for guide, anchor in (("glossary", "acv"), ("model-guide", "desktop-verification-v031")):
+            handoff = (output / f"guides/{guide}.html").read_text(encoding="utf-8")
+            self.assertIn(f'id="{anchor}"', handoff)
+            self.assertIn(f'href="{github_docs}{guide}.md#{anchor}"', handoff)
+            self.assertNotIn("<table", handoff)
+        for relative in (*ARTIFACT_SOURCES, "downloads/SHA256SUMS.txt"):
+            self.assertEqual((output / relative).read_bytes(), github_pages[Path(relative)])
+        with patch("check_public_release.subprocess.run", side_effect=download) as curl:
+            verify_pages(output, read_manifest(candidate.read_bytes()))
+        self.assertIn(f"{PAGES}/guides/workbook-schedules.html", {call.args[0][-1] for call in curl.call_args_list})
+
         build_from_source(output, self.path, root=self.root)
         self.assertEqual(
             {p.relative_to(output): p.read_bytes() for p in output.rglob("*") if p.is_file()},

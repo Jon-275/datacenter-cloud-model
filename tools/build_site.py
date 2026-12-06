@@ -19,6 +19,8 @@ from public_guides import (
     GITHUB_REFERENCE_SECTIONS,
     GITHUB_REFERENCE_VERSION,
     PAGE_PREFIX,
+    WALKTHROUGH,
+    WALKTHROUGH_ONLY_VERSION,
     guide_routes,
     render_public_guides,
 )
@@ -33,6 +35,7 @@ from release_manifest import (
     RELEASE_LABEL_MARKER,
     ReleaseManifest,
     git_blob,
+    markdown_anchor_targets,
     markdown_anchors,
     pin_guides,
     read_content_revision,
@@ -93,7 +96,12 @@ class _SiteAuditParser(HTMLParser):
             self.violations.append(f"{self.source_name}: forbidden <meta http-equiv=...> directive")
         if tag_l == "meta" and attr_map.get("name") == "datacenter-public-guides":
             guide_version = attr_map.get("content")
-            if self.public_guides or guide_version not in {"v1", "v2", GITHUB_REFERENCE_VERSION}:
+            if self.public_guides or guide_version not in {
+                "v1",
+                "v2",
+                GITHUB_REFERENCE_VERSION,
+                WALKTHROUGH_ONLY_VERSION,
+            }:
                 self.violations.append(f"{self.source_name}: invalid public guide format marker")
             self.public_guides = guide_version
 
@@ -338,8 +346,13 @@ def build(
                 if guide_pages:
                     for source, public in routes.items():
                         href = f"{GUIDE_PREFIX}main/docs/{source}"
-                        if guide_version == GITHUB_REFERENCE_VERSION and source in GITHUB_REFERENCE_SECTIONS:
-                            html = html.replace(f'href="{href}"', f'href="{href}#{GITHUB_REFERENCE_SECTIONS[source]}"')
+                        github_guide = (guide_version == WALKTHROUGH_ONLY_VERSION and source != WALKTHROUGH) or (
+                            guide_version == GITHUB_REFERENCE_VERSION and source in GITHUB_REFERENCE_SECTIONS
+                        )
+                        if github_guide:
+                            default_section = GITHUB_REFERENCE_SECTIONS.get(source)
+                            if default_section:
+                                html = html.replace(f'href="{href}"', f'href="{href}#{default_section}"')
                             html = html.replace(href, f"{GUIDE_PREFIX}{guides_revision}/docs/{source}")
                         else:
                             html = html.replace(href, public)
@@ -504,7 +517,8 @@ def build_from_source(
                         target = urlsplit(href.removeprefix(prefix))
                         guides.add((unquote(target.path), unquote(target.fragment)))
         routes = guide_routes(public_guides)
-        github_references = public_guides == GITHUB_REFERENCE_VERSION
+        walkthrough_only = public_guides == WALKTHROUGH_ONLY_VERSION
+        github_references = public_guides == GITHUB_REFERENCE_VERSION or walkthrough_only
         if github_references:
             guides = {(guide, fragment or GITHUB_REFERENCE_SECTIONS.get(guide, "")) for guide, fragment in guides}
         if routes:
@@ -517,11 +531,23 @@ def build_from_source(
             if guide not in markdown_docs:
                 markdown_docs[guide] = git_blob(root, guides_revision, path).decode("utf-8")
             markdown = markdown_docs[guide]
-            if fragment and fragment not in markdown_anchors(markdown):
-                raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
+            if fragment:
+                anchors = (
+                    markdown_anchor_targets(markdown).values()
+                    if walkthrough_only and guide != WALKTHROUGH
+                    else markdown_anchors(markdown)
+                )
+                if fragment not in anchors:
+                    raise ValueError(f"Missing pinned guide anchor {guide}#{fragment}")
 
         github_revision = guides_revision if github_references else None
-        rendered = render_public_guides(markdown_docs, routes, github_revision=github_revision) if routes else {}
+        rendered = (
+            render_public_guides(
+                markdown_docs, routes, github_revision=github_revision, walkthrough_only=walkthrough_only
+            )
+            if routes
+            else {}
+        )
         for guide, markdown in markdown_docs.items():
             links = sorted(rendered[guide].source_links) if routes else re.findall(r"\]\(([^\s)]+)", markdown)
             for link in links:

@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlsplit, urlunsplit
 from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
-from release_manifest import ARTIFACT_SOURCES, markdown_anchors, markdown_heading_anchor
+from release_manifest import ARTIFACT_SOURCES, markdown_anchor_targets, markdown_anchors, markdown_heading_anchor
 
 PUBLIC_GUIDES = {
     "README.md": "guides/index.html",
@@ -28,6 +28,8 @@ EVIDENCE_GUIDES = {
     "workbook-schedules.md": "guides/workbook-schedules.html",
 }
 GITHUB_REFERENCE_VERSION = "v3"
+WALKTHROUGH_ONLY_VERSION = "v4"
+WALKTHROUGH = "getting-started.md"
 GITHUB_REFERENCE_SECTIONS = {
     "workbook-schedules.md": "find-the-right-schedule-by-question",
     "model-methods.md": "calculation-order",
@@ -43,7 +45,11 @@ def guide_routes(version: str | None) -> dict[str, str]:
     """Return the route inventory selected by the reviewed site's opt-in marker."""
     if version is None:
         return {}
-    return PUBLIC_GUIDES | EVIDENCE_GUIDES if version in {"v2", GITHUB_REFERENCE_VERSION} else PUBLIC_GUIDES
+    return (
+        PUBLIC_GUIDES | EVIDENCE_GUIDES
+        if version in {"v2", GITHUB_REFERENCE_VERSION, WALKTHROUGH_ONLY_VERSION}
+        else PUBLIC_GUIDES
+    )
 
 
 class RenderedGuide(NamedTuple):
@@ -89,7 +95,7 @@ def _public_link(link: str, routes: dict[str, str], github_sections: dict[str, d
     if source == "development/desktop-verification.md":
         return "../index.html#compatibility"
     if source in github_sections:
-        fragment = unquote(url.fragment) or GITHUB_REFERENCE_SECTIONS[source]
+        fragment = unquote(url.fragment) or GITHUB_REFERENCE_SECTIONS.get(source, "")
         fragment = GITHUB_REFERENCE_ALIASES.get((source, fragment), fragment)
         if fragment not in github_sections[source]:
             raise ValueError(f"{source}: missing GitHub guide fragment #{fragment}")
@@ -127,7 +133,13 @@ def _link_tokens(
     return result
 
 
-def _guide_page(markdown: str, routes: dict[str, str], github_sections: dict[str, dict[str, str]]) -> RenderedGuide:
+def _guide_page(
+    markdown: str,
+    routes: dict[str, str],
+    github_sections: dict[str, dict[str, str]],
+    *,
+    documentation_url: str = "index.html",
+) -> RenderedGuide:
     """Render Markdown, preserve heading slugs, and wrap wide tables for keyboard scrolling."""
     md = MarkdownIt("commonmark", {"html": True}).enable("table")
     md.renderer.rules.update(html_inline=_render_guide_html, html_block=_render_guide_html)
@@ -173,6 +185,7 @@ def _guide_page(markdown: str, routes: dict[str, str], github_sections: dict[str
 
     md.renderer.rules.update(table_open=open_table, table_close=close_table)
     content = md.renderer.render(tokens, md.options, {})
+    documentation_label = "Documentation on GitHub" if documentation_url.startswith(REPO_PREFIX) else "Documentation"
     html = f"""<!doctype html>
 <html lang="en">
 <head>
@@ -187,7 +200,7 @@ def _guide_page(markdown: str, routes: dict[str, str], github_sections: dict[str
   <header class="wrap">
     <a class="brand" href="../index.html">Data Center &amp; Cloud Model</a>
     <nav aria-label="Main navigation">
-      <a href="index.html">Documentation</a>
+      <a href="{escape(documentation_url, quote=True)}">{documentation_label}</a>
       <a href="getting-started.html">Quick start</a>
       <a href="../explorer.html">Explorer</a>
     </nav>
@@ -201,17 +214,80 @@ def _guide_page(markdown: str, routes: dict[str, str], github_sections: dict[str
     return RenderedGuide(html, frozenset(source_links))
 
 
+def _guide_handoff(source: str, targets: dict[str, str]) -> str:
+    """Keep old URLs and section anchors as handoffs to the reviewed Markdown."""
+    default = targets.get(GITHUB_REFERENCE_SECTIONS.get(source, ""), targets[""])
+    links = []
+    for fragment, url in targets.items():
+        if not fragment or fragment == "main":
+            continue
+        alias = GITHUB_REFERENCE_ALIASES.get((source, fragment), fragment)
+        link = escape(targets.get(alias, url), quote=True)
+        anchor = escape(fragment, quote=True)
+        links.append(
+            f'<p class="guide-section-handoff" id="{anchor}"><a href="{link}">Open this section on GitHub</a></p>\n'
+        )
+    sections = "".join(links)
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Documentation on GitHub | Data Center &amp; Cloud Model</title>
+  <link rel="stylesheet" href="../styles.css">
+</head>
+<body>
+  <main id="main" class="wrap guide-page">
+    <h1>Documentation on GitHub</h1>
+{sections}    <p><a href="{escape(default, quote=True)}">Open the document on GitHub</a></p>
+    <p><a href="getting-started.html">Follow the walkthrough</a> · <a href="../index.html">Return to the model</a></p>
+  </main>
+</body>
+</html>
+"""
+
+
+def _markdown_source_links(markdown: str) -> frozenset[str]:
+    """Collect links for the release asset check without rendering a repository guide."""
+    tokens = MarkdownIt("commonmark").enable("table").parse(markdown)
+    return frozenset(
+        href
+        for token in tokens
+        for child in token.children or ()
+        if child.type == "link_open" and (href := child.attrGet("href")) is not None
+    )
+
+
 def render_public_guides(
-    guides: dict[str, str], routes: dict[str, str], *, github_revision: str | None = None
+    guides: dict[str, str],
+    routes: dict[str, str],
+    *,
+    github_revision: str | None = None,
+    walkthrough_only: bool = False,
 ) -> dict[str, RenderedGuide]:
     """Compile the approved guides and capture their links by source filename."""
+    if walkthrough_only and github_revision is None:
+        raise ValueError("Walkthrough-only guides require a reviewed GitHub revision")
     github_sections: dict[str, dict[str, str]] = {}
     if github_revision:
-        github_sections = {
-            source: {
-                fragment: f"{REPO_PREFIX}blob/{github_revision}/docs/{source}#{fragment}"
-                for fragment in markdown_anchors(guides[source])
-            }
-            for source in GITHUB_REFERENCE_SECTIONS
-        }
-    return {source: _guide_page(guides[source], routes, github_sections) for source in routes}
+        github_sources = routes.keys() - {WALKTHROUGH} if walkthrough_only else GITHUB_REFERENCE_SECTIONS
+        for source in sorted(github_sources):
+            url = f"{REPO_PREFIX}blob/{github_revision}/docs/{source}"
+            if walkthrough_only:
+                anchors = markdown_anchor_targets(guides[source])
+                for canonical in tuple(anchors.values()):
+                    anchors.setdefault(canonical, canonical)
+            else:
+                anchors = {anchor: anchor for anchor in markdown_anchors(guides[source])}
+            github_sections[source] = {fragment: f"{url}#{anchors[fragment]}" for fragment in sorted(anchors)}
+            github_sections[source][""] = url
+    documentation_url = github_sections["README.md"][""] if walkthrough_only else "index.html"
+    rendered = {}
+    for source in routes:
+        if walkthrough_only and source != WALKTHROUGH:
+            rendered[source] = RenderedGuide(
+                _guide_handoff(source, github_sections[source]), _markdown_source_links(guides[source])
+            )
+        else:
+            rendered[source] = _guide_page(guides[source], routes, github_sections, documentation_url=documentation_url)
+    return rendered

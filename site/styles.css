@@ -555,6 +555,14 @@ details p {
   padding: 16px;
 }
 
+.guide-section-handoff {
+  display: none;
+}
+
+.guide-section-handoff:target {
+  display: block;
+}
+
 .guide-table table {
   width: 100%;
   min-width: 44rem;

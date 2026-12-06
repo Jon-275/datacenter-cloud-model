@@ -155,26 +155,39 @@ def read_content_revision(path: Path, raw_manifest: bytes, source_commit: str) -
     return ContentRevision(data["content_commit"], hashlib.sha256(raw_pointer).hexdigest())
 
 
-def markdown_heading_anchor(heading: str) -> str:
-    """Normalize an ATX heading into a GitHub-style anchor before duplicate numbering."""
+def markdown_heading_anchor(heading: str, *, github: bool = False) -> str:
+    """Normalize a heading using either the original Pages IDs or GitHub spacing."""
     text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", heading)
     text = unescape(re.sub(r"[*_`~]", "", text)).strip().lower()
-    return re.sub(r"\s+", "-", re.sub(r"[^\w\s-]", "", text))
+    # GitHub keeps both spaces surrounding removed punctuation such as an ampersand.
+    return re.sub(r"\s" if github else r"\s+", "-", re.sub(r"[^\w\s-]", "", text))
 
 
-def markdown_anchors(raw: str) -> set[str]:
-    """Collect explicit anchors and GitHub ATX heading slugs outside code and comments."""
+def markdown_anchor_targets(raw: str) -> dict[str, str]:
+    """Map explicit anchors and original Pages heading IDs to GitHub destinations."""
     raw = re.sub(r"<!--.*?-->", "", raw, flags=re.DOTALL)
     raw = re.sub(r"^(?:```|~~~).*?^(?:```|~~~)\s*$", "", raw, flags=re.MULTILINE | re.DOTALL)
-    anchors = set(re.findall(r'<a\s+[^>]*?(?:id|name)=["\']([^"\']+)["\']', raw, flags=re.IGNORECASE))
+    explicit = re.findall(r'<a\s+[^>]*?(?:id|name)=["\']([^"\']+)["\']', raw, flags=re.IGNORECASE)
+    anchors = {anchor: anchor for anchor in explicit}
     counts: dict[str, int] = {}
+    github_counts: dict[str, int] = {}
     for heading in re.findall(r"^#{1,6}\s+(.+?)\s*#*$", raw, flags=re.MULTILINE):
         base = markdown_heading_anchor(heading)
         if base:
             count = counts.get(base, 0)
-            anchors.add(f"{base}-{count}" if count else base)
             counts[base] = count + 1
+            github_base = markdown_heading_anchor(heading, github=True)
+            github_count = github_counts.get(github_base, 0)
+            github_counts[github_base] = github_count + 1
+            pages_id = f"{base}-{count}" if count else base
+            github_id = f"{github_base}-{github_count}" if github_count else github_base
+            anchors.setdefault(pages_id, github_id)
     return anchors
+
+
+def markdown_anchors(raw: str) -> set[str]:
+    """Collect explicit anchors and the original Pages heading IDs."""
+    return set(markdown_anchor_targets(raw))
 
 
 def release_checksums(manifest: ReleaseManifest) -> bytes:

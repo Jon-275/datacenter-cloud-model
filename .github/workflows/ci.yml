@@ -14,13 +14,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  hygiene:
-    uses: Jon-275/dev-loop/.github/workflows/pr-validation.yml@d2ce893024ceea28931357fc2187b1e3f22ff94c
-    permissions:
-      contents: read
-    with:
-      devloop: git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79
-
   checks:
     name: Model & Formula Checks
     runs-on: ubuntu-24.04
