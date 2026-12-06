@@ -18,7 +18,9 @@ class CouncilHealthTests(unittest.TestCase):
     def test_review_scope_follows_model_and_release_risk(self) -> None:
         """Route both reviewers by risk while leaving routine edits to automated tests."""
         config = tomllib.loads((ROOT / "devloop.toml").read_text(encoding="utf-8"))
-        self.assertEqual(config["review"].get("providers"), {"1": ["gemini"], "2": ["gemini"], "3": []})
+        required_provider = config["labels"]["wait_for"][0].removesuffix(" review").lower()
+        expected_routes = {"1": [required_provider], "2": [required_provider], "3": []}
+        self.assertEqual(config["review"].get("providers"), expected_routes)
         self.assertEqual(config["council"]["require_status"], [1, 2])
         for release_input in ("site/release-manifest.json", "site/content-revision.json", "uv.lock"):
             self.assertIn(release_input, config["review"]["files"])
@@ -32,6 +34,8 @@ class CouncilHealthTests(unittest.TestCase):
             (1, ["workbook/datacenter-neocloud-model.xlsx"]),
             (1, ["site/release-manifest.json"]),
             (1, ["site/content-revision.json"]),
+            (1, ["tests/test_contracts_and_invariants.py"]),
+            (1, ["tests/test_corporate_engine.py"]),
             (1, ["tests/test_release_manifest.py"]),
             (1, ["tests/test_workbook_privacy.py"]),
             (2, ["pyproject.toml", "uv.lock"]),

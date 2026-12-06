@@ -11,16 +11,16 @@ Financial, physical-infrastructure, and spreadsheet-packaging changes fail silen
 ## How to apply
 
 - Place role cards in `devloop/council/*.md` and validate them in CI via `devloop doctor --check` and `tests/test_council_health.py` (zero errors and zero drift warnings).
-- Route model code, workbook and site artifacts, publication evidence, governance, and tests that enforce model or release safeguards to a reviewed tier. The paths in `devloop.toml` determine the tier for both Gemini and the council. The highest-risk changed path sets the tier for the pull request.
+- Route model code, workbook and site artifacts, publication evidence, governance, and tests that enforce model or release safeguards to a reviewed tier. The paths in `devloop.toml` set the scope for automated review and the council. The highest-risk changed path sets the tier for the pull request.
 - Run `council-build` before implementing Tier-1 architectural changes and `council-review` before merging Tier-1 or Tier-2 changes. Every P0 or P1 finding must include a reproducible command and output; unexecuted concerns must be labeled hypotheses.
 - Keep all repository prose, comments, decision records, and council artifacts free of coding-tool or model-brand attribution.
 
 ## Scope
 
-Covers model and release changes, including their workflows and checks. Ordinary documentation and test edits use CI without Gemini or a council round. Documentation checks still cover links, tab order, input definitions, and claims. A path that has no explicit rule requires Tier 2 review. Revisit quarterly or when accepted findings reveal a gap.
+Covers model and release changes, including their workflows and checks. Ordinary documentation and test edits use CI. Documentation checks still cover links, tab order, input definitions, and claims. A path that has no explicit rule requires Tier 2 review. Revisit quarterly or when accepted findings reveal a gap.
 
 ## Date and source
 
 2026-11-25 — Owner project governance directive following `PR #2`.
 
-2026-12-05 — Owner directed that Gemini and council reviews apply to model and release changes.
+2026-12-05 — Owner scoped reviews to model and release changes.
