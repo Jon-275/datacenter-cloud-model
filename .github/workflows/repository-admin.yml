@@ -23,7 +23,7 @@ jobs:
           version: '0.13.7'
           python-version: '3.12.14'
       - name: Install pinned devloop
-        run: uv tool install 'git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79'
+        run: uv tool install 'git+https://github.com/Jon-275/dev-loop@48e3ed7581be038dc700e461b5082390190a6666' # v0.15.0
       - name: Check repository configuration and generated files
         run: devloop doctor --check
       - name: Check changelog

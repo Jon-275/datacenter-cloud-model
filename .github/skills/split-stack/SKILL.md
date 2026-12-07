@@ -11,7 +11,8 @@ stack before writing code, not after.
 ## Steps
 
 1. **Measure.** The limit is `pr.max_lines` in `devloop.toml`, counting added plus deleted
-   lines, with generated and lock files left out. On a finished branch,
+   lines, with generated and lock files left out and lines in `pr.test_paths` counting
+   half. On a finished branch,
    `devloop size --base origin/main` gives the size as CI counts it.
 2. **Cut by concern, in dependency order.** Each PR must build, pass every gate and be
    useful or harmless on its own once merged. Good cuts:
@@ -26,7 +27,8 @@ stack before writing code, not after.
    up into the later branches once, before their next round.
 6. **Merge in order** with a merge commit. Before deleting a merged branch, move the next
    PR's base to the default branch (`gh pr edit <next> --base main`): deleting a PR's base
-   branch closes that PR.
+   branch closes that PR. Moving the base starts a new `Council review` run; if the
+   status goes pending, the merge base changed (`council-review` says what to do).
 
 ## When not to use
 

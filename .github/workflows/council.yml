@@ -2,17 +2,21 @@ name: Council review
 
 'on':
   pull_request_target:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
 
 permissions:
   contents: read
 
 jobs:
   council:
-    uses: Jon-275/dev-loop/.github/workflows/council.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    # No job on a draft, or on an edit that keeps the base; keep ready_for_review above.
+    if: >-
+      ${{ !github.event.pull_request.draft
+      && (github.event.action != 'edited' || github.event.changes.base != null) }}
+    uses: Jon-275/dev-loop/.github/workflows/council.yml@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
     permissions:
       contents: read
       pull-requests: read
       statuses: write
     with:
-      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+      devloop: git+https://github.com/Jon-275/dev-loop@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
