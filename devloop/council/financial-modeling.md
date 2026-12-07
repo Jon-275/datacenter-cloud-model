@@ -1,7 +1,7 @@
 ---
 name: financial-modeling
 title: Financial and Spreadsheet Model Engineer
-summoned_by: ["workbook/*", "tools/build_workbook.py", "tools/sheets_*.py", "tools/excel_eval.py", "tools/corporate_engine.py", "tools/model_*.py", "tools/benchmark_finance.py", "tools/irr_policy.py", "tools/check_rebuild_parity.py", "*.xlsx"]
+summoned_by: ["workbook/*", "tools/build_workbook.py", "tools/sheets_*.py", "tools/excel_eval.py", "tools/corporate_engine.py", "tools/model_*.py", "tools/benchmark_finance.py", "tools/irr_policy.py", "tools/check_rebuild_parity.py", "tools/workbook_*.py", "tools/export_web_fixtures.py", "tests/verify_workbook.py", "*.xlsx"]
 tiers: [1]
 reviewer: domain
 ---

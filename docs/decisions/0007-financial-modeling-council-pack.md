@@ -10,7 +10,7 @@ The pack's checks (statement tie-outs, circular formulas, fixed-scale assumption
 
 ## How to apply
 
-`devloop/council/financial-modeling.md` is a tier-1 domain reviewer, summoned by the workbook and the Python that builds, evaluates or feeds it (`workbook/*`, `tools/build_workbook.py`, `tools/sheets_*.py`, `tools/excel_eval.py`, `tools/corporate_engine.py`, `tools/model_*.py`, `tools/benchmark_finance.py`, `tools/irr_policy.py`, `tools/check_rebuild_parity.py`). Tier 1 still summons at most five reviewers (`[council] max_reviewers`). The card enforces this decision and decision 0002.
+`devloop/council/financial-modeling.md` is a tier-1 domain reviewer, summoned by the workbook and the Python that builds, evaluates or feeds it (`workbook/*`, `tools/build_workbook.py`, `tools/sheets_*.py`, `tools/excel_eval.py`, `tools/corporate_engine.py`, `tools/model_*.py`, `tools/benchmark_finance.py`, `tools/irr_policy.py`, `tools/check_rebuild_parity.py`, `tools/workbook_*.py`, `tools/export_web_fixtures.py`, `tests/verify_workbook.py`, and any `.xlsx`). Tier 1 still summons at most five reviewers (`[council] max_reviewers`). The card enforces this decision and decision 0002.
 
 ## Scope
 
