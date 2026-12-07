@@ -33,14 +33,12 @@ jobs:
         run: uv sync --locked --python /usr/bin/python3.12
       - name: Install pinned devloop CLI
         run: |
-          uv tool install "git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc"
+          uv tool install "git+https://github.com/Jon-275/dev-loop@48e3ed7581be038dc700e461b5082390190a6666" # v0.15.0
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Classify documentation-only changes
         id: changes
-        # Keep the trusted base configuration used by the previous change-classifier job.
-        run: >-
-          uvx --from 'git+https://github.com/Jon-275/dev-loop@59714a76d9919c544151806e15c3cae6854a9a79'
-          devloop changes --event "$GITHUB_EVENT_NAME" --config-from HEAD^1
+        # Read devloop.toml from the base, so a pull request is not classified by rules it changed.
+        run: devloop changes --event "$GITHUB_EVENT_NAME" --config-from HEAD^1
       - name: Lint Python model & test code (ruff)
         if: steps.changes.outputs.code != 'false'
         run: |
@@ -115,10 +113,10 @@ jobs:
   main-health:
     if: ${{ always() && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     needs: [checks]
-    uses: Jon-275/dev-loop/.github/workflows/main-health.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    uses: Jon-275/dev-loop/.github/workflows/main-health.yml@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
     permissions:
       contents: read
       issues: write
     with:
-      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+      devloop: git+https://github.com/Jon-275/dev-loop@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
       needs: ${{ toJSON(needs) }}

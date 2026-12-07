@@ -33,14 +33,14 @@ jobs:
 
   gemini:
     if: github.event.action != 'labeled' || github.event.label.name == 'ai-review-approved'
-    uses: Jon-275/dev-loop/.github/workflows/review.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    uses: Jon-275/dev-loop/.github/workflows/review.yml@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
     permissions:
       contents: read
       pull-requests: write
       statuses: write
     with:
       provider: gemini
-      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+      devloop: git+https://github.com/Jon-275/dev-loop@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
       gate: members
     secrets:
       api_key: ${{ secrets.GEMINI_API_KEY }}
@@ -48,11 +48,11 @@ jobs:
   labels:
     needs: [gemini]
     if: always() && (github.event.action != 'labeled' || github.event.label.name == 'ai-review-approved')
-    uses: Jon-275/dev-loop/.github/workflows/labels.yml@de1cef16a094710514962d07b05073f957323afc # v0.11.0
+    uses: Jon-275/dev-loop/.github/workflows/labels.yml@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0
     permissions:
       checks: read
       contents: read
       pull-requests: read
       statuses: write
     with:
-      devloop: git+https://github.com/Jon-275/dev-loop@de1cef16a094710514962d07b05073f957323afc
+      devloop: git+https://github.com/Jon-275/dev-loop@48e3ed7581be038dc700e461b5082390190a6666 # v0.15.0

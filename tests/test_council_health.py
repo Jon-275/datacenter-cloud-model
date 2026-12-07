@@ -49,7 +49,7 @@ class CouncilHealthTests(unittest.TestCase):
                 )
                 self.assertTrue(output.startswith(f"Tier {tier}:"), output)
 
-    def test_nine_role_cards_and_four_decisions_exist_and_align(self) -> None:
+    def test_ten_role_cards_and_four_decisions_exist_and_align(self) -> None:
         expected_cards = {
             "architect": ("core", [1, 2]),
             "test-quality": ("core", [1, 2]),
@@ -60,6 +60,7 @@ class CouncilHealthTests(unittest.TestCase):
             "financial-accounting": ("domain", [1]),
             "datacenter-physics": ("domain", [1]),
             "frontend-ux": ("domain", [1]),
+            "financial-modeling": ("domain", [1]),
         }
         actual_files = {p.stem for p in COUNCIL_DIR.glob("*.md")}
         self.assertEqual(actual_files, set(expected_cards.keys()))

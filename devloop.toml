@@ -1,11 +1,11 @@
 # devloop configuration: the only place this project differs from the framework.
 
 [framework]
-version = "0.11"
+version = "0.15"
 
 [pr]
 max_lines = 800
-exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx", "docs/examples/*.pdf"]
+exclude = ["uv.lock", "CHANGELOG.md", "changes/*.*.md", "workbook/*.xlsx", "docs/examples/*.pdf", "docs/images/*.png"]
 large_label = "large-pr-approved"
 
 [tiers]
@@ -51,7 +51,7 @@ skills_targets = [".claude/skills", ".agents/skills", ".github/skills"]
 commit_attribution = false
 
 [skills]
-include = ["address-review", "council-build", "council-design", "council-review", "decision-record", "devloop-setup", "lessons-intake", "pr-workflow", "python-package", "release", "review-locally", "split-stack", "stateful-change", "testing-and-ci"]
+include = ["address-review", "council-build", "council-design", "council-review", "decision-record", "devloop-setup", "lessons-intake", "pr-workflow", "python-package", "release", "review-locally", "session-start", "split-stack", "stateful-change", "testing-and-ci"]
 project = "devloop/skills"
 
 [changelog]
