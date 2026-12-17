@@ -2,8 +2,11 @@
 
 from pathlib import Path
 import unittest
-from excel_eval import compile_workbook, load_workbook_cells
-from xl_styles import q_col
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
+from xl_styles import q_col, fy_col  # noqa: E402
 
 CORP = "Corporate Roll-Up"
 DEBT = "Debt & Preferred"
@@ -85,6 +88,36 @@ class AuditWorkbookTests(unittest.TestCase):
             for mode, stake in ((1, 1), (2, 0.6), (3, 0.25)):
                 result = self.calc.evaluate(self.cells | case | {(CORP, "I6"): mode, (CORP, "J6"): stake})
                 self.assertEqual(result["Checks", "D27"], "PASS")
-                self.assertAlmostEqual(result[CORP, "BB59"] - result[CORP, "BB58"], 0, places=6)
+                # A hall with no continuing rights still owns its unspent cash.
+                enterprise = self.row("Valuation & Returns", "Enterprise value")
+                self.assertAlmostEqual(result["Valuation & Returns", f"{fy_col(11 - year)}{enterprise}"], 0, places=7)
+                cash = self.row(CORP, "Parent cash before sale")
+                claims = self.row(CORP, "Parent claims")
+                bank = self.row(CORP, "Campus unrestricted cash")
+                if mode != 3:
+                    residual = max(
+                        0, stake * result[CORP, f"BB{bank}"] + result[CORP, f"BB{cash}"] - result[CORP, f"BB{claims}"]
+                    )
+                    self.assertAlmostEqual(result[CORP, "BB59"] - result[CORP, "BB58"], residual, places=6)
+                else:
+                    no_multiple = self.calc.evaluate(
+                        self.cells | case | {(CORP, "I6"): mode, (CORP, "J6"): stake, (CORP, "J21"): 1}
+                    )
+                    self.assertAlmostEqual(result[CORP, "D59"], no_multiple[CORP, "D59"], places=6)
             renewed = self.calc.evaluate(self.cells | case | {(INPUTS, "F131"): 1})
             self.assertGreater(renewed[CORP, "BB59"] - renewed[CORP, "BB58"], 100)
+
+    def test_invalid_slot_pastes(self) -> None:
+        """Keep malformed pasted inputs out of parent NPV."""
+        for cell, value in (("K6", -1), ("B6", 2), ("H6", 1.5), ("F6", "bad"), ("E6", 201), ("J6", "bad")):
+            with self.subTest(cell=cell):
+                result = self.calc.evaluate(self.cells | {(CORP, cell): value})
+                self.assertEqual(result["Checks", "D27"], "FAIL")
+                self.assertEqual(result[CORP, "D59"], "Check slots")
+
+    def test_preoperating(self) -> None:
+        """An unresolved claim needs its own visible warning even if the math balances."""
+        edits = {(CORP, f"B{i}"): 0 for i in range(7, 11)} | {(CORP, "H6"): 10, (INPUTS, "E24"): 5}
+        v = self.calc.evaluate(self.cells | edits)
+        self.assertIn("Before operations", v[CORP, "E2"])
+        self.assertIn("unpaid", v[CORP, "E2"].lower())

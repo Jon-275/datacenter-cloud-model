@@ -436,7 +436,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "% MEP",
         "OEM SRA / Down Payment",
         FMT_PCT,
-        "Paid 1 quarter ahead of phase S-curve to lock HV transformer/breaker slots; applied into MEP CapEx",
+        "Paid 1 quarter ahead of construction to lock HV transformer/breaker slots; applied into MEP CapEx",
     )
     add_prentp_input_row(
         "devex_mw",
@@ -650,7 +650,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "HV Transformer & Switchgear Slot Deposits Paid",
         "$M",
-        "Paid 1 qtr ahead of phase S-curve start",
+        "Paid 1 qtr ahead of construction",
         lambda q, cl, pl: (
             f"=IF({hp}=0,0,"
             f"IF(AND({p1q}<=40,{cl}{qi}={sq1}),{m_amt1},0)"
@@ -669,7 +669,7 @@ def build_prentp_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Less: MPT Slot Deposits Applied to MEP Construction",
         "$M",
-        "Applied ratably across phase MEP S-curve",
+        "Applied ratably across phase MEP spend",
         lambda q, cl, pl: (
             f"=IF({hp}=0,0,"
             f"IF(AND({p1q}<=40,{cl}{qi}>={sb1},{cl}{qi}<={p1q}),{m_amt1}/{nb1},0)"

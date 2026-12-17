@@ -7,6 +7,7 @@ from openpyxl import Workbook
 from openpyxl.utils import coordinate_to_tuple
 from openpyxl.worksheet.worksheet import Worksheet
 
+from input_validation import _cell_guard_term
 from contracts import WorkbookRegistry, qsheet
 from workbook_case_formulas import CellKey, CellReference, _formula_parts, build_numbered_cases
 from xl_styles import FMT_CURR_M, FMT_DEC_1, fy_col, q_col, write_cell
@@ -29,7 +30,8 @@ def exit_grid(wb: Workbook, ref: dict[str, Any]) -> int:
     reg: WorkbookRegistry = ref["reg"]
     ws = wb[VALUATION]
     v = ref["val"]
-    first = ws.max_row + 3
+    ref["sponsor_bridge_row"] = ws.max_row + 2
+    first = ref["sponsor_bridge_row"] + 7
     template = {
         reg.cell("val", key).coord: (key, label)
         for key, label in (
@@ -131,7 +133,8 @@ def project_slots(
         "arch_cash_end",
         "arch_exit_eq",
     )
-    first = ws.max_row + 3
+    ref["sponsor_bridge_row"] = ws.max_row + 2
+    first = ref["sponsor_bridge_row"] + 7
     write_cell(ws, first - 1, 1, "8. Campus schedules at selected size", bold=True)
     for i in range(1, 11):
         write_cell(ws, first - 1, 4 + i, f"Local Y{i}")
@@ -143,19 +146,25 @@ def project_slots(
     checks = []
     for i, sr in enumerate(slots):
         rr = fields + i
-        select = f"IF(D{sr}=0,{qsheet(CAMPUS)}!{selector[1]},D{sr})"
+        violations = [
+            _cell_guard_term(coordinate, rule)
+            for sh, coordinate, rule in reg.editable_ranges
+            if sh == ws.title and rule is not None and coordinate[1:] == str(sr)
+        ]
+        ws[f"H{rr}"] = "=" + "+".join(v for v in violations if v)
+        select = f"IF(H{rr}>0,1,IF(D{sr}=0,{qsheet(CAMPUS)}!{selector[1]},D{sr}))"
         write_cell(ws, rr, 1, f"Slot {i + 1} · source phase MW")
         for j, r in enumerate(phase_rows):
             write_cell(ws, rr, 2 + j, f"=IFERROR(INDEX({qsheet(CAMPUS)}!E{r}:I{r},1,{select}),0)")
         write_cell(ws, rr, 5, f"=SUM(B{rr}:D{rr})")
         overrides = {
             selector: f"={select}",
-            (CAMPUS, f"C{a['campus_dc_count_row']}"): f"=E{sr}",
+            (CAMPUS, f"C{a['campus_dc_count_row']}"): f"=IF(H{rr}>0,1,E{sr})",
             (CAMPUS, f"C{a['exit_ebitda_mult_row']}"): f"={cr['corp_mult']}",
             fee: f"=IF(I{sr}=3,{cr['jv_fee_pct']},0)",
         }
         for col, r in zip("BCD", phase_rows):
-            overrides[CAMPUS, f"C{r}"] = f"=IF(E{rr}>0,{col}{rr}*F{sr}/E{rr},0)"
+            overrides[CAMPUS, f"C{r}"] = f"=IF(AND(H{rr}=0,E{rr}>0),{col}{rr}*F{sr}/E{rr},0)"
         bindings.append(overrides)
         checks.append(f"F{rr}")
     cr["profile_errors"] = f"$F${fields + len(slots)}"
@@ -174,13 +183,13 @@ def project_slots(
     )
     for i, (sr, case) in enumerate(zip(slots, cases)):
         rr = fields + i
-        valid = f"AND(ISNUMBER(D{sr}),D{sr}=INT(D{sr}),D{sr}>=0,D{sr}<=5,E{sr}>=1,E{sr}<=200,E{sr}=INT(E{sr}),F{sr}>0,F{sr}<=5000,H{sr}>=1,H{sr}<=10,H{sr}=INT(H{sr}),I{sr}>=1,I{sr}<=3,I{sr}=INT(I{sr}),J{sr}>=0,J{sr}<=1)"
         reason = (
-            f'IF(NOT({valid}),"Check slot inputs",IF(E{rr}<=0,"Enter phase MW",'
+            f'IF(H{rr}>0,"Check slot inputs",IF(OR(E{rr}<=0,F{sr}<=0),"Enter phase MW",'
             f'IF({case[excess]}>0.00000001,"Excess advance",IF({case[gap]}>0,"Check host lease",""))))'
         )
-        ws[f"G{rr}"] = f'=IF(B{sr}=1,IFERROR({reason},"Check slot inputs"),"")'
+        ws[f"G{rr}"] = f'=IF(AND(ISNUMBER(B{sr}),B{sr}=0),"",IFERROR({reason},"Check slot inputs"))'
         ws[f"F{rr}"] = f'=IF(G{rr}="",0,1)'
+        cr[f"slot_{sr}_bad"] = f"$F${rr}"
         reg.register_cell("corp", f"slot_{i + 1}_issue", ws.title, "G", rr)
         original = ws[f"C{sr}"].value
         ws[f"C{sr}"] = f'=IF(F{rr}>0,G{rr}&" · Deal "&D{sr},{original[1:]})'

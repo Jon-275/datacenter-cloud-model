@@ -1655,7 +1655,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Native FP4 Serving (0/1)",
             f'=IF({has_op}=1,IF({fp4_on}=1,"Enabled (1)","FP8 Only (0)"),"N/A")',
             None,
-            "Construction S-Curve Quarters",
+            "Construction quarters per phase",
             f'=IF({has_prop}=1,{ar("build_quarters")},"N/A")',
             FMT_INT,
         ),

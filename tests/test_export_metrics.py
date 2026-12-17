@@ -87,6 +87,7 @@ class ExportContractTests(unittest.TestCase):
                     point = bindings[key].ref
                     wb[point.sheet].cell(point.row, 1).value = "Renamed field"
                 inputs = extract_inputs_rows_from_xlsx(wb, data)
+                self.assertNotIn("preset_status", [item.param_key for item in inputs])
                 self.assertEqual(
                     [i.param_key for i in inputs if i.label == "Renamed field"], ["primary_chip_id", "build_quarters"]
                 )

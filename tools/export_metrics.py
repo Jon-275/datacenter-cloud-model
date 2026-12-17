@@ -73,7 +73,7 @@ def bind_model_metrics(wb: Any, reg: WorkbookRegistry, unit_start: int) -> None:
     from xl_styles import COL_TOTAL, fy_col, q_col
 
     for (namespace, key), ref in reg.cells.items():
-        if namespace == "inputs":
+        if namespace == "inputs" and key != "preset_status":
             unit = {"active_deal_id": "Deal ID", "scenario_id": "Scenario ID"}.get(
                 key, wb[ref.sheet].cell(ref.row, 2).value
             )

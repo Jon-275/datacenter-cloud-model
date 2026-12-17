@@ -117,7 +117,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     q_in = qsheet(SH_INPUTS)
 
     # ------------------------------------------------------------------
-    # Section 1: Modular Multi-Campus Portfolio Builder (Slots 1..8, 1..N DCs x Variable MW/DC)
+    # Section 1: Modular Multi-Campus Portfolio Builder (Slots 1..5, 1..N DCs x Variable MW/DC)
     # ------------------------------------------------------------------
     r = 4
     add_section_row(ws, r, "1. Configure campuses", COL_FY_END, reg=reg)
@@ -207,7 +207,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             7,
-            f"=IF(B{r}=1,E{r}*F{r},0)",
+            f"=IF(AND(B{r}=1,ISNUMBER(E{r}),ISNUMBER(F{r})),E{r}*F{r},0)",
             num_fmt=FMT_DEC_1,
             bold=True,
             border=BORDER_GRID,
@@ -238,7 +238,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws, r, 10, slot.sponsor_stake_pct, num_fmt=FMT_PCT, is_input=True, fill=FILL_INPUT, border=BORDER_GRID
         )
         write_cell(ws, r, 11, slot.pipeline_mult, num_fmt=FMT_MULT, is_input=True, fill=FILL_INPUT, border=BORDER_GRID)
-        write_cell(ws, r, 12, f"=G{r}*K{r}", num_fmt=FMT_DEC_1, border=BORDER_GRID)
+        write_cell(ws, r, 12, f"=IF(ISNUMBER(K{r}),G{r}*K{r},0)", num_fmt=FMT_DEC_1, border=BORDER_GRID)
         write_cell(ws, r, 13, f"=G{r}+L{r}", num_fmt=FMT_DEC_1, bold=True, border=BORDER_GRID)
         write_cell(
             ws,
@@ -797,7 +797,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             else:  # jv_stake
                 cond = f"AND($B${sr}=1,$I${sr}=3)"
                 mult = f"$J${sr}"
-            parts.append(f"IF({cond},{val_lookup}*{mult},0)")
+            bad = cr[f"slot_{sr}_bad"]
+            parts.append(f"IF(AND({bad}=0,{cond}),{val_lookup}*{mult},0)")
         return "+".join(parts)
 
     # ------------------------------------------------------------------
@@ -940,7 +941,7 @@ def finalize_corporate_navigation(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         2,
         5,
-        f'={status}&" · Portfolio: "&{check.abs_ref}',
+        f'={status}&IF(D{corp["corp_cash_shortfall"]}>0.000001," · Unpaid claims"," · Portfolio: "&{check.abs_ref})',
         align=ALIGN_WRAP_LEFT,
         font=FONT_SUBTITLE,
     )

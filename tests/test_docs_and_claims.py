@@ -607,7 +607,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         inputs = self.wb_formulas["Inputs"]
         advisory_label = "Debt Yield Sizing and Advisory Target"
         advisory_note = "Loan sizing and the Year 3 Q4 advisory target."
-        required_note = "Loan sizing and required DSCR floor (Years 3-6)."
+        required_note = "Loan sizing and DSCR floor. The test defaults to Years 3–6."
         with self.subTest(surface="workbook"):
             self.assertEqual(inputs["A97"].value, advisory_label)
             self.assertEqual(inputs["J97"].value, advisory_note)

@@ -471,10 +471,10 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     add_inp(
         "build_quarters",
-        "Construction S-Curve Duration per Phase",
+        "Construction quarters per phase",
         "Quarters",
         FMT_INT,
-        "Quarters of construction draw leading up to RFS (Modes 1, 3, 4)",
+        "Spread costs evenly through the service quarter (Modes 1, 3, 4)",
     )
     grp1_start = r
     add_inp(
@@ -885,7 +885,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Lender Minimum DSCR Covenant & Sizing Target",
         "x",
         FMT_MULT,
-        "Loan sizing and required DSCR floor (Years 3-6).",
+        "Loan sizing and DSCR floor. The test defaults to Years 3–6.",
     )
     add_inp(
         "propco_min_debt_yield",

@@ -242,7 +242,7 @@ def build_financing_views(wb: Workbook, ref: dict[str, Any]) -> None:
 
     sheet = "Valuation & Returns"
     ws = wb[sheet]
-    start = ws.max_row + 2
+    start = ref["sponsor_bridge_row"]
     add_section_row(ws, start, "Sponsor cash-flow bridge", 5, reg=reg)
     table_header(ws, start + 1, ("Component", "Unit", "Amount", "Basis", "Cash flow"))
     for offset, (label, key, sign, basis) in enumerate(

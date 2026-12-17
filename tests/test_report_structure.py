@@ -1711,7 +1711,8 @@ class ReportStructureTests(unittest.TestCase):
         summary = self.wb["Summary"]
         self.assertEqual(summary["B1"].value, "Open reviews")
         self.assertEqual(summary["B1"].hyperlink.location, "'Checks'!A20")
-        self.assertEqual(summary["B6"].hyperlink.location, "'Checks'!B29")
+        air_row = next(cell.row for cell in self.wb["Checks"]["A"] if cell.value == "ADV-02")
+        self.assertEqual(summary["B6"].hyperlink.location, f"'Checks'!B{air_row}")
         self.assertIn(self.wb["Checks"]["A3"].hyperlink.location, ("Summary!B1", "'Summary'!B1"))
         self.assertEqual(summary["B24"].font.underline, "single")
         for override, expected in ((6.10, "$5.185"), (6.01, "$5.109")):

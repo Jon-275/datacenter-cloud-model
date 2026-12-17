@@ -457,6 +457,9 @@ class SiteAndExplorerTests(unittest.TestCase):
             [f"{d.y3_gaap_gm_pct:.1%}" + (" (property)" if d.mode_id == 4 else "") for d in fx.deals],
         )
         self.assertEqual(row_map["Primary Commercial Rate"][1], f"${fx.deals[1].committed_rate_hr:.3f}/hr")
+        self.assertEqual(
+            row_map["Lowest quarterly DSCR"], [f"{d.lowest_dscr:.2f}x · Q{d.lowest_dscr_q}" for d in fx.deals]
+        )
         self.assertEqual(row_map["Combined DSCR (Years 3–6)"], [f"{d.avg_dscr:.2f}x" for d in fx.deals])
         self.assertEqual(
             row_map["Air diligence"],

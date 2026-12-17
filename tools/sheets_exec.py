@@ -820,7 +820,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         if "profile_errors" in cr:
             chk13_f += f"+{sh_cr}!{cr['profile_errors']}"
         if "corp_cash_residual" in cr:
-            chk13_f += f"+ABS({sh_cr}!D{cr['corp_cash_residual']})"
+            chk13_f += f"+IF(ABS({sh_cr}!D{cr['corp_cash_residual']})>0.000001,1,0)"
         write_cell(ws, r, 1, "CHK-13", align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(
             ws,
