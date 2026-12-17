@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import math
 from typing import Any
 
@@ -696,6 +696,25 @@ def cdu_count_for_racks(racks: float | np.ndarray, chip: ChipSpec, cool: Cooling
     return np.zeros_like(racks) if isinstance(racks, np.ndarray) else 0.0
 
 
+def _sensitivity(base: ScenarioSpec, change: tuple[str, float]) -> ScenarioSpec:
+    """Isolate one bounded Base factor without changing any registered scenario."""
+    key, value = change
+    downside = get_scenario(3)
+    bounds = {
+        "price_mult": (0.4, 1.5),
+        "power_price_mult": (0, 3),
+        "delay_quarters": (0, 8),
+        "capex_mult": (1, downside.capex_mult),
+        "debt_spread_delta_bps": (0, downside.debt_spread_delta_bps),
+    }
+    if base.scen_id != 1 or key not in bounds or type(value) not in (float, int):
+        raise ContractValidationError("Use one supported sensitivity on the Base case.")
+    lo, hi = bounds[key]
+    if not lo <= value <= hi or (key == "delay_quarters" and type(value) is not int):
+        raise ContractValidationError("Sensitivity is outside the tested range.")
+    return replace(base, **{key: value})
+
+
 def run_model(
     overrides: dict[str, Any] | None = None,
     deal_id: int | float | None = None,
@@ -703,6 +722,7 @@ def run_model(
     exit_quarter: int = 40,
     exit_multiple: float | None = None,
     jv_fee_pct: float = 0.0,
+    sensitivity: tuple[str, float] | None = None,
 ) -> dict[str, Any]:
     """Run full 40-quarter deterministic simulation matching the exact Excel formulas."""
     inp = resolve_inputs(overrides, deal_id=deal_id)
@@ -722,6 +742,8 @@ def run_model(
     chip2 = get_chip(inp["refresh_chip_id"])
     cool = get_cooling(inp["cooling_tier_id"])
     scen = get_scenario(inp["scenario_id"])
+    if sensitivity is not None:
+        scen = _sensitivity(scen, sensitivity)
 
     contract_q = max(1, int(inp["contract_term_qtrs"]))
     build_q = max(1, int(inp["build_quarters"]))

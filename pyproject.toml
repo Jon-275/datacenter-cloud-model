@@ -1,6 +1,6 @@
 [project]
 name = "datacenter-cloud-model"
-version = "0.5.0"
+version = "0.6.0"
 description = "Excel model for comparing data center costs, financing and returns across sites and portfolios."
 readme = "README.md"
 requires-python = ">=3.12"

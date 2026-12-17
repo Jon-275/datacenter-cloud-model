@@ -9,6 +9,7 @@ from typing import Any
 from markdown_it import MarkdownIt
 
 from analyst_model import Record
+from analyst_thresholds import analyze
 from contracts import DEAL_PRESETS
 from model_data import get_scenario
 
@@ -192,6 +193,63 @@ def comparison(plan: Record) -> str:
     )
 
 
+def thresholds(plan: Record) -> str:
+    """Put the highest-impact shocks first and distinguish the lender floor from study hurdles."""
+    data = plan["thresholds"] = analyze(plan)
+    if not data["rows"]:
+        return data["status"]
+    first, last = plan["years"]
+    targets = data["targets"]
+    columns = {"equity_irr": "Equity IRR", "lender": "Lender DSCR", "dscr": "Study DSCR"}
+    names = [k for k in columns if k in targets]
+    headers = [columns[k] + " " + fmt(targets[k], "percent" if k == "equity_irr" else "ratio") for k in names]
+    ranking = []
+    limits = []
+    for r in data["rows"]:
+        irr, cash, coverage = r["irr_pp"], r["equity_delta"], r["dscr_delta"]
+        change = "—" if r["shock"] is None else f"{r['base']:.6g} → {r['shock']:.6g} {r['unit']}"
+        ranking.append(
+            [
+                r["label"],
+                change,
+                f"{irr:+.2f} pp" if irr is not None else r["reason"],
+                f"{cash:+,.2f}" if cash is not None else "N/A",
+                f"{coverage:+.3f}x" if coverage is not None else "N/A",
+            ]
+        )
+        if "limits" not in r:
+            continue
+        grid = r.get("samples", [])
+        interval = f"{grid[0]['input']:.6g} to {grid[-1]['input']:.6g} {r['unit']}" if grid else "—"
+        row = [r["label"], interval]
+        for name in names:
+            limit = r["limits"][name]
+            label = limit["status"]
+            if "pass" in limit:
+                label += f" {limit['pass']:.6g}"
+            elif label == "Nonmonotone" and r["key"] == "delay_quarters":
+                label += " · passing quarters " + (", ".join(map(str, limit["passes"])) or "none")
+            if limit.get("missing"):
+                label += f" · {len(limit['missing'])} missing"
+            row.append(label)
+        limits.append(row)
+    base = data["base"]
+    return "\n\n".join(
+        [
+            "## What moves sponsor returns most?",
+            f"Base equity IRR is {fmt(base['equity_irr'], 'percent')}. The sponsor invests {fmt(base['equity'])}. Combined DSCR in Years {first} through {last} is {fmt(base['dscr'], 'ratio')}.",
+            table("Driver | Base → test | Equity IRR change | Extra equity ($M) | DSCR change", ranking),
+            "Each row applies one Downside change to Base, except for the two-quarter slip from the delay case. Rows rank by absolute equity IRR change in percentage points (pp). Positive cash changes require more equity. Unranked tests appear last.",
+            "## Where does each test pass?",
+            "Each column tests its own minimum. The lender floor comes from the workbook."
+            + (" No equity IRR hurdle was supplied." if "equity_irr" not in targets else ""),
+            table("Driver | Tested range | " + " | ".join(headers), limits),
+            "Minimum and maximum show the approximate passing side of a crossing. All pass and None pass cover only available samples. Nonmonotone means the result reversed direction. Review the sampled values and missing points in analysis.json before relying on a limit.",
+            "The campus model reruns debt sizing at each point. Selling prices move together, including both generations and spot rates for rentals. The displayed rental price is the initial committed rate. Power scales both supply sources before escalation. Delay shifts all phases in whole quarters. Utilization shows the effective rate after caps.",
+        ]
+    )
+
+
 def audit(plan: Record) -> str:
     """List all checks, exceptions and discrepancies, including nonblocking advisories."""
     lines = [
@@ -297,7 +355,8 @@ The sponsor receives {fmt(m["distributions"])} before sale and {fmt(m["sale"])} 
         "benchmarks": benchmarks(plan),
         "scenarios": cases,
         "audit": audit(plan),
-        "memo": "\n\n".join(slides),
+        "thresholds": thresholds(plan),
+        "memo": "\n\n".join(slides) + "\n\n[Review ranked sensitivities and break-even tests](thresholds.md).",
     }
     out = {f"{name}.md": f"# {name.title()}\n\n{basis(plan)}\n\n{body}\n" for name, body in files.items()}
     md = MarkdownIt("commonmark", {"html": False}).enable("table")

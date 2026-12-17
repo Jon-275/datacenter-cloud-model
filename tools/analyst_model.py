@@ -21,8 +21,8 @@ from release_manifest import WORKBOOK, require_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "workbook" / Path(WORKBOOK).name
-VERSION = "v0.5.0"
-DIGEST = "7ac90aec9c3a7c2ea08d858ae1dc7df80ad198be53c44b643a792490966e0b6d"
+VERSION = "v0.6.0"
+DIGEST = "47a6bbc7deac58b32ef000a184d6fd0e42cef954cd130e264a6e6314c4add69a"
 Record = dict[str, Any]
 SELECTORS = ("active_deal_id", "scenario_id")
 
@@ -98,7 +98,7 @@ def parse(raw: bytes) -> Record:
     """Parse a versioned, local JSON brief without evaluating expressions."""
     request = json.loads(raw, object_pairs_hook=unique, parse_constant=number)
     shape(request, "version name as_of deal", "terms benchmarks scenarios required hurdles years")
-    require(request["version"] == VERSION, "Use the v0.5.0 request format")
+    require(request["version"] == VERSION, "Use the v0.6.0 request format")
     text(request["name"])
     study_date(request["as_of"])
     validate_model_input("active_deal_id", request["deal"])
