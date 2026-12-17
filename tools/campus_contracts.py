@@ -56,3 +56,10 @@ def rental_commitment(
         billable_chips * committed_share * PHYSICS.hours_per_quarter * rate_per_hour / 1e6,
         hardware * committed_share * advance_share,
     )
+
+
+def outstanding_invoices(invoices: np.ndarray, days: float) -> np.ndarray:
+    """Return unpaid balances on even daily billing, including terms longer than one quarter."""
+    age = np.arange(len(invoices))
+    outstanding_share = np.clip(days / PHYSICS.days_per_quarter - age, 0.0, 1.0)
+    return np.convolve(invoices, outstanding_share)[: len(invoices)]

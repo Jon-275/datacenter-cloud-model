@@ -94,3 +94,29 @@ class CampusEconomicsTests(unittest.TestCase):
 
     def test_mi455x_peak_bandwidth_per_gpu(self) -> None:
         self.assertEqual(get_chip(7).hbm_bw_tbs_chip, 23.3)
+
+    def test_rolling_credit_terms(self) -> None:
+        for days in (0, 91.25, 136.875, 225, 5000):
+            changes = ONE_HALL | {"ar_days": days, "ap_days": days}
+            result = run_model(changes, 1)
+            projected = self.project(changes)
+            self.assertGreaterEqual(result["customer_collections_m"].min(), -1e-8)
+            for q in range(1, 41):
+                for key in ("ar_end", "ap_end"):
+                    amount = projected["Three Statements", f"{q_col(q)}{self.ref['fin'][key]}"]
+                    self.assertAlmostEqual(amount, result[key][q - 1], places=8)
+            if days == 136.875:
+                billed = result["cash_billed_rev_m"]
+                self.assertAlmostEqual(result["ar_end"][2], billed[2])
+                self.assertAlmostEqual(result["ar_end"][3], billed[3] + 0.50 * billed[2])
+
+    def test_sweep_preserves_cash_minimum(self) -> None:
+        terms = dict(cash_sweep_threshold_m=0, min_cash_buffer_m=100.0, common_dist_sweep_pct=1)
+        result = run_model(terms, 1)
+        projected = self.project(terms)
+        self.assertGreater(sum(result["common_cash_dist"]), 0)
+        for q, cash in enumerate(result["cash_end"], 1):
+            self.assertGreaterEqual(cash, 100.0 - 1e-8)
+            self.assertAlmostEqual(
+                cash, projected["Three Statements", f"{q_col(q)}{self.ref['fin']['cash_end_cfs']}"], places=8
+            )

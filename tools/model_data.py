@@ -12,7 +12,13 @@ from campus_capital import construction_spend, depreciation
 from campus_operations import OperatingCalendar, capacity_schedule, metered_power
 from campus_financing import debt_schedule, settle_cash
 from campus_tax import annual_cash_tax_schedule as annual_cash_tax_schedule, tax_schedule
-from campus_contracts import ADVANCE_WARNING, EXCESS_TOLERANCE_M, RentalCommitment, rental_commitment
+from campus_contracts import (
+    outstanding_invoices,
+    ADVANCE_WARNING,
+    EXCESS_TOLERANCE_M,
+    RentalCommitment,
+    rental_commitment,
+)
 from campus_valuation import ExitWindow, common_proceeds
 from benchmark_finance import gpu_balance_factor, property_balance_factor
 from irr_policy import annualized_irr
@@ -1444,12 +1450,9 @@ def run_model(
     net_income_common = net_income - loans.pref_pik - loans.pref_cash_div
 
     # Working Capital (AR & OpEx AP)
-    ar_beg, ar_end, ap_beg, ap_end = z(), z(), z(), z()
-    for q in range(N_QUARTERS):
-        ar_beg[q] = ar_end[q - 1] if q > 0 else 0.0
-        ar_end[q] = cash_billed_rev_m[q] * (inp["ar_days"] / PHYSICS.days_per_quarter)
-        ap_beg[q] = ap_end[q - 1] if q > 0 else 0.0
-        ap_end[q] = tot_cash_costs[q] * (inp["ap_days"] / PHYSICS.days_per_quarter)
+    ar_end = outstanding_invoices(cash_billed_rev_m, inp["ar_days"])
+    ap_end = outstanding_invoices(tot_cash_costs, inp["ap_days"])
+    ar_beg, ap_beg = np.r_[0.0, ar_end[:-1]], np.r_[0.0, ap_end[:-1]]
 
     # Cash Flow Statement & Zero-Circularity Common Equity Funding / Sweep
     cfo_ar = -(ar_end - ar_beg)
