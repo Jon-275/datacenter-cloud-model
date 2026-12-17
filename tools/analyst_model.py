@@ -17,7 +17,7 @@ from excel_eval import MAIN_NS, evaluate_and_inject_cached_values, write_determi
 from export_metrics import load_metrics, verify_metric_caches
 from model_data import resolve_inputs
 from model_input_rules import MODEL_INPUT_RULES, validate_model_input
-from release_manifest import WORKBOOK, read_manifest, require_digest
+from release_manifest import WORKBOOK, require_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "workbook" / Path(WORKBOOK).name
@@ -84,13 +84,23 @@ def normalize(value: float, unit: str, target: str) -> float:
     return value * factors[unit, target]
 
 
+def study_date(value: str) -> date:
+    """Reject invalid dates without echoing private text to the terminal."""
+    try:
+        parsed = date.fromisoformat(text(value))
+        require(value == parsed.isoformat(), "Use YYYY-MM-DD")
+        return parsed
+    except ValueError:
+        raise ValueError("Use a valid date in YYYY-MM-DD format") from None
+
+
 def parse(raw: bytes) -> Record:
     """Parse a versioned, local JSON brief without evaluating expressions."""
     request = json.loads(raw, object_pairs_hook=unique, parse_constant=number)
     shape(request, "version name as_of deal", "terms benchmarks scenarios required hurdles years")
     require(request["version"] == VERSION, "Use the v0.5.0 request format")
     text(request["name"])
-    date.fromisoformat(text(request["as_of"]))
+    study_date(request["as_of"])
     validate_model_input("active_deal_id", request["deal"])
     for field in ("benchmarks", "scenarios", "required"):
         require(isinstance(request.get(field, []), list), f"{field} must be a list")
@@ -107,7 +117,7 @@ def evidence(term: Record, as_of: date) -> int:
     require(
         term["kind"] in ("sample", "estimate", "quoted", "contract", "published"), "Missing or invalid evidence kind"
     )
-    days = (as_of - date.fromisoformat(text(term["date"]))).days
+    days = (as_of - study_date(term["date"])).days
     require(days >= 0, "Evidence postdates the study")
     return days
 
@@ -117,8 +127,7 @@ class Release:
 
     def __init__(self) -> None:
         """Bind the exact workbook before reading any formulas or names."""
-        manifest = read_manifest((ROOT / "site/release-manifest.json").read_bytes())
-        require(manifest.release_tag == VERSION and manifest.artifacts[WORKBOOK] == DIGEST, "Unsupported release")
+        # Pin the model independently of Pages, which may still serve the previous version.
         require_digest(ORIGINAL, DIGEST)
         book = load_workbook(ORIGINAL, read_only=True)
         self.metrics = load_metrics(book)
@@ -140,10 +149,12 @@ class Release:
             fields[key] = dict(
                 label=row[0].value,
                 cell=cell.coordinate,
-                unit=metric.unit,
+                unit="$M/MW-yr" if key.startswith("propco_underwriting_") and key.endswith("_m_mw_yr") else metric.unit,
                 default=cell.value,
                 modes=[m for m in range(1, 5) if key not in MODE_INACTIVE_KEYS[m]],
-                rule=rule.error_msg,
+                rule="Enter a positive chip-hour rate or omit for catalog pricing."
+                if key == "commit_rate_override_hr"
+                else rule.error_msg,
             )
         return fields
 
@@ -151,7 +162,7 @@ class Release:
         """Validate all cases before writing. Never inherit another stress case's edits."""
         deal = int(request["deal"])
         fields = self.fields(deal)
-        as_of = date.fromisoformat(request["as_of"])
+        as_of = study_date(request["as_of"])
         required = request.get("required", [])
         require(
             all(isinstance(k, str) and k in fields for k in required) and len(set(required)) == len(required),
@@ -182,6 +193,8 @@ class Release:
                 shape(term, "value unit source date kind")
                 field = fields[key]
                 value = normalize(term["value"], term["unit"], field["unit"])
+                if key == "commit_rate_override_hr":
+                    require(value > 0, "Enter a positive chip-hour rate. Omit the override to use catalog pricing.")
                 overrides[key] = validate_model_input(key, value)
                 changes[key] = dict(**term, age=evidence(term, as_of), normalized=overrides[key], scenario=key in edits)
             inputs = resolve_inputs(overrides, deal_id=deal)

@@ -11,6 +11,7 @@ from unittest.mock import patch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
+from xl_styles import q_col  # noqa: E402
 from analyst_audit import reconcile  # noqa: E402
 from analyst_model import ORIGINAL, Release, parse  # noqa: E402
 from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
@@ -54,6 +55,17 @@ class EngineTests(unittest.TestCase):
             self.assertIn("commit_rate_override_hr", case["missing"])
         self.assertEqual(plan["cases"][0]["terms"]["commit_rate_override_hr"]["normalized"], 6.10)
 
+    def test_evidence(self) -> None:
+        """Never confuse a catalog fallback with an actual zero quote."""
+        request = parse(self.raw)
+        request["terms"]["commit_rate_override_hr"].update(value=0, kind="quoted")
+        with self.assertRaises(ValueError):
+            self.release.prepare(request)
+        with self.assertRaisesRegex(ValueError, "YYYY-MM-DD"):
+            parse(self.raw.replace(b"2026-12-16", b"sensitive"))
+        for key in ("propco_underwriting_owner_cost_m_mw_yr", "propco_underwriting_reserve_m_mw_yr"):
+            self.assertEqual(self.release.fields(1)[key]["unit"], "$M/MW-yr")
+
     def test_credit(self) -> None:
         """Cover debt-free, uneconomic sales, and a nonstandard test period."""
         for deal, overrides in [
@@ -84,6 +96,6 @@ class EngineTests(unittest.TestCase):
                     self.assertEqual(case["metrics"]["peak_debt"], 0)
                     self.assertEqual(case["metrics"]["low_quarter"], "N/A")
                 ref = self.release.metrics["debt.tot_debt_end"].ref
-                values[ref.sheet, "O" + str(ref.row)] += 1
+                values[ref.sheet, q_col(1) + str(ref.row)] += 1
                 reconcile(self.release, case, values)
                 self.assertIn("Debt at", case["differences"][0])
