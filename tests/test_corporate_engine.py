@@ -25,6 +25,7 @@ from corporate_engine import (  # noqa: E402
     run_corporate_portfolio,
 )
 from model_data import N_QUARTERS, run_model  # noqa: E402
+from portfolio_treasury import settle_parent  # noqa: E402
 
 
 class CorporatePortfolioEngineTests(unittest.TestCase):
@@ -56,6 +57,126 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
             self.assertIn("positive", empty[key + "_reason"])
         pending = run_corporate_portfolio([CampusSlotSpec(1, "Late", ntp_start_qtr=40)])
         self.assertEqual(pending["portfolio_status"], "pre-operating")
+
+    def test_size_by_phase_before_scheduling_campus_cash(self) -> None:
+        """An unscaled cash buffer applies equally at 5 MW and 300 MW."""
+        for dc_count, mw in ((1, 5), (1, 100), (3, 100), (1, 300)):
+            with self.subTest(dc_count=dc_count, mw=mw):
+                slot = CampusSlotSpec(1, "Direct", dc_count=dc_count, mw_per_dc=mw)
+                campus = run_corporate_portfolio([slot])["campuses"][0]
+                expected = run_model(
+                    {
+                        "campus_dc_count": dc_count,
+                        "phase1_mw": mw * 0.25,
+                        "phase2_mw": mw * 0.35,
+                        "phase3_mw": mw * 0.40,
+                    },
+                    deal_id=1,
+                )
+                np.testing.assert_allclose(campus["common_eq_issued"], expected["common_eq_issued"], rtol=0, atol=1e-9)
+                if mw == 5:
+                    self.assertAlmostEqual(campus["common_eq_issued"][0], 46.5825, places=3)
+
+    def test_slot_exit_respects_local_age_ownership_and_expiry(self) -> None:
+        """The 38-quarter host right expires after Q40 for Q3 RFS but survives a late start."""
+        terms = {
+            "phase1_mw": 100,
+            "phase2_mw": 0,
+            "phase3_mw": 0,
+            "phase1_rfs_q": 3,
+            "colo_lease_term_qtrs": 38,
+            "contract_term_qtrs": 38,
+            "exit_renew_expiring_host_lease": 0,
+            "enable_yr6_refresh": 0,
+        }
+        slot = CampusSlotSpec(1, "Expiry", archetype_id=2, overrides=terms)
+        expired = run_corporate_portfolio([slot])
+        self.assertEqual(expired["corp_term_ev"], 0.0)
+        self.assertAlmostEqual(expired["corp_net_exit_eq"], run_model(terms, deal_id=2)["net_exit_eq"])
+        self.assertGreater(run_corporate_portfolio([replace(slot, ntp_start_year=2)])["corp_term_ev"], 0)
+        renewed = replace(slot, overrides=terms | {"exit_renew_expiring_host_lease": 1})
+        self.assertGreater(run_corporate_portfolio([renewed])["corp_term_ev"], 0)
+        for mode in (2, 3):
+            minority = replace(slot, consolidation_mode=mode, sponsor_stake_pct=0.25)
+            stake_case = run_corporate_portfolio(
+                [minority], replace(DEFAULT_HOLDCO, holdco_convert_principal_m=0, jv_mgmt_fee_pct_rev=0)
+            )
+            self.assertAlmostEqual(stake_case["corp_net_exit_eq"], 0.25 * run_model(terms, deal_id=2)["net_exit_eq"])
+
+    def test_jv_fee_is_a_cost_before_equity_pickup(self) -> None:
+        """A parent receipt must have a payer, including any tax or distribution effects."""
+        slot = CampusSlotSpec(1, "JV", archetype_id=4, consolidation_mode=3, sponsor_stake_pct=0.25)
+        zero = run_corporate_portfolio([slot], replace(DEFAULT_HOLDCO, jv_mgmt_fee_pct_rev=0))
+        paid = run_corporate_portfolio([slot])
+        self.assertGreater(zero["jv_equity_income_m"].sum(), paid["jv_equity_income_m"].sum())
+        self.assertGreater(zero["jv_cash_div_in_m"].sum(), paid["jv_cash_div_in_m"].sum())
+        np.testing.assert_allclose(paid["jv_mgmt_fee_m"], paid["jv_gross_rev_m"] * 0.04)
+        np.testing.assert_allclose(paid["jv_mgmt_fee_m"], paid["campuses"][0]["jv_fee_m"])
+
+    def test_parent_cash_does_not_distribute_debt(self) -> None:
+        """Opening parent cash plus sources less uses reconciles through settlement."""
+        for slots in (DEFAULT_CORPORATE_SLOTS, (), (CampusSlotSpec(1, "Pending", ntp_start_qtr=40),)):
+            result = run_corporate_portfolio(slots)
+            self.assertEqual(result["parent_dist_m"][0], 0)
+            cash = result["parent_cash_m"]
+            expected = (
+                result["parent_flow_m"] + result["convert_draw_m"] + result["parent_calls_m"] - result["parent_dist_m"]
+            )
+            np.testing.assert_allclose(np.diff(cash, prepend=0), expected, atol=1e-9)
+            self.assertAlmostEqual(
+                result["corp_net_exit_eq"] - result["exit_shortfall_m"],
+                cash[-1] + result["campus_exit_m"] - result["convert_bal_m"][-1] - result["holdco_lc_sub_m"][-1],
+            )
+            self.assertLess(np.abs(result["cash_residual_m"]).max(), 1e-9)
+
+    def test_reject_uncovered_commitments_on_inactive_source_deal(self) -> None:
+        """The active deal is valid, the enabled reference is not."""
+        overadvance = CampusSlotSpec(
+            1,
+            "Advance",
+            overrides={
+                "contract_term_qtrs": 1,
+                "commit_rate_override_hr": 2,
+                "committed_share": 1,
+                "customer_prepay_pct": 0.30,
+                "enable_yr6_refresh": 0,
+            },
+        )
+        with self.assertRaisesRegex(ContractValidationError, "advance exceeds"):
+            run_corporate_portfolio([overadvance], active_deal_id=2)
+        no_lease = CampusSlotSpec(2, "No host", archetype_id=2, overrides={"colo_lease_term_qtrs": 2})
+        with self.assertRaisesRegex(ContractValidationError, "host lease"):
+            run_corporate_portfolio([no_lease])
+
+    def test_parent_draw_retention_and_claims_shortfall(self) -> None:
+        """No equity proceeds from borrowed cash or the reversal of an unpaid claim."""
+        cash = settle_parent(np.array([0.0, -410.0, 70.0]), np.array([400.0, 0.0, 0.0]), np.full(3, 400.0), 200.0)
+        np.testing.assert_array_equal(cash.cash, [400.0, 0.0, 70.0])
+        np.testing.assert_array_equal(cash.owner_flows(), [0.0, -10.0, 0.0])
+        self.assertEqual(cash.shortfall, 130.0)
+        rng = np.random.default_rng(20261216)
+        for _ in range(60):
+            operations = rng.uniform(-300, 300, 40)
+            draws = rng.uniform(0, 50, 40)
+            debt = draws.cumsum()
+            campus_exit = rng.uniform(0, 900)
+            parent = settle_parent(operations, draws, debt, campus_exit)
+            self.assertAlmostEqual(parent.owner_flows().sum(), operations.sum() + campus_exit + parent.shortfall)
+            self.assertTrue((parent.cash >= 0).all())
+            self.assertFalse((parent.calls * parent.distributions).any())
+            self.assertFalse(parent.exit_equity * parent.shortfall)
+
+    def test_holdco_invalid_inputs_cannot_create_artificial_cash(self) -> None:
+        """Check the same numeric restrictions as the workbook before computing cash."""
+        for key, value in (
+            ("lc_facility_limit_m", -1),
+            ("holdco_convert_principal_m", -1),
+            ("corp_ke", float("nan")),
+            ("holdco_ga_pct_rev", 1.1),
+            ("opening_nol_pool_m", -1),
+        ):
+            with self.subTest(key=key), self.assertRaisesRegex(ContractValidationError, key):
+                run_corporate_portfolio(holdco=replace(DEFAULT_HOLDCO, **{key: value}))
 
     def test_model_selectors_reach_shared_validation_without_truncation(self) -> None:
         """Apply the campus selector contract to public portfolio entry points."""
@@ -107,7 +228,7 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
             np.testing.assert_allclose(corp["corp_adj_ebitda_m"], m1["adj_ebitda"], atol=1e-12)
             np.testing.assert_allclose(corp["corp_ebit_m"], m1["ebit"], atol=1e-12)
             np.testing.assert_allclose(corp["corp_ebt_m"], m1["ebt"], atol=1e-12)
-            np.testing.assert_allclose(corp["corp_fcff_vec"][:39], (m1["unlev_op_cf"] + m1["cfi"])[:39], atol=1e-12)
+            np.testing.assert_allclose(corp["corp_fcff_vec"][:39], m1["unlev_cf_vec"][:39], atol=1e-12)
             rc = m1.get("restr_cash_end", np.zeros(N_QUARTERS, dtype=float))
             np.testing.assert_allclose(corp["net_restr_cash_end_m"], rc, atol=1e-12)
 

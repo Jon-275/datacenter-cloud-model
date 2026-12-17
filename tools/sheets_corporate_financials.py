@@ -87,12 +87,12 @@ FINANCIAL_ROWS = (
     (
         "corp_fcfe",
         "Annual Levered Free Cash Flow to Corporate Equity (FCFE)",
-        "Operating, investing and financing cash available to parent equity",
+        "Distributions less calls",
     ),
     (
         "corp_tot_eq_cf",
         "Total Corporate Equity Cash Flow (incl. FY36 Terminal Exit)",
-        "D discounts quarter-end equity cash flow at Ke; E:N shows annual cash flow",
+        "D shows parent NPV",
     ),
 )
 CLOSING_ROWS = {"gross_escrow", "lc_sub_escrow", "net_escrow", "corp_tot_debt", "nol_end"}
@@ -132,8 +132,26 @@ CASH_FLOW_BRIDGE = (
     ),
     ("net_nol_dta", "Net NOL deferred tax asset", "After valuation allowance", ""),
     ("book_tax", "Book tax expense", "Cash tax less rise in asset", ""),
+    ("arch_tax", "Campus cash tax", "Replaced with group tax", "cons"),
+    ("arch_cash_end", "Campus unrestricted cash", "Held at consolidated sites", "cons"),
+    ("cons_dist", "Campus distributions", "Before minority interest", ""),
+    ("cons_calls", "Campus equity funding", "Before minority interest", ""),
+    ("parent_flow", "Parent cash before funding", "Net cash from all holdings", ""),
+    ("convert_draw", "HoldCo note draw", "Borrowing at inception", ""),
+    ("claims", "Parent claims", "Note plus L/C substitution", ""),
+    ("available", "Cash before common flows", "Opening cash + inflows net", ""),
+    ("calls", "Parent common contributions", "Cash needed for deficits", ""),
+    ("distributions", "Parent common distributions", "Surplus above claims", ""),
+    ("parent_cash", "Parent cash before sale", "After calls and payouts", ""),
+    ("cons_sale", "Consolidated site proceeds", "Net of claims at each site", ""),
+    ("nci_sale", "Minority sale proceeds", "VIE partners’ share", ""),
+    ("jv_sale", "JV sale proceeds", "Parent share after site claims", ""),
+    ("sale_residual", "Parent residual at sale", "Site proceeds + cash − claims", ""),
+    ("shortfall", "Unpaid parent claims", "Shortfall after sale", ""),
+    ("sale", "Common sale proceeds", "After settling parent claims", ""),
+    ("residual", "Cash bridge difference", "Absolute error, target zero", ""),
 )
-BRIDGE_STOCKS = {"net_nol_dta"}
+BRIDGE_STOCKS = {"net_nol_dta", "arch_cash_end", "claims", "available", "parent_cash"}
 
 
 def write_corporate_financials(
@@ -151,12 +169,15 @@ def write_corporate_financials(
     result_row = rows["corp_tot_eq_cf"]
     margin_row = rows["corp_ebitda_margin"]
     rate = controls["corp_ke"]
+    invalid = f"{controls['profile_errors']}>0"
     quarterly_npv = f"NPV((1+{rate})^0.25-1,{q_col(1)}{result_row}:{q_col(40)}{result_row})"
 
     def annual(key: str, year: int, col: str, previous: str | None) -> str:
         """Sum flows, take closing stocks, and calculate tax at the fiscal-year close."""
         ebt = f"{col}{rows['corp_ebt']}"
         nol_used = f"{col}{rows['nol_used']}"
+        if key in {"corp_fcfe", "corp_tot_eq_cf"}:
+            return f'=IF({invalid},"Check slots",SUM({fy_q_range(year, rows[key])}))'
         if key == "nol_used":
             opening = controls["open_nol"] if previous is None else f"{previous}{rows['nol_end']}"
             return f"=MIN({opening},MAX(0,{ebt})*{controls['nol_cap_pct']})"
@@ -178,7 +199,9 @@ def write_corporate_financials(
         elif key == "corp_ebitda_margin":
             aggregation = f"custom:{_margin('D', rows)}"
         elif key == "corp_tot_eq_cf":
-            aggregation = f"custom:={quarterly_npv}"
+            aggregation = f'custom:=IF({invalid},"Check slots",{quarterly_npv})'
+        elif key == "corp_fcfe":
+            aggregation = f'custom:=IF({invalid},"Check slots",SUM(E{rows[key]}:N{rows[key]}))'
         write_annual_row(
             rows[key],
             key,
@@ -242,7 +265,7 @@ def _quarterly_results(
     col = q_col(quarter)
     year = (quarter - 1) // 4 + 1
     fy = fy_col(year)
-    active_portfolio = f"$G${controls['port_tot_row']}>0"
+    active_portfolio = f"AND($G${controls['port_tot_row']}>0,{controls['profile_errors']}=0)"
 
     def line(key: str) -> str:
         """Look up a quarterly line in the financials or reconciliation."""
@@ -265,22 +288,52 @@ def _quarterly_results(
         f"+MAX(0,{lc_limit}-{lc})*{controls['lc_und_bps']}/10000)/4"
     )
     jv_cash = f"{line('arch_eq_dist')}-{line('arch_eq_contrib')}"
-    financing = line("arch_financing")
-    if quarter == 1:
-        financing += f"+{convert}"
-    fcfe = (
-        f"={line('corp_adj_ebitda')}-{line('arch_cash_int')}-{line('holdco_fin_cost')}-{line('corp_tax')}"
-        f"+{line('arch_wc')}+{line('arch_lease_cfo')}-{line('arch_capex')}"
-        f"+{opening_escrow}-{escrow}+{financing}+{jv_cash}-{line('vie_nci_cf')}"
-    )
-    total_eq_cf = line("corp_fcfe")
-    if quarter == 40:
-        jv_eq = portfolio_sum("arch_exit_eq", 10, mode_filter="jv_stake")
-        vie_eq = portfolio_sum("arch_exit_eq", 10, mode_filter="vie_nci")
-        ev = f"MAX(0,{fy}{rows['corp_adj_ebitda']}*{controls['corp_mult']})"
-        total_eq_cf += f"+MAX(0,{ev}+({jv_eq})+{escrow}-{line('corp_tot_debt')}-({vie_eq}))"
 
+    def previous(key: str) -> str:
+        """Read the prior close with a zero opening balance in Q1."""
+        return f"{q_col(quarter - 1)}{rows[key]}" if quarter > 1 else "0"
+
+    def sale(mode: str) -> str:
+        """Settle the slot-local SPV waterfall once, at the parent exit."""
+        if quarter != 40:
+            return "=0"
+        return f"={portfolio_sum('arch_exit_eq', 10, mode_filter=mode)}"
+
+    parent_flow = (
+        f"={line('cons_dist')}-{line('cons_calls')}-{line('vie_nci_cf')}+{jv_cash}"
+        f"+{line('jv_mgmt_fees')}-{line('holdco_opex')}-{line('holdco_fin_cost')}"
+        f"+{line('arch_tax')}-{line('corp_tax')}+{lc}-{previous('lc_sub_escrow')}"
+    )
+    balance = (
+        f"{line('corp_adj_ebitda')}-{line('arch_cash_int')}-{line('holdco_fin_cost')}-{line('corp_tax')}"
+        f"+{line('arch_wc')}+{line('arch_lease_cfo')}-{line('arch_capex')}"
+        f"+{opening_escrow}-{escrow}+{line('arch_financing')}+{jv_cash}-{line('vie_nci_cf')}"
+        f"+{previous('arch_cash_end')}-{line('arch_cash_end')}+{line('convert_draw')}"
+        f"+{line('calls')}-{line('distributions')}+{previous('parent_cash')}-{line('parent_cash')}"
+    )
+    sale_residual = (
+        f"={line('cons_sale')}-{line('nci_sale')}+{line('jv_sale')}+{line('parent_cash')}-{line('claims')}"
+        if quarter == 40
+        else "=0"
+    )
+    invalid = f"{controls['profile_errors']}>0"
     return {
+        "cons_dist": f"={campus('arch_eq_dist')}",
+        "cons_calls": f"={campus('arch_eq_contrib')}",
+        "parent_flow": parent_flow,
+        "convert_draw": f"={convert}" if quarter == 1 else "=0",
+        "claims": f"={convert}+{lc}",
+        "available": f"={previous('parent_cash')}+{line('parent_flow')}+{line('convert_draw')}",
+        "calls": f"=MAX(0,-{line('available')})",
+        "distributions": f"=MAX(0,{line('available')}-{line('claims')})",
+        "parent_cash": f"={line('available')}+{line('calls')}-{line('distributions')}",
+        "cons_sale": sale("cons"),
+        "nci_sale": sale("vie_nci"),
+        "jv_sale": sale("jv_stake"),
+        "sale_residual": sale_residual,
+        "shortfall": f"=MAX(0,-{line('sale_residual')})",
+        "sale": f"=MAX(0,{line('sale_residual')})",
+        "residual": f"=ABS({balance})+ABS({line('sale_residual')}-{line('sale')}+{line('shortfall')})",
         "cons_campus_rev": f"={campus('arch_rev')}",
         "cons_ex_pwr_rev": f"={campus('arch_ex_rev')}",
         "jv_mgmt_fees": f"={campus('arch_rev', 'jv')}*{controls['jv_fee_pct']}",
@@ -308,6 +361,6 @@ def _quarterly_results(
         "net_escrow": f"=MAX(0,{line('gross_escrow')}-{lc})",
         "corp_tot_debt": f"={campus('arch_debt')}+{convert}",
         "vie_nci_cf": f"={campus('arch_eq_dist', 'vie_nci')}-{campus('arch_eq_contrib', 'vie_nci')}",
-        "corp_fcfe": fcfe,
-        "corp_tot_eq_cf": f"={total_eq_cf}",
+        "corp_fcfe": f'=IF({invalid},"Check slots",{line("distributions")}-{line("calls")})',
+        "corp_tot_eq_cf": f'=IF({invalid},"Check slots",{line("corp_fcfe")}+{line("sale")})',
     }
