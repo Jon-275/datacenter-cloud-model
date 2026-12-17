@@ -68,7 +68,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="puc"></a>**PUC** | Public Utility Commission | State regulator approving retail data center power tariffs and collateral rules. | `Pre-NTP & Queue Security` |
 | <a id="rfs"></a>**RFS** | Ready for Service | Quarter when a data hall is energized, commissioned, and handed over to start earning revenue. | `Inputs`, `Capacity & Power` |
 | <a id="rice"></a>**RICE** | Reciprocating Internal Combustion Engine | Stationary diesel or natural-gas backup generator engine regulated under EPA air rules. | `Pre-NTP & Queue Security` |
-| <a id="s-curve"></a>**S-Curve** | Construction Spend Schedule | Quarterly distribution of land, shell, and electrical build outlays ahead of hall energization. | `CapEx & D&A` |
+| <a id="s-curve"></a>**Straight-line spending** | Construction Spend Schedule | Each phase spreads land, shell and equipment costs evenly over its modeled construction quarters. | `CapEx & D&A` |
 | <a id="scr"></a>**SCR** | Selective Catalytic Reduction | Exhaust treatment that reduces nitrogen oxides. Use the supplier's emissions data and the site's operating assumptions. | `Pre-NTP & Queue Security` |
 | <a id="synthetic-minor"></a>**Synthetic Minor** | Enforceable Emissions Limits | A source with enforceable limits on its potential emissions. Confirm the applicable limits and operating conditions for the site. | `Pre-NTP & Queue Security` |
 | <a id="title-v"></a>**Title V** | Clean Air Act Operating Permit | Operating permit program for major sources and some other facilities. Applicability depends on the source and location. [EPA criteria](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit) | `Pre-NTP & Queue Security` |
@@ -80,7 +80,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 
 | Term / Acronym | Full name | Definition | Where used |
 | --- | --- | --- | --- |
-| <a id="ashrae-w45"></a>**ASHRAE W45** | 45 C Warm-Water Cooling Class | Liquid-cooling standard allowing coolant up to `45 C` so dry coolers reject heat without chillers. | `Chip & Cooling Specs`, `Inputs` |
+| <a id="ashrae-w45"></a>**ASHRAE W45** | 45 C Warm-Water Cooling Class | A class for facility supply water up to 45 C. Chiller requirements depend on site conditions and equipment. | `Chip & Cooling Specs`, `Inputs` |
 | <a id="auto-retrofit"></a>**Auto-Retrofit** | Automated Cooling Upgrade | Model rule (`CHK-08`) that adds liquid-cooling CapEx when high-density racks are placed in an air hall. | `Chip & Cooling Specs`, `Checks` |
 | <a id="cdu"></a>**CDU** | Coolant Distribution Unit | Equipment that pumps coolant to servers and transfers heat out of the coolant. | `Chip & Cooling Specs`, `Capacity & Power` |
 | <a id="core-and-shell"></a>**Core & Shell** | Building Envelope & Structure | Concrete slab, steel frame, roof, and walls of a data center before electrical and cooling fit-out. | `Inputs`, `CapEx & D&A` |
@@ -90,7 +90,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="pg-25"></a>**PG-25** | 25% Propylene Glycol Coolant | Treated water-glycol coolant loop (`25%` glycol) circulated between server cold plates and `CDUs`. | `Inputs`, Benchmarks |
 | <a id="eia-rack"></a>**EIA Rack** | Standard 19-Inch Server Cabinet | Standard `600 mm` wide data center cabinet (`1.00x` floor pitch). | `Chip & Cooling Specs` |
 | <a id="kn-m2"></a>**kN/m2** | Kilonewtons per Square Meter | A measure of weight spread over floor area. The model checks this pressure against the floor limit. | `Chip & Cooling Specs`, `Checks` |
-| <a id="kw-mw-gw"></a>**kW / MW / GW** | Kilowatt / Megawatt / Gigawatt | Power capacity units (`1 MW = 1,000 kW`; `1 GW = 1,000 MW`). | All tabs |
+| <a id="kw-mw-gw"></a>**kW / MW / GW** | Kilowatt / Megawatt / Gigawatt | Power capacity units (`1 MW = 1,000 kW` and `1 GW = 1,000 MW`). | All tabs |
 | <a id="l2a"></a>**L2A Sidecar** | Liquid-to-Air Heat Exchanger | Adjacent cabinet (`Tier B`) that cools liquid racks by dumping heat into existing room air handlers. | `Chip & Cooling Specs`, `Capacity & Power` |
 | <a id="mep"></a>**MEP** | Mechanical, Electrical & Plumbing | Generators, switchgear, UPS batteries, chillers, dry coolers, and piping that power and cool a hall. | `Inputs`, `CapEx & D&A` |
 | <a id="metered-mwh"></a>**Metered MWh** | Consumed Megawatt-Hours | Electricity used over time. One megawatt for one hour uses one megawatt-hour. | `Capacity & Power`, `OpEx & Leases` |
@@ -100,7 +100,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="slab-on-grade"></a>**Slab-on-Grade** | Heavy Structural Concrete Floor | Ground-supported concrete floor built to carry `1,500-1,800+ kg` liquid-cooled racks (`SLAB-UPGRADED` when reinforced). | `Chip & Cooling Specs`, `Checks` |
 | <a id="sqft"></a>**SqFt** | Square Feet | Floor area measurement for IT white space and gross building footprint. | `Capacity & Power` |
 | <a id="thermal-load-factor"></a>**Thermal Load Factor** | Average Power Draw Ratio | Average share of nameplate rack power actually drawn under training (`~85%-95%`) vs. inference (`~65%-80%`). | `Chip & Cooling Specs`, `Capacity & Power` |
-| <a id="trim-chiller"></a>**Trim Chiller** | Supplemental Chiller Plant | Mechanical cooling penalty (`+0.06` PUE) triggered when a liquid chip needs cooler water than `<43 C` in Tier 4. | `Chip & Cooling Specs` |
+| <a id="trim-chiller"></a>**Trim Chiller** | Supplemental Chiller Plant | Equipment that lowers water temperature further. The model assumes an extra 0.06 PUE below a 43 C inlet rating for Tier 4 liquid cooling. | `Chip & Cooling Specs` |
 | <a id="ups"></a>**UPS** | Uninterruptible Power Supply | Battery or flywheel system that bridges power cleanly during utility dips or generator start-up. | Benchmarks |
 | <a id="white-space"></a>**White Space** | IT Hall Floor Area | Space inside the data hall for servers, network equipment, and cooling units. | `Capacity & Power`, `Unit Economics` |
 
@@ -121,7 +121,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="gpu"></a>**GPU** | Graphics Processing Unit | Parallel processor used to train models and serve inference tokens. | All tabs |
 | <a id="hbm"></a>**HBM / HBM3e / HBM4** | High Bandwidth Memory | Ultra-fast stacked memory mounted beside an AI chip that governs how fast large models generate tokens. | `Chip & Cooling Specs` |
 | <a id="ici-ocs"></a>**ICI / OCS** | Inter-Chip Interconnect / Optical Circuit Switch | Google's direct chip-to-chip links and optical switches joining thousands of TPUs into one pod. | Benchmarks |
-| <a id="interactivity"></a>**Interactivity (`tok/s/user`)** | Per-User Streaming Speed | How fast tokens stream to each individual user; higher speed per user lowers batch size and raises unit cost. | `Inputs`, `Unit Economics` |
+| <a id="interactivity"></a>**Interactivity (`tok/s/user`)** | Per-User Streaming Speed | Tokens delivered per second to one user. Higher speed can reduce batch size and raise cost. | `Inputs`, `Unit Economics` |
 | <a id="joules-per-token"></a>**Joules / Token** | Active Energy per Token | Electrical energy (in watt-seconds, including campus PUE) consumed to produce one blended token (`Unit Economics!C28`). | `Unit Economics` |
 | <a id="kv-cache"></a>**KV Cache** | Key-Value Attention Cache | Chip memory storing conversation context so the model does not recompute earlier prompt tokens. | Benchmarks |
 | <a id="moe"></a>**MoE** | Mixture-of-Experts | Large model design where only a fraction of weights activate per token, needing large shared rack memory. | `Chip & Cooling Specs`, `Unit Economics` |
@@ -136,7 +136,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="prefill"></a>**Prefill** | Input Prompt Processing | Compute-bound phase that reads a user's prompt before generating the first output token. | `Inputs`, `Unit Economics` |
 | <a id="prompt-cache"></a>**Prompt Cache Hit Rate** | Reused Input Token Share | Share of input tokens served from saved KV memory at a discounted API price. | `Inputs`, `Revenue & RPO` |
 | <a id="rma"></a>**RMA** | Return Merchandise Authorization | Non-billable hot-spare GPU buffer (`~3%`) held aside to swap failed hardware without breaching customer SLAs. | `Inputs`, `Capacity & Power` |
-| <a id="scale-up-domain"></a>**Scale-Up Domain (`2 TB Cliff`)** | Intra-Rack Shared Memory Pool | Fast chip-to-chip memory pool; 8-GPU servers (`~2.3 TB`) slow down on `1T+` models that fit inside 72-GPU racks (`13-31 TB`). | `Chip & Cooling Specs`, `Unit Economics` |
+| <a id="scale-up-domain"></a>**Scale-Up Domain** | Shared Memory Pool | A group of accelerators with fast links for sharing model data. | `Chip & Cooling Specs`, `Unit Economics` |
 | <a id="sku"></a>**SKU** | Stock-Keeping Unit | Specific accelerator rack platform (`1..9` in `Inputs!C9`, such as `GB300 NVL72` or `TPU v7 Ironwood`). | `Inputs`, `Chip & Cooling Specs` |
 | <a id="tco"></a>**TCO** | Total Cost of Ownership | All-in hourly or per-token cost combining hardware D&A, facility/colo, power, operations, and debt interest. | `Summary`, `Unit Economics` |
 | <a id="tdp-tbp"></a>**TDP / TBP** | Thermal Design / Total Board Power | Maximum continuous heat and electrical draw (`watts`) of a chip or accelerator board. | `Chip & Cooling Specs` |
@@ -154,21 +154,21 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="bps"></a>**bps** | Basis Points | Interest-rate unit equal to `0.01%` (`100 bps = 1.00%`). | `Inputs`, `Debt & Preferred` |
 | <a id="cash-sweep"></a>**Cash Sweep** | Excess Cash Distribution | After ramp-up, the model distributes a share of cash above the sweep threshold to common shareholders. | `Inputs`, `Three Statements` |
 | <a id="cfads"></a>**CFADS** | Cash Flow Available for Debt Service | Cash available to pay debt after cash taxes and maintenance spending. The model starts with adjusted EBITDA. | `Debt & Preferred`, `Summary` |
-| <a id="convertible-notes"></a>**Convertible Notes** | Convertible Senior Notes | Low-coupon parent HoldCo debt that can convert into parent stock at maturity or above a strike price. | `Corporate Roll-Up` |
+| <a id="convertible-notes"></a>**Convertible Notes** | Convertible Senior Notes | Debt that may convert into shares. This model assumes cash coupons and principal repayment at sale. | `Corporate Roll-Up` |
 | <a id="ddtl"></a>**DDTL** | Delayed Draw Term Loan | A loan that the borrower draws in stages as equipment becomes available. | `Inputs`, `Debt & Preferred` |
 | <a id="debt-yield"></a>**Debt Yield** | Lender Debt Yield Ratio | Annualized adjusted EBITDA divided by the outstanding debt balance. | `Debt & Preferred`, `Summary` |
 | <a id="development-spread"></a>**Development Spread** | Build Yield Minus Exit Cap Rate | Stabilized yield on cost minus the assumed exit cap rate. | `Valuation & Returns` |
 | <a id="dscr"></a>**DSCR** | Debt Service Coverage Ratio | Cash available for debt service divided by scheduled principal and interest. A ratio of 1.25x means cash is 25% above the payments. | `Debt & Preferred`, `Summary` |
 | <a id="equity-cure"></a>**Equity Cure** | Minimum-Cash Sponsor Injection | Extra cash the sponsor puts in when cash would otherwise fall below the minimum. | `Three Statements` |
-| <a id="ev-ebitda"></a>**EV/EBITDA** | Enterprise Value Multiple | Horizon exit valuation multiple applied to Year-10 `Adjusted EBITDA` in compute operating modes (`Modes 1-3`). | `Inputs`, `Valuation & Returns` |
+| <a id="ev-ebitda"></a>**EV/EBITDA** | Enterprise Value Multiple | Sale value divided by operating earnings before interest, taxes, depreciation and amortization. The model values only continuing operations under this method. | `Inputs`, `Valuation & Returns` |
 | <a id="exit-cap-rate"></a>**Exit Cap Rate** | Property Exit Capitalization Rate | Stabilized Year-10 `Site NOI` divided by property sale value, used to value landlord assets (`Mode 4`). | `Inputs`, `Valuation & Returns` |
-| <a id="fcfe"></a>**FCFE** | Free Cash Flow to Equity | Cash left for common shareholders after operating costs, taxes, capital spending, debt payments, and changes in escrow. | `Valuation & Returns`, `Corporate Roll-Up` |
+| <a id="fcfe"></a>**FCFE** | Free Cash Flow to Equity | Cash available to common owners after financing. For parent returns, count distributions and net sale proceeds less contributions. | `Valuation & Returns`, `Corporate Roll-Up` |
 | <a id="fcff"></a>**FCFF** | Free Cash Flow to the Firm | Project cash flow after taxes and before borrowing, interest, and repayment. | `Valuation & Returns` |
 | <a id="fx"></a>**FX** | Foreign Exchange | Currency conversion exposure when non-U.S. construction, equipment, or customer revenue is priced outside USD. | `Workbook guide` |
 | <a id="gp-lp"></a>**GP / LP** | General Partner / Limited Partner | Managing sponsor (`GP`) and institutional capital partner (`LP`) in real-estate or infrastructure joint ventures. | `Workbook guide` |
 | <a id="holdco"></a>**HoldCo** | Parent Holding Company | The parent company that owns stakes in project companies and carries shared costs and financing. | `Corporate Roll-Up` |
 | <a id="ic"></a>**IC** | Investment Committee | Executive capital-allocation group reviewing project returns, risks, covenants, and assumptions on `Summary`. | `Start Here`, `Summary` |
-| <a id="idc"></a>**IDC** | Interest During Construction | Loan interest accrued on un-energized facility build phases and added into depreciable building cost. | `Debt & Preferred`, `CapEx & D&A` |
+| <a id="idc"></a>**IDC** | Interest During Construction | Interest added to facility cost during construction. The unlevered project return excludes it. | `Debt & Preferred`, `CapEx & D&A` |
 | <a id="ig"></a>**IG** | Investment Grade | High credit quality (`BBB-` / `Baa3` or better) allowing higher debt advance rates, tighter spreads, and lower utility collateral. | Benchmarks |
 | <a id="irr"></a>**IRR** | Internal Rate of Return | The annual rate at which the forecast cash inflows and outflows have equal value today. | `Summary`, `Valuation & Returns` |
 | <a id="ke"></a>**Ke** | Cost of Equity | Annual return hurdle rate (`14.5%` default) used to discount levered sponsor equity cash flows. | `Inputs`, `Valuation & Returns` |
@@ -214,16 +214,17 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="da"></a>**D&A** | Depreciation and Amortization | Non-cash quarterly write-down of buildings, MEP gear, GPUs, debt fees, and `ESA` connection intangibles. | `CapEx & D&A`, `Three Statements` |
 | <a id="deferred-revenue"></a>**Deferred Revenue** | Unearned Customer Prepayments | Balance Sheet liability for upfront customer cash collected before compute service is delivered (`CHK-05`). | `Revenue & RPO`, `Three Statements` |
 | <a id="devex"></a>**DevEx** | Pre-Construction Development Spend | Early legal, zoning, geotechnical, and grid-study spending incurred prior to Notice to Proceed. | `Pre-NTP & Queue Security` |
-| <a id="dtl"></a>**DTL** | Deferred Tax Liability | Cumulative tax timing difference caused by taking faster `MACRS` tax depreciation than straight-line book `D&A`. | `Three Statements` |
+| <a id="dta"></a>**DTA** | Deferred Tax Asset | A future tax benefit recorded today. A valuation allowance reduces the amount recognized. | `Corporate Roll-Up` |
+| <a id="dtl"></a>**DTL** | Deferred Tax Liability | Tax expected in later periods because book and tax timing differ. | `Three Statements` |
 | <a id="ebit-ebt"></a>**EBIT / EBT** | Operating Income / Pre-Tax Income | Earnings before interest and taxes (`EBIT`), and earnings after interest before income taxes (`EBT`). | `Three Statements`, `Corporate Roll-Up` |
 | <a id="edgar-sec"></a>**EDGAR / SEC** | Securities and Exchange Commission Filings | Official U.S. public-company `10-K`, `10-Q`, `S-1`, and `6-K` disclosures cited in the benchmark survey. | Benchmarks |
 | <a id="ffo"></a>**FFO** | Funds From Operations | Real-estate earnings metric equal to `GAAP Net Income + Facility Book D&A + Brownfield ARO Accretion`. | `Three Statements`, `Summary` |
 | <a id="fpa"></a>**FP&A** | Financial Planning and Analysis | Internal finance team managing capacity budgets, unit economics, liquidity, and multi-year forecasts. | Benchmarks |
 | <a id="gaap"></a>**GAAP** | Generally Accepted Accounting Principles | Standard U.S. financial-reporting rules governing the Income Statement, Balance Sheet, and Cash Flows. | `Three Statements`, `Summary` |
 | <a id="gm"></a>**GM** | Gross Margin | Gross profit as a percentage of revenue, reported on both an unburdened GAAP and hardware-burdened basis. | `Summary`, `Three Statements` |
-| <a id="irc-172"></a>**IRC Sec. 172** | Federal NOL Deduction Cap | U.S. tax rule allowing prior tax losses (`NOLs`) to shelter up to `80%` of positive taxable income each year. | `Corporate Roll-Up` |
+| <a id="irc-172"></a>**IRC Sec. 172** | Federal NOL Deduction | The model uses an 80% annual deduction limit for its assumed pool of post-2017 losses. | `Corporate Roll-Up` |
 | <a id="irc-197"></a>**IRC Sec. 197** | Tax Intangible Amortization | U.S. tax rule governing amortization of acquired business and contract intangibles. | `Pre-NTP & Queue Security` |
-| <a id="macrs"></a>**IRS MACRS** | Modified Accelerated Cost Recovery System | U.S. tax depreciation schedules (`39-yr` shell, `15-yr` MEP, `5-yr` IT hardware). | `CapEx & D&A`, `Three Statements` |
+| <a id="macrs"></a>**IRS MACRS** | Modified Accelerated Cost Recovery System | U.S. tax depreciation framework. The planning schedule uses simplified straight-line recovery periods. | `CapEx & D&A`, `Three Statements` |
 | <a id="jv"></a>**JV** | Joint Venture | Co-owned campus partnership between the operator/developer and an institutional capital partner. | `Corporate Roll-Up` |
 | <a id="nci"></a>**NCI** | Noncontrolling Interest | Minority partner's share (`1 - Sponsor Stake`) of net income, levered cash flow, and exit value in a consolidated `VIE`. | `Corporate Roll-Up` |
 | <a id="nol"></a>**NOL** | Net Operating Loss Carryforward | Accumulated prior-period tax losses carried forward to reduce future cash income taxes. | `Three Statements`, `Corporate Roll-Up` |
@@ -237,7 +238,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="sre"></a>**SRE** | Site Reliability Engineering | Cluster orchestration, networking, and cloud-platform engineering payroll below `Site NOI`. | `Inputs`, `OpEx & Leases` |
 | <a id="tcja"></a>**TCJA** | Tax Cuts and Jobs Act | 2017 U.S. tax law that introduced phased bonus depreciation and the `80%` annual `NOL` offset cap. | `Corporate Roll-Up` |
 | <a id="uncommenced-lease"></a>**Uncommenced Lease** | Signed Pre-RFS Lease Commitment | Undiscounted colocation rent owed on signed halls that have not yet reached `RFS` handover. | `OpEx & Leases` |
-| <a id="valuation-allowance"></a>**Valuation Allowance** | Tax Benefit Reserve | Accounting toggle (`ASC 740`) that blocks `NOL` tax-shield utilization when future taxable profits are uncertain. | `Corporate Roll-Up` |
+| <a id="valuation-allowance"></a>**Valuation Allowance** | Tax Benefit Reserve | A reduction in the recorded deferred tax asset. The separate deduction cap determines how much loss can offset cash taxes. | `Corporate Roll-Up` |
 | <a id="vat-gst"></a>**VAT / GST** | Value-Added / Goods and Services Tax | Non-U.S. consumption taxes assessed on imported server racks and construction materials outside U.S. sales-tax rules. | `Workbook guide` |
 
 ---
@@ -248,7 +249,7 @@ On **Inputs**, an **ID** is the whole number that identifies a deal or scenario.
 
 | Code | Meaning | Sheet & cell |
 | --- | --- | --- |
-| <a id="chk-01-13"></a>**`CHK-01` .. `CHK-13`** | Model integrity, required DSCR and engineering checks. | `Checks!A6:E16`, `Checks!A26:E27` |
+| <a id="chk-01-13"></a>**`CHK-01` .. `CHK-15`** | Model integrity, required DSCR, engineering, portfolio and contract checks. | `Checks!A6:E16`, `Checks!A26:E29` |
 | <a id="adv-01"></a>**`ADV-01`** | Debt-yield advisory. `REVIEW` flags annualized Year 3 Q4 debt yield below the active target in `Inputs!C97` when ending debt is material. | `Checks!C17:D17` |
 | <a id="master"></a>**`MASTER`** | Overall verdict for model integrity and the required DSCR check. The debt-yield advisory has its own status. | `Checks!D18` |
 | <a id="ctx-sig"></a>**`CTX-SIG`** | Readable scenario context showing selected case and model identifiers. The page-four assumption record shows the active values separately. | `Checks!C19`, `Summary!B147` |
