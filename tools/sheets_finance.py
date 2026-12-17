@@ -7,6 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+from workbook_cash_terms import distribution_formula, write_invoice_balance
 from campus_contracts import ADVANCE_WARNING, EXCESS_TOLERANCE_M
 from contracts import ACCOUNTING, PHYSICS, WorkbookRegistry, qsheet
 from irr_policy import (
@@ -1818,34 +1819,8 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     add_section_row(ws, r, "2. Working Capital & Statement of Cash Flows", reg=reg)
     r += 1
-    f["ar_end"] = write_ts_row(
-        ws,
-        r,
-        "Ending Accounts Receivable (Net of Prepays)",
-        "$M",
-        "Cash-Billed Revenue x AR_Days / 91.25",
-        lambda q, cl, pl: f"={q_rev}!{cl}{rv['cash_billed_rev']}*{a['ar_days']}/91.25",
-        FMT_CURR_M,
-        "end",
-        reg=reg,
-        ns="fin",
-        key="ar_end",
-    )
-    r += 1
-    f["ap_end"] = write_ts_row(
-        ws,
-        r,
-        "Ending Operating Accounts Payable",
-        "$M",
-        "Total Operating Costs x AP_Days / 91.25",
-        lambda q, cl, pl: f"={q_opex}!{cl}{o['tot_cash_costs']}*{a['ap_days']}/91.25",
-        FMT_CURR_M,
-        "end",
-        reg=reg,
-        ns="fin",
-        key="ap_end",
-    )
-    r += 1
+    f["ar_end"], f["ap_end"] = r, r + 1
+    r += 2
 
     f["cfo_wc"] = write_ts_row(
         ws,
@@ -1985,16 +1960,13 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ns="fin",
         key="eq_issued",
     )
-    last_rfs_fin = a["last_active_rfs_q"]
     write_ts_row(
         ws,
         f["eq_dist"],
         "Less: Excess Cash Distributions to Common Equity",
         "$M",
-        "Sweeps surplus cash above threshold post-campus RFS ramp",
-        lambda q, cl, pl: (
-            f"=IF(AND({cl}{qi}>{last_rfs_fin}+2,{cl}{f['pre_eq_cash']}>{a['cash_sweep_threshold_m']}),({cl}{f['pre_eq_cash']}-{a['cash_sweep_threshold_m']})*{a['common_dist_sweep_pct']},0)"
-        ),
+        "Keep the greater of minimum cash and the sweep threshold",
+        lambda q, cl, pl: distribution_formula(a, f"{cl}{f['pre_eq_cash']}", f"{cl}{qi}"),
         FMT_CURR_M,
         "sum",
         reg=reg,
@@ -2493,6 +2465,31 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg=reg,
         ns="fin",
         key="sga_exp",
+    )
+
+    write_invoice_balance(
+        ws,
+        reg,
+        key="ar_end",
+        label="Ending Accounts Receivable (Net of Prepays)",
+        note="Uncollected invoices by billing quarter",
+        balance_row=f["ar_end"],
+        weights_row=fee_input + 2,
+        source=q_rev,
+        invoices_row=rv["cash_billed_rev"],
+        days=a["ar_days"],
+    )
+    write_invoice_balance(
+        ws,
+        reg,
+        key="ap_end",
+        label="Ending Operating Accounts Payable",
+        note="Unpaid operating costs by invoice quarter",
+        balance_row=f["ap_end"],
+        weights_row=fee_input + 3,
+        source=q_opex,
+        invoices_row=o["tot_cash_costs"],
+        days=a["ap_days"],
     )
 
     # Finalize Lender Covenant rows on Debt & Preferred (DSCR uses agg="ratio", EC-01)

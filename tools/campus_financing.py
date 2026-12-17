@@ -95,7 +95,7 @@ def debt_schedule(
         ddtl_beg[q] = ddtl_end[q - 1] if q > 0 else 0.0
         it_add_q = hardware_additions[q]
         net_unprepaid_it = it_add_q * (
-            1.0 - (inp["committed_share"] * inp["customer_prepay_pct"] if not inp["operating_mode"] == 3 else 0.0)
+            1.0 - (inp["committed_share"] * inp["customer_prepay_pct"] if inp["operating_mode"] != 3 else 0.0)
         )
         ddtl_draw[q] = net_unprepaid_it * eff_ddtl_advance_rate
         ddtl_cash_int_m[q] = ddtl_beg[q] * ddtl_rate_q
@@ -166,6 +166,7 @@ def settle_cash(
         """Use the local forecast length."""
         return np.zeros(len(cfo))
 
+    sweep_threshold = max(minimum, sweep_threshold)
     cash_beg, cash_end = z(), z()
     common_eq_issued, common_cash_dist = z(), z()
     common_pic_beg, common_pic_end = z(), z()
