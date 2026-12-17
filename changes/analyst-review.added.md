@@ -1,1 +1,0 @@
-- **Review a study.** Compare quotes and scenarios, inspect every exception and reproduce the memo and slides from the same private workbook cases.

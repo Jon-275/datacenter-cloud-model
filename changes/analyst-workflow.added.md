@@ -1,1 +1,0 @@
-- **Compare a deal across scenarios.** Choose a deal by name, review its key terms, compare returns and funding, and assign follow-up work. The optional analyst study measures individual risks and estimates break-even points.

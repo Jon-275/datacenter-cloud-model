@@ -241,14 +241,17 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn("Review the website", (ROOT / relative).read_text(encoding="utf-8"))
         guide = (ROOT / "docs/model-guide.md").read_text(encoding="utf-8")
         self.assertIn('id="desktop-verification-v031"', guide)
-        self.assertIn("The public workbook was validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("Validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
         self.assertNotIn("follows the workbook's tab order", guide)
         self.assertNotIn("Plain-English", (ROOT / "docs/glossary.md").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("For the public workbook, follow the [five-minute walkthrough]", readme)
-        candidate = next(line for line in readme.splitlines() if line.startswith("**Review v0.6.0**"))
-        for link in ("workbook/datacenter-neocloud-model.xlsx", "docs/getting-started.md", "docs/model-guide.md"):
-            self.assertIn(f"]({link})", candidate)
+        self.assertNotIn("candidate workbook", readme.lower())
+        self.assertIn(
+            "[five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html)",
+            readme,
+        )
+        self.assertIn("[workbook guide](docs/model-guide.md)", readme)
+        self.assertIn("[matching walkthrough](docs/getting-started.md)", readme)
         inputs = (ROOT / "docs/input-reference.md").read_text(encoding="utf-8")
         tariff = next(line for line in inputs.splitlines() if line.startswith("| `Inputs!E75:I75`"))
         self.assertIn("Changes grid electricity costs and unit margins.", tariff)

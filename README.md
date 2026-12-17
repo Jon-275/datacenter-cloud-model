@@ -6,15 +6,13 @@ Compare data center investments from a single site to a portfolio. The Excel mod
 
 <a href="https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf"><img src="https://jon-275.github.io/datacenter-cloud-model/assets/summary.png" alt="Example summary showing project and sponsor returns, unit costs, and cash flow" width="680"></a>
 
-**Review v0.6.0** with the [candidate workbook](workbook/datacenter-neocloud-model.xlsx), [summary (PDF)](docs/examples/datacenter-ic-example.pdf), [walkthrough](docs/getting-started.md) and [workbook guide](docs/model-guide.md). The website links above open the public version.
-
 ## Get started
 
-Open a working copy in desktop Excel with calculation set to **Automatic**. The public workbook was validated on Mac. No macros required.
+Open a working copy in desktop Excel with calculation set to **Automatic**. Validated on Mac. No macros required.
 
 The examples use [sample assumptions](docs/requirements-and-benchmarks.md#assumption-register). On **Start Here**, select **Review the baseline**. On **Summary**, compare the project return with the sponsor's return after financing. Check when borrowing peaks and which risks still need review.
 
-For the public workbook, follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html).
+For the website download, follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html). For a copy from this repository, use the [matching walkthrough](docs/getting-started.md) and [workbook guide](docs/model-guide.md).
 
 ## What's changed in v0.6.0
 

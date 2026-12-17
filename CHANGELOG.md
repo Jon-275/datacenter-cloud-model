@@ -12,6 +12,24 @@
 
 ### Security
 
+## 0.6.0 - 2026-12-17
+
+### Added
+
+- Choose the deal and scenario by name. Deal Setup links each term to its editable cell.
+- Compare the same investment under Base, Upside, Downside, Delay and a separate Custom scenario. See which assumptions have the largest effect on sponsor returns.
+- Review the evidence each open item needs and who should follow up.
+- Use the optional investment analyst to document terms, test break-even points and reproduce the case files, memo and slides.
+
+### Changed
+
+- Start Here and the walkthrough take you from the starting case to the printed Summary. Explorer compares the five Base examples.
+- The detailed guides stay in the repository. The website links to the version that matches the download.
+
+### Fixed
+
+- Invalid deal terms and missing catalog rates withhold affected returns. Each edit link is checked against the cell shown in its label.
+
 ## 0.5.0 - 2026-12-16
 
 ### Added
