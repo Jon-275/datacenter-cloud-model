@@ -600,7 +600,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     setup_timeseries_headers(
         ws,
         "Capital Expenditures, Vendor Timing, Book D&A & Tax MACRS Schedule",
-        "Separates PO vendor deposits, construction S-curves, RFS placed-in-service Book D&A (4/5/6-yr GPU toggle) & IRS MACRS/Bonus",
+        "Separates PO vendor deposits, construction spend, RFS placed-in-service Book D&A (4/5/6-yr GPU toggle) & IRS MACRS/Bonus",
         reg=reg,
     )
     x_map: dict[str, int] = {}
@@ -610,7 +610,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     qi = f"${reg.q_header_row(SH_CAPEX)}" if reg is not None else "$5"
 
     r = 6
-    add_section_row(ws, r, "1. Facility Construction CapEx (PropCo Core/Shell & MEP S-Curve)", reg=reg)
+    add_section_row(ws, r, "1. Facility Construction CapEx (PropCo Core/Shell & MEP)", reg=reg)
     r += 1
     hp = a["has_propco"]
     bq = a["build_quarters"]
@@ -631,7 +631,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Land, Interconnection & Core/Shell Spend",
         "$M",
-        "S-curve prior to each phase RFS",
+        "Even spend through each phase RFS",
         lambda q, cl, pl: f"={scurve_expr(cl, s['land_shell_m_mw'])}",
         FMT_CURR_M,
         "sum",
@@ -646,7 +646,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Electrical, Mechanical, Liquid Loop & Repowering Spend",
         "$M",
-        "Initial MEP S-curve + Yr-6 repowering upgrade",
+        "Even MEP spend plus repowering",
         lambda q, cl, pl: (
             f"={scurve_expr(cl, s['mep_m_mw'])}"
             f"+IF(AND({hp}=1,{a['has_opco']}=1,{a['enable_yr6_refresh']}=1),"
@@ -950,6 +950,33 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
     gp_q = f"MAX(1,{a['gpu_useful_life_yrs']}*4)"
     ct_q = a["contract_term_qtrs"]
     shell_mw_expr = f"({a['core_shell_m_mw']}*{a['scen_capex_mult']}+{s['g1_slab_upg_m_mw']})"
+
+    def idc_depreciation(_quarter: int, col: str, _prev: str | None) -> str:
+        """Isolate book depreciation on capitalized interest for the project bridge."""
+        terms = []
+        for life, basis in ((sh_q, shell_mw_expr), (mp_q, s["mep_m_mw"])):
+            phased_mw = "+".join(
+                f"IF(AND({col}{qi}>={start},{col}{qi}<{start}+{life}),{mw},0)"
+                for start, mw in ((p1q, m1_raw), (p2q, m2_raw), (p3q, m3_raw))
+            )
+            terms.append(f"({phased_mw})*{basis}/{life}")
+        return f"={dcc}*({idc_mult}-1)*({' + '.join(terms)})"
+
+    idc_row = x["tax_g2_basis_end"] + 2
+    add_section_row(ws, idc_row - 1, "6. Project Adjustment for Capitalized Interest", reg=reg)
+    x["idc_da"] = write_ts_row(
+        ws,
+        idc_row,
+        "Depreciation on capitalized interest",
+        "$M",
+        "Add back for project tax and salvage",
+        idc_depreciation,
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="capex",
+        key="idc_da",
+    )
 
     write_ts_row(
         ws,

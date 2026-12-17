@@ -291,6 +291,13 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 self.assertLess(abs(float(xl_irr) - py_irr), tol, f"IRR parity mismatch on {label} ({ctx})")
 
         for cell_key, py_val, label in scalar_checks:
+            if (
+                py_val is None
+                and py["advance_excess_m"] > 1e-8
+                and label in ("lev_npv", "lev_moic", "unlev_npv", "unlev_moic", "lev_payback_yrs")
+            ):
+                self.assertEqual(vals[cell_key], "N/A", f"Unavailable {label} ({ctx})")
+                continue
             xl_val = float(vals[cell_key])
             diff = abs(xl_val - float(py_val))
             self.assertLess(

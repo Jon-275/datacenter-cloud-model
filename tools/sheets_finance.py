@@ -7,6 +7,7 @@ from typing import Any
 from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
+from campus_contracts import ADVANCE_WARNING, EXCESS_TOLERANCE_M
 from contracts import ACCOUNTING, PHYSICS, WorkbookRegistry, qsheet
 from irr_policy import (
     BISECTION_STEPS,
@@ -443,7 +444,7 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Models PropCo NNN leases, Neocloud committed take-or-pay vs. spot GPU-hrs, Token API revenue, RPO & Deferred Revenue",
         reg=reg,
     )
-    rv: dict[str, int] = {}
+    rv: dict[str, Any] = {}
     ref["rev"] = rv
     a = ref["assump"]
     s = ref["specs"]
@@ -718,14 +719,24 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             it_src = f"{q_capex}!{q_col(q1 + 1)}{x['tot_it_add']}"
         return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,{it_src}*{a['committed_share']}*{a['customer_prepay_pct']})"
 
+    # Bound each generation separately. A surplus on one contract cannot offset another.
+    rental_off = f"OR({a['has_opco']}=0,{a['is_token_mode']}=1)"
+    amort, excess = [], []
+    for gen, chips, cost in (
+        ("g1", g1_chips_per_mw, s["it_capex_per_mw"]),
+        ("g2", g2_chips_per_mw, s["it_capex_per_mw_g2"]),
+    ):
+        rate = a[f"eff_{gen}_commit_rate_hr"]
+        quarterly = f"({chips}*{rate}*{PHYSICS.hours_per_quarter:g}/1000000)"
+        upfront = f"({cost}*{a['customer_prepay_pct']})"
+        amort.append((c[f"{gen}_in_mw"], f"MIN({quarterly},{upfront}/MAX(1,{ct_q}))"))
+        booked_mw = f"({q_capex}!D{x[f'it_{gen}_add']}/MAX(0.001,{cost}))"
+        excess.append(f"{booked_mw}*MAX(0,{upfront}-{quarterly}*{ct_q})")
+
     def prepay_amort_f(_q1: int, cl: str, _pl: str | None) -> str:
-        """Recognize prepayments only against a covered contract service quarter."""
-        return (
-            f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,"
-            f"({q_cap}!{cl}{c['g1_in_mw']}*{s['it_capex_per_mw']}"
-            f"+{q_cap}!{cl}{c['g2_in_mw']}*{s['it_capex_per_mw_g2']})"
-            f"*{a['committed_share']}*{a['customer_prepay_pct']}/MAX(1,{ct_q}))"
-        )
+        """Apply only a covered contract quarter's earned consideration."""
+        total = "+".join(f"{q_cap}!{cl}{row}*{amount}" for row, amount in amort)
+        return f"=IF({rental_off},0,({total})*{a['committed_share']})"
 
     for pkey in ("def_beg", "prepay_in", "prepay_amort", "def_end", "cash_billed_rev"):
         rv[pkey] = r
@@ -799,6 +810,22 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ns="rev",
         key="cash_billed_rev",
     )
+
+    rv["advance_excess_m"] = f"D{r}"
+    write_cell(ws, r, 1, "Advances above contract value", bold=True, border=BORDER_GRID)
+    write_cell(ws, r, 2, "$M", border=BORDER_GRID)
+    write_cell(ws, r, 3, "Retained as a liability at exit", border=BORDER_GRID)
+    write_cell(
+        ws,
+        r,
+        4,
+        f"=IF({rental_off},0,({'+'.join(excess)})*{a['committed_share']})",
+        num_fmt=FMT_CURR_M,
+        border=BORDER_GRID,
+    )
+    set_row_height(ws, r, HT_DATA_ROW)
+    if reg is not None:
+        reg.register_cell("rev", "advance_excess_m", SH_REV, "D", r, editable=False)
 
     # Finalize OpEx rows in OpEx & Leases using ex_pwr_rev for NNN neutrality (EC-10)
     ws_op = wb[SH_OPEX]
@@ -1308,7 +1335,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "GAAP & Burdened Compute P&L, Zero-Circularity Cash Flow Statement, Fully Reconciled Balance Sheet (A = L + E) & AFFO",
         reg=reg,
     )
-    f: dict[str, int] = {}
+    f: dict[str, Any] = {}
     ref["fin"] = f
     a = ref["assump"]
     x = ref["capex"]
@@ -1479,19 +1506,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p = ref.get("prentp")
     has_pr = isinstance(p, dict) and SH_PRENTP in wb.sheetnames
     q_pr = qsheet(SH_PRENTP)
-    f["sga_exp"] = write_ts_row(
-        ws,
-        r,
-        "Sales, General & Administrative (SG&A)",
-        "$M",
-        "From OpEx & Leases",
-        lambda q, cl, pl: f"={q_opex}!{cl}{o['sga_exp']}",
-        FMT_CURR_M,
-        "sum",
-        reg=reg,
-        ns="fin",
-        key="sga_exp",
-    )
+    f["sga_exp"] = r
     r += 1
     f["prentp_lc_exp"] = write_ts_row(
         ws,
@@ -2445,6 +2460,41 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="affo",
     )
 
+    # Standalone campuses have no management fee. Each JV pays its fee in cash this quarter.
+    fee_input = r + 2
+    f["jv_fee_pct"] = f"D{fee_input}"
+    write_cell(ws, fee_input, 1, "JV management fee rate", border=BORDER_GRID)
+    write_cell(ws, fee_input, 3, "Portfolio JVs only", border=BORDER_GRID)
+    write_cell(ws, fee_input, 4, "=0", num_fmt=FMT_PCT, border=BORDER_GRID)
+    if reg is not None:
+        reg.register_cell("fin", "jv_fee_pct", SH_FIN, "D", fee_input, editable=False)
+    f["jv_fee_m"] = write_ts_row(
+        ws,
+        fee_input + 1,
+        "JV management fee paid",
+        "$M",
+        "Included in SG&A",
+        lambda q, cl, pl: f"={cl}{f['rev']}*{f['jv_fee_pct']}",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="fin",
+        key="jv_fee_m",
+    )
+    write_ts_row(
+        ws,
+        f["sga_exp"],
+        "Sales, General & Administrative (SG&A)",
+        "$M",
+        "OpEx plus JV fees paid",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['sga_exp']}+{cl}{f['jv_fee_m']}",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="fin",
+        key="sga_exp",
+    )
+
     # Finalize Lender Covenant rows on Debt & Preferred (DSCR uses agg="ratio", EC-01)
     ws_d = wb[SH_DEBT]
     write_ts_row(
@@ -2733,7 +2783,7 @@ def _write_lease_exit_memo(ws: Worksheet, row: int, ref: dict[str, Any]) -> str:
     lost_rent_staff = f"{expiring_mw}/{active_mw}*({q_opex}!{q40}{o['colo_rent']}+{q_opex}!{q40}{o['dc_staff']})"
     lost_revenue = f"{committed}+{spot}"
     lost_cost = (
-        f"D{row + 2}*({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']})"
+        f"D{row + 2}*({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']}+{q_fin}!{f['jv_fee_pct']})"
         f"+{lost_power_water}+{lost_rma}+{lost_rent_staff}"
     )
     leased_exit_earnings = (
@@ -2829,9 +2879,9 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Unlevered Operating Cash Flow (NOPAT + D&A + Lease Adj + WC)",
         "$M",
-        "EBIT less normalized book-EBIT tax + Book D&A + ESA/ARO + Lease Adj + Working Cap",
+        "Operating cash after tax on EBIT excluding IDC depreciation",
         lambda q, cl, pl: (
-            f"={q_fin}!{cl}{f['ebit']}-MAX(0,{q_fin}!{cl}{f['ebit']})*{a['corp_tax_rate']}"
+            f"={q_fin}!{cl}{f['ebit']}-MAX(0,{q_fin}!{cl}{f['ebit']}+{q_capex}!{cl}{x['idc_da']})*{a['corp_tax_rate']}"
             f"+{q_capex}!{cl}{x['tot_book_da']}"
             + (f"+{q_fin}!{cl}{f['esa_aro_noncash']}" if "esa_aro_noncash" in f else "")
             + f"+{q_opex}!{cl}{o['cfo_lease_adj']}+{q_fin}!{cl}{f['cfo_wc']}"
@@ -2848,8 +2898,8 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Less: Total Cash Capital Expenditures",
         "$M",
-        "From Cash Flow from Investing (CFI)",
-        lambda q, cl, pl: f"={q_fin}!{cl}{f['cfi']}",
+        "Investing cash flow excluding capitalized interest",
+        lambda q, cl, pl: f"={q_fin}!{cl}{f['cfi']}+{q_capex}!{cl}{x['cap_idc']}",
         FMT_CURR_M,
         "sum",
         reg=reg,
@@ -2861,7 +2911,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     y10_noi = f"{q_fin}!{fy_col(10)}{f['site_noi']}"
     q40 = q_col(40)
     salvage_expr = (
-        f"({q_capex}!{q40}{x['fac_ppe_end']}*0.80"
+        f"(({q_capex}!{q40}{x['fac_ppe_end']}-{q_capex}!D{x['cap_idc']}+{q_capex}!D{x['idc_da']})*0.80"
         f"+({q_cap}!{q40}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+{q_cap}!{q40}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['hw_salvage_pct']})"
     )
     exit_restr_aro = (
@@ -2870,6 +2920,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         else ""
     )
 
+    def_rev_exit = f"{q_rev}!{q40}{rv['def_end']}"
     v["term_ev_row"] = r
     # Rows 31–34 share the exit memo with the lease bridge. Keep the main waterfall in place.
     exit_cost = "$I$34"
@@ -2879,10 +2930,10 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Total Unlevered Project Cash Flow",
         "$M",
-        "Unlevered FCF + Terminal EV + Exit Escrow/ARO Settlement - Exit Costs",
+        "Unlevered FCF + Terminal EV + Exit Escrow/ARO Settlement - Exit Costs - Deferred Revenue",
         lambda q, cl, pl: (
             f"={cl}{v['unlev_op_cf']}+{cl}{v['unlev_capex']}+{cl}{v['term_ev_row']}"
-            + (f"{exit_restr_aro}-{exit_cost}" if q == 40 else "")
+            + (f"{exit_restr_aro}-{exit_cost}-{def_rev_exit}" if q == 40 else "")
         ),
         FMT_CURR_M,
         "sum",
@@ -2923,12 +2974,11 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     r += 1
 
-    # Deduct unearned Q40 Deferred Revenue liability in Terminal Method 1 + Preferred MOIC floor (EC-10)
+    # Deduct unearned Q40 Deferred Revenue liability and Preferred MOIC floor (EC-10)
     pref_payoff = (
         f"IF({q_debt}!D{d['pref_draw']}>0,"
         f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
     )
-    def_rev_exit = f"IF(OR({a['terminal_method']}=1,{q_cap}!C{c['host_lease_gap']}>0),{q_rev}!{q40}{rv['def_end']},0)"
     net_eq_exit = (
         f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_restr_aro}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff}-{exit_cost})"
@@ -3006,6 +3056,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     y3_noi = f"{q_fin}!{fy_col(3)}{f['site_noi']}"
 
+    unsupported = f"{q_rev}!{rv['advance_excess_m']}>{EXCESS_TOLERANCE_M:.8f}"
     irr_notes = r + 16
     solver_start = irr_notes + 3
     project_irr, project_irr_status = _write_irr_solver(ws, solver_start, v["unlev_tot_cf"])
@@ -3017,8 +3068,10 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ):
         target = irr_notes + offset
         write_cell(ws, target, 1, label, bold=True, border=BORDER_GRID)
-        write_cell(ws, target, 3, "NPV and MOIC remain available when IRR is N/A.", border=BORDER_GRID).font = FONT_NOTE
-        write_cell(ws, target, 4, f"={status}", border=BORDER_GRID)
+        write_cell(
+            ws, target, 3, f'=IF({unsupported},"{ADVANCE_WARNING}","See IRR status")', border=BORDER_GRID
+        ).font = FONT_NOTE
+        write_cell(ws, target, 4, f'=IF({unsupported},"Invalid terms",{status})', border=BORDER_GRID)
         if reg is not None:
             reg.register_cell("val", key, SH_VAL, "D", target, editable=False)
 
@@ -3030,7 +3083,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "unlev_moic",
             "Unlevered Project MOIC",
             "x",
-            f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']}-{exit_cost})/(-D{v['unlev_capex']}),0)",
+            f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']}{exit_restr_aro}-{exit_cost}-{def_rev_exit})/(-D{v['unlev_capex']}),0)",
             FMT_MULT,
         ),
         ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", sponsor_irr, FMT_PCT),
@@ -3070,6 +3123,8 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 1, k_lbl, bold=True, border=BORDER_GRID)
         write_cell(ws, r, 2, k_u, align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(ws, r, 3, "40-Quarter DCF / Waterfall", border=BORDER_GRID).font = FONT_NOTE
+        if k_id.startswith(("lev_", "unlev_")):
+            k_f = f'=IF({unsupported},"N/A",{k_f[1:]})'
         write_cell(ws, r, 4, k_f, num_fmt=k_fmt, bold=True, fill=FILL_SUBTOTAL, border=BORDER_GRID)
         v[k_id] = f"{q_val}!$D${r}"
         if reg is not None:
