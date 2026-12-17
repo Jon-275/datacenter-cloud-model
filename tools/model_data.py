@@ -1105,7 +1105,7 @@ def run_model(
 
     for contract in contracts:
         contract.post(new_rpo_bookings, prepay_cash_in, prepay_rev_amort)
-    advance_excess_m = sum(contract.excess for contract in contracts)
+    advance_excess_m = sum(contract.excess for contract in contracts if contract.start - 1 <= exit_quarter)
     invalid_advance = advance_excess_m > EXCESS_TOLERANCE_M
 
     # Physical arrays across Q1..Q40
@@ -1643,7 +1643,12 @@ def run_model(
 
     exit_restr_net_aro = float(restr_cash_end[window.last]) - float(aro_liab_end[window.last])
     # The buyer assumes unearned advances or the seller refunds them at liquidation.
-    project_proceeds = term_ev + exit_restr_net_aro - exit_cost_m - float(def_rev_end[window.last])
+    # Normal operating working capital transfers with the business. Liquidation settles it at par.
+    last = window.last
+    recovery = float(ar_end[last] - ap_end[last]) if int(inp["terminal_method"]) == 2 else 0.0
+    project_proceeds = (
+        term_ev + exit_restr_net_aro - exit_cost_m - float(def_rev_end[last]) - float(capex_ap_end[last]) + recovery
+    )
     unlev_cf_vec = window.settle(unlev_fcf, project_proceeds)
     net_exit_eq = common_proceeds(
         project_proceeds,

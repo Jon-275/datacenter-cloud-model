@@ -143,6 +143,12 @@ def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
         active = reg.cell("summary", key)
         reference = _snapshot_choice(str(snapshot.metrics[index]) for snapshot in SNAPSHOTS)
         change = f'=IF(AND(ISNUMBER(C{row}),ISNUMBER(D{row})),ROUND((C{row}-D{row})*{scale},{digits}),"N/A")'
+        if key == "avg_dscr":
+            first = reg.cell("debt", "dscr_start_year").abs_ref
+            last = reg.cell("debt", "dscr_end_year").abs_ref
+            valid = reg.cell("debt", "dscr_valid").abs_ref
+            label = f'=IF({valid}=1,"DSCR Y"&{first}&"–"&{last}&" vs Y3–6","DSCR · Check years")'
+            change = f'=IF(AND({first}=3,{last}=6),{change[1:]},"N/A")'
         change_number = "#,##0." + "0" * digits
         change_format = f"+{change_number};-{change_number};{change_number}"
         write_cell(ws, row, 1, label, bold=True, border=BORDER_GRID)
@@ -162,7 +168,7 @@ def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
         1,
         74,
         7,
-        "Change uses unrounded live minus reference. pp means percentage points. N/A means unavailable.",
+        "Change uses unrounded live minus reference. pp means percentage points. N/A means unavailable or different covenant years.",
         font=FONT_NAV_NOTE,
         align=ALIGN_WRAP_LEFT,
     )

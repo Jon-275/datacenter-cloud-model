@@ -144,7 +144,7 @@ CASH_FLOW_BRIDGE = (
     ("distributions", "Parent common distributions", "Surplus above claims", ""),
     ("parent_cash", "Parent cash before sale", "After calls and payouts", ""),
     ("cons_sale", "Consolidated site proceeds", "Net of claims at each site", ""),
-    ("nci_sale", "Minority sale proceeds", "VIE partners’ share", ""),
+    ("nci_sale", "Minority sale proceeds", "Share for VIE partners", ""),
     ("jv_sale", "JV sale proceeds", "Parent share after site claims", ""),
     ("sale_residual", "Parent residual at sale", "Site proceeds + cash − claims", ""),
     ("shortfall", "Unpaid parent claims", "Shortfall after sale", ""),

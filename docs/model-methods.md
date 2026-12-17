@@ -172,6 +172,8 @@ Borrowing funds shortfalls. The parent calls equity for the remaining deficit an
 
 All campuses sell at the end of Year 10. A campus starting in Year 2 has nine years of construction and operating history at sale. Value each campus using its own then-current rights, assets and obligations. Use the parent multiple for compute operations, the property cap rate for landlords, or the selected salvage method.
 
+Settle unpaid equipment invoices at closing. A buyer takes normal operating receivables and payables with the business. On liquidation, collect receivables and pay operating invoices at face value.
+
 Add campus cash and releasable escrow. Deduct retirement obligations, exit costs, deferred revenue, debt and the greater of accrued preferred equity or its contractual minimum. Common proceeds cannot fall below zero at each campus. Allocate these proceeds by ownership.
 
 At HoldCo, add remaining parent cash and settle note principal and outstanding escrow substitutions. Show any unpaid claims separately. The model assumes limited liability and no continuing parent fee income or overhead after sale. Add final common proceeds to distributions, subtract contributions and discount the quarterly cash flows at the parent's cost of equity. Section 6 of **Corporate Roll-Up** reconciles the cash movements.

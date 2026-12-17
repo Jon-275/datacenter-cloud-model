@@ -121,3 +121,31 @@ class AuditWorkbookTests(unittest.TestCase):
         v = self.calc.evaluate(self.cells | edits)
         self.assertIn("Before operations", v[CORP, "E2"])
         self.assertIn("unpaid", v[CORP, "E2"].lower())
+
+    def test_local_lease_period_and_runoff(self) -> None:
+        """Do not count a refresh after sale or overlook service between fiscal closes."""
+        slot = {(CORP, f"B{i}"): 0 for i in range(7, 11)} | {
+            (CORP, "E6"): 1,
+            (CORP, "F6"): 100,
+            (CORP, "D6"): 2,
+            (INPUTS, "F62"): 20,
+        }
+        for year, expected in [(7, "PASS"), (6, "PASS"), (5, "FAIL")]:
+            result = self.calc.evaluate(self.cells | slot | {(CORP, "H6"): year})
+            self.assertEqual(result["Checks", "D27"], expected)
+        short = {(INPUTS, f"F{i}"): v for i, v in {15: 0, 23: 100, 24: 2, 25: 0, 27: 0, 55: 2, 62: 2, 56: 0}.items()}
+        self.assertIn("Run-off", self.calc.evaluate(self.cells | slot | short)[CORP, "E2"])
+
+    def test_deferred_payment_at_sale(self) -> None:
+        """Changing the unpaid percentage must not create cash on delivery at closing."""
+        edits = {(INPUTS, f"E{i}"): 20 for i in (24, 26, 28)}
+        paid, credit = [self.calc.evaluate(self.cells | edits | {(INPUTS, "E60"): frac}) for frac in (0, 0.2)]
+        for addr in ("BB10", "BB15"):
+            self.assertAlmostEqual(paid["Valuation & Returns", addr], credit["Valuation & Returns", addr])
+
+    def test_reference_window_mismatch(self) -> None:
+        """A preset reference is meaningful only for its own loan window."""
+        first = self.row(DEBT, "First covenant year")
+        case = self.calc.evaluate(self.cells | {(DEBT, f"B{first}"): 1, (DEBT, f"B{first + 1}"): 1})
+        self.assertEqual(case["Sensitivities", "E73"], "N/A")
+        self.assertIn("Y1", case["Sensitivities", "A73"])

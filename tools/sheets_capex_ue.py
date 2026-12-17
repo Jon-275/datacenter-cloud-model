@@ -576,16 +576,22 @@ def build_capacity_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
     r += 2
+    c_map["horizon"] = r
+    horizon = f"H{r}"
+    write_cell(ws, r, 7, "Last local quarter")
+    write_cell(ws, r, 8, PHYSICS.n_quarters)
+    if reg is not None:
+        reg.register_cell("cap", "horizon", SH_CAP, "H", r)
     positive_phase_dates = [f"IF({a[f'phase{i}_mw']}>0,{a[f'eff_p{i}_rfs_q']},41)" for i in range(1, 4)]
     first = f"MIN({','.join(positive_phase_dates)})"
-    required_term = f"({ct_q}*IF(AND({ref_on}=1,{first}+{ct_q}<=40),2,1))"
+    required_term = f"({ct_q}*IF(AND({ref_on}=1,{first}+{ct_q}<={horizon}),2,1))"
     write_cell(ws, r, 1, "Host Lease Coverage Gap")
     write_cell(ws, r, 2, "Quarters")
     write_cell(
         ws,
         r,
         3,
-        f"=IF(AND({leased_mode}=1,{a['committed_share']}>0,{first}<=40),MAX(0,{required_term}-{lease_term}),0)",
+        f"=IF(AND({leased_mode}=1,{a['committed_share']}>0,{first}<={horizon}),MAX(0,{required_term}-{lease_term}),0)",
         num_fmt=FMT_INT,
     )
     ws.cell(r, 4, "Compute commitments extend past the configured host lease")
@@ -709,7 +715,7 @@ def build_capex_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Gen-2 Fleet Refresh GAAP Additions",
         "$M",
-        "Placed in service at Year-6 Tranche Refresh",
+        "Placed in service at each phase refresh",
         lambda q, cl, pl: (
             f"=IF(OR({ho}=0,{a['enable_yr6_refresh']}=0),0,(IF({cl}{qi}={p1q}+{ct_q},{p1m},0)+IF({cl}{qi}={p2q}+{ct_q},{p2m},0)+IF({cl}{qi}={p3q}+{ct_q},{p3m},0))*{s['it_capex_per_mw_g2']})"
         ),
@@ -1020,7 +1026,7 @@ def finalize_capex_links(wb: Workbook, ref: dict[str, Any]) -> None:
         x["fac_mep_da"],
         "Electrical, Mechanical, Cooling & Maint D&A",
         "$M",
-        "MEP D&A + Yr-6 Repowering D&A + 5-yr Maint CapEx D&A",
+        "MEP D&A + Repowering D&A + 5-yr Maint CapEx D&A",
         mep_da_f,
         FMT_CURR_M,
         "sum",

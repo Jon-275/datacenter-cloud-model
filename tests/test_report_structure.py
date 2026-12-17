@@ -1612,7 +1612,26 @@ class ReportStructureTests(unittest.TestCase):
             ),
             ("engineering", {deal: 5}, "PASS", "PASS", "PASS", ("AUTO-RETROFIT", "SLAB-UPGRADED")),
             ("invalid paste", {target: 0.501}, "PASS", "PASS", "AUDIT FAIL", ("Model integrity: AUDIT FAIL",)),
-            ("no IRR", {**downside, price: 0.05}, "REVIEW", "REVIEW", "REVIEW — COVENANT WARNING", ()),
+            (
+                "excess advance",
+                {**downside, price: 0.05},
+                "REVIEW",
+                "REVIEW",
+                "AUDIT FAIL",
+                ("Model integrity: AUDIT FAIL",),
+            ),
+            (
+                "no IRR",
+                {
+                    **downside,
+                    price: 0.05,
+                    **{f"{col}{reg.cell('inputs', 'customer_prepay_pct').row}": 0 for col in "EFGHI"},
+                },
+                "REVIEW",
+                "REVIEW",
+                "REVIEW — COVENANT WARNING",
+                (),
+            ),
         )
         check_cells = [reg.cell("checks", key) for key in ("chk_10_status", "debt_yield_status", "master_status")]
         for case, inputs, dscr, advisory, master, text in cases:

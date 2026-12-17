@@ -48,7 +48,7 @@ This schedule steps each campus phase online from its effective [RFS](glossary.m
 
 Construction spend and hardware deposits leave the bank quarters before energization. This schedule separates those early cash outflows from placed-in-service GAAP book depreciation and tax write-offs.
 
-- **Facility build (`Section 1`):** spreads land, shell and [MEP](glossary.md#mep) spending evenly across the modeled build quarters, credits `MPT` slot deposits, adds Year-6 repowering and maintenance CapEx, and links capitalized construction `IDC`.
+- **Facility build (`Section 1`):** spreads land, shell and [MEP](glossary.md#mep) spending evenly across the modeled build quarters, credits `MPT` slot deposits, adds repowering at each phase refresh and maintenance CapEx, and links capitalized construction `IDC`.
 - **IT hardware cash timing (`Section 2`):** pays `20%` [OEM](glossary.md#oem) deposits `2` quarters before `RFS`, places hardware in service at `RFS`, and settles `20%` quarter-end CapEx payables `1` quarter after `RFS`.
 - **Book and planning tax depreciation (Sections 3 and 5).** Book D&A uses straight-line lives of 30 years for shell, 15 for MEP, five for maintenance, and four to six for GPUs. The planning tax schedule applies separate bonus rate and eligibility assumptions to original and replacement additions at service, depreciates the residual over 20 quarters, and tracks closing IT tax basis by cohort.
 - **Net PP&E roll-forwards (`Section 4`):** reconciles opening balances, additions, book D&A, and ending Facility and IT `PP&E` (`CHK-06`).

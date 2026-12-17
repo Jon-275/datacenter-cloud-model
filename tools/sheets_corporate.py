@@ -854,6 +854,14 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "max",
         is_sub=True,
     )
+    for quarter in range(1, 41):
+        write_cell(
+            ws,
+            s5_mgd_row_num,
+            COL_Q_START + quarter - 1,
+            "=" + _portfolio_sum_expr("arch_act_mw", quarter, quarterly=True),
+            num_fmt=FMT_DEC_1,
+        )
     write_corp_row(
         s4_row_num,
         "s4_cip_mw",
@@ -935,7 +943,7 @@ def finalize_corporate_navigation(wb: Workbook, ref: dict[str, Any]) -> None:
     total = corp["port_tot_row"]
     status = (
         f'IF({corp["profile_errors"]}>0,"Check slot inputs",IF(G{total}=0,"No campuses",'
-        f'IF(N{corp["s5_managed_mw"]}>0,"Operating",IF(D{corp["s5_managed_mw"]}>0,"Run-off","Before operations"))))'
+        f'IF(N{corp["s5_managed_mw"]}>0,"Operating",IF(MAX(O{corp["s5_managed_mw"]}:BB{corp["s5_managed_mw"]})>0,"Run-off","Before operations"))))'
     )
     write_cell(
         ws,

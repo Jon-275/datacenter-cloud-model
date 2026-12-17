@@ -729,7 +729,7 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         quarterly = f"({chips}*{rate}*{PHYSICS.hours_per_quarter:g}/1000000)"
         upfront = f"({cost}*{a['customer_prepay_pct']})"
         amort.append((c[f"{gen}_in_mw"], f"MIN({quarterly},{upfront}/MAX(1,{ct_q}))"))
-        booked_mw = purchased_mw(f"{q_capex}!D{x[f'it_{gen}_add']}", cost)
+        booked_mw = purchased_mw(f"{q_capex}!{{column}}{x[f'it_{gen}_add']}", cost)
         excess.append(f"{booked_mw}*MAX(0,{upfront}-{quarterly}*{ct_q})")
 
     def prepay_amort_f(_q1: int, cl: str, _pl: str | None) -> str:
@@ -814,14 +814,22 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     write_cell(ws, r, 1, "Advances above contract value", bold=True, border=BORDER_GRID)
     write_cell(ws, r, 2, "$M", border=BORDER_GRID)
     write_cell(ws, r, 3, "Retained as a liability at exit", border=BORDER_GRID)
-    write_cell(
-        ws,
-        r,
-        4,
-        f"=IF({rental_off},0,({'+'.join(excess)})*{a['committed_share']})",
-        num_fmt=FMT_CURR_M,
-        border=BORDER_GRID,
-    )
+    # Signing precedes delivery by one quarter. Include Q1 service at inception.
+    for q in range(1, PHYSICS.n_quarters + 1):
+        amounts = [
+            "+".join(excess).format(column=q_col(i))
+            for i in ((1, 2) if q == 1 else (q + 1,))
+            if i <= PHYSICS.n_quarters
+        ]
+        signed = "+".join(amounts) or "0"
+        write_cell(
+            ws,
+            r,
+            14 + q,
+            f"=IF(OR({rental_off},{q}>{q_cap}!H{c['horizon']}),0,({signed})*{a['committed_share']})",
+            num_fmt=FMT_CURR_M,
+        )
+    write_cell(ws, r, 4, f"=SUM(O{r}:BB{r})", num_fmt=FMT_CURR_M, border=BORDER_GRID)
     set_row_height(ws, r, HT_DATA_ROW)
     if reg is not None:
         reg.register_cell("rev", "advance_excess_m", SH_REV, "D", r, editable=False)
@@ -2747,10 +2755,10 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"(({q_capex}!{q40}{x['fac_ppe_end']}-{q_capex}!D{x['cap_idc']}+{q_capex}!D{x['idc_da']})*0.80"
         f"+({q_cap}!{q40}{c['g1_tot_mw']}*{s['it_capex_per_mw']}+{q_cap}!{q40}{c['g2_tot_mw']}*{s['it_capex_per_mw_g2']})*{a['hw_salvage_pct']})"
     )
-    exit_restr_aro = (
+    exit_adjustments = (
         f"+{q_fin}!{q40}{f['bs_restr_cash']}-{q_fin}!{q40}{f['bs_aro_liab']}"
-        if ("bs_restr_cash" in f and "bs_aro_liab" in f)
-        else ""
+        f"-{q_fin}!{q40}{f['bs_capex_ap']}"
+        f"+IF({a['terminal_method']}=2,{q_fin}!{q40}{f['bs_ar']}-{q_fin}!{q40}{f['bs_ap']},0)"
     )
 
     def_rev_exit = f"{q_rev}!{q40}{rv['def_end']}"
@@ -2766,7 +2774,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Unlevered FCF + Terminal EV + Exit Escrow/ARO Settlement - Exit Costs - Deferred Revenue",
         lambda q, cl, pl: (
             f"={cl}{v['unlev_op_cf']}+{cl}{v['unlev_capex']}+{cl}{v['term_ev_row']}"
-            + (f"{exit_restr_aro}-{exit_cost}-{def_rev_exit}" if q == 40 else "")
+            + (f"{exit_adjustments}-{exit_cost}-{def_rev_exit}" if q == 40 else "")
         ),
         FMT_CURR_M,
         "sum",
@@ -2813,7 +2821,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
     )
     net_eq_exit = (
-        f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_restr_aro}"
+        f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_adjustments}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff}-{exit_cost})"
     )
 
@@ -2916,7 +2924,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "unlev_moic",
             "Unlevered Project MOIC",
             "x",
-            f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']}{exit_restr_aro}-{exit_cost}-{def_rev_exit})/(-D{v['unlev_capex']}),0)",
+            f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']}{exit_adjustments}-{exit_cost}-{def_rev_exit})/(-D{v['unlev_capex']}),0)",
             FMT_MULT,
         ),
         ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", sponsor_irr, FMT_PCT),

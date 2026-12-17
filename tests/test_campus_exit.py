@@ -68,9 +68,53 @@ class CampusSettlementTests(unittest.TestCase):
         advance = case["def_rev_end"][-1]
         self.assertGreater(advance, 0)
         net_ev = case["term_ev"] + case["restr_cash_end"][-1] - case["aro_liab_end"][-1] - case["exit_cost_m"] - advance
+        net_ev += case["ar_end"][-1] - case["ap_end"][-1] - case["capex_ap_end"][-1]
         self.assertAlmostEqual(case["unlev_cf_vec"][-1] - case["unlev_op_cf"][-1] - case["project_cfi"][-1], net_ev)
         pref = max(case["pref_end"][-1], sum(case["pref_draw"]) * case["inp"]["pref_moic_floor"])
         self.assertAlmostEqual(
             case["net_exit_eq"],
             max(0, net_ev + case["cash_end"][-1] - case["ddtl_end"][-1] - case["propco_debt_end"][-1] - pref),
         )
+
+    def test_delivery_at_sale_clears_the_equipment_invoice(self) -> None:
+        """Moving a final purchase to AP must not generate proceeds."""
+        for q in (16, 40):
+            for method in (1, 2):
+                params = dict(
+                    phase1_mw=100,
+                    phase1_rfs_q=q if q == 16 else 20,
+                    phase2_mw=0,
+                    phase3_mw=0,
+                    contract_term_qtrs=20,
+                    enable_yr6_refresh=1,
+                    terminal_method=method,
+                )
+                case = run_model(params | dict(unpaid_capex_ap_pct=0.2), 1, exit_quarter=q)
+                n = q - 1
+                self.assertGreater(case["capex_ap_end"][n], 0)
+                operating = case["ar_end"][n] - case["ap_end"][n] if method == 2 else 0
+                net = (
+                    case["term_ev"]
+                    - case["exit_cost_m"]
+                    + case["restr_cash_end"][n]
+                    - case["aro_liab_end"][n]
+                    - case["def_rev_end"][n]
+                    - case["capex_ap_end"][n]
+                    + operating
+                )
+                self.assertAlmostEqual(case["unlev_cf_vec"][n] - case["unlev_op_cf"][n] - case["project_cfi"][n], net)
+
+    def test_only_signed_contracts_can_block_sale(self) -> None:
+        """A contract signed at quarter 5 cannot invalidate a quarter 4 sale."""
+        case = dict(
+            phase1_mw=100,
+            phase1_rfs_q=6,
+            phase2_mw=0,
+            phase3_mw=0,
+            contract_term_qtrs=1,
+            customer_prepay_pct=0.3,
+            committed_share=1,
+            enable_yr6_refresh=0,
+        )
+        self.assertEqual(run_model(case, 1, exit_quarter=4)["advance_excess_m"], 0)
+        self.assertGreater(run_model(case, 1, exit_quarter=5)["advance_excess_m"], 0)

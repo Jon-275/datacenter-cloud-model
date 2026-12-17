@@ -133,8 +133,7 @@ def project_slots(
         "arch_cash_end",
         "arch_exit_eq",
     )
-    ref["sponsor_bridge_row"] = ws.max_row + 2
-    first = ref["sponsor_bridge_row"] + 7
+    first = ws.max_row + 9
     write_cell(ws, first - 1, 1, "8. Campus schedules at selected size", bold=True)
     for i in range(1, 11):
         write_cell(ws, first - 1, 4 + i, f"Local Y{i}")
@@ -159,6 +158,7 @@ def project_slots(
         write_cell(ws, rr, 5, f"=SUM(B{rr}:D{rr})")
         overrides = {
             selector: f"={select}",
+            (CAP, f"H{ref['cap']['horizon']}"): f"=IF(H{rr}>0,40,4*(11-H{sr}))",
             (CAMPUS, f"C{a['campus_dc_count_row']}"): f"=IF(H{rr}>0,1,E{sr})",
             (CAMPUS, f"C{a['exit_ebitda_mult_row']}"): f"={cr['corp_mult']}",
             fee: f"=IF(I{sr}=3,{cr['jv_fee_pct']},0)",
@@ -173,7 +173,9 @@ def project_slots(
 
     def cols(key: str) -> list[str]:
         """Financial flows use local quarters and annual capacity uses fiscal closing stocks."""
-        if key in ("arch_exit_eq", "arch_act_mw"):
+        if key == "arch_act_mw":
+            return [fy_col(y) for y in range(1, 11)] + [q_col(q) for q in range(1, 41)]
+        if key == "arch_exit_eq":
             return [fy_col(y) for y in range(1, 11)]
         return [q_col(q) for q in range(1, 41)]
 
