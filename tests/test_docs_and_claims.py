@@ -241,7 +241,7 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn("Review the website", (ROOT / relative).read_text(encoding="utf-8"))
         guide = (ROOT / "docs/model-guide.md").read_text(encoding="utf-8")
         self.assertIn('id="desktop-verification-v031"', guide)
-        self.assertIn("Validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("The public workbook was validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
         self.assertNotIn("follows the workbook's tab order", guide)
         self.assertNotIn("Plain-English", (ROOT / "docs/glossary.md").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -265,43 +265,43 @@ class DocsAndClaimsTests(unittest.TestCase):
         tasks = re.findall(r"^## (\d\. .+)$", walkthrough, flags=re.MULTILINE)
         start = self.wb_values["Start Here"]
         self.assertEqual(tasks, [start[f"B{row}"].value for row in (6, 8, 10, 12, 14)])
-        exceptions = walkthrough.split("## 3. Check exceptions", 1)[1].split("## 4. Compare with a reference", 1)[0]
+        exceptions = walkthrough.split("## 4. Review open items", 1)[1].split("## 5. Export Summary", 1)[0]
         for address in ("B21", "B23"):
             self.assertIn(f"**{self.wb_values['Checks'][address].value}**", exceptions)
         self.assertIn("**Back to open reviews**", exceptions)
 
-    def test_walkthrough_returns_to_summary_and_restores_reference(self) -> None:
+    def test_walkthrough_returns_to_summary_and_restores_deal(self) -> None:
         """Let the reader continue from Checks and return all edited cells to their sample values."""
         walkthrough = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
-        compare = walkthrough.split("## 4. Compare with a reference", 1)[1].split("## 5. Export Summary", 1)[0]
-        self.assertRegex(compare, r"\*\*Back to Summary\*\*.*\*\*Compare cases\*\*")
+        compare = walkthrough.split("## 3. Compare scenarios", 1)[1].split("## 4. Review open items", 1)[0]
+        self.assertRegex(compare, r"\*\*Compare cases\*\*.*\*\*Live scenario comparison\*\*")
         reset = walkthrough.split("## 5. Export Summary", 1)[1].split("## Worked examples", 1)[0]
-        for coordinate in ("Inputs!F51", "Inputs!C4", "Inputs!C5", "Sensitivities!B66"):
+        for coordinate in ("Inputs!F51", "Inputs!C4", "Inputs!C5"):
             self.assertIn(f"`{coordinate}`", reset)
         self.assertIn("[View the summary (PDF)](examples/datacenter-ic-example.pdf)", walkthrough)
 
-    def test_walkthrough_explains_the_price_override_and_reference_delta(self) -> None:
+    def test_walkthrough_explains_the_price_override_and_live_delta(self) -> None:
         """Bind the guided case to the displayed rate and the signed comparison."""
         guide = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
         inputs = self.literals | {("Inputs", "C4"): 2, ("Inputs", "C5"): 3, ("Inputs", "F51"): 6.10}
-        case = self.compiled.evaluate(inputs | {("Sensitivities", "B66"): 2})
+        case = self.compiled.evaluate(inputs)
         factor = case[("Inputs", "G120")]
         rate = case[("Summary", "E11")]
-        live = case[("Sensitivities", "C70")]
-        reference = case[("Sensitivities", "D70")]
-        delta = case[("Sensitivities", "E70")]
-        coverage = guide.split("## 3. Check exceptions", 1)[1].split("## 4.", 1)[0]
+        live = case[("Sensitivities", "D94")]
+        reference = case[("Sensitivities", "B94")]
+        delta = case[("Sensitivities", "D102")]
+        coverage = guide.split("## 4. Review open items", 1)[1].split("## 5.", 1)[0]
         self.assertIn(f"({case['Summary', 'E88']:.2f}x)", coverage)
         self.assertIn(f"({case['Debt & Preferred', 'C54']:.2f}x in {case['Debt & Preferred', 'B54']})", coverage)
         self.assertIn("**Edit case** on Summary", guide)
         self.assertIn("`Inputs!G120`", guide)
         self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
         self.assertIn(
-            f"Sponsor equity IRR is `{live:.2%}` versus `{reference:.2%}` for the December 3, 2026 Deal 2 Base snapshot.",
+            f"Sponsor equity IRR falls from `{reference:.2%}` in Base to `{live:.2%}` in Downside.",
             guide,
         )
         self.assertIn(f"The {abs(delta):.2f} percentage-point gap uses unrounded values", guide)
-        self.assertIn("the Downside stress, the price override, and model changes since the snapshot", guide)
+        self.assertIn("Both cases use the same offer", guide)
 
     def test_debt_schedule_explains_construction_interest(self) -> None:
         """Check the senior loan explanation names the balance and capacity share."""
@@ -557,7 +557,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         ir_full_text = ir_path.read_text(encoding="utf-8")
         self.assertIn("## Capital markets, loan sizing, tax & valuation parameters", ir_full_text)
         self.assertIn('id="capital-markets-4-way-lender-covenants-tax-and-valuation-parameters"', ir_full_text)
-        self.assertIn("## Global stress overlay matrix (indexed via $C$5 across Cols E:H)", ir_full_text)
+        self.assertIn("## Scenario drivers shared across all deals", ir_full_text)
 
         sheet_rows = extract_inputs_rows_from_xlsx(self.wb_formulas, self.wb_values)
 

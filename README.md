@@ -8,19 +8,21 @@ Compare data center investments from a single site to a portfolio. The Excel mod
 
 ## Get started
 
-Open a working copy in desktop Excel with calculation set to **Automatic**. Validated on Mac. No macros required.
+Open a working copy in desktop Excel with calculation set to **Automatic**. The public workbook was validated on Mac. No macros required.
 
 The examples use [sample assumptions](docs/requirements-and-benchmarks.md#assumption-register). On **Start Here**, select **Review the baseline**. On **Summary**, compare the project return with the sponsor's return after financing. Check when borrowing peaks and which risks still need review.
 
 Follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html). Use the [workbook guide](docs/model-guide.md) to trace a result, compare cases or build a portfolio.
 
-Use the optional [analyst skills](docs/analyst-skills.md) to turn deal documents into a working case, compare scenarios and prepare an investment memo.
+## What's changed in v0.6.0
 
-## What's changed in v0.5.0
+The website links above open the public version. To try v0.6.0, use the [candidate workbook](workbook/datacenter-neocloud-model.xlsx), [summary (PDF)](docs/examples/datacenter-ic-example.pdf) and [walkthrough](docs/getting-started.md).
 
-The website links above open the current public version. For this analysis, use the [v0.5.0 workbook](workbook/datacenter-neocloud-model.xlsx) and [matching walkthrough](docs/getting-started.md).
+- **Deal Setup** shows the terms for your operating model and links to each editable cell.
+- **Compare cases** shows how the same investment performs under five scenarios. See which assumptions have the largest effect on returns.
+- **Due diligence** identifies who should follow up and what evidence to request.
 
-You can set the years for the lender's coverage test and see the weakest quarter. Project returns now exclude construction interest. The portfolio calculates each campus at its own size and start date. [See how the example returns changed](docs/development/candidate-reconciliation.md#what-changed-for-investors).
+Use the optional [investment analyst](docs/analyst-skills.md) to review deal documents, estimate break-even points and prepare a committee memo.
 
 [All guides](docs/README.md) · [Inputs reference](docs/input-reference.md) · [Calculation methods](docs/model-methods.md) · [Glossary](docs/glossary.md)
 

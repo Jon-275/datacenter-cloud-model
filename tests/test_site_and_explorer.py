@@ -136,13 +136,13 @@ class SiteAndExplorerTests(unittest.TestCase):
             re.findall(r"<h3>([^<]+)</h3>", workflow),
             [
                 "Review the baseline",
-                "Select a case and edit its drivers",
-                "Check exceptions",
-                "Compare with a reference",
+                "Set up the deal",
+                "Compare scenarios",
+                "Review open items",
                 "Export Summary",
             ],
         )
-        self.assertIn("live case with a dated reference snapshot", workflow)
+        self.assertIn("same deal across five scenarios", workflow)
         self.assertIn("The Explorer compares fictional projects.", home)
         self.assertIn("nine-accelerator cost and rate chart", home)
         self.assertIn("Combined debt coverage for Years 3–6", home)
