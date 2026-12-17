@@ -608,7 +608,12 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ct_q = a["contract_term_qtrs"]
 
     # Bookings & upfront prepayments occur 1 qtr ahead of RFS, PLUS Q1 captures immediate RFS=1 tranches (EC-02)
+    def purchased_mw(hardware: str, unit_cost: str) -> str:
+        """Recover actual deployed MW without assuming a minimum hardware cost per MW."""
+        return f"IF({unit_cost}>0,{hardware}/{unit_cost},0)"
+
     def bookings_f(q1: int, _cl: str, _pl: str | None) -> str:
+        """Sign a quarter before service, including immediate starts at inception."""
         if q1 >= 40:
             return "=0"
         if q1 == 1:
@@ -618,8 +623,8 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             nxt_col = q_col(q1 + 1)
             g1_src = f"{q_capex}!{nxt_col}{x['it_g1_add']}"
             g2_src = f"{q_capex}!{nxt_col}{x['it_g2_add']}"
-        mw_g1_src = f"({g1_src}/MAX(0.001,{s['it_capex_per_mw']}))"
-        mw_g2_src = f"({g2_src}/MAX(0.001,{s['it_capex_per_mw_g2']}))"
+        mw_g1_src = purchased_mw(g1_src, s["it_capex_per_mw"])
+        mw_g2_src = purchased_mw(g2_src, s["it_capex_per_mw_g2"])
         q_rev1 = f"({mw_g1_src}*{g1_chips_per_mw}*{a['committed_share']}*2190*{a['eff_g1_commit_rate_hr']}/1000000)"
         q_rev2 = f"({mw_g2_src}*{g2_chips_per_mw}*{a['committed_share']}*2190*{a['eff_g2_commit_rate_hr']}/1000000)"
         return f"=IF(OR({a['has_opco']}=0,{a['is_token_mode']}=1),0,({q_rev1}+{q_rev2})*{ct_q})"
@@ -724,7 +729,7 @@ def build_revenue_rpo_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         quarterly = f"({chips}*{rate}*{PHYSICS.hours_per_quarter:g}/1000000)"
         upfront = f"({cost}*{a['customer_prepay_pct']})"
         amort.append((c[f"{gen}_in_mw"], f"MIN({quarterly},{upfront}/MAX(1,{ct_q}))"))
-        booked_mw = f"({q_capex}!D{x[f'it_{gen}_add']}/MAX(0.001,{cost}))"
+        booked_mw = purchased_mw(f"{q_capex}!D{x[f'it_{gen}_add']}", cost)
         excess.append(f"{booked_mw}*MAX(0,{upfront}-{quarterly}*{ct_q})")
 
     def prepay_amort_f(_q1: int, cl: str, _pl: str | None) -> str:

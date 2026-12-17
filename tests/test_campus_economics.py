@@ -120,3 +120,16 @@ class CampusEconomicsTests(unittest.TestCase):
             self.assertAlmostEqual(
                 cash, projected["Three Statements", f"{q_col(q)}{self.ref['fin']['cash_end_cfs']}"], places=8
             )
+
+    def test_fractional_it_allocations_preserve_booking_units(self) -> None:
+        for share in (1e-6, 0):
+            changes = ONE_TERM | dict(compute_it_share=share)
+            projection = self.project(changes)
+            result = run_model(changes, 1)
+            rv = self.ref["rev"]
+            self.assertAlmostEqual(
+                projection["Revenue & RPO", rv["advance_excess_m"]], result["advance_excess_m"], places=10
+            )
+            self.assertAlmostEqual(
+                projection["Revenue & RPO", f"D{rv['rpo_book']}"], sum(result["new_rpo_bookings"]), places=10
+            )
