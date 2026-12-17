@@ -15,7 +15,7 @@ Start with the [five-minute walkthrough](getting-started.md). It takes you from 
 | 2. Set up the deal | Choose the closest example on [Inputs](model-guide.md#inputs). Enter the terms from your contracts and quotes. |
 | 3. Compare scenarios | On [Sensitivities](model-guide.md#sensitivities), check how much more cash the sponsor needs if the price falls or service starts late. |
 | 4. Review open items | Open [Checks](workbook-schedules.md#checks). Resolve failures and identify the evidence still needed. |
-| 5. Export Summary | [Print the four pages](getting-started.md#5-export-summary) and save a copy with the assumptions you used. |
+| 5. Export Summary | [Print the four pages](model-guide.md#print-the-four-page-report) and save a copy with the assumptions you used. |
 
 <a id="look-up-inputs-and-calculations"></a>
 
@@ -26,7 +26,7 @@ Use the [workbook guide](model-guide.md) when you know which sheet you need. The
 | Worksheet | Where to look |
 | --- | --- |
 | Start Here | [Open a working copy](model-guide.md#start-here) |
-| Inputs | [Find a cell and its units](input-reference.md) or [check a quote against the sample assumptions](requirements-and-benchmarks.md#assumption-register) |
+| Inputs | [Find a cell and its units](input-reference.md) or [compare a quote with the sample assumptions](requirements-and-benchmarks.md) |
 | Summary | [Read returns, debt and cash flow](model-guide.md#summary) |
 | Unit Economics | [Compare cost and selling price](model-guide.md#unit-economics) |
 | Chip & Cooling Specs | [Check power, cooling and floor loads](model-guide.md#chip-and-cooling-specs) |

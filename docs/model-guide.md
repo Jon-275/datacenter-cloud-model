@@ -125,7 +125,7 @@ Compare managed and consolidated IT capacity in the opening row. Managed capacit
 
 Start with the figure you want to explain. For peak borrowing, open [Debt & Preferred](workbook-schedules.md#debt-and-preferred) and compare both loan balances in the same quarter. For a missing return, use [Valuation & Returns](workbook-schedules.md#valuation-and-returns). For an open review, go to [Checks](workbook-schedules.md#checks).
 
-The [schedule index](workbook-schedules.md#find-the-right-schedule-by-question) covers construction, operations and financing. Use the [calculation methods](model-methods.md#calculation-order) to see how cash moves between schedules.
+The [schedule index](workbook-schedules.md) covers construction, operations and financing. Use the [calculation methods](model-methods.md#calculation-order) to see how cash moves between schedules.
 
 ## Items to estimate separately
 
