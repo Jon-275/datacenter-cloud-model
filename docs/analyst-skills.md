@@ -1,18 +1,24 @@
-# Use the analyst skills with the workbook
+# Review an investment with the workbook
 
-Use these optional skills to assess one campus at a time. Each study starts from the v0.5.0 workbook. You get a separate Excel file for each case, a record of the assumptions and an investment memo. The public workbook stays unchanged.
+Use `$dc-investment-analyst` to review one campus at a time. Describe the deal in your own words. The assistant prepares the request, runs the cases and verifies the results. Each study starts from the v0.6.0 workbook. You get a separate Excel file for each case, a record of the assumptions and an investment memo. The public workbook stays unchanged.
 
 ## Try a first study
 
 Open the project folder in an assistant that supports project skills. Start a new chat so it can find the project skills. Try this request.
 
-> Use $dc-scenario-analysis with examples/analyst/deal.json. Show me how the downside affects funding and debt coverage. Save a new study under private/.
+> Use $dc-investment-analyst with examples/analyst/deal.json. How much equity do I need in Downside? What would cause me to miss the lender's coverage requirement?
 
-Open `case-01.xlsx` and go to **Summary**. Compare the figures with [step 3 of the walkthrough](getting-started.md#3-check-exceptions). Leave the case settings in place. The offer of $6.10 per chip-hour falls to $5.185 under Downside. Combined debt coverage is 2.39x. The weakest quarter is Q1 2029 at 1.88x.
+Open `case-01.xlsx` and go to **Summary**. Compare the figures with [step 4 of the walkthrough](getting-started.md#4-review-open-items). Leave the case settings in place. The offer of $6.10 per chip-hour falls to $5.185 under Downside. Combined debt coverage is 2.39x. The weakest quarter is Q1 2029 at 1.88x.
 
 The example uses fictional terms. For a live deal, start a clean request, keep the original documents and review every assumption carried over from the example. Use an approved environment for confidential information. Keep private files out of source control and public searches.
 
-## Work through a deal
+## What could change the decision?
+
+Read `thresholds.md` to see how each risk affects equity returns, cash needed and debt coverage. Each test changes one assumption from Base. The largest change appears first. The size of the shock matters.
+
+The study tests selling prices from 40% to 150% of Base, power costs from zero to three times Base, delays up to eight quarters and utilization up to the operating limit. It reports a break-even range when the results cross a target consistently. A result that passes throughout the range can still fail outside it. Review gaps and unavailable results in the report. Check the lender's minimum separately from any targets you set.
+
+## Focus on one question
 
 | Example request | What to review |
 | --- | --- |
@@ -42,7 +48,7 @@ The first workbook is Base. Each additional workbook follows the order in the [e
 Start with these four fields in `private/deal.json`. Choose the closest starting point from the [inputs reference](input-reference.md).
 
 ```json
-{"version": "v0.5.0", "name": "Leased site", "as_of": "2026-12-16", "deal": 2}
+{"version": "v0.6.0", "name": "Leased site", "as_of": "2026-12-16", "deal": 2}
 ```
 
 Deal 1 builds a GPU campus. Deal 2 leases space. Deal 3 sells tokens. Deal 4 leases a facility to a tenant. Deal 5 models a retrofit. The starting point sets the defaults for all terms you leave out.
@@ -56,6 +62,6 @@ Deal 1 builds a GPU campus. Deal 2 leases space. Deal 3 sells tokens. Deal 4 lea
 
 ## What verification covers
 
-The tool checks the released workbook, recalculates each copy and compares its cash flows and debt balances with the project's separate campus calculation. Both use the same assumptions. Review the [methods](model-methods.md) for accounting and timing choices.
+The tool checks the original workbook, recalculates each copy and compares its cash flows and debt balances with the project's separate campus calculation. Both use the same assumptions. Review the [methods](model-methods.md) for accounting and timing choices.
 
 The `verify` command rebuilds the study from the supplied request and compares the saved files. Use the same software versions and the original request. Reopening and saving in Excel can change the file. A match confirms reproducibility. It cannot confirm the authenticity of a quote or the suitability of a projection. Use `analysis.json` to trace the figures to workbook cells and check the software versions and file fingerprints. Keep a copy of the toolkit with each study you need to reproduce.
