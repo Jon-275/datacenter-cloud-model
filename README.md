@@ -14,6 +14,8 @@ The examples use [sample assumptions](docs/requirements-and-benchmarks.md#assump
 
 Follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html). Use the [workbook guide](docs/model-guide.md) to trace a result, compare cases or build a portfolio.
 
+Use the optional [analyst skills](docs/analyst-skills.md) to turn deal documents into a working case, compare scenarios and prepare an investment memo.
+
 ## What's changed in v0.5.0
 
 The website links above open the current public version. For this analysis, use the [v0.5.0 workbook](workbook/datacenter-neocloud-model.xlsx) and [matching walkthrough](docs/getting-started.md).

@@ -1,0 +1,1 @@
+- **Use five optional analyst skills.** Follow a fictional deal from intake through market comparisons, stress tests, independent review and the investment memo.

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Center Scenario Analysis"
+  short_description: "Test the effect of price, timing and financing changes"
+  default_prompt: "Use $dc-scenario-analysis to compare upside, downside and delay cases with my base case."
