@@ -7,6 +7,7 @@ from contextlib import ExitStack
 from collections.abc import Callable
 from dataclasses import dataclass
 from errno import EEXIST, ENOTEMPTY
+import hashlib
 import logging
 import math
 import os
@@ -27,7 +28,8 @@ from PIL.PngImagePlugin import PngInfo
 import pypdfium2 as pdfium
 
 from excel_eval import evaluate_workbook_dict, format_three_decimal_amount, load_workbook_cells
-from report_spec import REPORT_CHARTS, SOURCE_COL
+from export_metrics import LEGACY_SHA256, load_metrics
+from report_spec import CHART_KEYS, REPORT_CHARTS, SOURCE_COL
 from sheets_summary import SUMMARY_STATUS_ROWS
 
 
@@ -896,7 +898,9 @@ def _parse_summary_pages(
     return summary_name, col_x, pages_out
 
 
-def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tuple[ChartSpec, ...]:
+def _extract_charts(
+    wb: Any, fallback: dict[tuple[str, str], Any] | None, *, legacy: bool = False
+) -> tuple[ChartSpec, ...]:
     """Read the same ordered Summary cells and render labels used by the live workbook charts."""
     ws = wb["Summary"]
 
@@ -908,14 +912,24 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
             value = fallback.get(("Summary", cell.coordinate), value)
         return _validate_scalar(value, f"Summary!{cell.coordinate}")
 
+    bindings = {} if legacy else load_metrics(wb)
     charts: list[ChartSpec] = []
-    for chart in REPORT_CHARTS:
+    for chart, keys in zip(REPORT_CHARTS, CHART_KEYS, strict=True):
+        rows = []
+        for offset, key in enumerate(keys):
+            if legacy:
+                rows.append(chart.row + offset)
+                continue
+            ref = bindings[f"chart.{key}"].ref
+            if ref.sheet != ws.title or ref.col != get_column_letter(SOURCE_COL):
+                raise ValueError(f"Unexpected chart source for {key}")
+            rows.append(ref.row)
         cols = range(SOURCE_COL, SOURCE_COL + chart.count)
         categories: list[str] = []
         for col in cols:
-            label = chart_cell(chart.row, col)
+            label = chart_cell(rows[0], col)
             if not isinstance(label, str) or not label.strip() or label in categories:
-                raise ValueError(f"{chart.title}: invalid category at Summary!{get_column_letter(col)}{chart.row}")
+                raise ValueError(f"{chart.title}: invalid category at Summary!{get_column_letter(col)}{rows[0]}")
             categories.append(label)
 
         bars: list[tuple[str, tuple[float | None, ...], tuple[float, float, float]]] = []
@@ -923,7 +937,7 @@ def _extract_charts(wb: Any, fallback: dict[tuple[str, str], Any] | None) -> tup
         line_values: tuple[float, ...] = ()
         floor_label, floor_color = "", C_AMBER
         floor: float | None = None
-        for row, series in enumerate(chart.series, chart.row + 1):
+        for row, series in zip(rows[1:], chart.series, strict=True):
             red, green, blue = bytes.fromhex(series.color)
             color = (red / 255.0, green / 255.0, blue / 255.0)
             values: list[float | None] = []
@@ -1610,7 +1624,8 @@ def render_ic_pdf_and_previews(
             fallback = _evaluate_saved_report_inputs(xlsx_path, wb, check_cache=has_cached)
 
             _, col_x, summary_pages = _parse_summary_pages(wb, fallback, breaks, last_row, merges)
-            chart1, chart2, chart3 = _extract_charts(wb, fallback)
+            legacy = hashlib.sha256(xlsx_path.read_bytes()).hexdigest() == LEGACY_SHA256
+            chart1, chart2, chart3 = _extract_charts(wb, fallback, legacy=legacy)
         finally:
             wb.close()
 

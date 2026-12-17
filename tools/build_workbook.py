@@ -11,6 +11,7 @@ from openpyxl import Workbook
 
 from contracts import TAB_ORDER as _CANONICAL_TABS, WorkbookRegistry
 from excel_eval import evaluate_and_inject_cached_values, reserve_workbook_staging_file
+from export_metrics import bind_model_metrics, save_metrics
 from report_spec import write_report_chart_sources
 from sheets_corporate import build_corporate_rollup_sheet, finalize_corporate_navigation
 from sheets_core import (
@@ -85,6 +86,8 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
 
         # 4. Native stacked-below openpyxl charts
         write_report_chart_sources(wb["Summary"], reg, int(ref["unit"]["tbl_start_r"]))
+        bind_model_metrics(wb, reg, int(ref["unit"]["tbl_start_r"]))
+        save_metrics(wb, reg)
         add_all_charts(wb, ref)
 
         # 5. Canonical 17-tab order with Start Here active on open
