@@ -1,1 +1,0 @@
-- **Reports and input guide.** Bind chart series and input definitions to registered cells and follow the selected covenant period.

@@ -1,6 +1,6 @@
 # Data center, cloud and compute financial model
 
-Use Excel to compare data center projects, from a single site to a portfolio. See how power, equipment, pricing, and financing affect costs, cash flow, and returns over 10 years. Compare self-built GPU cloud, leased colocation, token services, and wholesale data center leases.
+Compare data center investments from a single site to a portfolio. The Excel model forecasts cash flow, borrowing needs and returns over 10 years. The examples cover building a GPU cloud, leasing space, selling tokens and renting a facility to a tenant.
 
 **[Download the workbook](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Review the website](https://jon-275.github.io/datacenter-cloud-model/)**
 
@@ -8,11 +8,17 @@ Use Excel to compare data center projects, from a single site to a portfolio. Se
 
 ## Get started
 
-Save a local copy and open **Start Here**. Use desktop Excel with **Automatic** calculation. Validated on Mac. No macros required.
+Open a working copy in desktop Excel with calculation set to **Automatic**. Validated on Mac. No macros required.
 
-Follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html). Use the [workbook guide](docs/model-guide.md) to find results and trace them to the source.
+The examples use [sample assumptions](docs/requirements-and-benchmarks.md#assumption-register). On **Start Here**, select **Review the baseline**. On **Summary**, compare the project return with the sponsor's return after financing. Check when borrowing peaks and which risks still need review.
 
-[Inputs reference](docs/input-reference.md) · [Calculation methods](docs/model-methods.md) · [Glossary](docs/glossary.md) · [All guides](docs/README.md)
+Follow the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html). Use the [workbook guide](docs/model-guide.md) to trace a result, compare cases or build a portfolio.
+
+## What's changed in v0.5.0
+
+You can set the years for the lender's coverage test and see the weakest quarter. Project returns now exclude construction interest. The portfolio calculates each campus at its own size and start date. [See how the example returns changed](docs/development/candidate-reconciliation.md#what-changed-for-investors).
+
+[All guides](docs/README.md) · [Inputs reference](docs/input-reference.md) · [Calculation methods](docs/model-methods.md) · [Glossary](docs/glossary.md)
 
 ## Help
 

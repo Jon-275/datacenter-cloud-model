@@ -1,22 +1,42 @@
 # Changelog
 
-All notable changes to this project are documented in this file.
-
 ## [Unreleased]
 
 ### Breaking changes
 
-
 ### Added
-
 
 ### Changed
 
+### Fixed
+
+### Security
+
+## 0.5.0 - 2026-12-16
+
+### Added
+
+- Choose the first and last years for the debt coverage test. Compare combined coverage with the lowest quarterly ratio and see which quarters qualify.
+- Look up the source, date and units for key assumptions. The walkthrough and workbook guide explain how to check a case before sharing it.
+
+### Changed
+
+- The portfolio now calculates each campus at its own size and age. Parent cash flow reflects ownership shares, joint venture fees and claims at sale.
+- The website keeps the walkthrough next to the workbook, Summary PDF and Explorer. Detailed schedules and methods open on GitHub.
+- Reports and charts use common definitions for each measure, period and unit. The build reuses unchanged formulas across cases and checks the exported results.
+- Construction, operations, financing, tax and return calculations have separate tests. Repository checks now run together. Model and release changes receive additional review.
 
 ### Fixed
 
+- Project returns exclude construction interest from investment, depreciation and salvage. A sale settles unearned advances and unpaid equipment invoices. Liquidation also settles trade balances.
+- Customer advances are checked against each commitment, even for small fleets. An excessive advance leaves a liability and prevents the workbook from reporting returns.
+- Receivables and payables follow invoice dates. Sponsor distributions respect the cash reserve. Each year-end sale uses cash before the ordinary distribution.
+- The workbook distinguishes an invalid covenant period from a period with no debt service. It explains unavailable returns, flags invalid campus inputs and shows unpaid claims.
+- Cash tax deductions are separate from the deferred tax allowance. The MI455X bandwidth assumption is now 23.3 TB/s per GPU.
 
 ### Security
+
+- Workbook privacy checks now include comments on reported measures.
 
 ## [0.4.0] - 2026-12-05
 

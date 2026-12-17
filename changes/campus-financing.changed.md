@@ -1,1 +1,0 @@
-- **Financing and tax.** Separate loan draws, cash cures and sponsor tax settlements for independent testing.

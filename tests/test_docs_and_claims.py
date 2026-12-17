@@ -580,6 +580,13 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(sr_by_key["eff_g1_commit_rate_hr"].modes_display, "M1, M2, M3")
         self.assertEqual(sr_by_key["eff_g2_commit_rate_hr"].modes_display, "M1, M2, M3")
 
+        # These events follow the phase contract and sale date, which vary by case.
+        self.assertIn("each phase", sr_by_key["refresh_chip_id"].note)
+        self.assertIn("row 55", sr_by_key["refresh_chip_id"].note)
+        self.assertIn("either generation", sr_by_key["secondary_rate_retain"].note)
+        self.assertIn("20% to 95%", sr_by_key["secondary_rate_retain"].note)
+        self.assertIn("at sale", sr_by_key["unpaid_capex_ap_pct"].note)
+
         sheet_input_nums = [sr.row_num for sr in sheet_rows if sr.row_kind == "INPUT"]
         for r_in in sheet_input_nums:
             self.assertIn(r_in, doc_by_row, f"Editable Inputs row {r_in} missing from docs/input-reference.md")
