@@ -1,35 +1,31 @@
 {
   "schema_version": 1,
-  "release_tag": "v0.5.0",
-  "source_commit": "43ec4ce09e37384a36938bd7642ee4cd82524d8c",
-  "guides_revision": "43ec4ce09e37384a36938bd7642ee4cd82524d8c",
+  "release_tag": "v0.6.0",
+  "source_commit": "2fc03d3299be153299ac1ef720d5fe3acf305837",
+  "guides_revision": "2fc03d3299be153299ac1ef720d5fe3acf305837",
   "artifacts": {
     "assets/capital-covenants.png": "7911ec15479c3cf2fbae25d75357b3d2e84171785978f5bad7514476a0dd7a09",
-    "assets/input-decisions.png": "a739a473e2c0dd06dffa6302cc69bd298faf7c1fe57c6a4ac319d2fa56f09990",
+    "assets/input-decisions.png": "ac1ce42e5f96ef56fe8fc20af76018efde6a626388f4d5c83775c7c8ce065c8b",
     "assets/social-preview.png": "798865b958847ee7e84960517e8dac5fb58d24efbaf54f22c230da195d248a98",
-    "assets/summary.png": "66f31029542a43dfce9567c802cbdcd3f1c10132935556d75400c3cba28b0230",
+    "assets/summary.png": "91e21f0580faebc37271b838a7fc7a62d757aaceeb471c3274dff43bd150c3e0",
     "assets/unit-economics.png": "a5661bd4fe71fcb0d137fd7df3b3a778bfb93dfe930a1d99de8971e6d641388f",
     "downloads/LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
-    "downloads/datacenter-ic-example.pdf": "76896e8e28026729ce4e3fa4095ddba8cb63c59d2ec538f67b028ab89cd6549a",
-    "downloads/datacenter-neocloud-model.xlsx": "7ac90aec9c3a7c2ea08d858ae1dc7df80ad198be53c44b643a792490966e0b6d"
+    "downloads/datacenter-ic-example.pdf": "b248de298f00c1046e1595495136249c37ffcbfd378023af7a51bebe961a3666",
+    "downloads/datacenter-neocloud-model.xlsx": "077e9febca1bd2cb708f41675e33d03434315b92dcc18495a814c45acf84ae0f"
   },
   "platforms": {
     "excel_macos": {
       "status": "verified",
-      "build": "16.118 (16.118.26121439)",
-      "date": "2026-12-16",
-      "workbook_sha256": "7ac90aec9c3a7c2ea08d858ae1dc7df80ad198be53c44b643a792490966e0b6d",
-      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/43ec4ce09e37384a36938bd7642ee4cd82524d8c/docs/development/candidate-reconciliation.md#desktop-checks"
+      "build": "16.118",
+      "date": "2026-12-17",
+      "workbook_sha256": "077e9febca1bd2cb708f41675e33d03434315b92dcc18495a814c45acf84ae0f",
+      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/2fc03d3299be153299ac1ef720d5fe3acf305837/docs/development/v060-verification.md#desktop-checks"
     },
     "excel_windows": {
       "status": "unverified"
     },
     "libreoffice_calc": {
-      "status": "verified",
-      "build": "26.8.3.1 (082986e0cae7a351ff1aec9515dba3c453aec5c0)",
-      "date": "2026-12-16",
-      "workbook_sha256": "7ac90aec9c3a7c2ea08d858ae1dc7df80ad198be53c44b643a792490966e0b6d",
-      "evidence": "https://github.com/Jon-275/datacenter-cloud-model/blob/43ec4ce09e37384a36938bd7642ee4cd82524d8c/docs/development/candidate-reconciliation.md#desktop-checks"
+      "status": "unverified"
     }
   }
 }
