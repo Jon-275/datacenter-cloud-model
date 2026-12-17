@@ -2827,8 +2827,10 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"IF({q_debt}!D{d['pref_draw']}>0,"
         f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
     )
+    # An illustrative earlier sale replaces that quarter's regular sweep and cash cure.
+    closing_cash = f"MAX({q_fin}!{q40}{f['pre_eq_cash']},{a['min_cash_buffer_m']}+{q_fin}!{q40}{f['bs_capex_ap']})"
     net_eq_exit = (
-        f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_adjustments}"
+        f"MAX(0,{q40}{v['term_ev_row']}+{closing_cash}{exit_adjustments}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff}-{exit_cost})"
     )
 

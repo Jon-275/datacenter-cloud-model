@@ -209,3 +209,15 @@ class AuditWorkbookTests(unittest.TestCase):
         row = self.row("Sensitivities", "DSCR Y")
         self.assertEqual(case["Sensitivities", f"E{row}"], "N/A")
         self.assertIn("Y1", case["Sensitivities", f"A{row}"])
+
+    def test_annual_waterfalls_include_closing_cash_before_sweeps(self) -> None:
+        """Every illustrative sale date must give the same residual as a sale on that date."""
+        from model_data import run_model
+
+        row = self.row(VAL, "Residual common proceeds")
+        for deal in range(1, 6):
+            result = self.calc.evaluate(self.cells | {self.metric("inputs.active_deal_id"): deal})
+            for year in range(1, 11):
+                with self.subTest(deal=deal, year=year):
+                    expected = run_model({}, deal, exit_quarter=4 * year)["net_exit_eq"]
+                    self.assertAlmostEqual(result[VAL, f"{fy_col(year)}{row}"], expected, places=6)

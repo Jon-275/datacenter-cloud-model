@@ -1088,6 +1088,9 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             salvage[("Valuation & Returns", f"{exit_}{v['term_ev_row']}")]
             + salvage[("Three Statements", f"{exit_}{f['bs_cash']}")]
             + salvage[("Three Statements", f"{exit_}{f['bs_restr_cash']}")]
+            + salvage[("Three Statements", f"{exit_}{f['bs_ar']}")]
+            - salvage[("Three Statements", f"{exit_}{f['bs_ap']}")]
+            - salvage[("Three Statements", f"{exit_}{f['bs_capex_ap']}")]
             - salvage[("Three Statements", f"{exit_}{f['bs_aro_liab']}")]
             - salvage[("Debt & Preferred", f"{exit_}{d['tot_debt_end']}")]
         )
