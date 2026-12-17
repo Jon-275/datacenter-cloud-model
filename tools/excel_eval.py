@@ -403,6 +403,15 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
     if op == "FUNC":
         fn: str = node[1]
         raw_args: tuple[tuple[Any, ...], ...] = node[2]
+        if fn == "HYPERLINK":
+            location = _eval_ast(raw_args[0], values)
+            if (
+                len(raw_args) != 2
+                or not isinstance(location, str)
+                or not re.fullmatch(r"#(?:'Inputs'|Inputs)!\$?[A-I]\$?[1-9][0-9]{0,2}", location)
+            ):
+                raise FormulaEvalError("Only internal Inputs links are supported")
+            return _eval_ast(raw_args[1], values)
         if fn == "IF":
             cond = _eval_ast(raw_args[0], values)
             if bool(cond):

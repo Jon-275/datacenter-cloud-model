@@ -285,7 +285,7 @@ class WorkbookPrivacyTests(unittest.TestCase):
                     r_attr.startswith("C")
                     and f_el is not None
                     and "INDEX(E" in (f_el.text or "")
-                    and "$C$5" in (f_el.text or "")
+                    and "$K$7" in (f_el.text or "")
                 ):
                     row_digits = r_attr[1:]
                     mutated_stress_coord = f"F{row_digits}"
