@@ -1,8 +1,16 @@
 # Workbook guide
 
-Find the inputs, results, and supporting calculations for your analysis.
+Use this guide with v0.5.0. For a first pass, [work through a leased site](getting-started.md). To investigate a number, start from the page or schedule below.
 
 [Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
+
+## Start Here
+
+Select **Review the baseline**. Note the deal and scenario on Summary before changing anything. Keep an original copy so you can tell which changes came from your assumptions.
+
+## Inputs
+
+Choose the deal in `C4` and the stress in `C5`. Follow the source column shown beside each selector. For example, Deal 2 uses column F for deal terms. Downside uses column G for scenario changes. The calculated **Assumption** column shows the value in use.
 
 ### Four operating models at a glance
 
@@ -17,46 +25,41 @@ Find the inputs, results, and supporting calculations for your analysis.
 
 ### What drives returns
 
-```text
-                         Project and sponsor returns
-  Site and power         Pre-NTP & Queue Security, Capacity & Power
-  Unit margin            Chip & Cooling Specs, Unit Economics, Revenue & RPO, OpEx & Leases
-  Funding and taxes      CapEx & D&A, Debt & Preferred, Three Statements, Valuation & Returns
-  Portfolio ownership    Corporate Roll-Up
-```
-
-## Start Here
-
-The workbook opens on **Start Here**. Its links take you from baseline review to case edits, checks, comparison, and export. **Trace the calculations** opens Appendix.
-
-## Inputs
-
-Use `C4` to select a deal and `C5` to select a stress. The names beside these cells tell you which source columns to edit. The pricing links show the exact editable cell at each destination. [Input names, units and ranges](input-reference.md)
-
-Use **Sizing** to find the campus count and capacity by phase. Capacity is entered per data center. Set unused phases to zero. Use **Scenario drivers** to inspect the stress assumptions.
-
-Use [Exit assumptions](input-reference.md#exit-assumptions), [Property loan sizing](input-reference.md#property-loan-sizing), and [IT tax depreciation eligibility](input-reference.md#it-tax-depreciation-eligibility) to review the terms that drive exit cash flow, property debt, and cash taxes.
+| Start with | Check | Trace the result |
+| --- | --- | --- |
+| Size and timing | In **Sizing**, enter MW per data center for each phase. Set unused phases to zero. | [Service dates and power](workbook-schedules.md#capacity-and-power) |
+| Revenue and cost | Check the unit for the selected mode. Review **Scenario drivers** after entering a price. | [Unit margin](#unit-economics) |
+| Financing and tax | Choose the [loan basis](input-reference.md#property-loan-sizing), review [tax eligibility](input-reference.md#it-tax-depreciation-eligibility) and enter [sale costs](input-reference.md#exit-assumptions) once. | [Project and sponsor cash flows](workbook-schedules.md#valuation-and-returns) |
+| Ownership | For a portfolio, confirm who funds each site and who receives the proceeds. | [Corporate Roll-Up](#corporate-roll-up) |
 
 ## Summary
 
-Use **Open reviews** above page 1 to inspect site and engineering actions. On page 1, follow the air review link to Checks and select **Air planning screen** for the emissions evidence. Use **Compare cases** or **Edit case** to continue. Each page shows the active deal and stress. **Custom assumptions** appears when the selected settings differ from the preset. See which edits count in the [Inputs reference](input-reference.md).
+Select **Review Summary** after each change. Check the deal and stress on each page. **Custom assumptions** marks edits to the active case. The [Inputs reference](input-reference.md) explains which edits trigger it. Check the covenant years separately, even when the caption says **Original preset**.
 
 | Page | What to read |
 | --- | --- |
-| 1. Decision and returns | Project and sponsor returns, peak debt and its quarter, and any open reviews. Select peak debt to trace it to the lending schedule. |
+| 1. Decision and returns | Project and sponsor returns, peak debt and its quarter, and any open reviews. Select the quarter in `B14` to see the property and GPU loan balances. |
 | 2. Unit economics | Active pricing and costs use chip-hours, tokens, or rent. The landlord view shows property gross profit and its percentage of revenue. The table shows selected accelerators. The chart shows all nine. |
-| 3. Funding and covenants | Compare combined DSCR with the lowest quarterly ratio and its date. A plus sign marks the [selected covenant years](input-reference.md#covenant-years), initially Years 3–6. Only combined coverage sets the required result. |
+| 3. Funding and covenants | Compare the combined debt service coverage ratio (DSCR) with the quarterly low. A plus sign marks each year in the test. Select the required DSCR line in `B85` to see the calculation. |
 | 4. Assumptions and checks | The active inputs and check results, including exit, property debt, and equipment tax assumptions. |
 
-Project returns exclude borrowing costs. The **Sponsor cash-flow bridge** links to contributions, interim distributions and net exit proceeds after financing. If a return shows N/A, check **Valuation & Returns** for the reason and **Checks** for an unsupported customer advance.
+Project returns measure the investment before financing. The **Sponsor cash-flow bridge** shows what common shareholders put in, receive along the way and take home at sale. For an unavailable return, check **Return Solver Status** on **Valuation & Returns** and the customer advance on **Checks**.
+
+### Follow up before sharing
+
+1. Select **Open reviews**. A pass covers model integrity and required debt coverage. Read the separate debt yield, site and engineering items. Each [check code](workbook-schedules.md#checks) has a suggested next step.
+2. Compare the lender's terms with the [selected covenant years](input-reference.md#covenant-years). The combined test can pass even if cash is tight in a particular quarter.
+3. Select **Back to Summary**, then **Compare cases** to review the change or **Edit case** to revise the assumptions.
 
 ### Print the four-page report
+
+Page 4 and Inputs round some costs. For exact annual staffing and property costs per MW, select the deal's source cells in rows 81 and 83 on Inputs (columns E through I). Read the values in the formula bar.
 
 The print area covers columns B through I. The on-screen navigation is outside the print area. Follow the [export steps](getting-started.md#5-export-summary).
 
 ## Unit Economics
 
-**Active costs and price** opens the active case's unit cost and margin. Both show N/A when billable volume is zero. **Compare accelerators** compares all nine chips at the same campus utility power. **Token costs** compares serving cost and throughput across four workloads. **Rack fit** opens the hardware and hall limits.
+**Active costs and price** opens the active case's unit cost and margin. Both show N/A when billable volume is zero. **Compare accelerators** compares all nine chips at the same utility power. A design that needs more cooling leaves less power for computing. **Token costs** compares serving cost and throughput across four workloads. **Rack fit** opens the hardware and hall limits.
 
 The benchmark includes hardware depreciation, facility or colocation costs, power and water, site operations, and allocated loan interest. Each accelerator uses its own purchase cost and loan sizing. Property interest uses scheduled construction and amortization over the 40-quarter forecast. GPU interest uses the initial hardware loan over its contract. Corporate overhead, financing fees, capitalized construction interest, and later borrowings are outside the benchmark.
 
@@ -70,7 +73,7 @@ Treat Tier 4 cooling performance as a planning assumption. Confirm the water tem
 
 ## Sensitivities
 
-**Compare reference cases** opens the live case alongside a dated, fixed snapshot. The comparison shows sponsor equity IRR, sponsor capital, peak debt, and required DSCR. Changes use unrounded values. A difference between two percentages is shown in percentage points.
+**Compare reference cases** opens the live case alongside a fixed snapshot from December 3, 2026. Choose the reference in `B66`. Even an unedited case can differ from that snapshot because the model has changed. The comparison shows sponsor equity IRR, sponsor capital, peak debt, and required DSCR. Changes use unrounded values. IRR changes are in percentage points. If the coverage periods differ, the DSCR change in row 73 shows N/A. The other comparisons still work.
 
 The five formula-driven grids are screening estimates. Read the note beneath each grid before applying the result to a deal.
 
@@ -88,7 +91,9 @@ Compare managed and consolidated IT capacity in the opening row. Managed capacit
 
 Set the site count, capacity per site, start year and ownership for each cluster. Deal 0 follows the active deal. Deals 1–5 use the selected deal's inputs. All use the active stress. The model recalculates each campus at its selected size. The 100 MW examples are for comparison.
 
-Check column C for input issues. Correct any flagged slot before using parent returns. In **Review financial results**, column D of total equity cash flow shows parent NPV. **Trace equity cash flow** explains contributions, distributions, sale proceeds and any unpaid claims. [Portfolio methods](model-methods.md#multi-campus-corporate-consolidation-and-federal-nol-shield)
+Check column C for input issues. Resolve any flagged row before relying on the totals. Select **Results** for consolidated revenue in `D38` and parent equity NPV in `D59`. To see what the parent receives, go to **Trace equity cash flow** at `A214`. Check `D240` for unpaid claims.
+
+[Portfolio inputs](input-reference.md#portfolio-inputs) · [Ownership, cash flow and sale proceeds](model-methods.md#multi-campus-corporate-consolidation-and-federal-nol-shield)
 
 ## Appendix
 
@@ -99,10 +104,7 @@ Follow the questions from site planning to operations, financing, and checks. Th
 Estimate cross-border taxes and currency hedges, tenant defaults and hardware resale, derivative fair values, investor distribution waterfalls, and end-of-lease restoration for the specific deal.
 
 <a id="desktop-verification-v031"></a>
-
-Mac testing for v0.3.1 on December 4, 2026 covered case edits, checks, and four-page Letter printing in Excel 16.115.3 (16.115.26112915) and LibreOffice Calc 26.8.3.1 on macOS ARM64. Tested workbook SHA-256 `9a0e8318075f4abb639214ec0897494c798d51aec6a5f486f32f0f60faa7cd32`.
-
-
 <a id="desktop-verification-v040"></a>
+<a id="desktop-verification-v050"></a>
 
-Validated on Mac in Excel 16.115.3. Case edits, recalculation, and four-page Letter printing passed for v0.4.0.
+Validated on Mac. Excel 16.118 recalculated the cases and printed the four-page Summary. LibreOffice Calc 26.8.3.1 also matched the tested calculations.

@@ -1,7 +1,7 @@
 [project]
 name = "datacenter-cloud-model"
-version = "0.4.0"
-description = "17-sheet Data Center, Neocloud & Compute Financial Model (.xlsx) with physical chip/cooling/power coupling and automated DAG verification."
+version = "0.5.0"
+description = "Excel model for comparing data center costs, financing and returns across sites and portfolios."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

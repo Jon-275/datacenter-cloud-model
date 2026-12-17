@@ -1,1 +1,0 @@
-- **Payment terms.** Age receivables and operating payables by invoice quarter and keep the minimum cash reserve ahead of sponsor distributions.

@@ -1,1 +1,0 @@
-- **Workbook metrics.** Give exported measures a stable identifier, unit, period and aggregation. Reject missing or changed bindings before presenting results.

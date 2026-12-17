@@ -1,10 +1,10 @@
 # Market benchmarks
 
-[Documentation hub](README.md) · [Workbook guide](model-guide.md) · [Glossary](glossary.md) · [Calculation rules](model-methods.md)
+[All guides](README.md) · [Workbook guide](model-guide.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
 
 ## 1. How to use these benchmarks
 
-Start with the contract, the utility tariff and the supplier quote for the site. Use the examples below to check units and compare alternatives. A rate per chip-hour, a facility rent per kilowatt and a price per million tokens describe different sales.
+Start with the contract, the utility tariff and the supplier quote for the site. Use the examples below to check units and compare alternatives. Match each quote to its billing unit and date. Convert annual rent per kW to monthly rent before entering it. Use the [Inputs reference](input-reference.md) to find the right cell.
 
 ### Assumption register
 
@@ -20,7 +20,7 @@ Register date **2026-12-16**. The figures below come from the workbook's synthet
 | Hosted capacity | $165/kW per month for 40 quarters | Deal 2 pays rent for each leased hall. Confirm the lease covers the customer term and any refresh. |
 | Token sales | $0.45 per million uncached input tokens and $4.20 per million output tokens | Deal 3 prices cached input at 20% of the uncached rate. Check the workload mix and cache hit rate. |
 | Borrowing | 4.10% base rate plus 250 or 275 basis points | Deal 1 uses the first spread for property debt and the second for GPU debt. Both are synthetic rates. Check the loan term sheet. |
-| Coverage | 1.25x combined DSCR for Years 3–6 | `Debt & Preferred` divides total available cash by total debt service over the selected years. The quarterly low excludes quarters with debt service of $0.05M or less. |
+| Coverage | 1.25x combined DSCR for Years 3–6 | Use all quarters in the selected years. Combined coverage is N/A if total debt service is $0.05M or less. The quarterly low applies that cutoff to each quarter. |
 | Project returns | 9.5% discount rate | `Valuation & Returns` excludes construction interest and its depreciation. Project tax applies to positive quarterly operating profit before financing. |
 | Sponsor returns | 14.5% discount rate | Common equity funds cash shortfalls and receives distributions and exit proceeds after senior claims. |
 | Campus taxes | 21% tax rate | `Three Statements` uses tax depreciation and annual loss offsets for cash tax. Payments settle at year-end after provisional installments. Check eligibility for the assumed 60% bonus on original and refresh equipment. |
@@ -128,8 +128,6 @@ For liquid-cooled racks in Tier D, a modeled inlet limit below 43°C adds **+0.0
 ---
 
 ## 5. Where benchmarks enter the model
-
-Use these guides to find the inputs and calculations that use the benchmarks.
 
 | Benchmark domain | Workbook tabs | Guide |
 | --- | --- | --- |

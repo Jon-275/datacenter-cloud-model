@@ -1,6 +1,6 @@
 # Calculation schedules
 
-Open **Appendix** to find a schedule by question. Each schedule shows a 10-year total or ending balance in column D, annual results in E:N, and quarterly results in O:BB. Use the **Annual** and **Quarterly** links to switch views.
+Open **Appendix** and choose the question you want to answer. Column D summarizes the ten-year period. Check the row label for a total, balance, average or ratio. Columns E through N show years and O through BB show quarters. The **Annual** and **Quarterly** links jump to those columns.
 
 **Capacity & Power** opens with annual columns visible. Choose outline level `2` to show quarters, or level `1` to return to annual results.
 
@@ -22,70 +22,76 @@ Open **Appendix** to find a schedule by question. Each schedule shows a 10-year 
 
 <a id="pre-ntp-and-queue-security"></a>
 
-## Pre-NTP & Queue Security: what site inputs affect the planning schedule?
+<a id="pre-ntp-queue-security-what-site-inputs-affect-the-planning-schedule"></a>
+<a id="pre-ntp--queue-security-what-site-inputs-affect-the-planning-schedule"></a>
+
+## Pre-NTP & Queue Security: what must happen before construction?
 
 This schedule tracks air review assumptions, generator emissions estimates and transformer deposits before [Notice to Proceed](glossary.md#ntp). It also splits utility queue collateral between Standby L/Cs and cash.
 
 - **Air screen and schedule (Section 1).** Edit the case columns E:I and read the active values in column D. The air screen shows estimated emissions and a synthetic comparison for modeled generators. For leased sites, the estimate shows **Pending host data** and the comparison threshold shows **N/A**. Confirm site emissions, applicable permitting and review timing separately. `ADV-02` calls for site air review. `CHK-12` reconciles utility escrow, transformer deposits and connection rights.
 - **Collateral exposure (rows 53–56).** Use **Exposure** to compare gross security, restricted cash, and standby letters of credit or surety at two dates. The rows show the quarter of peak gross security and the FY2027 year-end balance. **Edit L/C substitution share** returns to the input in row 23.
 - **Collateral schedule (rows 36–40).** Trace queue, substation, and retail deposits by quarter. Letters of credit incur an operating fee. Cash deposits appear as restricted cash.
-- **MPT slots, connection rights and AROs (`Rows 41-51`):** schedules `1`-quarter pre-build `MPT` deposits, `ASC 970-360` pursuit OpEx, `ASC 805-50` connection-rights amortization, and `ASC 410-20` brownfield `ARO` accretion.
+- **Transformers and site costs (rows 41–51).** Check the [transformer](glossary.md#mpt) deposit one quarter before construction, or in Q1 if earlier. These rows also show development expenses, the cost of connection rights and changes in the site retirement obligation.
 
 <a id="capacity-and-power"></a>
 
 ## Capacity & Power: where do megawatts, racks and floor space bottleneck?
 
-This schedule steps each campus phase online from its effective [RFS](glossary.md#rfs) quarter. It converts utility power into IT megawatts, racks, cooling units, floor space, billable chips, and tokens.
+Start with the planned IT load. Check the service date, utility requirement and rack count for each phase.
 
-- **Phase handoff (rows 43–49).** Compare the original and stressed ready-for-service dates, capacity added by phase, total utility power, and the open site action. Prerequisite lead time comes before notice to proceed. Confirm its start date and any work committed before the forecast. The table flags an owned construction phase when its planned duration extends before the forecast.
-- **Power and cooling load:** tracks Gen-1 and Gen-2 [Critical IT MW](glossary.md#critical-it-mw) by phase and multiplies by `Effective PUE` to size [Provisioned Utility MW](glossary.md#provisioned-utility-mw).
-- **Racks, cooling units and floor area.** Converts IT megawatts to compute racks and sizes cooling, network frames, IT [white space](glossary.md#white-space), and gross building area. The Tier 1 fallback uses whole racks within each 1,800 kW unit. Checks flags unsupported rack power.
-- **Billable chips, energy and tokens:** subtracts the hot-spare [RMA](glossary.md#rma) buffer to count billable chips, then computes [Metered MWh](glossary.md#metered-mwh) and quarterly token output.
+- **Phase handoff (rows 43–49).** Compare the original and revised [ready-for-service dates](glossary.md#rfs). Check how much capacity comes online and what site work remains. If construction starts before the forecast, confirm which costs the sponsor has already committed.
+- **Utility connection.** Multiply active [IT megawatts](glossary.md#critical-it-mw) by effective PUE to get [utility megawatts](glossary.md#provisioned-utility-mw). In the accelerator comparison on Unit Economics, utility capacity stays fixed.
+- **Racks and floor area.** Check the cooling units, network racks, [IT floor space](glossary.md#white-space) and building area. The Tier 1 fallback fits whole racks in a 1,800 kW unit. Review `CHK-08` if a rack exceeds that limit.
+- **Billable output.** The model reserves [spare chips](glossary.md#rma) before counting billable units. Compare [energy use](glossary.md#metered-mwh) with chip-hours or tokens sold.
 
 <a id="capex-and-da"></a>
 
 ## CapEx & D&A: why does cash CapEx lead GAAP depreciation?
 
-Construction spend and hardware deposits leave the bank quarters before energization. This schedule separates those early cash outflows from placed-in-service GAAP book depreciation and tax write-offs.
+Compare when the project pays for each asset with when it enters service. Depreciation starts at service.
 
-- **Facility build (`Section 1`):** spreads land, shell and [MEP](glossary.md#mep) spending evenly across the modeled build quarters, credits `MPT` slot deposits, adds repowering at each phase refresh and maintenance CapEx, and links capitalized construction `IDC`.
-- **IT hardware cash timing (`Section 2`):** pays `20%` [OEM](glossary.md#oem) deposits `2` quarters before `RFS`, places hardware in service at `RFS`, and settles `20%` quarter-end CapEx payables `1` quarter after `RFS`.
-- **Book and planning tax depreciation (Sections 3 and 5).** Book D&A uses straight-line lives of 30 years for shell, 15 for MEP, five for maintenance, and four to six for GPUs. The planning tax schedule applies separate bonus rate and eligibility assumptions to original and replacement additions at service, depreciates the residual over 20 quarters, and tracks closing IT tax basis by cohort.
-- **Net PP&E roll-forwards (`Section 4`):** reconciles opening balances, additions, book D&A, and ending Facility and IT `PP&E` (`CHK-06`).
+- **Facility (section 1).** Land, shell and [building systems](glossary.md#mep) costs spread across construction quarters. Check the credit for transformer deposits, interest during construction, maintenance and any upgrades for replacement equipment.
+- **Equipment (section 2).** The default [supplier](glossary.md#oem) deposit is 20% two quarters before service, with Q1 the earliest payment. The remaining 80% splits between delivery (60%) and the following quarter (20%). Inputs rows 59 and 60 control the split. Sale settles any balance still due.
+- **Depreciation (sections 3 and 5).** The default book lives are 30 years for the shell, 15 for building systems, five for maintenance and four to six for GPUs. Check [tax eligibility](input-reference.md#it-tax-depreciation-eligibility) for both original and replacement equipment. The model depreciates the remaining IT tax basis over 20 quarters.
+- **Closing balances (section 4).** Add purchases to opening property and equipment and subtract depreciation. Use `CHK-06` to check the reconciliation.
 
 <a id="revenue-and-rpo"></a>
 
-## Revenue & RPO: how do take-or-pay backlog and prepayments amortize?
+<a id="revenue-rpo-how-do-take-or-pay-backlog-and-prepayments-amortize"></a>
+<a id="revenue--rpo-how-do-take-or-pay-backlog-and-prepayments-amortize"></a>
 
-This schedule builds quarterly revenue across all four operating modes and rolls forward contracted backlog and customer prepayments.
+## Revenue & RPO: when does a booking become revenue?
 
-- **PropCo landlord (`Section 1`, Mode 4):** escalated `NNN` base rent (`$/kW-mo`), pass-through power recovery, and monthly fiber [cross-connect](glossary.md#cross-connect) fees.
-- **Neocloud and Token API (`Section 2`, Modes 1-3):** contracted [take-or-pay](glossary.md#take-or-pay) `$/Chip-hr` revenue, spot and post-contract run-off revenue, and Mode 3 blended `$/1M` API token sales.
-- **Backlog and prepayments (`Section 3`):** rolls signed [TCV](glossary.md#tcv) bookings into **Current RPO (`24m`)** and total `RPO` (`CHK-04`), amortizes prepayments out of `Deferred Revenue` (`CHK-05`), and isolates cash-billed revenue for [AR / DSO](glossary.md#ar-dso). Review [advance limits](model-methods.md#rpo-backlog-and-customer-prepayments) if `CHK-15` fails.
+- **Rent (section 1).** For a landlord, check monthly rent per kW, rent increases, power reimbursements and [connection fees](glossary.md#cross-connect).
+- **Compute (section 2).** For a GPU cloud, separate [contracted hours](glossary.md#take-or-pay) from spot sales and rentals after the contract ends. For a token service, check the blended price per million tokens.
+- **Backlog (section 3).** Add signed [contract value](glossary.md#tcv) and deduct revenue earned to reconcile remaining performance obligations (`CHK-04`). Current RPO covers the next eight quarters, ending no later than Q40. Total RPO can extend beyond the forecast.
+- **Advances.** Track the release of deferred revenue (`CHK-05`) before checking [receivables](glossary.md#ar-dso). If `CHK-15` fails, compare each [advance with its contract](model-methods.md#rpo-backlog-and-customer-prepayments).
 
 <a id="opex-and-leases"></a>
 
 ## OpEx & Leases: what drives site NOI and ASC 842 lease balances?
 
-This schedule separates hall-level cash operating expenses from corporate engineering overhead and third-party colocation lease accounting.
-
-- **Direct site cash COGS (`Section 1`):** metered electricity, cooling water treatment, Mode 2 colocation rent, `24x7` hall staff, hardware `RMA` maintenance, and property tax and insurance.
-- **Operating overhead (`Section 2`):** platform [SRE](glossary.md#sre), R&D, [SG&A](glossary.md#sga), `Q1` pursuit DevEx, and annual `Standby L/C` fees.
-- **Colocation lease accounting (`Section 3`, Mode 2):** tracks undiscounted [uncommenced leases](glossary.md#uncommenced-lease) before `RFS` and amortizes [ASC 842](glossary.md#asc-842) `ROU Assets` and `Operating Lease Liabilities` after `RFS`.
+- **Site costs (section 1).** Check power and water against usage. Add colocation rent, staffing, equipment maintenance, property tax and insurance.
+- **Overhead (section 2).** Review platform support, research, administration, early development expenses and standby letter of credit fees.
+- **Leased halls (section 3).** Before handover, check [future lease payments](glossary.md#uncommenced-lease). After handover, trace the [right-of-use asset and lease liability](glossary.md#asc-842). Compare the last covered quarter with the customer commitment.
 
 <a id="debt-and-preferred"></a>
 
-## Debt & Preferred: how are facilities sized, amortized and covenanted?
+<a id="debt-preferred-how-are-facilities-sized-amortized-and-covenanted"></a>
+<a id="debt--preferred-how-are-facilities-sized-amortized-and-covenanted"></a>
+
+## Debt & Preferred: how much can the project borrow and repay?
 
 This schedule sizes senior property loans, short-term GPU debt tranches, and preferred equity while tracking quarterly debt service coverage and debt yield.
 
 - **PropCo senior loan (Section 1, Modes 1, 3, 4).** The maximum loan size reflects the loan-to-cost cap, a `5%` common equity cushion, and the debt yield and DSCR sizing targets. The model adds interest on the opening loan balance to project cost in proportion to the share of planned capacity that has yet to come online. The default amortization term is `80` quarters.
 - **Property loan basis (`Inputs`, section 11).** The default integrated basis uses operating EBITDA and a maintenance reserve in the sizing screen. Where the lender relies on the property alone, enter its supported base rent, unreimbursed owner operating costs, and annual cash tax and capital reserve. The standalone option uses property NOI and the resulting cash flow to size senior debt and excludes GPU debt claims. **Chip & Cooling Specs** shows both bases and each cap. The consolidated debt coverage check still uses actual modeled cash flows and debt service.
 - **GPU delayed-draw loan (`Section 2`).** In Modes 1 and 2, advances cover a share of net unprepaid IT hardware cost and each draw repays inside its customer contract. The default is `16` repayment quarters within a `20`-quarter contract. Mode 3 uses the modeled hardware financing term.
-- **Preferred equity and fees (`Section 3`):** tracks [Perpetual Preferred](glossary.md#perpetual-preferred) draws (`PIK` during build, cash after RFS, `1.80x` exit floor) and arrangement-fee amortization.
+- **Preferred equity and fees (section 3).** [Preferred dividends](glossary.md#perpetual-preferred) accrue during construction and switch to cash after the final phase opens. At sale, compare the accrued claim with the contractual floor, initially 1.80 times the investment.
 - **Debt service and lender checks (Section 4).** Compare the combined DSCR (`CHK-10`) with the required floor. Review the Year 3 Q4 debt yield advisory (`ADV-01`) separately.
 - **Quarter-end debt (rows 41–45).** Peak debt combines quarter-end senior and GPU debt. A tie uses the earliest quarter. Compare each ratio at peak debt with its maximum during the forecast.
-- **Required DSCR bridge (rows 47–54).** Set the [first and last years](input-reference.md#covenant-years) in `B51:B52`. Divide total cash available by total cash debt service in those years. Row 54 shows the lowest quarterly ratio, its first occurrence and the count of quarters excluded from the minimum. Only quarters with payments above $0.05M qualify for the minimum.
+- **Required DSCR bridge (rows 47–54).** Set the [first and last years](input-reference.md#covenant-years) in `B51:B52`. Divide total cash available by total cash debt service in those years. Row 54 shows the lowest quarterly ratio, its first occurrence and the count of quarters excluded from the minimum. Only quarters with payments above $0.05M qualify for the minimum. [Check the Deal 1 calculation](model-methods.md#gpu-ddtl-and-preferred-moic-floor).
 
 The last ready-for-service quarter includes only phases with positive capacity. It governs the start of facility debt repayment and preferred cash dividends, as well as the timing of common distributions and utility collateral release.
 
@@ -93,21 +99,19 @@ The last ready-for-service quarter includes only phases with positive capacity. 
 
 ## Three Statements: how do margins, taxes and cash reconcile?
 
-This schedule connects the Income Statement, Cash Flow Statement, Balance Sheet, and REIT `FFO`/`AFFO` metrics across all 40 quarters.
-
-- **Income Statement (`Section 1`):** reports both unburdened **GAAP Gross Margin** and **[Burdened Compute Gross Margin](glossary.md#burdened-gm)**, `Site NOI`, `Adjusted EBITDA`, `EBIT`, `NOL`/`DTL` taxes, and Net Income.
-- **Cash Flow Statement (`Section 2`):** links operating cash flow (`CFO`), CapEx and `Restricted Cash` escrows (`CFI`), and debt, preferred, [equity cures](glossary.md#equity-cure), and excess [cash sweeps](glossary.md#cash-sweep) (`CFF`).
-- **Balance Sheet & REIT cash flow (`Sections 3-4`):** verifies `Total Assets = Total Liabilities + Equity` in all `40` quarters (`CHK-01`) and computes REIT `FFO` and `AFFO`.
+- **Income statement (section 1).** Compare gross profit before and after equipment depreciation. Follow the [margin calculation](model-methods.md#gaap-versus-burdened-compute-gross-margin) through site operating income, overhead, financing and tax.
+- **Cash flow (section 2).** Follow collections and payments by invoice date. Check capital spending, restricted cash and borrowing. When cash falls below the minimum, [common equity](glossary.md#equity-cure) covers the shortfall. Review the [distribution rule](glossary.md#cash-sweep) before using sponsor proceeds.
+- **Balance sheet and landlord cash flow (sections 3 and 4).** Use `CHK-01` to confirm that assets equal liabilities plus equity in every quarter. For a landlord, compare funds from operations with cash flow after recurring maintenance.
 
 <a id="valuation-and-returns"></a>
 
 ## Valuation & Returns: how are project and sponsor returns calculated?
 
-This schedule builds the unlevered project and levered common equity cash-flow waterfalls and computes `IRR`, `NPV`, `MOIC`, Yield on Cost, and payback.
+Compare the project cash flows in row 10 with the sponsor's cash flows in row 15. The difference reflects borrowing, tax and the order in which investors are paid.
 
 - **Cash flows (Section 1).** Project cash flow excludes construction interest from investment, depreciation and salvage value. Sponsor cash flow includes funding, distributions and sale proceeds after debt and preferred claims. Both sale methods deduct unearned advances.
 - **Exit assumptions (`Inputs`, section 10).** The four controls default to no host renewal and no additional costs. A going-concern sale can include halls that operate in Q40 if their expiring leases are explicitly assumed renewed. It cannot restore halls that stopped operating before Q40. Enter the cash equivalent at exit for that renewal or for unmodeled GPU replacements. Gross sale proceeds have a zero floor. The waterfall deducts other closure costs in either valuation method and keeps those costs separate from environmental liabilities, debt and preferred claims. Enter each obligation once.
-- **Return metrics (`Section 2`):** reports annualized Unlevered and Levered `IRR`, `NPV` (`@ WACC` and `@ Ke`), `MOIC`, Year-3 `Site NOI` [Yield on Cost](glossary.md#yoc), [Development Spread](glossary.md#development-spread), and cash payback years.
+- **Return metrics (section 2).** Compare IRR and net present value for each cash flow. Check the sponsor multiple, [yield on cost](glossary.md#yoc) and payback alongside the rates. [Recalculate the sponsor multiple](model-methods.md#project-and-sponsor-irr-verification).
 - **Sponsor cash-flow bridge.** See how much the sponsor contributes, receives before exit, and takes home at exit. Each row links to its quarterly cash flow.
 - **Return Solver Status (Section 4).** An IRR can be unavailable if cash flows have one sign or the model cannot verify exactly one solution. Check NPV and MOIC where available. Sustained payback requires cumulative sponsor cash flow to recover and stay nonnegative.
 
@@ -133,4 +137,4 @@ Checks use the full precision of each ratio and threshold. Summary marks values 
 | `CHK-13` | Enabled campuses, capacity, parent cash reconciliation, credit limits and remaining tax losses | Read column C in Corporate Roll-Up. Check the selected deal, phase MW and commercial terms for each flagged slot. |
 | `CHK-14` | Host lease coverage for committed compute service. | Compare the compute contract and colocation lease terms on Inputs. |
 | `CHK-15` | Each customer advance fits the signed commitment for its phase and hardware generation. | Check price, term and prepayment together. Excess cash stays in deferred revenue and blocks returns. |
-| `CTX-SIG` | Scenario context in `Checks!C19` and Summary page 4. It lists the schema, deal, mode, stress, hardware, cooling, useful life and capacity. | Use the page-four assumptions to check the values used in the report. Release checksums identify the published files. |
+| `CTX-SIG` | Scenario context in `Checks!C19` and Summary page 4. It lists the schema, deal, mode, stress, hardware, cooling, useful life and capacity. | Use the page-four assumptions to check the values used in the report. Check covenant years separately. |

@@ -2,9 +2,9 @@
 
 Definitions for the commercial, permitting, engineering, silicon, finance, and accounting terms used across the workbook and documentation.
 
-[Documentation hub](README.md) · [Quick start](getting-started.md) · [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Calculation schedules](workbook-schedules.md) · [Calculation rules](model-methods.md)
+[All guides](README.md) · [Walkthrough](getting-started.md) · [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Calculation schedules](workbook-schedules.md) · [Calculation methods](model-methods.md)
 
-**Jump by topic:** [Business & contracts](#business-models-and-commercial-contracts) · [Permitting & grid](#site-permitting-power-grid-and-pre-construction) · [Power, space & cooling](#data-center-power-space-and-cooling) · [Chips & tokens](#ai-chips-cluster-hardware-and-token-economics) · [Finance & credit](#project-finance-credit-covenants-and-returns) · [Accounting & tax](#accounting-standards-reit-metrics-and-tax) · [Audit codes](#workbook-audit-and-provenance-codes)
+[Business & contracts](#business-models-and-commercial-contracts) · [Permitting & grid](#site-permitting-power-grid-and-pre-construction) · [Power, space & cooling](#data-center-power-space-and-cooling) · [Chips & tokens](#ai-chips-cluster-hardware-and-token-economics) · [Finance & credit](#project-finance-credit-covenants-and-returns) · [Accounting & tax](#accounting-standards-reit-metrics-and-tax) · [Audit codes](#workbook-audit-and-provenance-codes)
 
 ---
 
@@ -152,7 +152,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | --- | --- | --- | --- |
 | <a id="abs"></a>**ABS** | Asset-Backed Securities | Bond financing backed by pools of contracted data center leases or GPU cash flows. | Benchmarks |
 | <a id="bps"></a>**bps** | Basis Points | Interest-rate unit equal to `0.01%` (`100 bps = 1.00%`). | `Inputs`, `Debt & Preferred` |
-| <a id="cash-sweep"></a>**Cash Sweep** | Excess Cash Distribution | After ramp-up, the model distributes a share of cash above the sweep threshold to common shareholders. | `Inputs`, `Three Statements` |
+| <a id="cash-sweep"></a>**Cash Sweep** | Excess Cash Distribution | After ramp-up, the sponsor receives a share of cash above the higher of the reserve and sweep threshold. This stops at sale. | `Inputs`, `Three Statements` |
 | <a id="cfads"></a>**CFADS** | Cash Flow Available for Debt Service | Cash available to pay debt after cash taxes and maintenance spending. The model starts with adjusted EBITDA. | `Debt & Preferred`, `Summary` |
 | <a id="convertible-notes"></a>**Convertible Notes** | Convertible Senior Notes | Debt that may convert into shares. This model assumes cash coupons and principal repayment at sale. | `Corporate Roll-Up` |
 | <a id="ddtl"></a>**DDTL** | Delayed Draw Term Loan | A loan that the borrower draws in stages as equipment becomes available. | `Inputs`, `Debt & Preferred` |
@@ -191,10 +191,10 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 
 | Term / Acronym | Full name | Definition | Where used |
 | --- | --- | --- | --- |
-| <a id="adjusted-ebitda"></a>**Adjusted EBITDA** | Operating Cash Earnings | `Site NOI` minus platform SRE, R&D, and SG&A, before depreciation, interest, taxes, and non-cash stock comp. | `Three Statements`, `Summary` |
+| <a id="adjusted-ebitda"></a>**Adjusted EBITDA** | Operating Cash Earnings | Site operating income less platform support, research, administration, project pursuit costs and standby letter of credit fees. | `Three Statements`, `Summary` |
 | <a id="affo"></a>**AFFO** | Adjusted Funds From Operations | REIT cash-flow metric equal to `FFO` minus recurring facility maintenance CapEx. | `Three Statements`, `Summary` |
-| <a id="ap-dpo"></a>**AP / DPO** | Accounts Payable / Days Payable Outstanding | Unpaid operating bills at quarter-end scaled by average payment days (`DPO`), separate from CapEx payables. | `Inputs`, `Three Statements` |
-| <a id="ar-dso"></a>**AR / DSO** | Accounts Receivable / Days Sales Outstanding | Billed customer invoices awaiting cash collection, scaled off non-prepaid revenue by `DSO`. | `Inputs`, `Three Statements` |
+| <a id="ap-dpo"></a>**AP / DPO** | Accounts Payable / Days Payable Outstanding | Operating bills still unpaid at quarter-end. The model applies payment days to each quarter's bills. Equipment invoices are separate. | `Inputs`, `Three Statements` |
+| <a id="ar-dso"></a>**AR / DSO** | Accounts Receivable / Days Sales Outstanding | Customer invoices awaiting payment. The model applies collection days to each quarter's billings after advances. | `Inputs`, `Three Statements` |
 | <a id="aro"></a>**ARO** | Asset Retirement Obligation | Legal liability (`ASC 410-20`) for future environmental cleanup or asbestos removal on brownfield sites. | `Pre-NTP & Queue Security`, `Three Statements` |
 | <a id="asc-323"></a>**ASC 323** | Equity-Method Joint Venture Accounting | Accounting rule (`Mode 3` on `Corporate Roll-Up`) keeping JV debt off-balance-sheet and booking net profit share after tax. | `Corporate Roll-Up` |
 | <a id="asc-350"></a>**ASC 350** | Intangibles Accounting | GAAP rule governing straight-line amortization of finite-lived power connection rights. | `Pre-NTP & Queue Security` |
@@ -218,7 +218,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="dtl"></a>**DTL** | Deferred Tax Liability | Tax expected in later periods because book and tax timing differ. | `Three Statements` |
 | <a id="ebit-ebt"></a>**EBIT / EBT** | Operating Income / Pre-Tax Income | Earnings before interest and taxes (`EBIT`), and earnings after interest before income taxes (`EBT`). | `Three Statements`, `Corporate Roll-Up` |
 | <a id="edgar-sec"></a>**EDGAR / SEC** | Securities and Exchange Commission Filings | Official U.S. public-company `10-K`, `10-Q`, `S-1`, and `6-K` disclosures cited in the benchmark survey. | Benchmarks |
-| <a id="ffo"></a>**FFO** | Funds From Operations | Real-estate earnings metric equal to `GAAP Net Income + Facility Book D&A + Brownfield ARO Accretion`. | `Three Statements`, `Summary` |
+| <a id="ffo"></a>**FFO** | Funds From Operations | Net income plus facility depreciation, connection rights amortization and accretion of the retirement obligation. | `Three Statements`, `Summary` |
 | <a id="fpa"></a>**FP&A** | Financial Planning and Analysis | Internal finance team managing capacity budgets, unit economics, liquidity, and multi-year forecasts. | Benchmarks |
 | <a id="gaap"></a>**GAAP** | Generally Accepted Accounting Principles | Standard U.S. financial-reporting rules governing the Income Statement, Balance Sheet, and Cash Flows. | `Three Statements`, `Summary` |
 | <a id="gm"></a>**GM** | Gross Margin | Gross profit as a percentage of revenue, reported on both an unburdened GAAP and hardware-burdened basis. | `Summary`, `Three Statements` |
@@ -252,4 +252,5 @@ On **Inputs**, an **ID** is the whole number that identifies a deal or scenario.
 | <a id="chk-01-13"></a>**`CHK-01` .. `CHK-15`** | Model integrity, required DSCR, engineering, portfolio and contract checks. | `Checks!A6:E16`, `Checks!A26:E29` |
 | <a id="adv-01"></a>**`ADV-01`** | Debt-yield advisory. `REVIEW` flags annualized Year 3 Q4 debt yield below the active target in `Inputs!C97` when ending debt is material. | `Checks!C17:D17` |
 | <a id="master"></a>**`MASTER`** | Overall verdict for model integrity and the required DSCR check. The debt-yield advisory has its own status. | `Checks!D18` |
+| <a id="adv-02"></a>**`ADV-02`** | Every generator case needs site air review. Ask the host for emissions data at a leased site. | `Checks!C30:E30` |
 | <a id="ctx-sig"></a>**`CTX-SIG`** | Readable scenario context showing selected case and model identifiers. The page-four assumption record shows the active values separately. | `Checks!C19`, `Summary!B147` |

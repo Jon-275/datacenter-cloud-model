@@ -229,7 +229,7 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "scenario_id": ("1..4", "Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers."),
     "operating_mode": ("1..4", "1=Self-Build Neocloud, 2=Leased-Colo, 3=Token Factory, 4=Turnkey PropCo."),
     "primary_chip_id": ("1..9", "Gen-1 accelerator SKU deployed across Phases 1-3 at initial RFS."),
-    "refresh_chip_id": ("1..9", "Gen-2 accelerator SKU deployed at Year-6 fleet refresh when enabled."),
+    "refresh_chip_id": ("1..9", "If row 15 is on, each phase switches to this chip after the contract term in row 55."),
     "cooling_tier_id": ("1..4", "1=Air Hall, 2=Air+L2A Sidecar, 3=Chiller DLC, 4=Warm-Water ASHRAE W45."),
     "gpu_useful_life_yrs": ("4..6", "GAAP book straight-line life (4y Nebius, 5y Lambda, 6y CoreWeave)."),
     "workload_profile_id": ("1..4", "1=Chat 60 tok/s, 2=Reasoning 75 tok/s, 3=Agentic 100 tok/s, 4=Batch 20 tok/s."),
@@ -270,9 +270,15 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "contract_term_qtrs": ("1..40", "Duration of committed take-or-pay compute contracts in quarters."),
     "customer_prepay_pct": ("0%..100%", "Upfront customer prepayment as a share of committed IT CapEx."),
     "spot_base_util": ("0%..100%", "Baseline utilization achieved on the uncontracted spot GPU pool."),
-    "secondary_rate_retain": ("0%..100%", "Post-contract rental rate retention when Year-6 refresh is off."),
+    "secondary_rate_retain": (
+        "0%..100%",
+        "Share of the committed rate earned after the contract ends for either generation. The effective share after stress ranges from 20% to 95%.",
+    ),
     "hw_vendor_deposit_pct": ("0%..100%", "OEM hardware deposit paid two quarters ahead of tranche RFS."),
-    "unpaid_capex_ap_pct": ("0%..100%", "Share of delivered IT CapEx settled in cash one quarter post-RFS."),
+    "unpaid_capex_ap_pct": (
+        "0%..100%",
+        "Share of equipment cost paid one quarter after delivery. Any unpaid balance at sale is due at closing.",
+    ),
     "colo_rent_kw_mo": (">= 0", "Turnkey third-party colocation lease rate paid per Critical IT kW-month."),
     "colo_lease_term_qtrs": (
         "1..80",

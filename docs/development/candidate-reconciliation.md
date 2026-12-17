@@ -1,4 +1,4 @@
-# Model reconciliation for the next release
+# Model reconciliation for v0.5.0
 
 December 16, 2026 · [Calculation methods](../model-methods.md) · [Test procedures](../../tests/README.md)
 
@@ -22,7 +22,7 @@ Across all five deals and four standard scenarios, campus sponsor NPV, sponsor I
 
 The model now calculates each campus at its own size and age. It charges management fees to the JV, holds financing proceeds until needed and pays claims before distributing sale proceeds. Expired operating rights carry no continuing earnings without renewal.
 
-| Default portfolio at a 14.5% discount rate | v0.4.0 | Candidate | Change |
+| Default portfolio at a 14.5% discount rate | v0.4.0 | v0.5.0 | Change |
 | --- | ---: | ---: | ---: |
 | Present value of quarters 1–39 | 12,471.12 | 11,789.56 | -681.56 |
 | Present value of quarter 40, including sale | 19,666.01 | 20,807.07 | +1,141.06 |
@@ -32,9 +32,9 @@ Total negative quarterly equity flows increased from $5,062.24 to $6,789.32. Mor
 
 ## Desktop checks
 
-The source workbook is from [the candidate build](https://github.com/Jon-275/datacenter-cloud-model/commit/f1552a551e9af188bd17bb785fae6971296960e1). Two offline Ubuntu builds matched on the workbook, four-page PDF and five previews. The prior workbook SHA-256 was `afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03`.
+The source workbook is from [the tested build](https://github.com/Jon-275/datacenter-cloud-model/commit/f1552a551e9af188bd17bb785fae6971296960e1). Two offline Ubuntu builds matched on the workbook, four-page PDF and five previews. The prior workbook SHA-256 was `afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03`.
 
-| Candidate artifact | SHA-256 |
+| v0.5.0 file | SHA-256 |
 | --- | --- |
 | Workbook | `7ac90aec9c3a7c2ea08d858ae1dc7df80ad198be53c44b643a792490966e0b6d` |
 | Summary PDF | `76896e8e28026729ce4e3fa4095ddba8cb63c59d2ec538f67b028ab89cd6549a` |

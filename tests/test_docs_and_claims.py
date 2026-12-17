@@ -290,6 +290,9 @@ class DocsAndClaimsTests(unittest.TestCase):
         live = case[("Sensitivities", "C70")]
         reference = case[("Sensitivities", "D70")]
         delta = case[("Sensitivities", "E70")]
+        coverage = guide.split("## 3. Check exceptions", 1)[1].split("## 4.", 1)[0]
+        self.assertIn(f"({case['Summary', 'E88']:.2f}x)", coverage)
+        self.assertIn(f"({case['Debt & Preferred', 'C54']:.2f}x in {case['Debt & Preferred', 'B54']})", coverage)
         self.assertIn("**Edit case** on Summary", guide)
         self.assertIn("`Inputs!G120`", guide)
         self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
@@ -580,6 +583,13 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(sr_by_key["eff_g1_commit_rate_hr"].modes_display, "M1, M2, M3")
         self.assertEqual(sr_by_key["eff_g2_commit_rate_hr"].modes_display, "M1, M2, M3")
 
+        # These events follow the phase contract and sale date, which vary by case.
+        self.assertIn("each phase", sr_by_key["refresh_chip_id"].note)
+        self.assertIn("row 55", sr_by_key["refresh_chip_id"].note)
+        self.assertIn("either generation", sr_by_key["secondary_rate_retain"].note)
+        self.assertIn("20% to 95%", sr_by_key["secondary_rate_retain"].note)
+        self.assertIn("at sale", sr_by_key["unpaid_capex_ap_pct"].note)
+
         sheet_input_nums = [sr.row_num for sr in sheet_rows if sr.row_kind == "INPUT"]
         for r_in in sheet_input_nums:
             self.assertIn(r_in, doc_by_row, f"Editable Inputs row {r_in} missing from docs/input-reference.md")
@@ -755,6 +765,22 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(len(fx.cooling_tiers), len(COOLING_TIERS))
 
         ev_base = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1})
+        baseline = (ROOT / "docs/getting-started.md").read_text(encoding="utf-8").split("## 2.", 1)[0]
+        self.assertIn(f"{ev_base['Summary', 'I46']:.1%} to {ev_base['Summary', 'I48']:.1%}", baseline)
+        methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
+        coverage = methods.split("**Deal 1 example (Debt & Preferred).**", 1)[1].split("\n", 1)[0]
+        available, service, quarter, low = (ev_base["Debt & Preferred", cell] for cell in ("C49", "D49", "B54", "C54"))
+        self.assertIn(f"${available:,.1f}M", coverage)
+        self.assertIn(f"${service:,.1f}M", coverage)
+        self.assertIn(f"{available / service:.2f}x", coverage)
+        self.assertIn(f"{low:.2f}x in {quarter}", coverage)
+        for sheet, heading, cells in (
+            ("Three Statements", "**Deal 1 example (Summary page 2).**", ("G7", "G10", "G12")),
+            ("Valuation & Returns", "**Deal 1 example.**", ("D12", "D13", "D14")),
+        ):
+            example = methods.split(heading, 1)[1].split("\n", 1)[0]
+            for cell in cells:
+                self.assertIn(f"${abs(ev_base[sheet, cell]):,.1f}M", example)
         ev_uc3_cash = self.compiled.evaluate(
             {**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Pre-NTP & Queue Security", "E23"): 0.0}
         )

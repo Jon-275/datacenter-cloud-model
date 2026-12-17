@@ -1,16 +1,24 @@
-# Documentation
+# Workbook guides for v0.5.0
+
+<a id="documentation"></a>
+<a id="get-started"></a>
 
 **[Download the workbook](../workbook/datacenter-neocloud-model.xlsx)** · **[View the summary (PDF)](examples/datacenter-ic-example.pdf)** · **[Review the website](https://jon-275.github.io/datacenter-cloud-model/)**
 
-## Get started
+## Review a deal
 
-- [Five-minute walkthrough](getting-started.md). Open the example, change an assumption, check the result, and save a PDF.
-- [Workbook guide](model-guide.md). Find returns, compare cases, or review a portfolio.
+Follow the [five-minute walkthrough](getting-started.md) to change a price in the leased case, check the result and save a four-page PDF. The examples use sample assumptions. Replace them with your contract terms, utility tariff and supplier quotes before relying on the results.
 
-## Look up inputs and calculations
+<a id="look-up-inputs-and-calculations"></a>
 
-- [Inputs reference](input-reference.md). Find editable cells, assumptions, and units.
-- [Calculation schedules](workbook-schedules.md). Trace costs, cash flow, debt, and checks.
-- [Calculation methods](model-methods.md). See how the model works, with worked examples.
-- [Market benchmarks](requirements-and-benchmarks.md). Find the sources for costs, tariffs, and equipment.
-- [Glossary](glossary.md). Look up terms and acronyms.
+| In the workbook | What to do | Where to look |
+| --- | --- | --- |
+| Start Here | Open the sample and note the active deal and scenario. | [Workbook guide](model-guide.md) |
+| Inputs | Choose a deal, set the stress and edit the source cells. | [Inputs reference](input-reference.md) and [market benchmarks](requirements-and-benchmarks.md) |
+| Summary | Check returns, peak borrowing and debt coverage. Follow up on open items. | [Read the four pages](model-guide.md#summary) and [interpret check codes](workbook-schedules.md#checks) |
+| Unit Economics and Chip & Cooling Specs | Compare the selling price with the cost per unit. Check the hall can support the racks. | [Costs and equipment](model-guide.md#unit-economics) |
+| Sensitivities | Compare your case with a fixed reference or test a range of prices. | [Case comparisons](model-guide.md#sensitivities) |
+| Corporate Roll-Up | Set site sizes, start dates and ownership. Review the cash available to the parent. | [Portfolio analysis](model-guide.md#corporate-roll-up) |
+| Appendix | Trace a result back to a quarter or check a formula. | [Calculation schedules](workbook-schedules.md) and [calculation methods](model-methods.md) |
+
+Use the [glossary](glossary.md) for terms and abbreviations.

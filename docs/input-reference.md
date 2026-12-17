@@ -1,13 +1,18 @@
 # Inputs reference
 
-Find inputs in workbook row order below. Set the deal in `C4` and the stress in `C5`. Edit the indicated deal column in `E:I` or the indicated stress column in `E:H`. The **Assumption** column shows the read-only value used by the model.
+Select the deal in `Inputs!C4` and the stress in `C5`. Check the source columns beside the selectors before editing. A change to a stress can affect every deal using it.
 
-Column D shows **SHARED** or **VARIES** for most deal inputs. Pricing rows instead name the exact editable cell. **Scenario drivers** opens the stress grid. **Review Summary**, **Check results**, and **Compare cases** are available from the top of Inputs.
+| Where to edit | What to enter |
+| --- | --- |
+| Deal columns E through I | Use the column for the selected deal. Column D shows **SHARED** or **VARIES** on most rows. Pricing rows name the editable cell. |
+| **Scenario drivers**, columns E through H | Edit the selected stress. A multiplier of 0.85 reduces the corresponding base value by 15%. |
+| **Assumption**, column C below the selectors | Read the active value here. To change it, edit the source cell. |
 
-**Custom assumptions** covers changes to the selected deal, selected stress, selected pre-construction inputs, and applicable rows in the chip and cooling catalogs. The case keeps its name. The label clears when its source values match the preset again.
+Use the units on each row. For $5 million in a `$M` field, enter `5`. For 20%, enter `20%` or `0.20`. Follow the bounds on each row. Some changes can be negative and some percentages exceed 100%.
 
-- **Mode scope codes:** `All` = active in Operating Modes `1-4`; `M1` = Self-Build Neocloud; `M2` = Leased-Colo Neocloud; `M3` = Full-Stack Token Factory; `M4` = Turnkey PropCo Landlord.
-- **Dollar and unit basis:** enter amounts in nominal dollars for the units shown (`$M`, `$M / MW`, `$/kW-mo`, `$/Chip-hr`, `$ / MWh`, `$ / 1M Tok`). Percentages are stored as decimals (`0.00` to `1.00`, formatted as `%`).
+**Custom assumptions** appears when you edit the selected deal, stress, pre-construction values or applicable chip and cooling settings. Restore those values to clear the label. [Covenant years](#covenant-years) stay in effect across deals. Check them separately.
+
+For inputs outside this sheet, see [portfolio ownership](#portfolio-inputs), [site and utility deposits](#site-inputs) and [debt coverage](#covenant-years).
 
 [Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Five-minute walkthrough](getting-started.md)
 
@@ -15,35 +20,41 @@ Column D shows **SHARED** or **VARIES** for most deal inputs. Pricing rows inste
 
 ## Key assumptions (start here)
 
-Start with the assumptions that have the most effect on returns, unit costs, and room under debt covenants.
+Check these assumptions before comparing returns. The default column shows the sample deal. Replace the figures with terms for your site.
 
 | Sheet & cells | Assumption | Deal 1 default | Primary outputs driven |
 | --- | --- | --- | --- |
 | `Inputs!E8:I8` | Operating Mode (`1-4`) | `1` (Self-Build) | Switches PropCo build, `ASC 842` colo lease, token API, or landlord rent |
-| `Inputs!E9:I9` | Gen-1 Chip Architecture (`1-9`) | `4` (`GB300 NVL72`) | Chips per MW, hardware BOM, rack `kW`/weight, and `$/1M` token speed |
+| `Inputs!E9:I9` | Gen-1 Chip Architecture (`1-9`) | `4` (`GB300 NVL72`) | Chips per MW, hardware cost, rack power and weight, and cost per million tokens |
 | `Inputs!E11:I11` | Facility Cooling Tier (`1-4`) | `4` (`ASHRAE W45`) | `Effective PUE`, MEP CapEx, `CDU` count, and `AUTO-RETROFIT` flag |
 | `Inputs!E12:I12` | GPU GAAP Useful Life (`4-6` yrs) | `5` years | Hourly hardware D&A (`$/Chip-hr` TCO) and Burdened Compute Gross Margin |
 | `Inputs!E22:I28` | Data Centers (`1..N`), Phase MW & RFS | `1` x `25/35/40 MW` (`Q3/Q5/Q8`) | Total campus megawatts, construction `IDC`, and sponsor equity cures |
 | `Inputs!E51:I51` | Committed Rate Override (`$/hr`) | `$0.00` (`$5.45` cat.) | Contracted [RPO](glossary.md#rpo) backlog, `DSCR`, `Debt Yield`, and project IRR |
 | `Inputs!E56:I56` | Upfront Customer Prepayment (`%`) | `20.0%` | Net unprepaid GPU [DDTL](glossary.md#ddtl) loan size and upfront sponsor equity |
 | `Inputs!E75:I75` | Utility Grid Power Tariff (`$/MWh`) | `$62.00` | Changes grid electricity costs and unit margins. |
-| `Pre-NTP & Queue Security!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | Off-balance-sheet L/Cs vs. trapped Balance Sheet `Restricted Cash` |
-| `Corporate Roll-Up!I6:I10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Wholly-Owned vs. Consolidated `VIE` (`NCI`) vs. off-balance-sheet `JV` |
+| `Pre-NTP & Queue Security!E23:I23` | Standby L/C Substitution Share (`%`) | `65.0%` | How much collateral the sponsor must post in cash |
+| `Corporate Roll-Up!I6:I10` | Cluster Consolidation Mode (`1-3`) | `1, 1, 1, 3, 2` | Which sites contribute to consolidated revenue and debt |
 
 ## Selector code tables
 
-Use whole-number codes in selector rows:
+Use whole numbers for these selections. The Modes column in the detailed tables shows where an input applies. For example, M2 means leased colocation. All means all four modes.
 
 | Selector | Valid codes and meanings |
 | --- | --- |
-| Reference Deal (`C4`) | `1` = GB300 Self-Build · `2` = GB300 Leased-Colo · `3` = Vera Rubin Token Factory · `4` = Turnkey PropCo Landlord · `5` = Brownfield Air Retrofit / Custom |
-| Global Stress (`C5`) | `1` = Base Case · `2` = Upside Case · `3` = Downside Case · `4` = 6-Mo Energization Delay (`+2` qtr RFS slip, `+8%` CapEx, `-3.0%` spot/inference utilization delta, `+5.0%` electricity tariff multiplier, `+75 bps` spread) |
+| Reference Deal (`C4`) | `1` = GB300 Self-Build · `2` = GB300 Leased-Colo · `3` = Rubin Token Factory · `4` = Turnkey PropCo · `5` = Air Retrofit / Custom |
+| Global Stress (`C5`) | `1` = Base Case · `2` = Upside Case · `3` = Downside Case · `4` = 6-Mo Energization Delay (`+2` qtr RFS slip, `+8%` CapEx, 3 percentage point drop in spot and inference utilization, `+5.0%` electricity tariff multiplier, `+75 bps` spread) |
 | Operating Mode | `1` = Self-Build Neocloud (`M1`) · `2` = Leased-Colo Neocloud (`M2`) · `3` = Full-Stack Token Factory (`M3`) · `4` = Turnkey PropCo Landlord (`M4`) |
 | Accelerator SKU | `1` = HGX H200 Air · `2` = DGX/HGX B200 · `3` = GB200 NVL72 · `4` = GB300 NVL72 · `5` = Vera Rubin VR200 NVL72 · `6` = Instinct MI355X · `7` = Helios MI455X · `8` = TPU v7 Ironwood · `9` = Trainium3 UltraServer |
 | Cooling Tier | `1` = Tier A Air (`<=50 kW`) · `2` = Tier B Air + L2A Sidecar (`<=145 kW`) · `3` = Tier C Chiller DLC (`<=260 kW`) · `4` = Tier D Warm-Water DLC (`ASHRAE W45`, `<=300 kW`) |
 | GPU Useful Life | `4`, `5`, or `6` years straight-line GAAP book life |
 | Workload SLA | `1` = Chat (`60 tok/s/user`) · `2` = Reasoning (`75 tok/s/user`) · `3` = Agentic (`100 tok/s/user`) · `4` = Batch (`20 tok/s/user`) |
 | Terminal Method | `1` = Exit Cap Rate (`M4`) or Terminal EV/EBITDA (`M1-M3`) · `2` = Facility & Hardware Asset Salvage |
+
+### Timing and units to check
+
+- **Equipment replacement.** The Year 6 note in the workbook assumes a five-year contract. Count from each phase's service date. A phase that starts in quarter 8 with a 20-quarter term replaces its fleet in quarter 28 if refresh is on.
+- **Standalone loan sizing.** Row 137 takes monthly rent per kW. Divide an annual quote per kW by 12. Rows 138 and 139 take annual costs in millions per MW.
+- **Sale costs.** Use rows 131–134 for obligations outside the forecast. The model already pays outstanding equipment invoices and settles customer advances at sale.
 
 <!-- BEGIN SYNC:INPUTS_DICTIONARY -->
 <a id="deal-and-stress-controls"></a>
@@ -67,7 +78,7 @@ Use whole-number codes in selector rows:
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 8 | Operating Mode Selector (1-4) | Code 1-4 | 1 | 1..4 | All | 1=Self-Build Neocloud, 2=Leased-Colo, 3=Token Factory, 4=Turnkey PropCo. |
 | 9 | Gen-1 Primary Chip Architecture (1-9) | SKU 1-9 | 4 | 1..9 | All | Gen-1 accelerator SKU deployed across Phases 1-3 at initial RFS. |
-| 10 | Gen-2 Fleet Refresh Chip Architecture (1-9) | SKU 1-9 | 5 | 1..9 | M1, M2, M3 | Gen-2 accelerator SKU deployed at Year-6 fleet refresh when enabled. |
+| 10 | Gen-2 Fleet Refresh Chip Architecture (1-9) | SKU 1-9 | 5 | 1..9 | M1, M2, M3 | If row 15 is on, each phase switches to this chip after the contract term in row 55. |
 | 11 | Facility Cooling Architecture Tier (1-4) | Tier 1-4 | 4 | 1..4 | All | 1=Air Hall, 2=Air+L2A Sidecar, 3=Chiller DLC, 4=Warm-Water ASHRAE W45. |
 | 12 | GPU & Networking GAAP Useful Life | Years | 5 | 4..6 | M1, M2, M3 | GAAP book straight-line life (4y Nebius, 5y Lambda, 6y CoreWeave). |
 | 13 | Target Inference Workload / SLA Profile (1-4) | Prof 1-4 | 2 | 1..4 | M1, M2, M3 | 1=Chat 60 tok/s, 2=Reasoning 75 tok/s, 3=Agentic 100 tok/s, 4=Batch 20 tok/s. |
@@ -139,9 +150,9 @@ Use whole-number codes in selector rows:
 | 55 | Committed Compute Contract Duration | Quarters | 20 | 1..120 | M1, M2, M3 | Duration of committed take-or-pay compute contracts in quarters. |
 | 56 | Upfront Customer Prepayment (% Committed CapEx) | % | 20.0% | 0%..100% | M1, M2 | Upfront customer prepayment as a share of committed IT CapEx. |
 | 57 | On-Demand / Spot Pool Base Utilization | % | 68.0% | 0%..100% | M1, M2 | Baseline utilization achieved on the uncontracted spot GPU pool. |
-| 58 | Post-Contract Secondary Rental Rate Retention | % | 50.0% | 0%..100% | M1, M2 | Post-contract rental rate retention when Year-6 refresh is off. |
+| 58 | Post-Contract Secondary Rental Rate Retention | % | 50.0% | 0%..100% | M1, M2 | Share of the committed rate earned after the contract ends for either generation. The effective share after stress ranges from 20% to 95%. |
 | 59 | OEM / GPU Vendor Prepayment Deposit | % | 20.0% | 0%..100% | M1, M2, M3 | OEM hardware deposit paid two quarters ahead of tranche RFS. |
-| 60 | CapEx Incurred-but-Unpaid Quarter-End AP | % | 20.0% | 0%..100% | M1, M2, M3 | Share of delivered IT CapEx settled in cash one quarter post-RFS. |
+| 60 | CapEx Incurred-but-Unpaid Quarter-End AP | % | 20.0% | 0%..100% | M1, M2, M3 | Share of equipment cost paid one quarter after delivery. Any unpaid balance at sale is due at closing. |
 | 61 | Leased Turnkey Colocation Rate (Mode 2) | $/kW-mo | $165.00 | >= 0 | M2 | Turnkey third-party colocation lease rate paid per Critical IT kW-month. |
 | 62 | Colocation Lease Term (ASC 842) | Quarters | 40 | 1..120 | M2 | Contiguous host coverage from each hall's RFS. A longer term models an agreed extension. |
 | 63 | ASC 842 Incremental Borrowing Rate | % | 7.20% | 1%..50% | M2 | Incremental borrowing rate used to value ASC 842 ROU assets and liabilities. |
@@ -291,9 +302,11 @@ Use whole-number codes in selector rows:
 | 143 | Replacement Equipment Eligible for Bonus | % | 100.0% | 0%..100% | All | Eligible share of replacement equipment placed in service. The rest uses the planning life. |
 <!-- END SYNC:INPUTS_DICTIONARY -->
 
+<a id="site-inputs"></a>
+
 ## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
 
-**Pre-NTP & Queue Security** (`Tab 9`, Section 1) stores air planning estimates, schedule assumptions, utility queue collateral, transformer slot deposits, [ASC 805-50](glossary.md#asc-805-50) connection rights, and [ASC 410-20](glossary.md#asc-410-20) brownfield [ARO](glossary.md#aro) assumptions across Deals `1` to `5` (`Cols E:I`, copied into Active Column `D` via `Inputs!C4`).
+On **Pre-NTP & Queue Security**, enter the site assumptions for Deals 1–5 in columns E through I. Column D shows the deal selected in `Inputs!C4`. Check the timing, collateral and transformer deposits before reviewing the cash requirement.
 
 The table uses the exact workbook labels. Rows 12–19 show synthetic planning assumptions and screen results. Confirm the emissions basis, permit requirements, and review timetable for each site with the permitting authority. [EPA Title V criteria](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit)
 
@@ -330,6 +343,8 @@ The table uses the exact workbook labels. Rows 12–19 show synthetic planning a
 On **Debt & Preferred**, enter the **First covenant year** in `B51` and the **Last covenant year** in `B52`. Use whole model years from 1 through 10, in order. Enter the same year twice to test a single year. These controls apply across deals until changed.
 
 The default covers Years 3–6. The [required coverage test](workbook-schedules.md#debt-and-preferred) uses the floor in `Inputs!C96`. The lowest quarterly ratio highlights potential shortfalls within the selected years.
+
+<a id="portfolio-inputs"></a>
 
 ## Corporate Roll-Up portfolio and HoldCo assumptions (Tab 7)
 
