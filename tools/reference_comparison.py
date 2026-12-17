@@ -143,7 +143,7 @@ def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
         active = reg.cell("summary", key)
         reference = _snapshot_choice(str(snapshot.metrics[index]) for snapshot in SNAPSHOTS)
         change = f'=IF(AND(ISNUMBER(C{row}),ISNUMBER(D{row})),ROUND((C{row}-D{row})*{scale},{digits}),"N/A")'
-        if key == "avg_dscr":
+        if key == "avg_dscr" and ("debt", "dscr_start_year") in reg.cells:
             first = reg.cell("debt", "dscr_start_year").abs_ref
             last = reg.cell("debt", "dscr_end_year").abs_ref
             valid = reg.cell("debt", "dscr_valid").abs_ref

@@ -979,11 +979,16 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     debt = value("Debt & Preferred", d["prop_end"], 40) + float(prior)
                     self.assertAlmostEqual(value("Debt & Preferred", d["tot_debt_end"], 40), debt, places=8)
                     preferred_draws = float(vals[("Debt & Preferred", f"D{d['pref_draw']}")])
+                    unpaid = value("Three Statements", f["bs_capex_ap"], 40)
+                    self.assertAlmostEqual(
+                        unpaid, value("CapEx & D&A", x["tot_it_add"], 40) * selected["unpaid_capex_ap_pct"]
+                    )
                     base_exit = (
                         value("Valuation & Returns", v["term_ev_row"], 40)
                         + value("Three Statements", f["bs_cash"], 40)
                         + value("Three Statements", f["bs_restr_cash"], 40)
                         - value("Three Statements", f["bs_aro_liab"], 40)
+                        - unpaid
                         - value("Revenue & RPO", rv["def_end"], 40)
                         - max(
                             value("Debt & Preferred", d["pref_end"], 40),
