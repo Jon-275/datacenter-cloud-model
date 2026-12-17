@@ -174,10 +174,10 @@ def build_decision_workflow(wb: Workbook, ref: dict[str, Any]) -> None:
     """Use completed schedules so no financial calculation depends on a display panel."""
     summary = wb["Summary"]
     _comparison(summary, ref["reg"], ref["val"])
-    valid = "AND('Inputs'!$K$4,'Inputs'!$K$5,'Inputs'!$K$151,SUM('Inputs'!$K$155:$K$161)=0)"
-    for coordinate in ("B3", "B14", "B24", "I8", "I9", "I10", "I11", "I12", "I13", "I14"):
+    valid = "AND('Inputs'!$K$4,'Inputs'!$K$5,'Inputs'!$K$151,'Inputs'!$K$162,SUM('Inputs'!$K$155:$K$161)=0)"
+    for coordinate in ("B3", "B14", "B24", "E11", "I8", "I9", "I10", "I11", "I12", "I13", "I14"):
         cell = summary[coordinate]
-        issue = "Check the deal, price and scenario on Inputs" if coordinate in ("B3", "B24") else "N/A"
+        issue = "Check the deal terms and scenario on Inputs" if coordinate in ("B3", "B24") else "N/A"
         cell.value = f'=IF({valid},{cell.value[1:]},"{issue}")'
     _diligence(wb["Checks"], ref)
     ws = wb["Corporate Roll-Up"]

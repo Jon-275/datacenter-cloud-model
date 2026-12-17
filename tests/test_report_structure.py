@@ -1386,7 +1386,8 @@ class ReportStructureTests(unittest.TestCase):
         quarters = [(debt_sheet, f"{q_col(q)}{debt_row}") for q in range(1, 41)]
         self.assertEqual(
             cell.value,
-            f"=MAX({qsheet(debt_sheet)}!{quarters[0][1]}:{quarters[-1][1]})",
+            "=IF(AND('Inputs'!$K$4,'Inputs'!$K$5,'Inputs'!$K$151,'Inputs'!$K$162,SUM('Inputs'!$K$155:$K$161)=0),"
+            f'MAX({qsheet(debt_sheet)}!{quarters[0][1]}:{quarters[-1][1]}),"N/A")',
         )
 
         no_debt = {f"E{reg.cell('inputs', key).row}": 0 for key in ("propco_max_ltc", "ddtl_advance_rate")}
@@ -1494,6 +1495,7 @@ class ReportStructureTests(unittest.TestCase):
                 ("Inputs", "K4"): True,
                 ("Inputs", "K5"): True,
                 ("Inputs", "K151"): True,
+                ("Inputs", "K162"): True,
                 (project_irr.sheet, project_irr.coord): 0.0,
                 (equity_irr.sheet, equity_irr.coord): "N/A",
             }

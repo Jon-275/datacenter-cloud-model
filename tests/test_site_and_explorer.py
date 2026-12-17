@@ -329,8 +329,10 @@ class SiteAndExplorerTests(unittest.TestCase):
         """Direct readers to the actual editable selectors and driver rows."""
         home = (ROOT / "site/index.html").read_text(encoding="utf-8")
         methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
-        self.assertIn("Choose a deal in <code>Inputs!C4</code>", home)
-        self.assertIn("<code>Inputs!E8:I8</code>", home)
+        self.assertIn("Choose a deal and scenario by name. Use Deal Setup", home)
+        reference = (ROOT / "docs/input-reference.md").read_text(encoding="utf-8")
+        self.assertIn("`Inputs!C4` and `C5`", reference)
+        self.assertIn("`Inputs!E8:I8`", reference)
         self.assertNotIn("Inputs!C8", home)
         self.assertIn("Inputs!E23:I28", methods)
         self.assertIn("Inputs!E51`, `E56", methods)

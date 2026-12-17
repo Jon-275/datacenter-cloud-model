@@ -241,7 +241,7 @@ def thresholds(plan: Record) -> str:
             table("Driver | Base → test | Equity IRR change | Extra equity ($M) | DSCR change", ranking),
             "Each row applies one Downside change to Base, except for the two-quarter slip from the delay case. Rows rank by absolute equity IRR change in percentage points (pp). Positive cash changes require more equity. Unranked tests appear last.",
             "## Where does each test pass?",
-            "Each column tests its own minimum. The lender floor comes from the workbook."
+            "Each column tests its own minimum. The lender floor comes from the workbook. To test a selling price, divide it by the Base price and enter the result in Custom at Sensitivities!F110. Leave the other Custom drivers at Base. This changes all selling prices together."
             + (" No equity IRR hurdle was supplied." if "equity_irr" not in targets else ""),
             table("Driver | Tested range | " + " | ".join(headers), limits),
             "Minimum and maximum show the approximate passing side of a crossing. All pass and None pass cover only available samples. Nonmonotone means the result reversed direction. Review the sampled values and missing points in analysis.json before relying on a limit.",

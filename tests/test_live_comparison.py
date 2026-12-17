@@ -91,6 +91,44 @@ class LiveComparisonTests(unittest.TestCase):
         self.assertEqual(before["Summary", "I10"], after["Summary", "I10"])
         self.assertEqual(after[SHEET, "D70"], self.cached[SHEET, "D70"])
 
+    def test_missing_and_invalid_deal_terms_withhold_all_comparisons(self) -> None:
+        """A missing, negative or text quote cannot turn into a valid-looking catalog return."""
+        for price in (None, -1, "bad rate"):
+            with self.subTest(price=price):
+                values = self.compiled.evaluate(self.literals | {("Inputs", "E51"): price})
+                self.assertEqual(values["Summary", "I10"], "N/A")
+                self.assertEqual(values["Summary", "K29"], "N/A   /   N/A")
+                self.assertEqual(values["Inputs", "D154"], "Check")
+                self.assertEqual(values[SHEET, "B117"], "Check inputs")
+                for address in ("B94", "D94", "F94", "C125"):
+                    self.assertEqual(values[SHEET, address], "N/A")
+        for edits in ({"E8": 1.5}, {"E9": 0, "E51": 6}, {"C4": 3, "G68": 1.5}, {"E143": 1.5}):
+            with self.subTest(edits=edits):
+                values = self.compiled.evaluate(
+                    self.literals | {("Inputs", addr): value for addr, value in edits.items()}
+                )
+                self.assertEqual(values["Summary", "I10"], "N/A")
+                self.assertEqual(values[SHEET, "B117"], "Check inputs")
+        untouched = self.compiled.evaluate(self.literals | {("Inputs", "F51"): None})
+        self.assertEqual(untouched[SHEET, "B94"], self.cached[SHEET, "B94"])
+
+    def test_catalog_prices_required_only_when_used(self) -> None:
+        """Check both generations before a catalog price can drive comparisons."""
+        for cell, bad in (("W9", None), ("W9", -1), ("W9", "bad"), ("W10", None)):
+            with self.subTest(cell=cell, bad=bad):
+                edited = self.literals | {
+                    ("Chip & Cooling Specs", cell): bad,
+                    ("Inputs", "E10"): 5,
+                    ("Inputs", "E15"): 1,
+                }
+                values = self.compiled.evaluate(edited)
+                self.assertEqual(values["Inputs", "D154"], "Check")
+                self.assertEqual(values["Summary", "E11"], "N/A")
+                self.assertEqual(values[SHEET, "B117"], "Check inputs")
+                override = self.compiled.evaluate(edited | {("Inputs", "E51"): 6.1})
+                self.assertEqual(override["Inputs", "D154"], 6.1)
+                self.assertEqual(override[SHEET, "B117"], "Ready")
+
     def test_invalid_pastes_and_covenant_exclusions(self) -> None:
         """A bad driver blocks only that scenario, while unavailable coverage has no change."""
         for coord, value in (("F110", 0), ("F111", None), ("F113", 1.5), ("F115", "5"), ("F116", True)):

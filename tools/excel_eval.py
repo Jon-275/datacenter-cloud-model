@@ -411,7 +411,10 @@ def _eval_ast(node: tuple[Any, ...], values: dict[tuple[str, str], Any]) -> Any:
                 or not re.fullmatch(r"#(?:'Inputs'|Inputs)!\$?[A-I]\$?[1-9][0-9]{0,2}", location)
             ):
                 raise FormulaEvalError("Only internal Inputs links are supported")
-            return _eval_ast(raw_args[1], values)
+            label = _eval_ast(raw_args[1], values)
+            if label != "Edit " + location.split("!")[1].replace("$", ""):
+                raise FormulaEvalError("Edit label does not match its destination")
+            return label
         if fn == "IF":
             cond = _eval_ast(raw_args[0], values)
             if bool(cond):

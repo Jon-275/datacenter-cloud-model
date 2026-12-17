@@ -106,7 +106,9 @@ def _drivers(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, selectors_valid
             checks.append(guard)
             # Keep intermediate arithmetic defined even on pasted text. Invalid outputs are withheld below.
             binding[driver.sheet, driver.coord] = f'=IF({col}$117="Ready",{source},{base.value})'
-        status = f'=IF({selectors_valid},IF({"+".join(checks)}=0,"Ready","Check inputs"),"Check IDs")'
+        status = (
+            f'=IF({selectors_valid},IF(AND({"+".join(checks)}=0,\'Inputs\'!$K$162),"Ready","Check inputs"),"Check IDs")'
+        )
         write_cell(ws, 117, index, status, align=ALIGN_CENTER)
         bindings.append(binding)
     return bindings
@@ -135,7 +137,7 @@ def build_live_comparison(wb: Workbook, ref: dict[str, Any]) -> None:
         ),
         (
             108,
-            "Edit the blue Custom values below. Enter changes as percentages, for example −5% to reduce utilization by five points.",
+            "Custom inputs use 1.10 for a 10% increase, −5% for a five-point cut, 2 for two quarters and 50 for 50 basis points.",
         ),
         (
             118,

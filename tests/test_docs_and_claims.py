@@ -245,7 +245,10 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertNotIn("follows the workbook's tab order", guide)
         self.assertNotIn("Plain-English", (ROOT / "docs/glossary.md").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
-        self.assertIn("getting-started.html). Use the [workbook guide]", readme)
+        self.assertIn("For the public workbook, follow the [five-minute walkthrough]", readme)
+        candidate = next(line for line in readme.splitlines() if line.startswith("**Review v0.6.0**"))
+        for link in ("workbook/datacenter-neocloud-model.xlsx", "docs/getting-started.md", "docs/model-guide.md"):
+            self.assertIn(f"]({link})", candidate)
         inputs = (ROOT / "docs/input-reference.md").read_text(encoding="utf-8")
         tariff = next(line for line in inputs.splitlines() if line.startswith("| `Inputs!E75:I75`"))
         self.assertIn("Changes grid electricity costs and unit margins.", tariff)

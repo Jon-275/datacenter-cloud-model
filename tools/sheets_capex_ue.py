@@ -1478,7 +1478,7 @@ def build_unit_economics_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             14,
-            f"=IF({a['commit_rate_override_hr']}>0,{a['commit_rate_override_hr']},{q_sp}!W{cr})*{a['scen_price_mult']}",
+            f"=IF({a['commit_rate_override_hr']}>0,{a['commit_rate_override_hr']},IF(ISNUMBER({q_sp}!W{cr}),{q_sp}!W{cr},0))*{a['scen_price_mult']}",
             FMT_CURR_3,
             border=BORDER_GRID,
         )

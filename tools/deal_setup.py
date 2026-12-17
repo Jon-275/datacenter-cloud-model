@@ -131,7 +131,7 @@ def build_deal_setup(wb: Workbook, ref: dict[str, Any]) -> None:
     ws["K152"] = f"=IFERROR(AND(K4,ISNUMBER({mode}),INT({mode})={mode},{mode}>=1,{mode}<=4),FALSE)"
     ws["K153"] = f"=AND(K5,ISNUMBER({stress}),{stress}>0)"
     ws["K151"] = (
-        "=IFERROR(AND(K150,K153,ISNUMBER(C158),C158>=0,"
+        "=IFERROR(AND(K150,K153,K163,ISNUMBER(C158),C158>=0,"
         f"IF({mode}=3,AND(COUNT(C159:C162)=4,MIN(C159:C162)>=0,MAX(C159:C161)<=1),"
         f"IF(AND({mode}<=2,C158=0),AND(ISNUMBER(C164),C164=INT(C164),C164>=1,C164<={len(CHIP_CATALOG)}),TRUE))),FALSE)"
     )
@@ -212,7 +212,7 @@ def build_deal_setup(wb: Workbook, ref: dict[str, Any]) -> None:
         # INDEX on the original Inputs table converts an empty source to zero.
         # Inspect the selected source directly before presenting the read-only value.
         missing = _choose(
-            mode, ["CHOOSE(K6," + ",".join(f"ISBLANK({col}{r})" for col in "EFGHI") + ")" for r in sources]
+            mode, ["CHOOSE(K6," + ",".join(f"NOT(ISNUMBER({col}{r}))" for col in "EFGHI") + ")" for r in sources]
         )
         value = _choose(mode, [f"C{r}" for r in sources])
         fill = FILL_ZEBRA if row % 2 else None

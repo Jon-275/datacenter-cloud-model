@@ -79,7 +79,7 @@ Select **Compare cases** on Summary or Inputs. Read across **Live scenario compa
 
 - **Base, Upside, Downside and Delay** use the shared scenario drivers on Inputs. Editing a driver affects all deals that use that scenario. Selecting a scenario changes the active report and portfolio.
 - **Custom** uses its own assumptions in `F110:F116`. Start with the values in the Base column. A price multiplier of 0.90 cuts the price by 10%. A utilization change of −5% removes five percentage points. Custom stays on the comparison sheet. It does not change the active report. Reset or review these terms when switching deals.
-- Select **Rank shocks** to see which change has the largest effect on equity IRR. Each test changes one Base assumption. Selling price falls 15%, utilization falls 10 percentage points, service starts two quarters later or power costs rise 10%. The [analyst study](analyst-skills.md) tests a wider range and estimates when returns or debt coverage fall below a target.
+- Select **Rank shocks** to see which change has the largest effect on equity IRR. Each test changes one Base assumption. Selling price falls 15%, utilization falls 10 percentage points, service starts two quarters later or power costs rise 10%. The optional analyst study tests a wider range and estimates when returns or debt coverage fall below a target.
 - **Historical snapshots** opens fixed examples dated December 3, 2026. Use `B66` to select one. Differences can include model changes and different contract terms. When coverage years differ, the DSCR change shows N/A.
 
 The five formula-driven grids are screening estimates. Read the note beneath each grid before applying the result to a deal.

@@ -35,6 +35,9 @@ class ExcelEvalTests(unittest.TestCase):
         with self.assertRaises(FormulaEvalError):
             compile_workbook({("Inputs", "B1"): '=HYPERLINK("https://example.com","Edit")'}, {"Inputs"}).evaluate({})
 
+        with self.assertRaises(FormulaEvalError):
+            compile_workbook({("Inputs", "B1"): '=HYPERLINK("#Inputs!E8","Edit F51")'}, {"Inputs"}).evaluate({})
+
     def test_reuse_only_identical_formula_graphs(self) -> None:
         """Literal edits must recalculate. Formula or sheet edits require validation again."""
         cells = {("Loan", "D8"): "='Rates'!C1*2"}

@@ -207,12 +207,23 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws.row_dimensions[row].height = height
 
     _merge_band(ws, 3, 2, 9, "Data center financial model", font=FONT_TITLE, align=ALIGN_LEFT)
-    _merge_band(ws, 4, 2, 9, "Assess one campus or review a portfolio. Start with the sample or enter your own terms.", font=FONT_BODY)
+    _merge_band(
+        ws,
+        4,
+        2,
+        9,
+        "Assess one campus or review a portfolio. Start with the sample or enter your own terms.",
+        font=FONT_BODY,
+    )
     for row, label, description in (
         (6, "1. Review the baseline", "Check the project return, sponsor equity and peak borrowing on Summary."),
         (8, "2. Set up the deal", "Choose the deal and scenario. Use Deal Setup to edit the key terms."),
         (10, "3. Compare scenarios", "Compare Base, Upside, Downside, Delay and Custom on the same deal."),
-        (12, "4. Review open items", "Open Due diligence to see who should confirm each assumption or resolve a warning."),
+        (
+            12,
+            "4. Review open items",
+            "Open Due diligence to see who should confirm each assumption or resolve a warning.",
+        ),
         (14, "5. Export Summary", "Print the active Summary sheet. Choose Letter and preview four portrait pages."),
     ):
         ws.row_dimensions[row].height = 23

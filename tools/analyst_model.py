@@ -22,7 +22,7 @@ from release_manifest import WORKBOOK, require_digest
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "workbook" / Path(WORKBOOK).name
 VERSION = "v0.6.0"
-DIGEST = "47a6bbc7deac58b32ef000a184d6fd0e42cef954cd130e264a6e6314c4add69a"
+DIGEST = "bbfd7327cef73dca2444100cea35cdd0780603f5f49a5e94ad711325adc77a69"
 Record = dict[str, Any]
 SELECTORS = ("active_deal_id", "scenario_id")
 

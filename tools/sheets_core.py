@@ -161,6 +161,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws["K6"] = selector_number("$C$4", DEAL_CHOICES)
     ws["K7"] = selector_number("$C$5", STRESS_CHOICES)
     ws.column_dimensions["K"].hidden = True
+    ws.column_dimensions["L"].hidden = True
     deal_valid = _valid_selection("$K$6", len(DEAL_PRESETS))
     scenario_valid = _valid_selection("$K$7", len(SCENARIOS))
     deal_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(DEAL_PRESETS)))
@@ -251,6 +252,12 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ) -> str:
         """Build an editable deal row using its shared model rule."""
         nonlocal r
+        # Check original cells before INDEX can turn a missing value into zero.
+        guards = [_cell_guard_term(f"{col}{r}", MODEL_INPUT_RULES[key]) for col in "EFGHI"]
+        if None in guards:
+            raise ValueError(f"Missing validation for {key}")
+        terms = ",".join(str(g) for g in guards)
+        ws[f"L{r}"] = f"=IFERROR(CHOOSE($K$6,{terms}),1)"
         is_top10 = key in TOP_10_DRIVER_KEYS
         set_row_height(ws, r, HT_INPUT_ROW)
         write_cell(ws, r, 1, label, bold=is_top10)
@@ -259,7 +266,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             3,
-            f"=IFERROR(INDEX(E{r}:I{r},1,IF($K$6>=1,$K$6,99)),0)",
+            f"=IFERROR(INDEX(E{r}:I{r},1,IF($K$6>=1,$K$6,99))*1,0)",
             num_fmt=fmt,
             bold=True,
             fill=FILL_SELECTED,
@@ -1321,6 +1328,18 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Eligible share of replacement equipment placed in service. The rest uses the planning life.",
     )
 
+    # Catalog rates matter only for rental deals without a committed override.
+    def catalog_rate_ok(key: str) -> str:
+        """Test the source before applying a scenario or converting a blank to zero."""
+        rate = f"INDEX({q_sp}!W{cs}:W{ce},C{a_map[key + '_row']})"
+        return f"AND(ISNUMBER({rate}),{rate}>0)"
+
+    ws["K163"] = (
+        f"=IFERROR(IF(AND(C{a_map['operating_mode_row']}<=2,C{a_map['commit_rate_override_hr_row']}=0),"
+        f"AND({catalog_rate_ok('primary_chip_id')},IF(C{a_map['enable_yr6_refresh_row']}=1,"
+        f"{catalog_rate_ok('refresh_chip_id')},TRUE)),TRUE),FALSE)"
+    )
+    ws["K162"] = f"=AND(K163,SUM(L8:L{r - 1})=0,C{a_map['total_campus_mw_row']}>0)"
     source_fill = conditional_status_fill(FILL_ACTIVE_DEAL)
     for ranges, valid, selector in (
         (" ".join(deal_edit_ranges), deal_valid, "$K$6"),
@@ -1336,7 +1355,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         a_map["eff_g1_commit_rate_hr_row"],
         3,
-        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g1_r}>=1,C{g1_r},99)),0))*{price_local}",
+        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g1_r}>=1,C{g1_r},99))*1,0))*{price_local}",
         num_fmt=effective_rate_format,
         bold=True,
         fill=FILL_SUBTOTAL,
@@ -1346,7 +1365,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         a_map["eff_g2_commit_rate_hr_row"],
         3,
-        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g2_r}>=1,C{g2_r},99)),0))*{price_local}",
+        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g2_r}>=1,C{g2_r},99))*1,0))*{price_local}",
         num_fmt=effective_rate_format,
         bold=False,
         fill=FILL_ZEBRA,

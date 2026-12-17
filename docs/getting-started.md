@@ -16,7 +16,7 @@ On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment de
 
 ## 2. Set up the deal
 
-1. Select **Edit case** on Summary. On Inputs, choose **Leased colo** in `C4` and **Downside** in `C5`. The deal label should show **GB300 Leased-Colo**.
+1. Select **Edit case** on Summary. In the fixed rows at the top of Inputs, choose **Leased colo** in `C4` and **Downside** in `C5`. The deal label should show **GB300 Leased-Colo**.
 2. In **Deal Setup**, find **Committed price override** and select **Edit F51**. Enter `6.10`. Select **Deal Setup** at the top left to return.
 3. Check the opening rate. The offer is $6.10 per chip-hour. The Downside multiplier in `Inputs!G120` gives an effective price of `$6.10 × 0.85 = $5.185`. The price override now shows **Changed**. The other sample terms still need review.
 
@@ -26,7 +26,7 @@ Select **Compare cases** to open **Live scenario comparison**. Read the Base and
 
 Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values. Both cases use the same offer. Downside also changes utilization, costs, borrowing spreads and the rate after the first contract.
 
-Look at the change in sponsor equity to see how much more cash the downside requires. Use **Custom** to try your own changes. Only the four standard scenarios can drive Summary. Leave Downside selected for this example.
+Downside requires another $451.0M of sponsor equity, calculated before rounding. Use **Custom** to try your own changes. Only the four standard scenarios can drive Summary. Leave Downside selected for this example.
 
 ## 4. Review open items
 
@@ -35,13 +35,13 @@ Select **Review Summary**. On page 3, compare combined debt service coverage (2.
 Select **Open reviews**. Even with passing model and debt checks, the host needs to confirm two things.
 
 1. **Air or host review** opens the emissions screen. Ask the host for site emissions data. Select **Back to open reviews**.
-2. **Rack and slab evidence** shows the floor load. Ask the host for the rack and floor ratings.
+2. Read `Checks!F14`. The replacement racks weigh 1,800 kg each, below the 2,000 kg limit. Floor loading reaches 25 kN/m² against a limit of 24. Select **Rack and slab evidence** to see the limits. Ask the host to confirm both ratings. Select **Back to open reviews**.
 
 On Checks, select **Due diligence** to find owners, evidence and follow-up actions. Select a review to trace its result. See [Checks](workbook-schedules.md#checks) for other flags.
 
 ## 5. Export Summary
 
-Select **Back to Summary**. Choose **File → Print** and print only the active Summary sheet. Choose Letter paper and portrait. Confirm four pages and look for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions** before saving a PDF.
+Return to **Due diligence** on Checks and select **Back to Summary**. Choose **File → Print** and print only the active Summary sheet. Choose Letter paper and portrait. Confirm four pages and look for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions** before saving a PDF.
 
 To restore the example, enter `0` in `Inputs!F51` for catalog pricing. Set `Inputs!C4` and `Inputs!C5` to `1` for Deal 1 Base. Confirm the original returns on Summary.
 
