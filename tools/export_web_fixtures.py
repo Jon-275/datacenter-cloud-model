@@ -205,6 +205,7 @@ class ProbeFixtures:
     delay_stress_l_irr_pct: float
     delay_stress_eq_m: float
     delay_stress_dscr_x: float
+    delay_stress_dscr_flag: str
 
 
 @dataclass(frozen=True)
@@ -1999,6 +2000,7 @@ def _load_registered_workbook(
         delay_stress_l_irr_pct=d1_s4.lev_irr_pct,
         delay_stress_eq_m=d1_s4.sponsor_equity_m,
         delay_stress_dscr_x=d1_s4.avg_dscr,
+        delay_stress_dscr_flag=d1_s4.dscr_flag,
     )
 
     return ModelFixtures(
@@ -2086,6 +2088,7 @@ def load_canonical_fixtures(
         delay_stress_l_irr_pct=d_s4.lev_irr_pct,
         delay_stress_eq_m=d_s4.sponsor_equity_m,
         delay_stress_dscr_x=d_s4.avg_dscr,
+        delay_stress_dscr_flag=d_s4.dscr_flag,
     )
     return ModelFixtures(
         source_mode="python_engine",
