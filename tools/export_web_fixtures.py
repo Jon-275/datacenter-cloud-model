@@ -8,7 +8,6 @@ import hashlib
 import math
 import os
 from pathlib import Path
-import re
 import sys
 from typing import Any
 
@@ -28,6 +27,7 @@ from contracts import (  # noqa: E402
     TAB_ORDER,
 )
 from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
+from export_metrics import load_metrics  # noqa: E402
 from model_data import (  # noqa: E402
     CHIP_CATALOG,
     COOLING_TIERS,
@@ -239,7 +239,7 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "land_interconnect_m_mw": (">= 0", "Non-depreciable powered land and utility substation basis per IT MW."),
     "core_shell_m_mw": (">= 0", "Powered shell civil and structural cost per Critical IT MW."),
     "base_mep_m_mw": (">= 0", "Baseline air-cooled electrical and mechanical plant per IT MW."),
-    "build_quarters": ("1..12", "Quarters of straight-line construction S-curve spend prior to RFS."),
+    "build_quarters": ("1..12", "Construction costs spread evenly across these quarters before service starts."),
     "sales_tax_rate": ("0%..100%", "Statutory state and local sales tax rate before data center exemptions."),
     "dc_tax_exemption_pct": ("0%..100%", "Share of qualified MEP and IT equipment exempt from sales tax."),
     "shell_life_yrs": ("10..50", "GAAP straight-line depreciation life for core and shell."),
@@ -870,7 +870,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         s3,
         "INPUT",
         "build_quarters",
-        "Construction S-Curve Duration per Phase",
+        "Construction quarters per phase",
         "Quarters",
         inp["build_quarters"],
     )
@@ -1577,147 +1577,6 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
     return tuple(rows)
 
 
-def _match_label_to_key(label: str) -> str:
-    """Map an `Inputs` Column A label to its canonical `DEFAULT_INPUTS` / selector key."""
-    low = label.lower()
-    patterns: list[tuple[tuple[str, ...], str]] = [
-        (("active reference deal",), "active_deal_id"),
-        (("active deal",), "active_deal_id"),
-        (("global stress",), "scenario_id"),
-        (("active financial scenario",), "scenario_id"),
-        (("active scenario",), "scenario_id"),
-        (("operating mode",), "operating_mode"),
-        (("primary chip",), "primary_chip_id"),
-        (("refresh chip",), "refresh_chip_id"),
-        (("cooling", "tier"), "cooling_tier_id"),
-        (("useful life", "gpu"), "gpu_useful_life_yrs"),
-        (("workload",), "workload_profile_id"),
-        (("enable native fp4",), "use_fp4_precision"),
-        (("mid-life fleet refresh",), "enable_yr6_refresh"),
-        (("owns / builds facility",), "has_propco"),
-        (("owns / operates gpu",), "has_opco"),
-        (("leases turnkey colocation",), "is_leased_colo"),
-        (("monetizes via token",), "is_token_mode"),
-        (("pure turnkey landlord",), "is_pure_propco"),
-        (("data centers in campus",), "campus_dc_count"),
-        (("phase 1", "load"), "phase1_mw"),
-        (("phase 1", "base rfs"), "phase1_rfs_q"),
-        (("phase 2", "load"), "phase2_mw"),
-        (("phase 2", "base rfs"), "phase2_rfs_q"),
-        (("phase 3", "load"), "phase3_mw"),
-        (("phase 3", "base rfs"), "phase3_rfs_q"),
-        (("total planned critical",), "total_campus_mw"),
-        (("effective phase 1",), "eff_p1_rfs_q"),
-        (("effective phase 2",), "eff_p2_rfs_q"),
-        (("effective phase 3",), "eff_p3_rfs_q"),
-        (("powered land",), "land_interconnect_m_mw"),
-        (("core & shell", "cost"), "core_shell_m_mw"),
-        (("base electrical",), "base_mep_m_mw"),
-        (("s-curve duration",), "build_quarters"),
-        (("sales tax rate",), "sales_tax_rate"),
-        (("exemption share",), "dc_tax_exemption_pct"),
-        (("after-exemption",), "eff_sales_tax_mult"),
-        (("shell", "useful life"), "shell_life_yrs"),
-        (("mechanical", "useful life"), "mep_life_yrs"),
-        (("maintenance capex",), "maint_capex_pct_rev"),
-        (("triple-net lease rate",), "propco_lease_kw_mo"),
-        (("lease escalator",), "propco_annual_escalator"),
-        (("pass-through recovery",), "propco_nnn_passthrough"),
-        (("cross-connect",), "cross_connect_rack_mo"),
-        (("compute racks share",), "compute_it_share"),
-        (("rma", "buffer"), "rma_spare_buffer"),
-        (("override", "rate"), "commit_rate_override_hr"),
-        (("effective", "gen-1", "committed"), "eff_g1_commit_rate_hr"),
-        (("effective", "gen-2", "committed"), "eff_g2_commit_rate_hr"),
-        (("committed take-or-pay",), "committed_share"),
-        (("contract duration",), "contract_term_qtrs"),
-        (("customer prepayment",), "customer_prepay_pct"),
-        (("spot pool base",), "spot_base_util"),
-        (("secondary rental rate",), "secondary_rate_retain"),
-        (("vendor prepayment deposit",), "hw_vendor_deposit_pct"),
-        (("incurred-but-unpaid",), "unpaid_capex_ap_pct"),
-        (("colocation rate",), "colo_rent_kw_mo"),
-        (("colocation lease term",), "colo_lease_term_qtrs"),
-        (("incremental borrowing",), "asc842_discount_rate"),
-        (("uncached input token",), "input_price_m_tok"),
-        (("cached input price",), "cached_input_disc"),
-        (("output decode token",), "output_price_m_tok"),
-        (("output tokens share",), "output_token_share"),
-        (("cache hit rate",), "prompt_cache_hit_rate"),
-        (("serving throughput uplift",), "fp4_throughput_mult"),
-        (("disagg",), "pd_disagg_mult"),
-        (("latency-bounded serving",), "inference_fleet_util"),
-        (("realized revenue per 1m",), "blended_tok_price"),
-        (("grid firm electricity",), "grid_power_mwh"),
-        (("gas generation share",), "btm_gas_share"),
-        (("behind-the-meter all-in",), "btm_power_mwh"),
-        (("tariff escalation",), "power_annual_esc"),
-        (("year-1 blended electricity",), "blended_base_mwh"),
-        (("water, glycol",), "water_chem_mwh"),
-        (("site technicians",), "dc_ops_staff_mw_yr"),
-        (("hardware maintenance",), "rma_maint_pct_it"),
-        (("property tax",), "prop_tax_ins_mw_yr"),
-        (("sre personnel",), "sre_infra_pct_rev"),
-        (("r&d fixed",), "rd_base_qtr_m"),
-        (("r&d variable",), "rd_pct_rev"),
-        (("sg&a fixed",), "sga_base_qtr_m"),
-        (("g&a variable",), "sga_pct_rev"),
-        (("receivable days",), "ar_days"),
-        (("payable days",), "ap_days"),
-        (("propco", "spread"), "propco_spread_bps"),
-        (("ddtl", "spread"), "ddtl_spread_bps"),
-        (("sofr",), "base_sofr"),
-        (("max ltc",), "propco_max_ltc"),
-        (("propco term loan amortization",), "propco_amort_qtrs"),
-        (("minimum dscr",), "propco_min_dscr_cov"),
-        (("debt yield",), "propco_min_debt_yield"),
-        (("perpetual preferred tranche",), "enable_pref_equity"),
-        (("preferred equity share",), "pref_share_of_fac"),
-        (("preferred dividend rate",), "pref_pik_div_rate"),
-        (("moic floor",), "pref_moic_floor"),
-        (("ddtl advance rate",), "ddtl_advance_rate"),
-        (("ddtl amortization",), "ddtl_amort_qtrs"),
-        (("arrangement", "fee"), "debt_upfront_fee_pct"),
-        (("issuance cost amortization",), "fee_amort_qtrs"),
-        (("corporate income tax",), "corp_tax_rate"),
-        (("original equipment tax bonus rate",), "year1_bonus_depr_pct"),
-        (("bonus depreciation",), "year1_bonus_depr_pct"),
-        (("last active phase ready-for-service quarter",), "last_active_rfs_q"),
-        (("renew host leases ending at exit",), "exit_renew_expiring_host_lease"),
-        (("host lease renewal cost at exit",), "exit_host_renewal_cost_m"),
-        (("incremental gpu replacement cost at exit",), "exit_gpu_replacement_cost_m"),
-        (("other closure cost at exit",), "exit_closure_cost_m"),
-        (("property loan cash-flow basis",), "propco_underwriting_basis"),
-        (("standalone base rent for loan sizing",), "propco_underwriting_rent_kw_mo"),
-        (("annual standalone owner operating cost",), "propco_underwriting_owner_cost_m_mw_yr"),
-        (("annual standalone cash tax and capex reserve",), "propco_underwriting_reserve_m_mw_yr"),
-        (("original equipment eligible for bonus",), "original_gpu_bonus_eligible_share"),
-        (("replacement equipment tax bonus rate",), "refresh_bonus_depr_pct"),
-        (("replacement equipment eligible for bonus",), "refresh_gpu_bonus_eligible_share"),
-        (("cash balance floor",), "min_cash_buffer_m"),
-        (("distribution threshold",), "cash_sweep_threshold_m"),
-        (("surplus sweep share",), "common_dist_sweep_pct"),
-        (("wacc",), "wacc"),
-        (("cost of equity",), "cost_of_equity"),
-        (("exit capitalization",), "exit_cap_rate"),
-        (("ev/ebitda",), "exit_ebitda_mult"),
-        (("terminal valuation method",), "terminal_method"),
-        (("hardware salvage",), "hw_salvage_pct"),
-        (("pricing multiplier",), "scen_price_mult"),
-        (("utilization delta",), "scen_util_delta"),
-        (("capex multiplier",), "scen_capex_mult"),
-        (("schedule slip",), "scen_delay_qtrs"),
-        (("tariff multiplier",), "scen_power_mult"),
-        (("spread delta",), "scen_spread_bps"),
-        (("secondary rate delta",), "scen_retain_delta"),
-    ]
-    for kws, key in patterns:
-        if all(k in low for k in kws):
-            return key
-    slug = re.sub(r"[^a-z0-9]+", "_", low).strip("_")
-    return slug[:36]
-
-
 def _format_dv_rule(dv: Any, unit: str) -> str:
     """Format an openpyxl DataValidation object into a compact bounds label."""
     dtype = (dv.type or "").lower()
@@ -1744,8 +1603,10 @@ def _format_dv_rule(dv: Any, unit: str) -> str:
     return f1 or "Validated"
 
 
-def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture, ...]:
+def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any, *, workbook_sha256: str = "") -> tuple[InputRowFixture, ...]:
     """Extract monotonic row-ordered dictionary from `wb['Inputs']` in a 15-tab workbook."""
+    bindings = load_metrics(wb_f, workbook_sha256)
+    identifiers = {m.ref.row: key.removeprefix("inputs.") for key, m in bindings.items() if key.startswith("inputs.")}
     ws_f = wb_f["Inputs"]
     ws_v = wb_v["Inputs"]
 
@@ -1761,7 +1622,7 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
 
     current_sec = "Deal and stress controls"
     out: list[InputRowFixture] = []
-    for r in range(4, ws_f.max_row + 1):
+    for r in range(min(identifiers), ws_f.max_row + 1):
         lbl_raw = ws_f.cell(r, 1).value
         if lbl_raw is None:
             continue
@@ -1773,19 +1634,12 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
         c_v = ws_v.cell(r, 3).value
         e_f = ws_f.cell(r, 5).value
 
-        # Skip table column header rows
-        if str(c_f or "").strip() in ("Active Value", "Active Input") or lbl in (
-            "Parameter / Assumption",
-            "Scenario Driver",
-            "Global Stress Driver",
-        ):
+        if r not in identifiers:
+            if not unit_raw:
+                current_sec = lbl
             continue
-
-        if unit_raw is None or str(unit_raw).strip() == "":
-            current_sec = lbl
-            continue
-
-        unit = str(unit_raw).strip()
+        pkey = identifiers[r]
+        unit = bindings[f"inputs.{pkey}"].unit
         is_c_formula = isinstance(c_f, str) and c_f.startswith("=")
         has_e_literal = e_f is not None and not (isinstance(e_f, str) and e_f.startswith("="))
         if not is_c_formula or has_e_literal:
@@ -1793,9 +1647,6 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
         else:
             row_kind = "CALC"
 
-        pkey = _match_label_to_key(lbl)
-        # The frozen selector rows use column B for an edit cue instead of units.
-        unit = {"active_deal_id": "Deal ID", "scenario_id": "Scenario ID"}.get(pkey, unit)
         meta_bounds, meta_note = INPUT_METADATA.get(pkey, ("Validated", ""))
         note = meta_note
         if not note and pkey.startswith("scen_"):
@@ -1874,7 +1725,7 @@ def _load_from_15tab_xlsx(
 ) -> ModelFixtures:
     """Extract 100% of fixtures directly from compiled 15-tab `.xlsx` cells via `CompiledWorkbook`."""
     compiled: CompiledWorkbook = compile_workbook(formulas, valid_sheets)
-    inputs_rows = extract_inputs_rows_from_xlsx(wb_f, wb_v)
+    inputs_rows = extract_inputs_rows_from_xlsx(wb_f, wb_v, workbook_sha256=wb_sha256)
     key_to_row = {ir.param_key: ir.row_num for ir in inputs_rows}
 
     ws_specs = wb_f["Chip & Cooling Specs"]

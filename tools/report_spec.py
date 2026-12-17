@@ -7,7 +7,9 @@ from typing import Literal
 
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import ACCOUNTING, WorkbookRegistry, qsheet
+from openpyxl.utils.cell import get_column_letter
+
+from contracts import ACCOUNTING, CellRef, WorkbookRegistry, qsheet
 from xl_styles import fy_col
 
 SOURCE_COL = 14
@@ -71,7 +73,7 @@ REPORT_CHARTS = (
     ReportChart(
         title="Annual DSCR diagnostics and covenant floor (x)",
         caption="+ Years in the combined test. * No material debt service.",
-        alt_text="Annual debt service coverage from FY2027E to FY2036E. A plus marks each year in the combined Years 3-6 covenant. An asterisk marks years without material debt service.",
+        alt_text="Annual debt service coverage from FY2027E to FY2036E. A plus marks each year in the combined covenant window. An asterisk marks years without material debt service.",
         anchor=("B95", "I108"),
         row=16,
         count=10,
@@ -80,9 +82,17 @@ REPORT_CHARTS = (
         axis_suffix="x",
         series=(
             ReportSeries("Annual DSCR", "126761", allow_missing=True),
-            ReportSeries("Years 3-6 floor", "975411", "floor"),
+            ReportSeries("Covenant floor", "975411", "floor"),
         ),
     ),
+)
+
+
+# Keys correspond to the category range, followed by its plotted series.
+CHART_KEYS = (
+    ("financial_year", "revenue", "ebitda"),
+    ("sku", "hardware", "operations", "interest", "rate"),
+    ("coverage_year", "dscr", "floor"),
 )
 
 
@@ -95,9 +105,16 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
     debt_sheet = qsheet("Debt & Preferred")
     unit_sheet = qsheet("Unit Economics")
     floor = reg.cell("inputs", "propco_min_dscr_cov").abs_ref
-    service_start = reg.ts_ref("debt", "tot_debt_svc", fy_col(3))
-    service_end = f"{fy_col(6)}{reg.row('debt', 'tot_debt_svc')}"
-    combined_test = f"SUM({service_start}:{service_end})>{ACCOUNTING.dscr_min_debt_svc_m}"
+    first = reg.cell("debt", "dscr_start_year").abs_ref
+    last = reg.cell("debt", "dscr_end_year").abs_ref
+    required_service = reg.cell("debt", "required_tot_debt_svc").abs_ref
+    combined_test = f"{required_service}>{ACCOUNTING.dscr_min_debt_svc_m}"
+    for chart, keys, unit, period in zip(
+        REPORT_CHARTS, CHART_KEYS, ("$M", "$/chip-hour", "x"), ("FY1:FY10", "case", "FY1:FY10"), strict=True
+    ):
+        for offset, key in enumerate(keys):
+            ref = CellRef(ws.title, get_column_letter(SOURCE_COL), chart.row + offset)
+            reg.register_metric("chart", key, ref, unit if offset else "label", period, "series")
     ws.cell(2, SOURCE_COL - 1, "Summary chart data")
     for chart in REPORT_CHARTS:
         ws.cell(chart.row, SOURCE_COL - 1, chart.title)
@@ -110,7 +127,7 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
         dscr = reg.ts_ref("debt", "dscr", col)
         service = reg.ts_ref("debt", "tot_debt_svc", col)
         has_service = f"{service}>{ACCOUNTING.dscr_min_debt_svc_m}"
-        tested = f'&IF({combined_test},"+","")' if 2 <= i <= 5 else ""
+        tested = f'&IF({combined_test},IF(AND({first}<={i + 1},{last}>={i + 1}),"+",""),"")'
         for row, binding in (
             (financial.row, f"={fin_sheet}!{col}{fin_header}"),
             (financial.row + 1, f"={rev}"),

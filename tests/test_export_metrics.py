@@ -64,3 +64,39 @@ class ExportMetricsTests(unittest.TestCase):
         names.clear()
         with self.assertRaises(ContractValidationError):
             load_metrics(self.wb)
+
+
+class ExportContractTests(unittest.TestCase):
+    """Check a complete model, including the metric values selected by each presentation."""
+
+    def test_build_read_and_relabel(self) -> None:
+        """A schedule label, selector caption or duplicate heading cannot redirect an export."""
+        from build_workbook import build_model_workbook
+        from export_web_fixtures import extract_inputs_rows_from_xlsx
+        from render_ic_report import _extract_charts
+
+        with TemporaryDirectory() as folder:
+            target = Path(folder) / "model.xlsx"
+            build_model_workbook(target)
+            wb = load_workbook(target)
+            data = load_workbook(target, data_only=True)
+            try:
+                bindings = load_metrics(wb)
+                for key in ("inputs.primary_chip_id", "inputs.build_quarters"):
+                    point = bindings[key].ref
+                    wb[point.sheet].cell(point.row, 1).value = "Renamed field"
+                inputs = extract_inputs_rows_from_xlsx(wb, data)
+                self.assertEqual(
+                    [i.param_key for i in inputs if i.label == "Renamed field"], ["primary_chip_id", "build_quarters"]
+                )
+                revenue = bindings["fin.rev"]
+                self.assertEqual((revenue.period, revenue.aggregation, revenue.unit), ("FY3", "sum", "$M"))
+                self.assertEqual(
+                    _extract_charts(data, None)[0].bar_series[0][1][2], data[revenue.ref.sheet][revenue.ref.coord].value
+                )
+                del data.defined_names["DCM.chart.revenue"]
+                with self.assertRaises(ContractValidationError):
+                    _extract_charts(data, None)
+            finally:
+                wb.close()
+                data.close()
