@@ -857,7 +857,13 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         mut_npb[("Inputs", f"E{a['commit_rate_override_hr_row']}")] = 0.25
         mut_npb[("Inputs", f"E{a['exit_ebitda_mult_row']}")] = 0.5
         v_npb = self.compiled.evaluate(mut_npb)
-        py_npb = model_data.run_model({"commit_rate_override_hr": 0.25, "exit_ebitda_mult": 0.5})
+        self.assertEqual(v_npb[strip_ref_coord(v["lev_payback_yrs"])], "N/A")
+        # Lower advances make the low-price case financeable without guaranteeing payback.
+        mut_npb[("Inputs", f"E{a['customer_prepay_pct_row']}")] = 0
+        v_npb = self.compiled.evaluate(mut_npb)
+        py_npb = model_data.run_model(
+            {"commit_rate_override_hr": 0.25, "exit_ebitda_mult": 0.5, "customer_prepay_pct": 0}
+        )
         self.assertAlmostEqual(float(v_npb[strip_ref_coord(v["lev_payback_yrs"])]), 99.9, places=9)
         self._assert_full_parity(v_npb, py_npb, tol=1e-8, ctx="Bounded >10y payback guard")
 
