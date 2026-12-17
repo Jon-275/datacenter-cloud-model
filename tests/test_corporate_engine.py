@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import sys
 import unittest
+from dataclasses import replace
 
 import numpy as np
 
@@ -27,6 +28,35 @@ from model_data import N_QUARTERS, run_model  # noqa: E402
 
 
 class CorporatePortfolioEngineTests(unittest.TestCase):
+    def test_reject_invalid_capacity_or_dates_before_cast_or_division(self) -> None:
+        """Invalid slot inputs must not silently round into feasible configurations."""
+        slot = CampusSlotSpec(1, "Invalid")
+        for key, value in (
+            ("target_it_mw", 0),
+            ("mw_per_dc", float("nan")),
+            ("dc_count", 1.5),
+            ("ntp_start_qtr", 41),
+            ("ntp_start_year", 1.75),
+            ("pipeline_mult", -1),
+        ):
+            with self.subTest(key=key), self.assertRaisesRegex(ContractValidationError, key):
+                run_corporate_portfolio([replace(slot, **{key: value})])
+        bad = replace(slot, overrides={"phase1_mw": 0, "phase2_mw": 0, "phase3_mw": 0})
+        with self.assertRaisesRegex(ContractValidationError, "Slot 1.*phase"):
+            run_corporate_portfolio([bad], active_deal_id=2)
+        self.assertEqual(run_corporate_portfolio([replace(bad, enabled=0)])["portfolio_status"], "empty")
+
+    def test_empty_and_preoperating_states_have_no_invented_return(self) -> None:
+        """An undrawn letter of credit still costs cash even without active assets."""
+        empty = run_corporate_portfolio([])
+        self.assertEqual(empty["portfolio_status"], "empty")
+        self.assertLess(empty["corp_lev_npv"], 0)
+        for key in ("corp_lev_irr", "corp_unlev_irr"):
+            self.assertIsNone(empty[key])
+            self.assertIn("positive", empty[key + "_reason"])
+        pending = run_corporate_portfolio([CampusSlotSpec(1, "Late", ntp_start_qtr=40)])
+        self.assertEqual(pending["portfolio_status"], "pre-operating")
+
     def test_model_selectors_reach_shared_validation_without_truncation(self) -> None:
         """Apply the campus selector contract to public portfolio entry points."""
         with self.assertRaisesRegex(ContractValidationError, "active_deal_id"):
@@ -125,9 +155,15 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
         corp_no_va = run_corporate_portfolio(
             DEFAULT_CORPORATE_SLOTS, HoldCoConfig(opening_nol_pool_m=500.0, valuation_allowance_flag=0)
         )
-        self.assertEqual(float(corp_va["nol_used_m"].sum()), 0.0)
+        np.testing.assert_array_equal(corp_va["nol_used_m"], corp_no_va["nol_used_m"])
+        np.testing.assert_array_equal(corp_va["corp_cash_tax_m"], corp_no_va["corp_cash_tax_m"])
+        self.assertFalse(corp_va["net_nol_dta_m"].any())
+        np.testing.assert_allclose(corp_no_va["net_nol_dta_m"], corp_no_va["nol_end_m"] * 0.21)
+        self.assertGreater(corp_no_va["net_nol_dta_m"].max(), 0)
+        blocked = run_corporate_portfolio(holdco=HoldCoConfig(opening_nol_pool_m=500, nol_offset_cap_pct=0))
+        self.assertFalse(blocked["nol_used_m"].any())
         self.assertGreater(float(corp_no_va["nol_used_m"].sum()), 0.0)
-        self.assertGreater(float(corp_va["corp_cash_tax_m"].sum()), float(corp_no_va["corp_cash_tax_m"].sum()))
+        self.assertGreater(float(blocked["corp_cash_tax_m"].sum()), float(corp_no_va["corp_cash_tax_m"].sum()))
 
         with self.assertRaises(ContractValidationError):
             run_corporate_portfolio((CampusSlotSpec(slot_id=1, name="Bad", consolidation_mode=9),))

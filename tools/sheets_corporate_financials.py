@@ -58,18 +58,18 @@ FINANCIAL_ROWS = (
     (
         "nol_used",
         "Federal NOL Carryforward Utilized (IRC Sec. 172 Cap)",
-        "Annual NOL cap; zero usage with valuation allowance",
+        "Set cap to zero to stop use",
     ),
     (
         "nol_end",
         "Ending Corporate Federal NOL Carryforward Pool",
         "Opening carryforward plus annual losses less NOL used",
     ),
-    ("corp_tax", "Consolidated Corporate Cash Income Taxes", "Tax on annual income after NOLs, settled in Q4"),
+    ("corp_tax", "Consolidated Corporate Cash Income Taxes", "Estimated from book EBT in Q4"),
     (
         "corp_net_inc",
         "Consolidated Net Income Attributable to Parent",
-        "EBT less cash taxes plus JV earnings less signed VIE NCI",
+        "After book tax, JV and NCI",
     ),
     ("gross_escrow", "Gross Consolidated Campus Cash Utility Escrows", "Before HoldCo revolving L/C substitution"),
     ("lc_sub_escrow", "Less: HoldCo Revolving L/C Utility Escrow Substitution", "Cash escrow replaced by HoldCo L/Cs"),
@@ -130,7 +130,10 @@ CASH_FLOW_BRIDGE = (
         "Share of each JV's standalone equity funding",
         "jv_stake",
     ),
+    ("net_nol_dta", "Net NOL deferred tax asset", "After valuation allowance", ""),
+    ("book_tax", "Book tax expense", "Cash tax less rise in asset", ""),
 )
+BRIDGE_STOCKS = {"net_nol_dta"}
 
 
 def write_corporate_financials(
@@ -156,7 +159,7 @@ def write_corporate_financials(
         nol_used = f"{col}{rows['nol_used']}"
         if key == "nol_used":
             opening = controls["open_nol"] if previous is None else f"{previous}{rows['nol_end']}"
-            return f"=IF({controls['va_flag']}=1,0,MIN({opening},MAX(0,{ebt})*{controls['nol_cap_pct']}))"
+            return f"=MIN({opening},MAX(0,{ebt})*{controls['nol_cap_pct']})"
         if key == "nol_end":
             opening = controls["open_nol"] if previous is None else f"{previous}{rows['nol_end']}"
             return f"={opening}+MAX(0,-{ebt})-{nol_used}"
@@ -197,21 +200,27 @@ def write_corporate_financials(
             label,
             "$M",
             note,
-            lambda year, _col, _prev, row=row: f"=SUM({fy_q_range(year, row)})",
+            lambda year, _col, _prev, row=row, key=metric: (
+                f"={fy_end_q_cell(year, row)}" if key in BRIDGE_STOCKS else f"=SUM({fy_q_range(year, row)})"
+            ),
             FMT_CURR_M,
+            "end" if metric in BRIDGE_STOCKS else "sum",
         )
+        if not mode:
+            continue
         for quarter in range(1, 41):
             formula = portfolio_sum(metric, quarter, mode_filter=mode, quarterly=True)
             write_cell(ws, row, COL_Q_START + quarter - 1, f"={formula}", num_fmt=FMT_CURR_M)
 
+    locations = rows | bridge
     for quarter in range(1, 41):
-        for key, formula in _quarterly_results(quarter, rows | bridge, controls, portfolio_sum).items():
+        for key, formula in _quarterly_results(quarter, locations, controls, portfolio_sum, tax_rate).items():
             write_cell(
                 ws,
-                rows[key],
+                locations[key],
                 COL_Q_START + quarter - 1,
                 formula,
-                num_fmt=FMT_PCT if rows[key] == margin_row else FMT_CURR_M,
+                num_fmt=FMT_PCT if locations[key] == margin_row else FMT_CURR_M,
             )
     set_row_height(ws, result_row + 1, 8.0)
 
@@ -227,6 +236,7 @@ def _quarterly_results(
     rows: dict[str, int],
     controls: dict[str, Any],
     portfolio_sum: PortfolioSum,
+    tax_rate: str,
 ) -> dict[str, str]:
     """Model financing and deconsolidation on the same quarter as campus operations."""
     col = q_col(quarter)
@@ -235,11 +245,15 @@ def _quarterly_results(
     active_portfolio = f"$G${controls['port_tot_row']}>0"
 
     def line(key: str) -> str:
+        """Look up a quarterly line in the financials or reconciliation."""
         return f"{col}{rows[key]}"
 
     def campus(metric: str, mode: str = "cons") -> str:
+        """Sum the selected campus results for this quarter."""
         return f"({portfolio_sum(metric, quarter, mode_filter=mode, quarterly=True)})"
 
+    net_rate = f"(1-{controls['va_flag']})*{tax_rate}"
+    prior_dta = f"{q_col(quarter - 1)}{rows['net_nol_dta']}" if quarter > 1 else f"{controls['open_nol']}*{net_rate}"
     convert = f"IF({active_portfolio},{controls['conv_prin']},0)"
     fixed_opex = f"IF({active_portfolio},({controls['hc_rd_base']}+{controls['hc_ga_base']})/4,0)"
     escrow = line("net_escrow")
@@ -286,7 +300,9 @@ def _quarterly_results(
         if quarter % 4 == 0 or year > 1
         else f"={controls['open_nol']}",
         "corp_tax": f"={fy}{rows['corp_tax']}" if quarter % 4 == 0 else "=0",
-        "corp_net_inc": f"={line('corp_ebt')}-{line('corp_tax')}+{line('jv_eq_inc')}-{campus('arch_net_inc', 'vie_nci')}",
+        "net_nol_dta": f"={line('nol_end')}*{net_rate}",
+        "book_tax": f"={line('corp_tax')}+{prior_dta}-{line('net_nol_dta')}",
+        "corp_net_inc": f"={line('corp_ebt')}-{line('book_tax')}+{line('jv_eq_inc')}-{campus('arch_net_inc', 'vie_nci')}",
         "gross_escrow": f"={campus('arch_restr')}",
         "lc_sub_escrow": f"=MIN({lc_limit},{line('gross_escrow')}*{controls['lc_sub_pct']})",
         "net_escrow": f"=MAX(0,{line('gross_escrow')}-{lc})",

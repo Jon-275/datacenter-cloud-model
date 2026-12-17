@@ -16,15 +16,24 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-import math
 from typing import Any
 
 import numpy as np
-import numpy_financial as npf
 
-from contracts import ACCOUNTING, ContractValidationError
+
+from contracts import ACCOUNTING, ContractValidationError, ValidationRule
+from irr_policy import annualized_irr
 from model_data import N_QUARTERS, run_model
-from model_input_rules import RULE_CORPORATE_ARCHETYPE, validate_model_input, validate_numeric_input
+from model_input_rules import (
+    RULE_BIN,
+    RULE_DC_COUNT,
+    RULE_NONNEG,
+    RULE_PCT_0_1,
+    RULE_POS,
+    RULE_CORPORATE_ARCHETYPE,
+    validate_model_input,
+    validate_numeric_input,
+)
 
 
 CONSOLIDATION_WHOLLY_OWNED = 1
@@ -40,7 +49,7 @@ class CampusSlotSpec:
     name: str
     enabled: int = 1
     archetype_id: int | float = 1  # 0 = Active Deal, 1..5 = Reference Deals 1..5
-    target_it_mw: float = 100.0  # Total cluster MW (or per-DC MW when mw_per_dc is omitted and dc_count > 1)
+    target_it_mw: float = 100.0  # Total cluster MW, superseded by explicit mw_per_dc
     ntp_start_year: int = 1  # 1..10 (maps to ntp_start_qtr = (year - 1) * 4 + 1 unless overridden)
     ntp_start_qtr: int | None = None  # Optional 1..40 quarter-granular start override
     consolidation_mode: int = CONSOLIDATION_WHOLLY_OWNED  # 1=Consolidated, 2=VIE w/ NCI, 3=Equity-Method JV
@@ -87,7 +96,7 @@ class HoldCoConfig:
     opening_nol_pool_m: float = 120.0  # Opening federal Net Operating Loss (NOL) carryforward ($M)
     corp_tax_rate: float = 0.21  # Statutory federal/blended corporate tax rate
     nol_offset_cap_pct: float = getattr(ACCOUNTING, "irc172_nol_offset_cap", 0.80)  # IRC Sec. 172 80% cap
-    valuation_allowance_flag: int = 0  # 1 = Full ASC 740 Valuation Allowance (blocks NOL utilization)
+    valuation_allowance_flag: int = 0  # 1 = full valuation allowance against NOL deferred tax assets
     corp_wacc: float = 0.095  # Consolidated corporate WACC
     corp_ke: float = 0.145  # Corporate sponsor cost of equity
     corp_exit_ebitda_mult: float = 6.50  # Terminal EV / Year-10 Consolidated Corporate Adjusted EBITDA multiple
@@ -177,19 +186,42 @@ def _shift_40q(arr: np.ndarray, start_qtr: int, scale: float) -> np.ndarray:
 
 
 def validate_slot(slot: CampusSlotSpec) -> None:
-    if slot.enabled not in (0, 1):
-        raise ContractValidationError(f"slot.enabled must be 0 or 1, got {slot.enabled!r}")
-    validate_numeric_input(RULE_CORPORATE_ARCHETYPE, slot.archetype_id, name="slot.archetype_id")
-    if int(slot.dc_count) < 1:
-        raise ContractValidationError(f"slot.dc_count must be >= 1, got {slot.dc_count!r}")
-    if slot.effective_it_mw < 0.0:
-        raise ContractValidationError(f"slot.effective_it_mw must be >= 0, got {slot.effective_it_mw!r}")
-    if slot.consolidation_mode not in (1, 2, 3):
-        raise ContractValidationError(f"slot.consolidation_mode must be 1..3, got {slot.consolidation_mode!r}")
-    if not 0.0 <= float(slot.sponsor_stake_pct) <= 1.0:
-        raise ContractValidationError(f"slot.sponsor_stake_pct must be in [0, 1], got {slot.sponsor_stake_pct!r}")
-    if slot.effective_start_qtr < 1:
-        raise ContractValidationError(f"slot.effective_start_qtr must be >= 1, got {slot.effective_start_qtr!r}")
+    """Reject fractional counts, non-finite values and out-of-horizon starts before casting."""
+    checks = {
+        "enabled": RULE_BIN,
+        "archetype_id": RULE_CORPORATE_ARCHETYPE,
+        "dc_count": RULE_DC_COUNT,
+        "consolidation_mode": ValidationRule("whole", "between", "1", "3", "Choose ownership mode 1, 2 or 3."),
+        "sponsor_stake_pct": RULE_PCT_0_1,
+        "pipeline_mult": RULE_NONNEG,
+        "ntp_start_year": ValidationRule("whole", "between", "1", "10", "Enter start year 1 to 10."),
+    }
+    if slot.ntp_start_qtr is not None:
+        checks["ntp_start_qtr"] = ValidationRule("whole", "between", "1", "40", "Enter start quarter 1 to 40.")
+    capacity = "target_it_mw" if slot.mw_per_dc is None else "mw_per_dc"
+    checks[capacity] = RULE_POS if slot.enabled else RULE_NONNEG
+    for name, rule in checks.items():
+        validate_numeric_input(rule, getattr(slot, name), name=f"slot.{name}")
+    if slot.effective_mw_per_dc > 5000:
+        raise ContractValidationError(f"slot.{capacity} exceeds 5,000 MW per data center.")
+
+
+def _portfolio_status(managed: np.ndarray, enabled: bool) -> str:
+    """Distinguish an empty fleet from accepted deals awaiting service or in run-off."""
+    if not enabled:
+        return "empty"
+    if managed[-1] > 0:
+        return "operating"
+    return "run-off" if managed.any() else "pre-operating"
+
+
+def _return_reason(cash: np.ndarray, irr: float | None) -> str | None:
+    """Keep a valid zero rate distinct from an unsupported or non-unique result."""
+    if irr is not None:
+        return None
+    if not (np.any(cash > 0) and np.any(cash < 0)):
+        return "IRR needs both positive and negative cash flows."
+    return "No unique quarterly return could be verified."
 
 
 def run_corporate_portfolio(
@@ -204,6 +236,7 @@ def run_corporate_portfolio(
     selected_scenario = int(validate_model_input("scenario_id", scenario_id))
 
     def z() -> np.ndarray:
+        """Allocate an independent quarterly series."""
         return np.zeros(N_QUARTERS, dtype=float)
 
     # 5-Stage GW/MW Capacity Funnel (40 quarters)
@@ -258,7 +291,10 @@ def run_corporate_portfolio(
             m_base = base_cache[deal_id]
         else:
             ov = {"scenario_id": selected_scenario, **dict(slot.overrides)}
-            m_base = run_model(ov, deal_id=deal_id)
+            try:
+                m_base = run_model(ov, deal_id=deal_id)
+            except ContractValidationError as error:
+                raise ContractValidationError(f"Slot {slot.slot_id}, Deal {deal_id}: {error}") from error
             if not slot.overrides:
                 base_cache[deal_id] = m_base
 
@@ -266,7 +302,7 @@ def run_corporate_portfolio(
         base_mw = base_dc_n * float(
             m_base["inp"]["phase1_mw"] + m_base["inp"]["phase2_mw"] + m_base["inp"]["phase3_mw"]
         )
-        scale = tot_slot_mw / max(0.001, base_mw)
+        scale = tot_slot_mw / base_mw
         sq = slot.effective_start_qtr
         stake = float(slot.sponsor_stake_pct)
         cmode = int(slot.consolidation_mode)
@@ -416,9 +452,9 @@ def run_corporate_portfolio(
     # Consolidated Corporate Tax & Federal NOL Carryforward Pool (IRC Sec. 172 80% cap + Valuation Allowance toggle)
     nol_beg_m, nol_gen_m, nol_used_m, nol_end_m = z(), z(), z(), z()
     corp_cash_tax_m = z()
-    va_on = int(holdco.valuation_allowance_flag) == 1
-    nol_cap = float(holdco.nol_offset_cap_pct)
-    tax_rate = float(holdco.corp_tax_rate)
+    va_on = validate_numeric_input(RULE_BIN, holdco.valuation_allowance_flag, name="valuation_allowance_flag") == 1
+    nol_cap = validate_numeric_input(RULE_PCT_0_1, holdco.nol_offset_cap_pct, name="nol_offset_cap_pct")
+    tax_rate = validate_numeric_input(RULE_PCT_0_1, holdco.corp_tax_rate, name="corp_tax_rate")
 
     # Settle HoldCo tax and carryforwards on annual EBT at the fourth-quarter close.
     nol_pool = float(holdco.opening_nol_pool_m)
@@ -428,12 +464,16 @@ def run_corporate_portfolio(
         nol_beg_m[start : close + 1] = nol_pool
         nol_end_m[start:close] = nol_pool
         nol_gen_m[close] = max(0.0, -ebt_year)
-        nol_used_m[close] = 0.0 if va_on else min(nol_pool, max(0.0, ebt_year) * nol_cap)
+        nol_used_m[close] = min(nol_pool, max(0.0, ebt_year) * nol_cap)
         nol_pool += nol_gen_m[close] - nol_used_m[close]
         nol_end_m[close] = nol_pool
         corp_cash_tax_m[close] = max(0.0, ebt_year - nol_used_m[close]) * tax_rate
 
-    corp_net_income_m = corp_ebt_m - corp_cash_tax_m + jv_equity_income_m
+    # Book EBT is a planning proxy. The allowance affects only the recognized asset and book expense.
+    net_nol_dta_m = z() if va_on else nol_end_m * tax_rate
+    opening_dta = 0.0 if va_on else holdco.opening_nol_pool_m * tax_rate
+    corp_tax_expense_m = corp_cash_tax_m - np.diff(net_nol_dta_m, prepend=opening_dta)
+    corp_net_income_m = corp_ebt_m - corp_tax_expense_m + jv_equity_income_m
     corp_net_inc_parent_m = corp_net_income_m - vie_nci_net_inc_m
 
     # Consolidated Free Cash Flow to Equity (FCFE) & Corporate Platform Valuation
@@ -477,23 +517,19 @@ def run_corporate_portfolio(
     corp_unlev_npv = float(np.sum(fcff_vec / ((1.0 + q_wacc) ** np.arange(1, N_QUARTERS + 1))))
     corp_lev_npv = float(np.sum(fcfe_vec / ((1.0 + q_ke) ** np.arange(1, N_QUARTERS + 1))))
 
-    try:
-        qu = float(npf.irr(fcff_vec))
-        corp_unlev_irr = (1.0 + qu) ** 4 - 1.0 if math.isfinite(qu) else 0.0
-    except Exception:
-        corp_unlev_irr = 0.0
-
-    try:
-        ql = float(npf.irr(fcfe_vec))
-        corp_lev_irr = (1.0 + ql) ** 4 - 1.0 if math.isfinite(ql) else 0.0
-    except Exception:
-        corp_lev_irr = 0.0
+    corp_unlev_irr = annualized_irr(fcff_vec)
+    corp_lev_irr = annualized_irr(fcfe_vec)
 
     neg_fcfe = float(-np.sum(np.minimum(0.0, fcfe_vec)))
     pos_fcfe = float(np.sum(np.maximum(0.0, fcfe_vec)))
-    corp_lev_moic = (pos_fcfe / neg_fcfe) if neg_fcfe > 0.0 else 0.0
+    corp_lev_moic = (pos_fcfe / neg_fcfe) if neg_fcfe > 0.0 else None
 
     return {
+        "portfolio_status": _portfolio_status(stage5_active_managed_mw, has_any_active),
+        "corp_lev_irr_reason": _return_reason(fcfe_vec, corp_lev_irr),
+        "corp_unlev_irr_reason": _return_reason(fcff_vec, corp_unlev_irr),
+        "net_nol_dta_m": net_nol_dta_m,
+        "corp_tax_expense_m": corp_tax_expense_m,
         "campuses": campus_results,
         "holdco": holdco,
         "stage1_prospective_mw": stage1_prospective_mw,
