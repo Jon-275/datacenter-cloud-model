@@ -4,7 +4,13 @@
 
 ## 1. How to use these benchmarks
 
-Start with the contract, the utility tariff and the supplier quote for the site. Use the examples below to check units and compare alternatives. Match each quote to its billing unit and date. Convert annual rent per kW to monthly rent before entering it. Use the [Inputs reference](input-reference.md) to find the right cell.
+Use the figures below to check whether a quote is comparable. Use the [Inputs reference](input-reference.md) to find where to enter your site's terms.
+
+1. Match the location, service date and contract term. Record who supplied the quote and when.
+2. Match the billing unit. Divide annual rent per kW by 12 for a monthly input. Multiply a price per kWh by 1,000 for a price per MWh.
+3. Check what the price covers. For electricity, separate energy, demand charges and taxes. For leased space, find out whether the host bills power separately.
+
+If terms are missing, record the assumption you used and [test the effect on returns](model-guide.md#sensitivities).
 
 ### Assumption register
 

@@ -7,18 +7,29 @@
 
 ## Review a deal
 
-Follow the [five-minute walkthrough](getting-started.md) to change a price in the leased case, check the result and save a four-page PDF. The examples use sample assumptions. Replace them with your contract terms, utility tariff and supplier quotes before relying on the results.
+Start with the [five-minute walkthrough](getting-started.md). It takes you from the self-build example to a leased site with a customer offer. The downloadable PDF shows the starting case. Print **Summary** in Excel for your own figures.
+
+| On Start Here | What to do in Excel |
+| --- | --- |
+| 1. Review the baseline | Read the deal and scenario on [Summary](model-guide.md#summary). Note the sponsor's return and the quarter when debt peaks. |
+| 2. Set up the deal | Choose the closest example on [Inputs](model-guide.md#inputs). Enter the terms from your contracts and quotes. |
+| 3. Compare scenarios | On [Sensitivities](model-guide.md#sensitivities), check how much more cash the sponsor needs if the price falls or service starts late. |
+| 4. Review open items | Open [Checks](workbook-schedules.md#checks). Resolve failures and identify the evidence still needed. |
+| 5. Export Summary | [Print the four pages](getting-started.md#5-export-summary) and save a copy with the assumptions you used. |
 
 <a id="look-up-inputs-and-calculations"></a>
 
-| In the workbook | What to do | Where to look |
-| --- | --- | --- |
-| Start Here | Open the sample and note the active deal and scenario. | [Workbook guide](model-guide.md) |
-| Inputs | Select Deal Setup, choose a scenario and edit the key terms. | [Inputs reference](input-reference.md) and [market benchmarks](requirements-and-benchmarks.md) |
-| Summary | Check returns, peak borrowing and debt coverage. Follow up on open items. | [Read the four pages](model-guide.md#summary) and [interpret check codes](workbook-schedules.md#checks) |
-| Unit Economics and Chip & Cooling Specs | Compare the selling price with the cost per unit. Check the hall can support the racks. | [Costs and equipment](model-guide.md#unit-economics) |
-| Sensitivities | Compare five scenarios on the same deal and rank changes to returns. | [Case comparisons](model-guide.md#sensitivities) |
-| Corporate Roll-Up | Set site sizes, start dates and ownership. Review the cash available to the parent. | [Portfolio analysis](model-guide.md#corporate-roll-up) |
-| Appendix | Trace a result back to a quarter or check a formula. | [Calculation schedules](workbook-schedules.md) and [calculation methods](model-methods.md) |
+## Find a worksheet
 
-Use the [glossary](glossary.md) for terms and abbreviations.
+Use the [workbook guide](model-guide.md) when you know which sheet you need. The [glossary](glossary.md) explains the terms and abbreviations.
+
+| Worksheet | Where to look |
+| --- | --- |
+| Start Here | [Open a working copy](model-guide.md#start-here) |
+| Inputs | [Find a cell and its units](input-reference.md) or [check a quote against the sample assumptions](requirements-and-benchmarks.md#assumption-register) |
+| Summary | [Read returns, debt and cash flow](model-guide.md#summary) |
+| Unit Economics | [Compare cost and selling price](model-guide.md#unit-economics) |
+| Chip & Cooling Specs | [Check power, cooling and floor loads](model-guide.md#chip-and-cooling-specs) |
+| Sensitivities | [Test one assumption at a time](model-guide.md#sensitivities) |
+| Corporate Roll-Up | [Set ownership and trace cash to the parent](model-guide.md#corporate-roll-up) |
+| Appendix | [Find a quarterly schedule](workbook-schedules.md) or [check a calculation](model-methods.md) |

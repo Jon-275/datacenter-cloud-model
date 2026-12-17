@@ -176,10 +176,12 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="ltv"></a>**LTV** | Loan-to-Value Ratio | Debt principal divided by appraised or market enterprise value of the underlying asset. | Benchmarks |
 | <a id="moic"></a>**MOIC** | Multiple on Invested Capital | Total cumulative cash returned divided by total cash invested (`2.50x` means `$2.50` back per `$1.00` invested). | `Summary`, `Valuation & Returns` |
 | <a id="npv"></a>**NPV** | Net Present Value | The value today of expected future cash flows after subtracting the cost of the investment. | `Summary`, `Valuation & Returns` |
-| <a id="perpetual-preferred"></a>**Perpetual Preferred** | Structured Preferred Equity | Senior facility equity tranche earning `PIK` dividends in build, cash post-RFS, and a minimum `MOIC` payoff at exit. | `Inputs`, `Debt & Preferred` |
+| <a id="peak-debt"></a>**Peak debt** | Highest combined loan balance | The largest sum of senior property debt and GPU debt at any quarter end. Preferred equity is separate. | `Summary`, `Debt & Preferred` |
+| <a id="perpetual-preferred"></a>**Perpetual Preferred** | Structured Preferred Equity | Investors earn dividends during construction and receive cash after the last phase opens. A minimum payout applies at sale. | `Inputs`, `Debt & Preferred` |
 | <a id="pik"></a>**PIK** | Payment-in-Kind | Interest or dividends added to the balance owed instead of paid in cash. | `Debt & Preferred` |
 | <a id="restricted-cash"></a>**Restricted Cash** | Escrowed Collateral Cash | Cash set aside as security that the company cannot spend until it is released. | `Pre-NTP & Queue Security`, `Three Statements` |
 | <a id="sofr"></a>**SOFR** | Secured Overnight Financing Rate | Floating U.S. dollar benchmark interest rate to which senior facility and GPU loan spreads are added. | `Inputs`, `Debt & Preferred` |
+| <a id="sponsor-equity"></a>**Sponsor common equity** | Cash invested by common owners | Cash the sponsor contributes to cover funding needs. Distributions and sale proceeds are shown separately. | `Summary`, `Valuation & Returns` |
 | <a id="spv"></a>**SPV** | Special Purpose Vehicle | Bankruptcy-remote project subsidiary holding one campus or GPU cluster and its non-recourse debt. | `Debt & Preferred`, `Corporate Roll-Up` |
 | <a id="standby-lc"></a>**Standby L/C** | Standby Letter of Credit | A bank promises to pay the utility or landlord if the project fails to meet an obligation. The project pays a fee. | `Pre-NTP & Queue Security`, `Corporate Roll-Up` |
 | <a id="wacc"></a>**WACC** | Weighted Average Cost of Capital | The weighted cost of debt and equity. The model uses it to value project cash flows today. | `Inputs`, `Valuation & Returns` |

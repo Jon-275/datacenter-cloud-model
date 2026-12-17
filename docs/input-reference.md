@@ -1,18 +1,22 @@
 # Inputs reference
 
-Select **Deal Setup**. In `Inputs!C4` and `C5`, choose a deal and scenario by name or number. Use the edit links beside the selected terms. **Advanced terms** opens the full list. Changes to standard scenario drivers affect every deal that uses them.
+Choose a deal in `Inputs!C4` and a scenario in `C5`. Select **Deal Setup** and follow the edit link beside a term. To find a term outside the list, select **Advanced terms**. Column C below the selectors shows the value the model uses.
 
-| Where to edit | What to enter |
-| --- | --- |
-| Deal columns E through I | Use the column for the selected deal. Column D shows **SHARED** or **VARIES** on most rows. Pricing rows name the editable cell. |
-| **Scenario drivers**, columns E through H | Edit the selected stress. A multiplier of 0.85 reduces the corresponding base value by 15%. |
-| **Assumption**, column C below the selectors | Read the active value here. To change it, edit the source cell. |
+| What you want to change | Where to edit | Who it affects |
+| --- | --- | --- |
+| A deal term | Use column E for Self-build, F for Leased colo, G for Token sales, H for Landlord or I for Retrofit. | The selected deal across scenarios, including sites in the portfolio that use that deal. |
+| A standard scenario | In rows 120–126 use E for Base, F for Upside, G for Downside or H for Delay. | Every deal that uses the scenario. |
+| A separate test | On [Sensitivities](model-guide.md#sensitivities), edit `F110:F116`. | The Custom column in the comparison. |
 
-Use the units on each row. For $5 million in a `$M` field, enter `5`. For 20%, enter `20%` or `0.20`. Follow the bounds on each row. Some changes can be negative and some percentages exceed 100%.
+### Enter amounts and rates
 
-**Custom assumptions** appears when you edit the selected deal, stress, pre-construction values or applicable chip and cooling settings. Restore those values to clear the label. [Covenant years](#covenant-years) stay in effect across deals. Check them separately.
+- For $5 million in a `$M` field, enter `5`. For a share of 20%, enter `20%` or `0.20`.
+- A price multiplier of `0.85` cuts the price by 15%. A utilization change of `-5%` takes 80% to 75%. A spread change of `100` basis points adds one percentage point.
+- For a committed chip-hour price, enter the customer's quote in row 51. Use `0` to return to catalog pricing. Check **Opening rate** before and after the scenario adjustment.
 
-For inputs outside this sheet, see [portfolio ownership](#portfolio-inputs), [site and utility deposits](#site-inputs) and [debt coverage](#covenant-years).
+**Custom assumptions** appears when you change the active deal, scenario, pre-construction assumptions or applicable chip and cooling settings. Restore those inputs to clear the label. Check the [covenant years](#covenant-years) separately. They stay in effect across deals.
+
+For edits on other sheets, see [portfolio ownership](#portfolio-inputs), [site and utility deposits](#site-inputs) and [debt coverage](#covenant-years).
 
 [Workbook guide](model-guide.md#inputs) · [Glossary](glossary.md) · [Calculation rules](model-methods.md) · [Five-minute walkthrough](getting-started.md)
 
@@ -20,7 +24,7 @@ For inputs outside this sheet, see [portfolio ownership](#portfolio-inputs), [si
 
 ## Key assumptions (start here)
 
-Check these assumptions before comparing returns. The default column shows the sample deal. Replace the figures with terms for your site.
+Start with the inputs that apply to your business. The examples show Deal 1 unless the row lists several sites. Check capacity and service dates with the utility, prices and prepayments with the customer, and financing terms with the lender.
 
 | Sheet & cells | Assumption | Deal 1 default | Primary outputs driven |
 | --- | --- | --- | --- |
