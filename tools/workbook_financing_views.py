@@ -8,12 +8,13 @@ from openpyxl import Workbook
 from openpyxl.worksheet.hyperlink import Hyperlink
 from openpyxl.worksheet.worksheet import Worksheet
 
-from contracts import ACCOUNTING, WorkbookRegistry, qsheet
+from contracts import ACCOUNTING, ValidationRule, WorkbookRegistry, qsheet
 from workbook_navigation import active_case_caption
 from xl_styles import (
     ALIGN_WRAP_LEFT,
     BORDER_GRID,
     FILL_COL_HDR,
+    FILL_INPUT,
     FILL_ZEBRA,
     FMT_CURR_M,
     FMT_MULT,
@@ -63,7 +64,7 @@ def table_header(ws: Worksheet, row: int, labels: tuple[str, ...]) -> None:
         cell.border = BORDER_GRID
 
 
-def _debt_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistry) -> None:
+def build_debt_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistry) -> None:
     """Publish aligned debt-peak, covenant and leverage evidence on the owning tab."""
     sheet = "Debt & Preferred"
     ws = wb[sheet]
@@ -115,16 +116,63 @@ def _debt_evidence(wb: Workbook, ref: dict[str, Any], reg: WorkbookRegistry) -> 
     set_row_height(ws, bridge + 1, 38)
     total = bridge + 2
     write_cell(ws, total, 1, "Required DSCR cash flow")
-    write_cell(ws, total, 2, "Years 3–6")
+    first, last = total + 2, total + 3
+    rule = ValidationRule(
+        "whole", "between", "1", "10", "Choose a model year from 1 to 10. Start must precede or equal end."
+    )
+    for i, key, label, default in (
+        (first, "dscr_start_year", "First covenant year", 3),
+        (last, "dscr_end_year", "Last covenant year", 6),
+    ):
+        write_cell(ws, i, 1, label)
+        write_cell(ws, i, 2, default, is_input=True, fill=FILL_INPUT, border=BORDER_GRID)
+        reg.register_cell("debt", key, sheet, "B", i, editable=True, rule=rule)
+    valid = f"D{first}"
+    write_cell(ws, first, 3, "Window valid (1 = yes)")
+    write_cell(
+        ws,
+        first,
+        4,
+        f"=IFERROR(IF(AND(ISNUMBER(B{first}),ISNUMBER(B{last}),B{first}>=1,B{last}<=10,B{first}<=B{last},INT(B{first})=B{first},INT(B{last})=B{last}),1,0),0)",
+    )
+    reg.register_cell("debt", "dscr_valid", sheet, "D", first)
+    write_cell(ws, total, 2, f'=IF({valid}=1,"Y"&B{first}&"–"&B{last},"Check years")')
+    reg.register_cell("debt", "dscr_period", sheet, "B", total)
+    low = last + 2
+    table_header(ws, low - 1, ("Measure", "Quarter", "DSCR", "Excluded quarters", "Basis", "Model quarter"))
+    write_cell(ws, low, 1, "Lowest quarterly DSCR")
+    write_cell(ws, low, 5, "Only quarters with over $0.05M of cash debt service.", align=ALIGN_WRAP_LEFT)
+    set_row_height(ws, low, 42)
+    for i, label in enumerate(
+        ("CFADS in window ($M)", "Cash debt service in window ($M)", "Eligible quarterly DSCR", "First low quarter"), 1
+    ):
+        write_cell(ws, low + i, 1, label)
+    for q in range(1, 41):
+        cl = q_col(q)
+        year = (q - 1) // 4 + 1
+        window = f"IF({valid}=1,AND(B{first}<={year},B{last}>={year}),FALSE())"
+        for i, key in enumerate(("cfads", "tot_debt_svc"), 1):
+            write_cell(ws, low + i, 14 + q, f"=IF({window},{cl}{d[key]},0)", FMT_CURR_M)
+        write_cell(
+            ws, low + 3, 14 + q, f'=IF({cl}{low + 2}>{ACCOUNTING.dscr_min_debt_svc_m},{cl}{d["dscr"]},"")', FMT_MULT
+        )
+        write_cell(ws, low + 4, 14 + q, f'=IF(AND(ISNUMBER({cl}{low + 3}),{cl}{low + 3}=C{low}),{q},"")')
+    eligible = quarter_range(low + 3)
+    write_cell(ws, low, 3, f'=IF(COUNT({eligible})>0,MIN({eligible}),"N/A")', FMT_MULT)
+    write_cell(ws, low, 4, f'=IF({valid}=1,4*(B{last}-B{first}+1)-COUNT({eligible}),"N/A")')
+    write_cell(ws, low, 6, f'=IF(ISNUMBER(C{low}),MIN({quarter_range(low + 4)}),"N/A")')
+    write_cell(ws, low, 2, f'=IF(ISNUMBER(F{low}),{quarter_label(sheet, f"F{low}", reg)},"N/A")')
+    for col, key in (("B", "dscr_low_date"), ("C", "dscr_low"), ("D", "dscr_excluded"), ("F", "dscr_low_q")):
+        reg.register_cell("debt", key, sheet, col, low)
     for col, key in (("C", "cfads"), ("D", "tot_debt_svc")):
         address = f"{col}{total}"
-        ws[address] = f"=SUM({quarter_range(reg.row('debt', key), 9, 24)})"
+        ws[address] = f"=SUM({quarter_range(low + 1 if col == 'C' else low + 2)})"
         ws[address].number_format = FMT_CURR_M
         reg.register_cell("debt", f"required_{key}", sheet, col, total)
     write_cell(ws, total, 5, "Total cash available for debt service / total cash debt service.")
     write_cell(ws, total + 1, 1, "Review Summary covenant").font = FONT_REPORT_LINK
     add_evidence_link(ws, f"A{total + 1}", "Summary", "B85")
-    add_evidence_link(wb["Checks"], f"B{ref['checks']['dscr_check_row']}", sheet, f"A{bridge}")
+
     ref["required_dscr_bridge_row"] = bridge
     ref["debt_evidence_row"] = start
 
@@ -176,7 +224,9 @@ def add_evidence_link(ws: Worksheet, address: str, sheet: str, target: str, *, t
 def build_financing_views(wb: Workbook, ref: dict[str, Any]) -> None:
     """Add locked financing and collateral evidence beneath the owning schedules."""
     reg: WorkbookRegistry = ref["reg"]
-    _debt_evidence(wb, ref, reg)
+    add_evidence_link(
+        wb["Checks"], f"B{ref['checks']['dscr_check_row']}", "Debt & Preferred", f"A{ref['required_dscr_bridge_row']}"
+    )
     _collateral_evidence(wb, ref, reg)
     for evidence, address, cells in (
         ("Pre-NTP & Queue Security", "F3", "F3:G3"),
