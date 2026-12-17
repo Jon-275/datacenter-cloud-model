@@ -397,6 +397,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     q1_l, q12_l, q40_l = q_col(1), q_col(12), q_col(40)
     fy1, fy3, fy6, fy10 = fy_col(1), fy_col(3), fy_col(6), fy_col(10)
+    reg = ref.get("reg")
+    window = reg.cell("debt", "dscr_period").abs_ref if reg and "debt_evidence_row" in ref else '"Y3–6"'
     stabilized_dscr = f'IF({cov["dscr_exempt"]},"N/A",{chk_dscr_val})'
     advisory_yield = f'IF({cov["debt_yield_exempt"]},"N/A",{chk_dy_val})'
 
@@ -507,6 +509,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     dscr_text = _lender_result_text(
         chk_dscr_stat, chk_dscr_val, min_dscr, "0.00x", cov["dscr_exempt"], "no material debt service"
     )
+    valid_years = reg.cell("debt", "dscr_valid").abs_ref if reg and "debt_evidence_row" in ref else "1"
+    dscr_text = f'IF({valid_years}=0,"N/A (check years)",{dscr_text})'
     debt_yield_text = _lender_result_text(
         chk_dy_stat, chk_dy_val, min_dy, "0.00%", cov["debt_yield_exempt"], "no material debt balance"
     )
@@ -607,7 +611,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "$M",
             f"={sh_ts}!{fy3}{f['adj_ebitda']}",
             FMT_CURR_M,
-            "Stabilized DSCR (Years 3–6)",
+            f'="Combined DSCR ("&{window}&")"',
             "x",
             f"={stabilized_dscr}",
             FMT_MULT,
@@ -1283,10 +1287,11 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         required_cfads = reg.cell("debt", "required_cfads").abs_ref
         required_service = reg.cell("debt", "required_tot_debt_svc").abs_ref
         bridge = (
-            f'=IF({cov["dscr_exempt"]},"Required DSCR (Years 3–6): N/A (no material debt service)",'
-            f'"Required DSCR (Years 3–6): "&TEXT({required_cfads},"$#,##0.0")'
+            f'=IF({cov["dscr_exempt"]},"Required DSCR ("&{window}&"): N/A (no material debt service)",'
+            f'"Required DSCR ("&{window}&"): "&TEXT({required_cfads},"$#,##0.0")'
             f'&"M CFADS / "&TEXT({required_service},"$#,##0.0")&"M cash debt service")'
         )
+        bridge = f'=IF({valid_years}=0,"Required DSCR: N/A (check years)",{bridge[1:]})'
         bridge_link = _merge_write(ws, 85, 2, 85, 9, bridge, font=FONT_NAV_LINK, align=ALIGN_L_WRAP)
         bridge_link.hyperlink = Hyperlink(ref="B85", location=f"{sh_db}!A{ref['required_dscr_bridge_row']}")
 
@@ -1323,7 +1328,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             tuple(f"={sh_db}!{fc}{d['cfads']}" for fc in (fy1, fy3, fy6, fy10)),
         ),
         (
-            "DSCR (required: Years 3–6)",
+            f'="DSCR (required: "&{window}&")"',
             f'="Min "&TEXT({min_dscr},"0.00x")',
             FMT_MULT,
             True,
@@ -1417,6 +1422,14 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Annual DSCR is diagnostic. + marks FY29–FY32, the combined covenant. "
         "An asterisk marks years without material debt service."
     )
+    if reg and "debt_evidence_row" in ref:
+        low = reg.cell("debt", "dscr_low").abs_ref
+        when = reg.cell("debt", "dscr_low_date").abs_ref
+        excluded = reg.cell("debt", "dscr_excluded").abs_ref
+        p3_takeaway = (
+            f'="Lowest quarterly DSCR: "&IF(ISNUMBER({low}),TEXT({low},"0.00x")&" in "&{when},"N/A")'
+            f'&" · Excluded quarters: "&{excluded}&" · + covenant year · * no material service"'
+        )
     _merge_write(
         ws,
         94,
@@ -1645,7 +1658,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "Native FP4 Serving (0/1)",
             f'=IF({has_op}=1,IF({fp4_on}=1,"Enabled (1)","FP8 Only (0)"),"N/A")',
             None,
-            "Construction S-Curve Quarters",
+            "Construction quarters per phase",
             f'=IF({has_prop}=1,{ar("build_quarters")},"N/A")',
             FMT_INT,
         ),
@@ -1926,6 +1939,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("summary", "unlev_irr", "Summary", "I", 8, editable=False)
         reg.register_cell("summary", "lev_irr", "Summary", "I", 10, editable=False)
         reg.register_cell("summary", "sponsor_equity", "Summary", "I", 12, editable=False)
+        reg.register_cell("summary", "cash_reserve", "Summary", "H", su_ext_end_r)
+        reg.register_cell("summary", "required_dscr", "Summary", "E", 88)
+        reg.register_cell("summary", "advisory_yield", "Summary", "E", 89)
         reg.register_cell("summary", "avg_dscr", "Summary", "I", 13, editable=False)
         reg.register_cell("summary", "peak_debt", "Summary", "I", peak_debt_row, editable=False)
         reg.register_cell("summary", "tco_hr", "Summary", "E", p2_start_r + 3, editable=False)

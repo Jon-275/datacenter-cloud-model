@@ -1,0 +1,1 @@
+- **Contract units.** Preserve bookings and excess-advance checks when a small share of IT power is allocated to compute.

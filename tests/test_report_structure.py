@@ -1507,39 +1507,51 @@ class ReportStructureTests(unittest.TestCase):
 
     def test_short_contract_and_low_price_irr_survive_an_invalid_engine_claim(self) -> None:
         """Recreate the native divergence and compare both model implementations."""
-        short = {"E23": 25, "E24": 2, "E25": 0, "E26": 2, "E27": 0, "E28": 2, "E15": 0, "E55": 1}
-        short_overrides = {
-            "phase1_mw": 25,
-            "phase1_rfs_q": 2,
-            "phase2_mw": 0,
-            "phase2_rfs_q": 2,
-            "phase3_mw": 0,
-            "phase3_rfs_q": 2,
-            "enable_yr6_refresh": 0,
-            "contract_term_qtrs": 1,
-        }
-        expected = (
-            (short, short_overrides, -0.0230717979317346, -0.04661045553126),
-            ({"E51": 0.10}, {"commit_rate_override_hr": 0.10}, -0.390291059247, "N/A"),
+        short = dict(
+            phase1_mw=25,
+            phase1_rfs_q=2,
+            phase2_mw=0,
+            phase2_rfs_q=2,
+            phase3_mw=0,
+            phase3_rfs_q=2,
+            enable_yr6_refresh=0,
+            contract_term_qtrs=1,
         )
-        for edits, overrides, project, sponsor in expected:
-            with self.subTest(edits=edits):
+        reg = self.ref["reg"]
+        assert isinstance(reg, WorkbookRegistry)
+
+        def valuation(key: str) -> tuple[str, str]:
+            """Resolve the displayed result independently of its position."""
+            cell = reg.cell("val", key)
+            return cell.sheet, cell.coord
+
+        # Independently solved positive discount-factor roots on valid contracts.
+        expected = (
+            (short, 0.05, -0.022957257748037696, -0.04635960384337168),
+            ({"commit_rate_override_hr": 0.10}, 0, -0.3531534973084558, "N/A"),
+        )
+        for overrides, advance, project, sponsor in expected:
+            with self.subTest(inputs=overrides):
+                rows = self.ref["assump"]
+                edits = {("Inputs", f"E{rows[key + '_row']}"): value for key, value in overrides.items()}
+                unsupported = self.compiled.evaluate(self.literals | edits)
+                self.assertGreater(run_model(overrides, 1)["advance_excess_m"], 0)
+                for key in ("unlev_irr", "unlev_npv", "lev_irr", "lev_npv"):
+                    self.assertEqual(unsupported[valuation(key)], "N/A")
+                edits["Inputs", f"E{rows['customer_prepay_pct_row']}"] = advance
                 with patch("excel_eval.npf.irr", return_value=-0.0026):
-                    vals = self.compiled.evaluate(self.literals | {("Inputs", k): v for k, v in edits.items()})
-                    reference = run_model(overrides, 1)
-                result = "Valuation & Returns"
+                    vals = self.compiled.evaluate(self.literals | edits)
+                    reference = run_model(overrides | {"customer_prepay_pct": advance}, 1)
                 self.assertAlmostEqual(reference["unlev_irr"], project, places=9)
+                self.assertAlmostEqual(vals[valuation("unlev_irr")], project, places=9)
                 if isinstance(sponsor, str):
                     self.assertIsNone(reference["lev_irr"])
+                    self.assertEqual(vals[valuation("lev_irr")], sponsor)
                 else:
                     self.assertAlmostEqual(reference["lev_irr"], sponsor, places=9)
-                self.assertAlmostEqual(vals[(result, "D19")], project, places=9)
-                if isinstance(sponsor, str):
-                    self.assertEqual(vals[(result, "D22")], sponsor)
-                else:
-                    self.assertAlmostEqual(vals[(result, "D22")], sponsor, places=9)
-                    self.assertAlmostEqual(vals[(result, "D23")], -611.8362963987659, places=9)
-                    self.assertAlmostEqual(vals[(result, "D24")], 0.7083964172686019, places=9)
+                    self.assertAlmostEqual(vals[valuation("lev_irr")], sponsor, places=9)
+                    self.assertAlmostEqual(vals[valuation("lev_npv")], -616.6892243075333, places=9)
+                    self.assertAlmostEqual(vals[valuation("lev_moic")], 0.7083964172686019, places=9)
 
     def test_page4_signature_has_its_own_wrapped_print_row(self) -> None:
         """Keep the full signature and the verdict visible within the existing print area."""
@@ -1600,7 +1612,26 @@ class ReportStructureTests(unittest.TestCase):
             ),
             ("engineering", {deal: 5}, "PASS", "PASS", "PASS", ("AUTO-RETROFIT", "SLAB-UPGRADED")),
             ("invalid paste", {target: 0.501}, "PASS", "PASS", "AUDIT FAIL", ("Model integrity: AUDIT FAIL",)),
-            ("no IRR", {**downside, price: 0.05}, "REVIEW", "REVIEW", "REVIEW — COVENANT WARNING", ()),
+            (
+                "excess advance",
+                {**downside, price: 0.05},
+                "REVIEW",
+                "REVIEW",
+                "AUDIT FAIL",
+                ("Model integrity: AUDIT FAIL",),
+            ),
+            (
+                "no IRR",
+                {
+                    **downside,
+                    price: 0.05,
+                    **{f"{col}{reg.cell('inputs', 'customer_prepay_pct').row}": 0 for col in "EFGHI"},
+                },
+                "REVIEW",
+                "REVIEW",
+                "REVIEW — COVENANT WARNING",
+                (),
+            ),
         )
         check_cells = [reg.cell("checks", key) for key in ("chk_10_status", "debt_yield_status", "master_status")]
         for case, inputs, dscr, advisory, master, text in cases:
@@ -1699,7 +1730,8 @@ class ReportStructureTests(unittest.TestCase):
         summary = self.wb["Summary"]
         self.assertEqual(summary["B1"].value, "Open reviews")
         self.assertEqual(summary["B1"].hyperlink.location, "'Checks'!A20")
-        self.assertEqual(summary["B6"].hyperlink.location, "'Checks'!B29")
+        air_row = next(cell.row for cell in self.wb["Checks"]["A"] if cell.value == "ADV-02")
+        self.assertEqual(summary["B6"].hyperlink.location, f"'Checks'!B{air_row}")
         self.assertIn(self.wb["Checks"]["A3"].hyperlink.location, ("Summary!B1", "'Summary'!B1"))
         self.assertEqual(summary["B24"].font.underline, "single")
         for override, expected in ((6.10, "$5.185"), (6.01, "$5.109")):

@@ -1,0 +1,1 @@
+- **Return checks.** Keep the portable IRR solver separate from report layout. Exercise short and low-price contracts with valid and excessive advances.

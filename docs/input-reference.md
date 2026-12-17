@@ -40,7 +40,7 @@ Use whole-number codes in selector rows:
 | Global Stress (`C5`) | `1` = Base Case · `2` = Upside Case · `3` = Downside Case · `4` = 6-Mo Energization Delay (`+2` qtr RFS slip, `+8%` CapEx, `-3.0%` spot/inference utilization delta, `+5.0%` electricity tariff multiplier, `+75 bps` spread) |
 | Operating Mode | `1` = Self-Build Neocloud (`M1`) · `2` = Leased-Colo Neocloud (`M2`) · `3` = Full-Stack Token Factory (`M3`) · `4` = Turnkey PropCo Landlord (`M4`) |
 | Accelerator SKU | `1` = HGX H200 Air · `2` = DGX/HGX B200 · `3` = GB200 NVL72 · `4` = GB300 NVL72 · `5` = Vera Rubin VR200 NVL72 · `6` = Instinct MI355X · `7` = Helios MI455X · `8` = TPU v7 Ironwood · `9` = Trainium3 UltraServer |
-| Cooling Tier | `1` = Tier A Air (`<=50 kW`) · `2` = Tier B Air + L2A Sidecar (`<=145 kW`) · `3` = Tier C Chiller DLC (`<=260 kW`) · `4` = Tier D Warm-Water Chillerless DLC (`ASHRAE W45`, `<=300 kW`) |
+| Cooling Tier | `1` = Tier A Air (`<=50 kW`) · `2` = Tier B Air + L2A Sidecar (`<=145 kW`) · `3` = Tier C Chiller DLC (`<=260 kW`) · `4` = Tier D Warm-Water DLC (`ASHRAE W45`, `<=300 kW`) |
 | GPU Useful Life | `4`, `5`, or `6` years straight-line GAAP book life |
 | Workload SLA | `1` = Chat (`60 tok/s/user`) · `2` = Reasoning (`75 tok/s/user`) · `3` = Agentic (`100 tok/s/user`) · `4` = Batch (`20 tok/s/user`) |
 | Terminal Method | `1` = Exit Cap Rate (`M4`) or Terminal EV/EBITDA (`M1-M3`) · `2` = Facility & Hardware Asset Salvage |
@@ -110,7 +110,7 @@ Use whole-number codes in selector rows:
 | 34 | Powered Land & Substation Interconnect Cost | $M / MW | $0.85 | >= 0 | M1, M3, M4 | Non-depreciable powered land and utility substation basis per IT MW. |
 | 35 | Core & Shell Civil / Structural Cost | $M / MW | $1.65 | >= 0 | M1, M3, M4 | Powered shell civil and structural cost per Critical IT MW. |
 | 36 | Base Electrical & Mechanical (Air Baseline) | $M / MW | $8.40 | >= 0 | M1, M3, M4 | Baseline air-cooled electrical and mechanical plant per IT MW. |
-| 37 | Construction S-Curve Duration per Phase | Quarters | 4 | 1..120 | M1, M3, M4 | Quarters of straight-line construction S-curve spend prior to RFS. |
+| 37 | Construction quarters per phase | Quarters | 4 | 1..120 | M1, M3, M4 | Spread costs evenly through the service quarter. |
 | 38 | State & Local Statutory Sales Tax Rate | % | 6.50% | 0%..100% | All | Statutory state and local sales tax rate before data center exemptions. |
 | 39 | Data Center Tax Incentive Exemption Share | % | 85.0% | 0%..100% | All | Share of qualified MEP and IT equipment exempt from sales tax. |
 | 40 | Effective After-Exemption Equipment Tax Multiplier | x | 1.01x | Calculated | All | 1 + SalesTax * (1 - Exemption%) |
@@ -203,7 +203,7 @@ Use whole-number codes in selector rows:
 | 93 | PropCo Construction / Term Loan Max LTC | % | 65.0% | 0%..100% | M1, M3, M4 | Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx. |
 | 94 | PropCo Debt Credit Spread over SOFR | bps | 250.0 | >= 0 | M1, M3, M4 | Senior PropCo credit spread in basis points over SOFR. |
 | 95 | PropCo Term Loan Amortization Schedule | Quarters | 80 | 1..120 | M1, M3, M4 | Post-stabilization straight-line amortization horizon for PropCo debt. |
-| 96 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Loan sizing and required DSCR floor (Years 3-6). |
+| 96 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Loan sizing and DSCR floor. The test defaults to Years 3–6. |
 | 97 | Debt Yield Sizing and Advisory Target | % | 9.50% | 1%..50% | All | Loan sizing and the Year 3 Q4 advisory target. |
 | 98 | Enable PropCo Perpetual Preferred Tranche (0/1) | Binary | 1 | 0..1 | M1, M3, M4 | Enables structured perpetual preferred equity tranche on facility build. |
 | 99 | Preferred Equity Share of Facility Build | % | 10.0% | 0%..100% | M1, M3, M4 | Share of facility CapEx funded by perpetual preferred equity. |
@@ -317,7 +317,7 @@ The table uses the exact workbook labels. Rows 12–19 show synthetic planning a
 | 23 | Standby L/C & Surety Bond Substitution Share | % | 65.0% | 0%..100% | Share of gross utility/lease security posted via off-B/S Standby L/Cs vs. cash. |
 | 24 | Standby L/C & Surety Annual Commitment Fee | bps / yr | 175.0 | >= 0 | Annualized fee charged to cash OpEx on posted Standby L/Cs and surety bonds. |
 | 25 | Post-Stabilization Collateral Release Tenor | Quarters | 16 | 1..40 | Quarters after the last active phase is ready for service before retail and lease collateral releases. |
-| 26 | HV Transformer & Switchgear Slot Reservation Deposit | % MEP | 15.0% | 0%..100% | Paid `1` quarter before phase S-curve start and credited into MEP CapEx. |
+| 26 | HV Transformer & Switchgear Slot Reservation Deposit | % MEP | 15.0% | 0%..100% | Paid one quarter before construction, no earlier than Q1. Credited against MEP cost. |
 | 27 | Pre-NTP Site Pursuit, Permitting & Engineering DevEx | $M / MW | $0.080 | >= 0 | Pre-construction legal, geotechnical, wetland, and grid engineering spend. |
 | 28 | Early Pursuit Share Expensed at Q1 (vs. Capitalized) | % | 25.0% | 0%..100% | Speculative site-screening share expensed in `Q1` OpEx under `ASC 970-360`. |
 | 29 | Acquired Shovel-Ready ESA / Connection Rights Intangible | $M / MW | $0.120 | >= 0 | Purchased power connection rights capitalized under `ASC 805-50`. |
@@ -325,19 +325,25 @@ The table uses the exact workbook labels. Rows 12–19 show synthetic planning a
 | 31 | Brownfield Environmental & Asbestos Remediation ARO | $M / MW | $0.000 | >= 0 | Day-one present value of industrial cleanup obligations (`$0.035M/MW` Deal 5). |
 | 32 | ARO Credit-Adjusted Risk-Free Accretion Rate | % | 6.80% | 1%..25% | Annual rate accreting brownfield `ARO` liability across 40 quarters. |
 
+## Covenant years
+
+On **Debt & Preferred**, enter the **First covenant year** in `B51` and the **Last covenant year** in `B52`. Use whole model years from 1 through 10, in order. Enter the same year twice to test a single year. These controls apply across deals until changed.
+
+The default covers Years 3–6. The [required coverage test](workbook-schedules.md#debt-and-preferred) uses the floor in `Inputs!C96`. The lowest quarterly ratio highlights potential shortfalls within the selected years.
+
 ## Corporate Roll-Up portfolio and HoldCo assumptions (Tab 7)
 
-**Corporate Roll-Up** (`Tab 7`) scales `1` to `N` modular data centers across regional cluster slots (`Rows 6-10`) plus 16 parent [HoldCo](glossary.md#holdco) overhead, treasury, and tax inputs (`Rows 14-21`).
+Use rows 6–10 for each cluster and rows 14–21 for [HoldCo](glossary.md#holdco). The model resizes the source phases to the selected megawatts per site before calculating campus cash flows. Check column C for any issue with an enabled slot.
 
 ### Regional cluster & modular data center columns (`Rows 6-10`)
 
 | Column | Header | Units | Bounds | Preloaded Slots 1-5 (`Rows 6-10`) | Notes |
 | --- | --- | --- | --- | --- | --- |
-| `B` | Enabled | Binary | 0, 1 | `1, 1, 1, 1, 1` | `1` includes the regional cluster in the roll-up; `0` turns it off. |
-| `D` | Archetype (0-5) | Code 0-5 | 0..5 | `1, 2, 3, 4, 5` | `0` links directly to the active single campus; `1..5` select Deals `1..5`. |
-| `E` | Data Centers (N) | Count | 1..500 | `3, 2, 2, 4, 2` | Modular data centers in the cluster (`13` active data centers by default). |
-| `F` | MW / Data Center | MW | 0..5,000 | `100, 75, 50, 100, 125` | Variable Critical IT megawatts per data center (`Col G = Enabled * E * F`). |
-| `H` | NTP Start Yr | Year 1-8 | 1..8 | `1, 1, 2, 1, 2` | Fiscal year (`1 = FY27` .. `8 = FY34`) when cluster construction begins. |
+| `B` | Enabled | Binary | 0, 1 | `1, 1, 1, 1, 1` | `1` includes the cluster. `0` turns it off. |
+| `D` | Archetype (0-5) | Code 0-5 | 0..5 | `1, 2, 3, 4, 5` | `0` uses the active deal. Codes `1..5` select a specific deal. Each uses the active stress. |
+| `E` | Data Centers (N) | Count | 1..200 | `3, 2, 2, 4, 2` | Enter a whole number of sites. |
+| `F` | MW / Data Center | MW | 0..5,000 | `100, 75, 50, 100, 125` | Enabled slots require positive MW. Column G shows total site count times MW per site. |
+| `H` | NTP Start Yr | Year 1-10 | 1..10 | `1, 1, 2, 1, 2` | Construction start year. Year 1 is FY2027 and Year 10 is FY2036. |
 | `I` | Consol. Mode | Code 1-3 | 1..3 | `1, 1, 1, 3, 2` | `1` = Wholly-Owned, `2` = Consolidated VIE w/ NCI, `3` = Equity-Method JV. |
 | `J` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Parent equity ownership share in the cluster (`100%` in Mode `1`). |
 | `K` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | Pre-NTP queue and early pipeline multiple above active cluster MW. |
@@ -349,16 +355,16 @@ The table uses the exact workbook labels. Rows 12–19 show synthetic planning a
 | `D14` | Unallocated HoldCo Executive & Public-Co G&A | $M / Yr | $28.0 | >= 0 | Fixed annual corporate executive, legal, audit, and listing overhead. |
 | `D15` | HoldCo Variable G&A (% Consol. Ex-Power Rev) | % | 1.50% | 0%..100% | Variable corporate G&A scaled off consolidated revenue excluding pass-through power. |
 | `D16` | Shared Corporate Platform & Orchestration R&D | $M / Yr | $20.0 | >= 0 | Fixed annual multi-cluster orchestration, networking, and software R&D. |
-| `D17` | Corporate Stock-Based Compensation (% Rev) | % | 2.00% | 0%..100% | Non-cash employee equity pay deducted in GAAP EBIT and added back to FCFE. |
-| `D18` | Unconsolidated JV Asset & Dev Mgmt Fee (% Rev) | % | 4.00% | 0%..100% | Recurring HoldCo management fee earned on gross unconsolidated JV revenue. |
+| `D17` | Corporate Stock-Based Compensation (% Rev) | % | 2.00% | 0%..100% | Noncash employee compensation reduces operating income. |
+| `D18` | Unconsolidated JV Asset & Dev Mgmt Fee (% Rev) | % | 4.00% | 0%..100% | Each JV pays HoldCo this share of gross revenue each quarter. |
 | `D19` | Opening Federal Net Operating Loss (NOL) Pool | $M | $120.0 | >= 0 | Opening corporate Federal NOL carryforward available at `FY2027E` start. |
-| `D20` | IRC Sec. 172 Annual NOL Taxable Offset Cap | % | 80.0% | 0%..100% | Maximum share of positive annual corporate `EBT` sheltered by Federal NOLs. |
-| `D21` | Corporate Sponsor Cost of Equity (Ke) | % | 14.5% | 1%..50% | Discount rate applied to annual Corporate `FCFE` to compute Platform Equity NPV. |
+| `D20` | IRC Sec. 172 Annual NOL Taxable Offset Cap | % | 80.0% | 0%..100% | Maximum share of positive annual book EBT offset by available losses. Set to zero for no deduction. |
+| `D21` | Corporate Sponsor Cost of Equity (Ke) | % | 14.5% | 1%..50% | Annual rate converted to a quarterly rate to discount parent equity cash flows. |
 | `J14` | HoldCo Revolving L/C Facility Commitment | $M | $250.0 | >= 0 | Parent Standby L/C line limit used to unlock campus cash utility escrows. |
 | `J15` | Target Campus Cash Escrow L/C Substitution | % | 80.0% | 0%..100% | Target share of consolidated campus `Restricted Cash` replaced by HoldCo L/Cs. |
 | `J16` | HoldCo Issued Standby L/C Annual Fee | bps / yr | 150.0 | >= 0 | Annual fronting and letter-of-credit spread paid on issued HoldCo L/Cs. |
 | `J17` | HoldCo Undrawn L/C Revolver Commitment Fee | bps / yr | 35.0 | >= 0 | Annual commitment fee paid on unused HoldCo L/C revolver capacity. |
-| `J18` | HoldCo Convertible Senior Notes Principal | $M | $400.0 | >= 0 | Parent-level convertible senior notes balance carried on the HoldCo stack. |
+| `J18` | HoldCo Convertible Senior Notes Principal | $M | $400.0 | >= 0 | Borrowed in Q1 with an enabled campus. Principal is due at sale. |
 | `J19` | HoldCo Convertible Senior Notes Coupon | % | 2.75% | 0%..100% | Annual cash coupon rate paid on HoldCo convertible senior notes. |
-| `J20` | ASC 740 Full Valuation Allowance Toggle (0/1) | Binary | 0 | 0, 1 | `1` blocks NOL tax-shield utilization; `0` allows `IRC Sec. 172` NOL offsets. |
-| `J21` | Corporate Platform Terminal EV / EBITDA Mult | x | 6.50x | > 0 | Exit valuation multiple applied on consolidated Year-10 corporate EBITDA. |
+| `J20` | ASC 740 Full Valuation Allowance Toggle (0/1) | Binary | 0 | 0, 1 | `1` removes the NOL deferred tax asset from the books. Cash tax still uses the cap in `D20`. |
+| `J21` | Corporate Platform Terminal EV / EBITDA Mult | x | 6.50x | > 0 | Applied to continuing campus EBITDA for compute businesses using the multiple method. |

@@ -313,7 +313,7 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"={_ix(f'O{cs}:O{ce}', g1_sel)}",
         f"={_ix(f'O{cs}:O{ce}', g2_sel)}",
         FMT_DEC_1,
-        "ASHRAE W45 chillerless requires >= 43 C inlet",
+        "Model assumes a 43 C cooling threshold",
     )
     add_res(
         "rack_weight_kg",
@@ -447,7 +447,7 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     add_res(
         "w45_trim_flag",
-        "ASHRAE W45 Trim-Chiller Penalty Flag (<43C Inlet)",
+        "Tier 4 cooling screen (below 43 C)",
         "Flag 0/1",
         f"=IF(AND({ct_sel}=4,C{s_map['liquid_heat_pct_r']}>0,C{s_map['max_inlet_c_r']}<43),1,0)",
         f"=IF(AND({ct_sel}=4,D{s_map['liquid_heat_pct_r']}>0,D{s_map['max_inlet_c_r']}<43),1,0)",
@@ -469,7 +469,7 @@ def build_chip_cooling_specs_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"{_ix(f'D{ts}:D{te}', ct_sel, '1.38')}-IF(AND(D{s_map['needs_retrofit_r']}=1,{ct_sel}=1),0.08,0)+IF(D{s_map['w45_trim_flag_r']}=1,0.06,0))"
         ),
         FMT_DEC_2,
-        "Thermodynamic PUE with air-loop & W45 43C inlet gates",
+        "Planning PUE with modeled cooling adjustments",
         bold=True,
     )
     add_res(

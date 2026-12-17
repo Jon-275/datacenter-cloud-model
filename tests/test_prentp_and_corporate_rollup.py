@@ -83,7 +83,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         labels = {
             label: int(address[1:])
             for (tab, address), label in literals.items()
-            if tab == sheet and address.startswith("A") and address[1:].isdigit()
+            if tab == sheet and address.startswith(("A", "E")) and address[1:].isdigit()
         }
         row_by_key = {
             "corp_total_rev_m": "Total Consolidated Corporate Revenue",
@@ -92,10 +92,18 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
             "corp_net_inc_parent_m": "Consolidated Net Income Attributable to Parent",
             "corp_fcfe_vec": "Total Corporate Equity Cash Flow (incl. FY36 Terminal Exit)",
             "jv_equity_income_m": "Memo: After-Tax Equity in Earnings of Unconsolidated JVs",
+            "parent_cash_m": "Parent cash before sale",
+            "parent_calls_m": "Parent common contributions",
+            "parent_dist_m": "Parent common distributions",
+            "parent_flow_m": "Parent cash before funding",
+            "convert_draw_m": "HoldCo note draw",
+            "cash_residual_m": "Cash bridge difference",
+            "net_nol_dta_m": "Net NOL deferred tax asset",
+            "corp_tax_expense_m": "Book tax expense",
             "nol_end_m": "Ending Corporate Federal NOL Carryforward Pool",
             "net_restr_cash_end_m": "Net Trapped Corporate Utility Restricted Cash",
         }
-        balance_keys = {"nol_end_m", "net_restr_cash_end_m"}
+        balance_keys = {"parent_cash_m", "net_nol_dta_m", "nol_end_m", "net_restr_cash_end_m"}
         disabled = {(sheet, f"B{row}"): 0 for row in range(7, 11)}
         for mode, stake in ((0, 1.0), (1, 1.0), (2, 0.60), (3, 0.25)):
             with self.subTest(mode=mode):
@@ -133,10 +141,26 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
                     np.testing.assert_allclose(annual, yearly, rtol=0.0, atol=0.01, err_msg=label)
                 npv_row = labels[row_by_key["corp_fcfe_vec"]]
                 self.assertAlmostEqual(view[sheet, f"D{npv_row}"], result["corp_lev_npv"], delta=0.01)
+                self.assertAlmostEqual(
+                    view[sheet, f"D{labels['Common sale proceeds']}"], result["corp_net_exit_eq"], delta=1e-6
+                )
+                self.assertAlmostEqual(
+                    view[sheet, f"D{labels['Unpaid parent claims']}"], result["exit_shortfall_m"], delta=1e-6
+                )
+                if mode == 0:
+                    allowance_row = next(
+                        r for key, r in labels.items() if str(key).startswith("ASC 740 Full Valuation")
+                    )
+                    with_allowance = compiled.evaluate(literals | {(sheet, f"J{allowance_row}"): 1})
+                    tax_row = labels[row_by_key["corp_cash_tax_m"]]
+                    self.assertAlmostEqual(view[sheet, f"D{tax_row}"], with_allowance[sheet, f"D{tax_row}"])
+                    dta_row = labels[row_by_key["net_nol_dta_m"]]
+                    self.assertGreater(view[sheet, f"{q_col(1)}{dta_row}"], 0)
+                    self.assertEqual(with_allowance[sheet, f"{q_col(1)}{dta_row}"], 0)
                 if mode == 2:
                     self.assertLess(float(result["vie_nci_net_inc_m"].min()), 0.0)
                 if mode == 3:
-                    standalone = run_model(deal_id=4)
+                    standalone = run_model(deal_id=4, jv_fee_pct=DEFAULT_HOLDCO.jv_mgmt_fee_pct_rev)
                     np.testing.assert_allclose(
                         result["jv_equity_income_m"], stake * standalone["net_income_common"], rtol=0.0, atol=0.01
                     )

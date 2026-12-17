@@ -8,7 +8,6 @@ import hashlib
 import math
 import os
 from pathlib import Path
-import re
 import sys
 from typing import Any
 
@@ -28,6 +27,7 @@ from contracts import (  # noqa: E402
     TAB_ORDER,
 )
 from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
+from export_metrics import LEGACY_SHA256, load_metrics, verify_metric_caches  # noqa: E402
 from model_data import (  # noqa: E402
     CHIP_CATALOG,
     COOLING_TIERS,
@@ -125,6 +125,11 @@ class DealFixture:
     debt_yield_flag: str
     debt_yield_target_pct: float
     sources_uses: SourcesUsesFixture
+    dscr_start_year: int = 3
+    dscr_end_year: int = 6
+    lowest_dscr: float | None = None
+    lowest_dscr_q: int | None = None
+    dscr_excluded: int | None = None
 
 
 @dataclass(frozen=True)
@@ -200,6 +205,7 @@ class ProbeFixtures:
     delay_stress_l_irr_pct: float
     delay_stress_eq_m: float
     delay_stress_dscr_x: float
+    delay_stress_dscr_flag: str
 
 
 @dataclass(frozen=True)
@@ -239,7 +245,7 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "land_interconnect_m_mw": (">= 0", "Non-depreciable powered land and utility substation basis per IT MW."),
     "core_shell_m_mw": (">= 0", "Powered shell civil and structural cost per Critical IT MW."),
     "base_mep_m_mw": (">= 0", "Baseline air-cooled electrical and mechanical plant per IT MW."),
-    "build_quarters": ("1..12", "Quarters of straight-line construction S-curve spend prior to RFS."),
+    "build_quarters": ("1..12", "Spread costs evenly through the service quarter."),
     "sales_tax_rate": ("0%..100%", "Statutory state and local sales tax rate before data center exemptions."),
     "dc_tax_exemption_pct": ("0%..100%", "Share of qualified MEP and IT equipment exempt from sales tax."),
     "shell_life_yrs": ("10..50", "GAAP straight-line depreciation life for core and shell."),
@@ -303,7 +309,7 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "propco_max_ltc": ("0%..100%", "Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx."),
     "propco_spread_bps": (">= 0", "Senior PropCo credit spread in basis points over SOFR."),
     "propco_amort_qtrs": ("1..120", "Post-stabilization straight-line amortization horizon for PropCo debt."),
-    "propco_min_dscr_cov": ("> 0", "Loan sizing and required DSCR floor (Years 3-6)."),
+    "propco_min_dscr_cov": ("> 0", "Loan sizing and DSCR floor. The test defaults to Years 3–6."),
     "propco_min_debt_yield": ("1%..50%", "Loan sizing and the Year 3 Q4 advisory target."),
     "enable_pref_equity": ("0, 1", "Enables structured perpetual preferred equity tranche on facility build."),
     "pref_share_of_fac": ("0%..100%", "Share of facility CapEx funded by perpetual preferred equity."),
@@ -601,6 +607,12 @@ def _build_deal_from_python(
     peak_debt = float(tot_debt_vec.max())
     sponsor_eq = abs(float(rm["common_eq_issued"].sum()))
     peak_rpo = float(rm["rpo_end"].max())
+    eligible = [
+        (float(rm["dscr"][i]), i + 1)
+        for i in range(8, 24)
+        if rm["tot_debt_service"][i] > ACCOUNTING.dscr_min_debt_svc_m
+    ]
+    lowest, quarter = min(eligible) if eligible else (None, None)
     tot_ds_sum = float(rm["tot_debt_service"][8:24].sum())
     avg_dscr = float(rm["cfads"][8:24].sum()) / tot_ds_sum if tot_ds_sum > ACCOUNTING.dscr_min_debt_svc_m else 99.9
     y3_dy = float(rm["debt_yield"][q12_idx])
@@ -717,12 +729,15 @@ def _build_deal_from_python(
         min_dscr=float(inp["propco_min_dscr_cov"]),
         debt_yield_flag=debt_yield_flag,
         debt_yield_target_pct=float(inp["propco_min_debt_yield"]),
+        lowest_dscr=lowest,
+        lowest_dscr_q=quarter,
+        dscr_excluded=16 - len(eligible),
         sources_uses=su,
     )
 
 
 def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
-    """Build predicted 15-tab `Inputs` row catalog matching `wave2_interface_contract.md`."""
+    """Build predicted `Inputs` row catalog matching `wave2_interface_contract.md`."""
     inp = DEFAULT_INPUTS
     rows: list[InputRowFixture] = []
     r = 4
@@ -870,7 +885,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         s3,
         "INPUT",
         "build_quarters",
-        "Construction S-Curve Duration per Phase",
+        "Construction quarters per phase",
         "Quarters",
         inp["build_quarters"],
     )
@@ -1577,147 +1592,6 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
     return tuple(rows)
 
 
-def _match_label_to_key(label: str) -> str:
-    """Map an `Inputs` Column A label to its canonical `DEFAULT_INPUTS` / selector key."""
-    low = label.lower()
-    patterns: list[tuple[tuple[str, ...], str]] = [
-        (("active reference deal",), "active_deal_id"),
-        (("active deal",), "active_deal_id"),
-        (("global stress",), "scenario_id"),
-        (("active financial scenario",), "scenario_id"),
-        (("active scenario",), "scenario_id"),
-        (("operating mode",), "operating_mode"),
-        (("primary chip",), "primary_chip_id"),
-        (("refresh chip",), "refresh_chip_id"),
-        (("cooling", "tier"), "cooling_tier_id"),
-        (("useful life", "gpu"), "gpu_useful_life_yrs"),
-        (("workload",), "workload_profile_id"),
-        (("enable native fp4",), "use_fp4_precision"),
-        (("mid-life fleet refresh",), "enable_yr6_refresh"),
-        (("owns / builds facility",), "has_propco"),
-        (("owns / operates gpu",), "has_opco"),
-        (("leases turnkey colocation",), "is_leased_colo"),
-        (("monetizes via token",), "is_token_mode"),
-        (("pure turnkey landlord",), "is_pure_propco"),
-        (("data centers in campus",), "campus_dc_count"),
-        (("phase 1", "load"), "phase1_mw"),
-        (("phase 1", "base rfs"), "phase1_rfs_q"),
-        (("phase 2", "load"), "phase2_mw"),
-        (("phase 2", "base rfs"), "phase2_rfs_q"),
-        (("phase 3", "load"), "phase3_mw"),
-        (("phase 3", "base rfs"), "phase3_rfs_q"),
-        (("total planned critical",), "total_campus_mw"),
-        (("effective phase 1",), "eff_p1_rfs_q"),
-        (("effective phase 2",), "eff_p2_rfs_q"),
-        (("effective phase 3",), "eff_p3_rfs_q"),
-        (("powered land",), "land_interconnect_m_mw"),
-        (("core & shell", "cost"), "core_shell_m_mw"),
-        (("base electrical",), "base_mep_m_mw"),
-        (("s-curve duration",), "build_quarters"),
-        (("sales tax rate",), "sales_tax_rate"),
-        (("exemption share",), "dc_tax_exemption_pct"),
-        (("after-exemption",), "eff_sales_tax_mult"),
-        (("shell", "useful life"), "shell_life_yrs"),
-        (("mechanical", "useful life"), "mep_life_yrs"),
-        (("maintenance capex",), "maint_capex_pct_rev"),
-        (("triple-net lease rate",), "propco_lease_kw_mo"),
-        (("lease escalator",), "propco_annual_escalator"),
-        (("pass-through recovery",), "propco_nnn_passthrough"),
-        (("cross-connect",), "cross_connect_rack_mo"),
-        (("compute racks share",), "compute_it_share"),
-        (("rma", "buffer"), "rma_spare_buffer"),
-        (("override", "rate"), "commit_rate_override_hr"),
-        (("effective", "gen-1", "committed"), "eff_g1_commit_rate_hr"),
-        (("effective", "gen-2", "committed"), "eff_g2_commit_rate_hr"),
-        (("committed take-or-pay",), "committed_share"),
-        (("contract duration",), "contract_term_qtrs"),
-        (("customer prepayment",), "customer_prepay_pct"),
-        (("spot pool base",), "spot_base_util"),
-        (("secondary rental rate",), "secondary_rate_retain"),
-        (("vendor prepayment deposit",), "hw_vendor_deposit_pct"),
-        (("incurred-but-unpaid",), "unpaid_capex_ap_pct"),
-        (("colocation rate",), "colo_rent_kw_mo"),
-        (("colocation lease term",), "colo_lease_term_qtrs"),
-        (("incremental borrowing",), "asc842_discount_rate"),
-        (("uncached input token",), "input_price_m_tok"),
-        (("cached input price",), "cached_input_disc"),
-        (("output decode token",), "output_price_m_tok"),
-        (("output tokens share",), "output_token_share"),
-        (("cache hit rate",), "prompt_cache_hit_rate"),
-        (("serving throughput uplift",), "fp4_throughput_mult"),
-        (("disagg",), "pd_disagg_mult"),
-        (("latency-bounded serving",), "inference_fleet_util"),
-        (("realized revenue per 1m",), "blended_tok_price"),
-        (("grid firm electricity",), "grid_power_mwh"),
-        (("gas generation share",), "btm_gas_share"),
-        (("behind-the-meter all-in",), "btm_power_mwh"),
-        (("tariff escalation",), "power_annual_esc"),
-        (("year-1 blended electricity",), "blended_base_mwh"),
-        (("water, glycol",), "water_chem_mwh"),
-        (("site technicians",), "dc_ops_staff_mw_yr"),
-        (("hardware maintenance",), "rma_maint_pct_it"),
-        (("property tax",), "prop_tax_ins_mw_yr"),
-        (("sre personnel",), "sre_infra_pct_rev"),
-        (("r&d fixed",), "rd_base_qtr_m"),
-        (("r&d variable",), "rd_pct_rev"),
-        (("sg&a fixed",), "sga_base_qtr_m"),
-        (("g&a variable",), "sga_pct_rev"),
-        (("receivable days",), "ar_days"),
-        (("payable days",), "ap_days"),
-        (("propco", "spread"), "propco_spread_bps"),
-        (("ddtl", "spread"), "ddtl_spread_bps"),
-        (("sofr",), "base_sofr"),
-        (("max ltc",), "propco_max_ltc"),
-        (("propco term loan amortization",), "propco_amort_qtrs"),
-        (("minimum dscr",), "propco_min_dscr_cov"),
-        (("debt yield",), "propco_min_debt_yield"),
-        (("perpetual preferred tranche",), "enable_pref_equity"),
-        (("preferred equity share",), "pref_share_of_fac"),
-        (("preferred dividend rate",), "pref_pik_div_rate"),
-        (("moic floor",), "pref_moic_floor"),
-        (("ddtl advance rate",), "ddtl_advance_rate"),
-        (("ddtl amortization",), "ddtl_amort_qtrs"),
-        (("arrangement", "fee"), "debt_upfront_fee_pct"),
-        (("issuance cost amortization",), "fee_amort_qtrs"),
-        (("corporate income tax",), "corp_tax_rate"),
-        (("original equipment tax bonus rate",), "year1_bonus_depr_pct"),
-        (("bonus depreciation",), "year1_bonus_depr_pct"),
-        (("last active phase ready-for-service quarter",), "last_active_rfs_q"),
-        (("renew host leases ending at exit",), "exit_renew_expiring_host_lease"),
-        (("host lease renewal cost at exit",), "exit_host_renewal_cost_m"),
-        (("incremental gpu replacement cost at exit",), "exit_gpu_replacement_cost_m"),
-        (("other closure cost at exit",), "exit_closure_cost_m"),
-        (("property loan cash-flow basis",), "propco_underwriting_basis"),
-        (("standalone base rent for loan sizing",), "propco_underwriting_rent_kw_mo"),
-        (("annual standalone owner operating cost",), "propco_underwriting_owner_cost_m_mw_yr"),
-        (("annual standalone cash tax and capex reserve",), "propco_underwriting_reserve_m_mw_yr"),
-        (("original equipment eligible for bonus",), "original_gpu_bonus_eligible_share"),
-        (("replacement equipment tax bonus rate",), "refresh_bonus_depr_pct"),
-        (("replacement equipment eligible for bonus",), "refresh_gpu_bonus_eligible_share"),
-        (("cash balance floor",), "min_cash_buffer_m"),
-        (("distribution threshold",), "cash_sweep_threshold_m"),
-        (("surplus sweep share",), "common_dist_sweep_pct"),
-        (("wacc",), "wacc"),
-        (("cost of equity",), "cost_of_equity"),
-        (("exit capitalization",), "exit_cap_rate"),
-        (("ev/ebitda",), "exit_ebitda_mult"),
-        (("terminal valuation method",), "terminal_method"),
-        (("hardware salvage",), "hw_salvage_pct"),
-        (("pricing multiplier",), "scen_price_mult"),
-        (("utilization delta",), "scen_util_delta"),
-        (("capex multiplier",), "scen_capex_mult"),
-        (("schedule slip",), "scen_delay_qtrs"),
-        (("tariff multiplier",), "scen_power_mult"),
-        (("spread delta",), "scen_spread_bps"),
-        (("secondary rate delta",), "scen_retain_delta"),
-    ]
-    for kws, key in patterns:
-        if all(k in low for k in kws):
-            return key
-    slug = re.sub(r"[^a-z0-9]+", "_", low).strip("_")
-    return slug[:36]
-
-
 def _format_dv_rule(dv: Any, unit: str) -> str:
     """Format an openpyxl DataValidation object into a compact bounds label."""
     dtype = (dv.type or "").lower()
@@ -1744,8 +1618,10 @@ def _format_dv_rule(dv: Any, unit: str) -> str:
     return f1 or "Validated"
 
 
-def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture, ...]:
-    """Extract monotonic row-ordered dictionary from `wb['Inputs']` in a 15-tab workbook."""
+def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any, *, workbook_sha256: str = "") -> tuple[InputRowFixture, ...]:
+    """Extract monotonic row-ordered dictionary from `wb['Inputs']` in a workbook."""
+    bindings = load_metrics(wb_f, workbook_sha256)
+    identifiers = {m.ref.row: key.removeprefix("inputs.") for key, m in bindings.items() if key.startswith("inputs.")}
     ws_f = wb_f["Inputs"]
     ws_v = wb_v["Inputs"]
 
@@ -1761,7 +1637,7 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
 
     current_sec = "Deal and stress controls"
     out: list[InputRowFixture] = []
-    for r in range(4, ws_f.max_row + 1):
+    for r in range(min(identifiers), ws_f.max_row + 1):
         lbl_raw = ws_f.cell(r, 1).value
         if lbl_raw is None:
             continue
@@ -1773,19 +1649,12 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
         c_v = ws_v.cell(r, 3).value
         e_f = ws_f.cell(r, 5).value
 
-        # Skip table column header rows
-        if str(c_f or "").strip() in ("Active Value", "Active Input") or lbl in (
-            "Parameter / Assumption",
-            "Scenario Driver",
-            "Global Stress Driver",
-        ):
+        if r not in identifiers:
+            if not unit_raw:
+                current_sec = lbl
             continue
-
-        if unit_raw is None or str(unit_raw).strip() == "":
-            current_sec = lbl
-            continue
-
-        unit = str(unit_raw).strip()
+        pkey = identifiers[r]
+        unit = bindings[f"inputs.{pkey}"].unit
         is_c_formula = isinstance(c_f, str) and c_f.startswith("=")
         has_e_literal = e_f is not None and not (isinstance(e_f, str) and e_f.startswith("="))
         if not is_c_formula or has_e_literal:
@@ -1793,9 +1662,6 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
         else:
             row_kind = "CALC"
 
-        pkey = _match_label_to_key(lbl)
-        # The frozen selector rows use column B for an edit cue instead of units.
-        unit = {"active_deal_id": "Deal ID", "scenario_id": "Scenario ID"}.get(pkey, unit)
         meta_bounds, meta_note = INPUT_METADATA.get(pkey, ("Validated", ""))
         note = meta_note
         if not note and pkey.startswith("scen_"):
@@ -1834,36 +1700,7 @@ def extract_inputs_rows_from_xlsx(wb_f: Any, wb_v: Any) -> tuple[InputRowFixture
     return tuple(out)
 
 
-def _find_row(ws: Any, *keywords: str, exclude: tuple[str, ...] = ()) -> int:
-    """Find 1-indexed data row on `ws` (with non-empty Units in Col B) matching `keywords`."""
-    kws = [k.lower() for k in keywords]
-    exs = [e.lower() for e in exclude]
-    for r in range(1, ws.max_row + 1):
-        val = ws.cell(r, 1).value
-        unit_v = ws.cell(r, 2).value
-        if not isinstance(val, str) or unit_v is None or not str(unit_v).strip():
-            continue
-        low = val.lower()
-        if all(k in low for k in kws) and not any(e in low for e in exs):
-            return r
-    raise KeyError(f"Row with keywords={keywords!r} not found on sheet {ws.title!r}")
-
-
-def _find_ts_cols(ws: Any) -> tuple[str, list[str], list[str]]:
-    """Locate 10-Yr summary col, 10 FY cols, and 40 Q cols on a 54-column schedule sheet."""
-    for r in range(1, 10):
-        row_vals = [str(ws.cell(r, c).value or "").strip() for c in range(1, min(ws.max_column, 60) + 1)]
-        fy_cols = [get_column_letter(i + 1) for i, v in enumerate(row_vals) if v.startswith("FY") and v.endswith("E")]
-        if len(fy_cols) == 10:
-            first_fy_idx = column_index_from_string(fy_cols[0])
-            sum_col = get_column_letter(first_fy_idx - 1)
-            q_start_idx = column_index_from_string(fy_cols[-1]) + 1
-            q_cols = [get_column_letter(q_start_idx + qi) for qi in range(40)]
-            return sum_col, fy_cols, q_cols
-    return "D", [get_column_letter(5 + i) for i in range(10)], [get_column_letter(15 + i) for i in range(40)]
-
-
-def _load_from_15tab_xlsx(
+def _load_registered_workbook(
     xlsx_path: Path,
     wb_f: Any,
     wb_v: Any,
@@ -1872,121 +1709,38 @@ def _load_from_15tab_xlsx(
     valid_sheets: set[str],
     wb_sha256: str,
 ) -> ModelFixtures:
-    """Extract 100% of fixtures directly from compiled 15-tab `.xlsx` cells via `CompiledWorkbook`."""
+    """Extract 100% of fixtures directly from compiled `.xlsx` cells via `CompiledWorkbook`."""
     compiled: CompiledWorkbook = compile_workbook(formulas, valid_sheets)
-    inputs_rows = extract_inputs_rows_from_xlsx(wb_f, wb_v)
-    key_to_row = {ir.param_key: ir.row_num for ir in inputs_rows}
-
+    inputs_rows = extract_inputs_rows_from_xlsx(wb_f, wb_v, workbook_sha256=wb_sha256)
+    metrics = load_metrics(wb_f, wb_sha256)
+    legacy = wb_sha256 == LEGACY_SHA256
     ws_specs = wb_f["Chip & Cooling Specs"]
-    ws_ue = wb_f["Unit Economics"]
-    ws_cap = wb_f["Capacity & Power"]
-    ws_capex = wb_f["CapEx & D&A"]
-    ws_rev = wb_f["Revenue & RPO"]
-    ws_debt = wb_f["Debt & Preferred"]
-    ws_fin = wb_f["Three Statements"]
-    ws_val = wb_f["Valuation & Returns"]
-    ws_chk = wb_f["Checks"]
 
-    _, fy_cols, q_cols = _find_ts_cols(ws_fin)
-    fy3_col = fy_cols[2]
-    q12_col = q_cols[11]
+    def address(key: str, *, offset: int = 0) -> tuple[str, str]:
+        """Resolve the actual source in the compiled file, including a row within the SKU table."""
+        ref = metrics[key].ref
+        return ref.sheet, f"{ref.col}{ref.row + offset}"
 
-    # Locate rows on schedules dynamically
-    r_it_mw = _find_row(ws_cap, "total", "critical it")
-    r_util_mw = _find_row(ws_cap, "total", "utility")
-    r_racks = _find_row(ws_cap, "compute racks")
-    r_billable = _find_row(ws_cap, "total", "billable")
+    def peak(ev: dict[tuple[str, str], Any], key: str) -> float:
+        """Maximize over quarterly balances only, excluding rollup columns."""
+        metric = metrics[key]
+        if (metric.period, metric.aggregation) != ("Q1:Q40", "max"):
+            raise ValueError(f"Invalid peak binding for {key}")
+        first = column_index_from_string(metric.ref.col)
+        return max(
+            float(ev[metric.ref.sheet, f"{get_column_letter(c)}{metric.ref.row}"]) for c in range(first, first + 40)
+        )
 
-    r_fac_capex = _find_row(ws_capex, "total", "facility", "capex")
-    r_g1_add = _find_row(ws_capex, "gen-1", "additions")
-    r_g2_add = _find_row(ws_capex, "gen-2", "additions")
+    deal_selector = address("inputs.active_deal_id")
+    scenario_selector = address("inputs.scenario_id")
 
-    r_rpo_end = _find_row(ws_rev, "ending", "unsatisfied rpo")
-    r_prepay_in = (
-        _find_row(ws_rev, "prepayment", "inflow")
-        if any("inflow" in str(ws_rev.cell(rr, 1).value or "").lower() for rr in range(1, ws_rev.max_row + 1))
-        else _find_row(ws_rev, "prepayment", exclude=("amort", "deferred", "unearned"))
-    )
-
-    r_prop_draw = _find_row(ws_debt, "propco", "draw")
-    r_ddtl_draw = _find_row(ws_debt, "ddtl", "draw")
-    r_pref_draw = _find_row(ws_debt, "preferred", "draw")
-    r_fees_paid = _find_row(ws_debt, "fees paid")
-    r_tot_debt = _find_row(ws_debt, "total", "ending", "debt")
-
-    r_rev = _find_row(ws_fin, "total", "revenue", exclude=("cost", "deferred", "billed"))
-    r_gaap_gp = _find_row(ws_fin, "gaap gross profit")
-    r_burd_gp = _find_row(ws_fin, "burdened", "gross profit")
-    r_noi = _find_row(ws_fin, "site", "noi")
-    r_ebitda = _find_row(ws_fin, "adjusted ebitda", exclude=("margin",))
-    r_affo = _find_row(ws_fin, "affo", exclude=("ffo &",))
-    r_eq_iss = _find_row(ws_fin, "common equity", "contribution")
-
-    r_u_irr = _find_row(ws_val, "unlevered", "irr")
-    r_u_npv = _find_row(ws_val, "unlevered", "npv")
-    r_u_moic = _find_row(ws_val, "unlevered", "moic")
-    r_l_irr = _find_row(ws_val, "levered", "irr", exclude=("unlevered",))
-    r_l_npv = _find_row(ws_val, "levered", "npv", exclude=("unlevered",))
-    r_l_moic = _find_row(ws_val, "levered", "moic", exclude=("unlevered",))
-    r_yoc = _find_row(ws_val, "yield on cost")
-    r_payback = _find_row(ws_val, "payback")
-
-    r_eff_pue = _find_row(ws_specs, "effective", "pue")
-
-    # Locate the independent required check and advisory by workbook code.
-    chk_rows: dict[str, int] = {}
-    for rr in range(1, ws_chk.max_row + 1):
-        code_v = str(ws_chk.cell(rr, 1).value or "").strip()
-        if code_v.startswith(("CHK-", "ADV-")) or code_v == "MASTER":
-            chk_rows[code_v] = rr
-    # Summary already reports N/A when the owning check is exempt.
-    summary_rows = {cell.value: cell.row for cell in wb_f["Summary"]["B"] if isinstance(cell.value, str)}
-    summary_dscr_row = summary_rows["DSCR (required: Years 3–6)"]
-    summary_dy_row = summary_rows["Debt yield (advisory: Year 3 Q4)"]
-
-    # Locate Unit Economics 9-SKU rows and active rows
-    ue_sku_rows: dict[int, int] = {}
-    for rr in range(1, ws_ue.max_row + 1):
-        v1 = wb_v["Unit Economics"].cell(rr, 1).value
-        v2 = str(wb_v["Unit Economics"].cell(rr, 2).value or "")
-        if (
-            isinstance(v1, (int, float))
-            and int(v1) in range(1, 10)
-            and int(v1) not in ue_sku_rows
-            and any(c.name[:10] in v2 for c in CHIP_CATALOG)
-        ):
-            ue_sku_rows[int(v1)] = rr
-    ue_hdr_r = ue_sku_rows[1] - 1
-    ue_cols: dict[str, str] = {}
-    for cc in range(1, ws_ue.max_column + 1):
-        htxt = str(ws_ue.cell(ue_hdr_r, cc).value or "").lower()
-        if htxt:
-            ue_cols[htxt] = get_column_letter(cc)
-
-    def pick_ue_col(*kws: str) -> str | None:
-        for htxt, clet in ue_cols.items():
-            if all(k in htxt for k in kws):
-                return clet
-        return None
-
-    c_pue = pick_ue_col("pue") or "D"
-    c_it = pick_ue_col("crit") or "E"
-    c_rk = pick_ue_col("rack") or "F"
-    c_sq = pick_ue_col("sqft") or "G"
-    c_bc = pick_ue_col("billable") or "H"
-    c_cx = pick_ue_col("capex") or "I"
-    c_tco = pick_ue_col("all-in") or "M"
-    c_cm = pick_ue_col("commit") or "N"
-    c_mt = pick_ue_col("tok/s") or "O"
-    c_jt = pick_ue_col("joule")
-    c_tm = pick_ue_col("1m") or "P"
-
-    r_act_tco = _find_row(ws_ue, "primary chip", "all-in burdened cost")
-    r_act_rate = _find_row(ws_ue, "committed", "rate")
-    r_act_jt = _find_row(ws_ue, "energy", "token", exclude=("cost",))
-    r_act_mtok = _find_row(ws_ue, "serving cost", "1m")
+    def first_deal_input(key: str) -> tuple[str, str]:
+        """Change the first reference deal without overriding its active formula."""
+        ref = metrics[f"inputs.{key}"].ref
+        return ref.sheet, f"E{ref.row}"
 
     def eval_deal(muts: dict[tuple[str, str], Any]) -> dict[tuple[str, str], Any]:
+        """Recalculate the live model after changing only registered selectors or deal inputs."""
         lit_copy = dict(literals)
         lit_copy.update(muts)
         ev_res = compiled.evaluate(lit_copy)
@@ -2011,66 +1765,73 @@ def _load_from_15tab_xlsx(
 
     # Verify the cached selection before evaluating the fixed Base Case.
     saved_eval = eval_deal({})
-    cached_u_irr = float(wb_v["Valuation & Returns"][f"D{r_u_irr}"].value)
-    if abs(float(saved_eval[("Valuation & Returns", f"D{r_u_irr}")]) - cached_u_irr) > 1e-6:
-        raise ValueError("Cached <v> values in 15-tab workbook are out of sync with formula evaluation")
-    base_eval = eval_deal({("Inputs", "C4"): 1, ("Inputs", "C5"): 1})
+    verify_metric_caches(wb_v, metrics, saved_eval)
+    base_eval = eval_deal({deal_selector: 1, scenario_selector: 1})
 
     def build_deal_from_eval(deal_preset: Any, ev: dict[tuple[str, str], Any]) -> DealFixture:
-        mode_id = int(round(float(ev[("Inputs", f"C{key_to_row['operating_mode']}")])))
+        """Read a complete benchmark from the same active scenario."""
+
+        def value(key: str) -> Any:
+            """Resolve a registered schedule or case value."""
+            return ev[address(key)]
+
+        mode_id = int(value("inputs.operating_mode"))
         has_opco = mode_id in (1, 2, 3)
-        c1_id = int(round(float(ev[("Inputs", f"C{key_to_row['primary_chip_id']}")])))
-        c2_id = int(round(float(ev[("Inputs", f"C{key_to_row['refresh_chip_id']}")])))
-        ct_id = int(round(float(ev[("Inputs", f"C{key_to_row['cooling_tier_id']}")])))
-        ref_on = int(round(float(ev[("Inputs", f"C{key_to_row['enable_yr6_refresh']}")])))
-        gpu_life = int(round(float(ev[("Inputs", f"C{key_to_row['gpu_useful_life_yrs']}")])))
-        p1q = int(round(float(ev[("Inputs", f"C{key_to_row['eff_p1_rfs_q']}")])))
-        p2q = int(round(float(ev[("Inputs", f"C{key_to_row['eff_p2_rfs_q']}")])))
-        p3q = int(round(float(ev[("Inputs", f"C{key_to_row['eff_p3_rfs_q']}")])))
+        c1_id = int(value("inputs.primary_chip_id"))
+        c2_id = int(value("inputs.refresh_chip_id"))
+        ct_id = int(value("inputs.cooling_tier_id"))
+        ref_on = int(value("inputs.enable_yr6_refresh"))
+        gpu_life = int(value("inputs.gpu_useful_life_yrs"))
+        p1q, p2q, p3q = (int(value(f"inputs.eff_p{phase}_rfs_q")) for phase in range(1, 4))
 
         ch1 = get_chip(c1_id)
         ch2 = get_chip(c2_id)
         cool = get_cooling(ct_id)
 
-        y3_rev = float(ev[("Three Statements", f"{fy3_col}{r_rev}")])
-        y3_gaap_gp = float(ev[("Three Statements", f"{fy3_col}{r_gaap_gp}")])
-        y3_burd_gp = float(ev[("Three Statements", f"{fy3_col}{r_burd_gp}")])
-        y3_ebitda = float(ev[("Three Statements", f"{fy3_col}{r_ebitda}")])
-        y3_noi = float(ev[("Three Statements", f"{fy3_col}{r_noi}")])
-        y3_affo = float(ev[("Three Statements", f"{fy3_col}{r_affo}")])
-        stab_it = float(ev[("Capacity & Power", f"{q12_col}{r_it_mw}")])
+        y3_rev = float(value("fin.rev"))
+        y3_gaap_gp = float(value("fin.gaap_gp"))
+        y3_burd_gp = float(value("fin.burd_gp"))
+        y3_ebitda = float(value("fin.adj_ebitda"))
+        y3_noi = float(value("fin.site_noi"))
+        y3_affo = float(value("fin.affo"))
+        stab_it = float(value("cap.active_it_mw"))
 
-        peak_debt = max(float(ev[("Debt & Preferred", f"{qc}{r_tot_debt}")]) for qc in q_cols)
-        peak_rpo = max(float(ev[("Revenue & RPO", f"{qc}{r_rpo_end}")]) for qc in q_cols)
-        sponsor_eq = abs(float(ev[("Three Statements", f"D{r_eq_iss}")]))
+        peak_debt = peak(ev, "debt.tot_debt_end")
+        peak_rpo = peak(ev, "rev.rpo_end")
+        sponsor_eq = abs(float(value("fin.eq_issued")))
 
-        avg_dscr = float(ev[("Checks", f"C{chk_rows['CHK-10']}")])
-        c_flag = str(ev[("Checks", f"D{chk_rows['CHK-08']}")])
-        s_flag = str(ev[("Checks", f"D{chk_rows['CHK-09']}")])
-        d_flag = str(ev[("Checks", f"D{chk_rows['CHK-10']}")])
-        dy_flag = str(ev[("Checks", f"D{chk_rows['ADV-01']}")])
-        if ev[("Summary", f"E{summary_dscr_row}")] == "N/A":
+        avg_dscr = float(value("checks.chk_10_val"))
+        c_flag = str(value("checks.chk_08_status"))
+        s_flag = str(value("checks.chk_09_status"))
+        d_flag = str(value("checks.chk_10_status"))
+        dy_flag = str(value("checks.debt_yield_status"))
+        if value("summary.required_dscr") == "N/A":
             d_flag = "N/A"
-        if ev[("Summary", f"E{summary_dy_row}")] == "N/A":
+        if value("summary.advisory_yield") == "N/A":
             dy_flag = "N/A"
-        m_stat = str(ev[("Checks", f"D{chk_rows['MASTER']}")])
-
-        s_prop = float(ev[("Debt & Preferred", f"D{r_prop_draw}")])
-        s_ddtl = float(ev[("Debt & Preferred", f"D{r_ddtl_draw}")])
-        s_prep = float(ev[("Revenue & RPO", f"D{r_prepay_in}")])
-        s_pref = float(ev[("Debt & Preferred", f"D{r_pref_draw}")])
-        u_fac = float(ev[("CapEx & D&A", f"D{r_fac_capex}")])
-        u_g1 = float(ev[("CapEx & D&A", f"D{r_g1_add}")])
-        u_g2 = float(ev[("CapEx & D&A", f"D{r_g2_add}")])
-        u_fees = float(ev[("Debt & Preferred", f"D{r_fees_paid}")])
-        u_cash = float(ev[("Summary", "H82")])
+        m_stat = str(value("checks.master_status"))
+        first = 3 if legacy else value("debt.dscr_start_year")
+        last = 6 if legacy else value("debt.dscr_end_year")
+        if not all(isinstance(y, (float, int)) and int(y) == y for y in (first, last)) or not 1 <= first <= last <= 10:
+            raise ValueError("Check the first and last covenant years")
+        low = "N/A" if legacy else value("debt.dscr_low")
+        low_q = "N/A" if legacy else value("debt.dscr_low_q")
+        s_prop = float(value("debt.prop_draw"))
+        s_ddtl = float(value("debt.ddtl_draw"))
+        s_prep = float(value("rev.prepay_in"))
+        s_pref = float(value("debt.pref_draw"))
+        u_fac = float(value("capex.tot_fac_capex"))
+        u_g1 = float(value("capex.it_g1_add"))
+        u_g2 = float(value("capex.it_g2_add"))
+        u_fees = float(value("debt.fees_paid"))
+        u_cash = float(value("summary.cash_reserve"))
 
         ext_s = s_prop + s_ddtl + s_prep + s_pref + sponsor_eq
         raw_u = u_fac + u_g1 + u_g2 + u_fees + u_cash
         reinv = max(0.0, raw_u - ext_s)
         surp = max(0.0, ext_s - raw_u)
 
-        pb_raw = ev[("Valuation & Returns", f"D{r_payback}")]
+        pb_raw = value("val.lev_payback_yrs")
         pb_yrs = float(pb_raw) if isinstance(pb_raw, (int, float)) else 10.0
 
         return DealFixture(
@@ -2087,17 +1848,17 @@ def _load_from_15tab_xlsx(
             cooling_short=_short_cooling_name(cool.tier_id, cool.name),
             gpu_life_yrs=gpu_life if has_opco else 0,
             rfs_schedule=f"Q{p1q} / Q{p2q} / Q{p3q}",
-            eff_pue=float(ev[("Chip & Cooling Specs", f"C{r_eff_pue}")]),
+            eff_pue=float(value("specs.eff_pue")),
             stabilized_it_mw=stab_it,
-            stabilized_utility_mw=float(ev[("Capacity & Power", f"{q12_col}{r_util_mw}")]),
-            compute_racks=int(round(float(ev[("Capacity & Power", f"{q12_col}{r_racks}")]))),
-            billable_chips=int(round(float(ev[("Capacity & Power", f"{q12_col}{r_billable}")]))) if has_opco else 0,
-            tco_chip_hr=float(ev[("Unit Economics", f"C{r_act_tco}")]) if has_opco else None,
-            committed_rate_hr=float(ev[("Unit Economics", f"C{r_act_rate}")]) if has_opco else None,
-            propco_lease_kw_mo=float(ev[("Inputs", f"C{key_to_row['propco_lease_kw_mo']}")]),
-            colo_rent_kw_mo=float(ev[("Inputs", f"C{key_to_row['colo_rent_kw_mo']}")]),
-            tco_per_mtok=float(ev[("Unit Economics", f"C{r_act_mtok}")]) if has_opco else None,
-            api_rev_per_mtok=float(ev[("Inputs", f"C{key_to_row['blended_tok_price']}")]),
+            stabilized_utility_mw=float(value("cap.utility_mw")),
+            compute_racks=int(round(float(value("cap.compute_racks")))),
+            billable_chips=int(round(float(value("cap.billable_chips")))) if has_opco else 0,
+            tco_chip_hr=float(value("unit.active_tco_hr")) if has_opco else None,
+            committed_rate_hr=float(value("unit.active_price_hr")) if has_opco else None,
+            propco_lease_kw_mo=float(value("inputs.propco_lease_kw_mo")),
+            colo_rent_kw_mo=float(value("inputs.colo_rent_kw_mo")),
+            tco_per_mtok=float(value("unit.active_tco_mtok")) if has_opco else None,
+            api_rev_per_mtok=float(value("inputs.blended_tok_price")),
             y3_rev_m=y3_rev,
             y3_rev_per_mw_m=y3_rev / max(1.0, stab_it),
             y3_gaap_gm_pct=y3_gaap_gp / y3_rev if y3_rev > 0 else 0.0,
@@ -2109,22 +1870,27 @@ def _load_from_15tab_xlsx(
             sponsor_equity_m=sponsor_eq,
             peak_rpo_m=peak_rpo,
             avg_dscr=avg_dscr,
-            y3_debt_yield_pct=float(ev[("Checks", f"C{chk_rows['ADV-01']}")]),
-            yield_on_cost_pct=float(ev[("Valuation & Returns", f"D{r_yoc}")]),
-            unlev_irr_pct=float(ev[("Valuation & Returns", f"D{r_u_irr}")]),
-            unlev_npv_m=float(ev[("Valuation & Returns", f"D{r_u_npv}")]),
-            unlev_moic_x=float(ev[("Valuation & Returns", f"D{r_u_moic}")]),
-            lev_irr_pct=float(ev[("Valuation & Returns", f"D{r_l_irr}")]),
-            lev_npv_m=float(ev[("Valuation & Returns", f"D{r_l_npv}")]),
-            lev_moic_x=float(ev[("Valuation & Returns", f"D{r_l_moic}")]),
+            dscr_start_year=int(first),
+            dscr_end_year=int(last),
+            lowest_dscr=None if low == "N/A" else float(low),
+            lowest_dscr_q=None if low_q == "N/A" else int(low_q),
+            dscr_excluded=None if legacy else int(value("debt.dscr_excluded")),
+            y3_debt_yield_pct=float(value("checks.debt_yield_val")),
+            yield_on_cost_pct=float(value("val.yield_on_cost")),
+            unlev_irr_pct=float(value("val.unlev_irr")),
+            unlev_npv_m=float(value("val.unlev_npv")),
+            unlev_moic_x=float(value("val.unlev_moic")),
+            lev_irr_pct=float(value("val.lev_irr")),
+            lev_npv_m=float(value("val.lev_npv")),
+            lev_moic_x=float(value("val.lev_moic")),
             payback_yrs=pb_yrs,
             master_status=m_stat,
             cooling_flag=c_flag,
             slab_flag=s_flag,
             dscr_flag=d_flag,
-            min_dscr=float(ev[("Inputs", f"C{key_to_row['propco_min_dscr_cov']}")]),
+            min_dscr=float(value("inputs.propco_min_dscr_cov")),
             debt_yield_flag=dy_flag,
-            debt_yield_target_pct=float(ev[("Inputs", f"C{key_to_row['propco_min_debt_yield']}")]),
+            debt_yield_target_pct=float(value("inputs.propco_min_debt_yield")),
             sources_uses=SourcesUsesFixture(
                 propco_debt_m=s_prop,
                 ddtl_debt_m=s_ddtl,
@@ -2144,40 +1910,26 @@ def _load_from_15tab_xlsx(
 
     deals_list: list[DealFixture] = []
     for dp in DEAL_PRESETS:
-        ev_d = base_eval if dp.deal_id == 1 else eval_deal({("Inputs", "C4"): dp.deal_id, ("Inputs", "C5"): 1})
+        ev_d = base_eval if dp.deal_id == 1 else eval_deal({deal_selector: dp.deal_id, scenario_selector: 1})
         deals_list.append(build_deal_from_eval(dp, ev_d))
 
-    # Extract 9 SKUs from base_eval Unit Economics (evaluating Unit Economics!C28 per SKU)
-    chip_r = key_to_row["primary_chip_id"]
-    base_chip_id = int(round(float(base_eval[("Inputs", f"C{chip_r}")])))
-    comp_share_v = float(base_eval[("Inputs", f"C{key_to_row['compute_it_share']}")])
-    rma_buf_v = float(base_eval[("Inputs", f"C{key_to_row['rma_spare_buffer']}")])
-    wk_id_v = int(round(float(base_eval[("Inputs", f"C{key_to_row['workload_profile_id']}")])))
-    fp4_on_v = int(round(float(base_eval[("Inputs", f"C{key_to_row['use_fp4_precision']}")])))
-    pd_mult_v = float(base_eval[("Inputs", f"C{key_to_row['pd_disagg_mult']}")])
-    fp4_mult_v = float(base_eval[("Inputs", f"C{key_to_row['fp4_throughput_mult']}")])
-
+    base_chip_id = int(base_eval[address("inputs.primary_chip_id")])
     chips_list: list[ChipFixture] = []
-    for ch in CHIP_CATALOG:
-        ur = ue_sku_rows[ch.sku_id]
-        eff_pue_c = float(base_eval[("Unit Economics", f"{c_pue}{ur}")])
+
+    def sku_value(key: str, index: int) -> float:
+        """Select the registered SKU series using zero-based catalog position."""
+        return float(base_eval[address(f"sku.{key}", offset=index)])
+
+    for index, ch in enumerate(CHIP_CATALOG):
+        if sku_value("id", index) != ch.sku_id:
+            raise ValueError(f"Unexpected SKU at comparison index {index}")
+        eff_pue_c = sku_value("pue", index)
         ev_sku = (
             base_eval
             if ch.sku_id == base_chip_id
-            else eval_deal({("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Inputs", f"E{chip_r}"): ch.sku_id})
+            else eval_deal({deal_selector: 1, scenario_selector: 1, first_deal_input("primary_chip_id"): ch.sku_id})
         )
-        tps_fallback = effective_tps(ch, wk_id_v, fp4_on_v, pd_mult_v, fp4_mult_v)
-        jt_fallback = (
-            (ch.rack_it_kw * 1000.0 / ch.chips_per_rack)
-            * ch.infer_load_factor
-            * eff_pue_c
-            / (comp_share_v * (1.0 - rma_buf_v) * tps_fallback)
-        )
-        jt_val = (
-            float(base_eval[("Unit Economics", f"{c_jt}{ur}")])
-            if c_jt
-            else float(ev_sku.get(("Unit Economics", f"C{r_act_jt}"), jt_fallback))
-        )
+        jt_val = float(ev_sku[address("unit.joules_per_tok")])
         chips_list.append(
             ChipFixture(
                 sku_id=ch.sku_id,
@@ -2189,16 +1941,16 @@ def _load_from_15tab_xlsx(
                 rack_weight_kg=ch.rack_weight_kg,
                 min_cooling_tier=ch.min_cooling_tier,
                 eff_pue=eff_pue_c,
-                crit_it_mw=float(base_eval[("Unit Economics", f"{c_it}{ur}")]),
-                compute_racks=float(base_eval[("Unit Economics", f"{c_rk}{ur}")]),
-                whitespace_sqft=int(round(float(base_eval[("Unit Economics", f"{c_sq}{ur}")]))),
-                billable_chips=int(round(float(base_eval[("Unit Economics", f"{c_bc}{ur}")]))),
-                total_capex_m=float(base_eval[("Unit Economics", f"{c_cx}{ur}")]),
-                tco_chip_hr=float(base_eval[("Unit Economics", f"{c_tco}{ur}")]),
-                committed_rate_hr=float(base_eval[("Unit Economics", f"{c_cm}{ur}")]),
-                mtoks_per_100mw=float(base_eval[("Unit Economics", f"{c_mt}{ur}")]),
+                crit_it_mw=sku_value("it", index),
+                compute_racks=sku_value("racks", index),
+                whitespace_sqft=int(round(sku_value("space", index))),
+                billable_chips=int(round(sku_value("chips", index))),
+                total_capex_m=sku_value("cost", index),
+                tco_chip_hr=sku_value("tco", index),
+                committed_rate_hr=sku_value("rate", index),
+                mtoks_per_100mw=sku_value("throughput", index),
                 joules_per_tok=jt_val,
-                tco_per_mtok=float(base_eval[("Unit Economics", f"{c_tm}{ur}")]),
+                tco_per_mtok=sku_value("token_cost", index),
             )
         )
 
@@ -2228,30 +1980,27 @@ def _load_from_15tab_xlsx(
         )
 
     # Probes: 4-yr vs 6-yr GPU useful life on Deal 1, plus Stress 4 (6-Mo Delay) on Deal 1
-    life_r = key_to_row["gpu_useful_life_yrs"]
-    scen_r = key_to_row.get("scenario_id", 5)
-    ev_4y = eval_deal({("Inputs", "C4"): 1, ("Inputs", f"E{life_r}"): 4})
-    ev_6y = eval_deal({("Inputs", "C4"): 1, ("Inputs", f"E{life_r}"): 6})
-    s4_muts: dict[tuple[str, str], Any] = {("Inputs", "C4"): 1, ("Inputs", f"C{scen_r}"): 4}
-    if ("Inputs", f"E{scen_r}") in literals:
-        s4_muts[("Inputs", f"E{scen_r}")] = 4
-    ev_s4 = eval_deal(s4_muts)
+    life = first_deal_input("gpu_useful_life_yrs")
+    ev_4y = eval_deal({deal_selector: 1, scenario_selector: 1, life: 4})
+    ev_6y = eval_deal({deal_selector: 1, scenario_selector: 1, life: 6})
+    ev_s4 = eval_deal({deal_selector: 1, scenario_selector: 4})
 
     d1_s4 = build_deal_from_eval(DEAL_PRESETS[0], ev_s4)
-    rev_4y = float(ev_4y[("Three Statements", f"{fy3_col}{r_rev}")])
-    rev_6y = float(ev_6y[("Three Statements", f"{fy3_col}{r_rev}")])
+    rev_4y = float(ev_4y[address("fin.rev")])
+    rev_6y = float(ev_6y[address("fin.rev")])
 
     probes = ProbeFixtures(
-        life_4yr_tco_hr=float(ev_4y[("Unit Economics", f"C{r_act_tco}")]),
-        life_4yr_burd_gm_pct=float(ev_4y[("Three Statements", f"{fy3_col}{r_burd_gp}")]) / rev_4y,
-        life_6yr_tco_hr=float(ev_6y[("Unit Economics", f"C{r_act_tco}")]),
-        life_6yr_burd_gm_pct=float(ev_6y[("Three Statements", f"{fy3_col}{r_burd_gp}")]) / rev_6y,
+        life_4yr_tco_hr=float(ev_4y[address("unit.active_tco_hr")]),
+        life_4yr_burd_gm_pct=float(ev_4y[address("fin.burd_gp")]) / rev_4y,
+        life_6yr_tco_hr=float(ev_6y[address("unit.active_tco_hr")]),
+        life_6yr_burd_gm_pct=float(ev_6y[address("fin.burd_gp")]) / rev_6y,
         life_gaap_gm_pct=deals_list[0].y3_gaap_gm_pct,
         life_lev_irr_pct=deals_list[0].lev_irr_pct,
         delay_stress_u_irr_pct=d1_s4.unlev_irr_pct,
         delay_stress_l_irr_pct=d1_s4.lev_irr_pct,
         delay_stress_eq_m=d1_s4.sponsor_equity_m,
         delay_stress_dscr_x=d1_s4.avg_dscr,
+        delay_stress_dscr_flag=d1_s4.dscr_flag,
     )
 
     return ModelFixtures(
@@ -2272,14 +2021,14 @@ def load_canonical_fixtures(
     *,
     allow_python_fallback: bool = False,
 ) -> ModelFixtures:
-    """Load canonical model fixtures from the 15-tab `.xlsx` (failing closed unless `allow_python_fallback=True`)."""
+    """Load canonical model fixtures from the `.xlsx` (failing closed unless `allow_python_fallback=True`)."""
     target_xlsx = xlsx_path or (ROOT / "workbook" / "datacenter-neocloud-model.xlsx")
     wb_sha256 = "0" * 64
     formula_count = 0
 
     if not target_xlsx.is_file():
         if not allow_python_fallback:
-            raise FileNotFoundError(f"Canonical 15-tab workbook not found: {target_xlsx}")
+            raise FileNotFoundError(f"Canonical workbook not found: {target_xlsx}")
     else:
         wb_sha256 = hashlib.sha256(target_xlsx.read_bytes()).hexdigest()
         wb_f = load_workbook(target_xlsx, data_only=False)
@@ -2288,7 +2037,7 @@ def load_canonical_fixtures(
             if wb_f.sheetnames != TAB_ORDER:
                 if not allow_python_fallback:
                     raise ValueError(
-                        f"Workbook {target_xlsx} sheetnames {wb_f.sheetnames!r} do not match canonical 15-tab TAB_ORDER"
+                        f"Workbook {target_xlsx} sheetnames {wb_f.sheetnames!r} do not match canonical TAB_ORDER"
                     )
                 _, formulas_tmp, _ = load_workbook_cells(target_xlsx)
                 formula_count = len(formulas_tmp)
@@ -2296,7 +2045,7 @@ def load_canonical_fixtures(
                 wb_v = load_workbook(target_xlsx, data_only=True)
                 literals, formulas, valid_sheets = load_workbook_cells(target_xlsx)
                 formula_count = len(formulas)
-                return _load_from_15tab_xlsx(target_xlsx, wb_f, wb_v, literals, formulas, valid_sheets, wb_sha256)
+                return _load_registered_workbook(target_xlsx, wb_f, wb_v, literals, formulas, valid_sheets, wb_sha256)
         finally:
             wb_f.close()
             if wb_v is not None:
@@ -2339,6 +2088,7 @@ def load_canonical_fixtures(
         delay_stress_l_irr_pct=d_s4.lev_irr_pct,
         delay_stress_eq_m=d_s4.sponsor_equity_m,
         delay_stress_dscr_x=d_s4.avg_dscr,
+        delay_stress_dscr_flag=d_s4.dscr_flag,
     )
     return ModelFixtures(
         source_mode="python_engine",
@@ -2450,7 +2200,7 @@ def main() -> None:
     parser.add_argument(
         "--allow-python-fallback",
         action="store_true",
-        help="Allow Python engine fallback when --xlsx is missing or does not match the 15-tab TAB_ORDER.",
+        help="Allow Python engine fallback when --xlsx is missing or does not match the TAB_ORDER.",
     )
     args = parser.parse_args()
     fx = export_all(

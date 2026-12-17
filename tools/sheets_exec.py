@@ -18,6 +18,7 @@ from contracts import (
     demand_utilization_formula,
     qsheet,
 )
+from workbook_financing_views import build_debt_evidence
 from input_validation import build_checks_guard_chunks
 from model_data import CHIP_CATALOG, COOLING_TIERS
 from reference_comparison import build_reference_comparison
@@ -124,7 +125,14 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
 
     present_sheets = tuple(
         sh
-        for sh in ("Inputs", "Pre-NTP & Queue Security", "Corporate Roll-Up", "Chip & Cooling Specs", "Sensitivities")
+        for sh in (
+            "Inputs",
+            "Pre-NTP & Queue Security",
+            "Corporate Roll-Up",
+            "Chip & Cooling Specs",
+            "Sensitivities",
+            "Debt & Preferred",
+        )
         if sh in wb.sheetnames
     )
     chunks = build_checks_guard_chunks(
@@ -141,6 +149,8 @@ def _refresh_checks_paste_guard(wb: Workbook, ref: dict[str, Any]) -> None:
         chunks.insert(0, (capacity_check, f"=IF({last_active_rfs}>0,0,1)"))
     elif "Inputs" in present_sheets and isinstance(fallback_inp_f, str):
         chunks.insert(0, ("Inputs Active Bounds Guard", fallback_inp_f))
+    if "debt_evidence_row" in ref:
+        chunks.insert(0, ("Covenant years out of order", f"=1-{reg.cell('debt', 'dscr_valid').abs_ref}"))
     if not chunks:
         return
 
@@ -398,6 +408,14 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     stab_cfads_sum = f"SUM({sh_db}!{q9_l}{d['cfads']}:{q24_l}{d['cfads']})"
     stab_ds_sum = f"SUM({sh_db}!{q9_l}{d['tot_debt_svc']}:{q24_l}{d['tot_debt_svc']})"
+    valid_years = "1"
+    dscr_period = '"Years 3 to 6"'
+    if reg is not None and "slot_rows" in ref.get("corp", {}):
+        build_debt_evidence(wb, ref, reg)
+        stab_cfads_sum = reg.cell("debt", "required_cfads").abs_ref
+        stab_ds_sum = reg.cell("debt", "required_tot_debt_svc").abs_ref
+        valid_years = reg.cell("debt", "dscr_valid").abs_ref
+        dscr_period = reg.cell("debt", "dscr_period").abs_ref
     dscr_exempt = f"{stab_ds_sum}<=0.05"
     debt_yield_exempt = f"{sh_db}!{q12_l}{d['tot_debt_end']}<=0.1"
     pue_q12_expr = f"{sh_cp}!{q12_l}{c['eff_pue']}" if "eff_pue" in c else eff_pue
@@ -502,7 +520,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "CHK-10",
             "Post-Stabilization Lender DSCR Covenant",
             f"=IF({stab_ds_sum}>0.05,{stab_cfads_sum}/{stab_ds_sum},0)",
-            lambda rr: f'=IF(OR({dscr_exempt},C{rr}>={min_dscr}),"PASS","REVIEW")',
+            lambda rr: f'=IF({valid_years}=0,"N/A",IF(OR({dscr_exempt},C{rr}>={min_dscr}),"PASS","REVIEW"))',
             FMT_MULT,
             "Stabilized Years 3-6 CFADS / Debt Service vs. Lender Minimum DSCR Covenant",
         ),
@@ -595,9 +613,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(dscr_chk_row, 2).border = BORDER_GRID
     ws.cell(
         dscr_chk_row, 5
-    ).value = (
-        f'=IF({dscr_exempt},"No material debt service","Minimum "&TEXT({min_dscr},"0.00x"))&" | Years 3 to 6 combined"'
-    )
+    ).value = f'=IF({valid_years}=0,"Check covenant years",IF({dscr_exempt},"No material debt service","Minimum "&TEXT({min_dscr},"0.00x"))&" | "&{dscr_period}&" combined")'
 
     # Row 17: Covenant Advisory Memo — Stabilized Year-3 Debt Yield
     dy_row = r
@@ -676,6 +692,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     dscr_text = _lender_result_text(
         f"D{dscr_chk_row}", f"C{dscr_chk_row}", min_dscr, "0.00x", dscr_exempt, "no material debt service"
     )
+    dscr_text = f'IF({valid_years}=0,"N/A (check years)",{dscr_text})'
     dy_text = _lender_result_text(
         f"D{dy_row}", f"C{dy_row}", min_dy, "0.00%", debt_yield_exempt, "no material debt balance"
     )
@@ -803,19 +820,23 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"+MAX(0,MAX({sh_cr}!E{cr['lc_sub_escrow']}:N{cr['lc_sub_escrow']})-{sh_cr}!{cr['lc_limit']})"
             f"+MAX(0,-MIN({sh_cr}!E{cr['nol_end']}:N{cr['nol_end']}))"
         )
+        if "profile_errors" in cr:
+            chk13_f += f"+{sh_cr}!{cr['profile_errors']}"
+        if "corp_cash_residual" in cr:
+            chk13_f += f"+IF(ABS({sh_cr}!D{cr['corp_cash_residual']})>0.000001,1,0)"
         write_cell(ws, r, 1, "CHK-13", align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(
             ws,
             r,
             2,
-            "Corporate Multi-Campus Funnel, L/C Cap & NOL Conservation",
+            "Campus inputs, capacity, cash, L/C and losses",
             bold=True,
             align=ALIGN_L_WRAP,
             border=BORDER_GRID,
         )
         write_cell(ws, r, 3, chk13_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
         write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-        cn13 = ws.cell(r, 5, "0 = 5-Stage MW funnel reconciles, HoldCo L/C within limit & NOL pool >= $0")
+        cn13 = ws.cell(r, 5, "Review enabled campuses in Corporate Roll-Up, column C.")
         cn13.font = FONT_NOTE_ARIAL
         cn13.border = BORDER_GRID
         extra_chk_rows.append(r)
@@ -840,6 +861,24 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("checks", "chk_14_status", "Checks", "D", r, editable=False)
     r += 1
 
+    if "advance_excess_m" in rv:
+        write_cell(ws, r, 1, "CHK-15", border=BORDER_GRID)
+        _set_link(
+            ws, f"B{r}", "Customer advance vs. contract", f"{sh_rv}!{rv['advance_excess_m']}", "Review excess advances"
+        )
+        write_cell(ws, r, 3, f"={sh_rv}!{rv['advance_excess_m']}", num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        write_cell(ws, r, 4, f'=IF(C{r}>0.00000001,"FAIL","PASS")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(
+            ws,
+            r,
+            5,
+            f'=IF(D{r}="FAIL","Advance exceeds bookings. Reduce prepayment.","Advance covered by committed revenue.")',
+            border=BORDER_GRID,
+        )
+        extra_chk_rows.append(r)
+        if reg is not None:
+            reg.register_cell("checks", "advance_status", "Checks", "D", r)
+        r += 1
     e_start, e_end = extra_chk_rows[0], extra_chk_rows[-1]
     _format_check_results(ws, e_start, e_end)
     write_cell(

@@ -291,6 +291,13 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                 self.assertLess(abs(float(xl_irr) - py_irr), tol, f"IRR parity mismatch on {label} ({ctx})")
 
         for cell_key, py_val, label in scalar_checks:
+            if (
+                py_val is None
+                and py["advance_excess_m"] > 1e-8
+                and label in ("lev_npv", "lev_moic", "unlev_npv", "unlev_moic", "lev_payback_yrs")
+            ):
+                self.assertEqual(vals[cell_key], "N/A", f"Unavailable {label} ({ctx})")
+                continue
             xl_val = float(vals[cell_key])
             diff = abs(xl_val - float(py_val))
             self.assertLess(
@@ -850,7 +857,13 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
         mut_npb[("Inputs", f"E{a['commit_rate_override_hr_row']}")] = 0.25
         mut_npb[("Inputs", f"E{a['exit_ebitda_mult_row']}")] = 0.5
         v_npb = self.compiled.evaluate(mut_npb)
-        py_npb = model_data.run_model({"commit_rate_override_hr": 0.25, "exit_ebitda_mult": 0.5})
+        self.assertEqual(v_npb[strip_ref_coord(v["lev_payback_yrs"])], "N/A")
+        # Lower advances make the low-price case financeable without guaranteeing payback.
+        mut_npb[("Inputs", f"E{a['customer_prepay_pct_row']}")] = 0
+        v_npb = self.compiled.evaluate(mut_npb)
+        py_npb = model_data.run_model(
+            {"commit_rate_override_hr": 0.25, "exit_ebitda_mult": 0.5, "customer_prepay_pct": 0}
+        )
         self.assertAlmostEqual(float(v_npb[strip_ref_coord(v["lev_payback_yrs"])]), 99.9, places=9)
         self._assert_full_parity(v_npb, py_npb, tol=1e-8, ctx="Bounded >10y payback guard")
 
@@ -966,11 +979,16 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
                     debt = value("Debt & Preferred", d["prop_end"], 40) + float(prior)
                     self.assertAlmostEqual(value("Debt & Preferred", d["tot_debt_end"], 40), debt, places=8)
                     preferred_draws = float(vals[("Debt & Preferred", f"D{d['pref_draw']}")])
+                    unpaid = value("Three Statements", f["bs_capex_ap"], 40)
+                    self.assertAlmostEqual(
+                        unpaid, value("CapEx & D&A", x["tot_it_add"], 40) * selected["unpaid_capex_ap_pct"]
+                    )
                     base_exit = (
                         value("Valuation & Returns", v["term_ev_row"], 40)
                         + value("Three Statements", f["bs_cash"], 40)
                         + value("Three Statements", f["bs_restr_cash"], 40)
                         - value("Three Statements", f["bs_aro_liab"], 40)
+                        - unpaid
                         - value("Revenue & RPO", rv["def_end"], 40)
                         - max(
                             value("Debt & Preferred", d["pref_end"], 40),
@@ -1070,6 +1088,9 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
             salvage[("Valuation & Returns", f"{exit_}{v['term_ev_row']}")]
             + salvage[("Three Statements", f"{exit_}{f['bs_cash']}")]
             + salvage[("Three Statements", f"{exit_}{f['bs_restr_cash']}")]
+            + salvage[("Three Statements", f"{exit_}{f['bs_ar']}")]
+            - salvage[("Three Statements", f"{exit_}{f['bs_ap']}")]
+            - salvage[("Three Statements", f"{exit_}{f['bs_capex_ap']}")]
             - salvage[("Three Statements", f"{exit_}{f['bs_aro_liab']}")]
             - salvage[("Debt & Preferred", f"{exit_}{d['tot_debt_end']}")]
         )

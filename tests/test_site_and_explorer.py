@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from html.parser import HTMLParser
 import json
 from pathlib import Path
@@ -23,7 +23,7 @@ from build_site import EXPECTED_REPORT_PNGS, SITE_MARKER, build, build_from_sour
 from excel_eval import compile_workbook, evaluate_and_inject_cached_values, load_workbook_cells  # noqa: E402
 from export_web_fixtures import _atomic_write_text, _build_deal_from_python, export_all, load_canonical_fixtures  # noqa: E402
 from release_manifest import ARTIFACT_SOURCES, MANIFEST_NAME, WORKBOOK, read_manifest  # noqa: E402
-from web_templates import render_explorer_html  # noqa: E402
+from web_templates import render_deal_answer_key_markdown, render_explorer_html, render_index_html  # noqa: E402
 
 
 @dataclass
@@ -383,6 +383,18 @@ class SiteAndExplorerTests(unittest.TestCase):
             self.assertEqual(rows["Debt yield advisory (Year 3 Q4)"][column], f"{dy} Target {min_dy:.2%}")
             self.assertEqual(rows["Engineering adjustments"][column], " ".join(flags) or "No adjustments")
 
+    def test_dscr_exemption_does_not_mask_a_measured_zero_or_a_different_stress(self) -> None:
+        """Only the exempt case should show N/A, even if both ratios have zero as their raw value."""
+        fx = load_canonical_fixtures(Path("/nonexistent/model.xlsx"), allow_python_fallback=True)
+        deal = replace(fx.deals[0], avg_dscr=0.0, dscr_flag="N/A")
+        case = replace(fx, deals=(deal, *fx.deals[1:]))
+        self.assertIn("N/A combined DSCR", render_index_html(case))
+        self.assertIn(f"DSCR moves to `{fx.probes.delay_stress_dscr_x:.2f}x`", render_deal_answer_key_markdown(case))
+        measured = replace(deal, dscr_flag="REVIEW")
+        case = replace(case, deals=(measured, *fx.deals[1:]))
+        self.assertIn("0.00x combined DSCR", render_index_html(case))
+        self.assertIn(f"${measured.peak_debt_m:,.1f}M / 0.00x", render_deal_answer_key_markdown(case))
+
     def test_explorer_preserves_advisory_only_and_exempt_outcomes(self) -> None:
         """Keep lender states distinct even when the saved workbook uses another scenario."""
         source = ROOT / "workbook/datacenter-neocloud-model.xlsx"
@@ -427,6 +439,13 @@ class SiteAndExplorerTests(unittest.TestCase):
                     if expected[0] == "N/A":
                         self.assertEqual(rows["Combined DSCR (Years 3–6)"], "N/A")
                         self.assertEqual(rows["Year-3 Annualized Debt Yield"], "N/A")
+                        home = render_index_html(fixtures)
+                        self.assertIn("N/A combined DSCR", home)
+                        self.assertIn("Combined debt coverage for Years 3–6 is N/A", home)
+                        self.assertNotIn("0.00x against", home)
+                        key = render_deal_answer_key_markdown(fixtures)
+                        self.assertIn("$0.0M / N/A", key)
+                        self.assertIn("combined Years 3–6 DSCR is `N/A`", key)
 
     def test_explorer_reconciles_five_deals_nine_chips_and_four_cooling_tiers(self) -> None:
         """Verify zero drift on `export_web_fixtures.py --check --sync-docs` and 1:1 Explorer table reconciliation."""
@@ -457,6 +476,9 @@ class SiteAndExplorerTests(unittest.TestCase):
             [f"{d.y3_gaap_gm_pct:.1%}" + (" (property)" if d.mode_id == 4 else "") for d in fx.deals],
         )
         self.assertEqual(row_map["Primary Commercial Rate"][1], f"${fx.deals[1].committed_rate_hr:.3f}/hr")
+        self.assertEqual(
+            row_map["Lowest quarterly DSCR"], [f"{d.lowest_dscr:.2f}x · Q{d.lowest_dscr_q}" for d in fx.deals]
+        )
         self.assertEqual(row_map["Combined DSCR (Years 3–6)"], [f"{d.avg_dscr:.2f}x" for d in fx.deals])
         self.assertEqual(
             row_map["Air diligence"],

@@ -25,9 +25,19 @@ def _badge_html(flag: str) -> str:
     return f'<span class="badge {cls}">{_esc(label)}</span>'
 
 
+def _fmt_dscr(deal: Any) -> str:
+    """Distinguish an exempt covenant from a measured zero in every deal view."""
+    return "N/A" if deal.dscr_flag == "N/A" else f"{deal.avg_dscr:.2f}x"
+
+
 def render_index_html(fx: Any) -> str:
     """Render `site/index.html` deterministically from `ModelFixtures`."""
     d1 = fx.deals[0]
+    coverage = (
+        "N/A because there is no material debt service"
+        if d1.dscr_flag == "N/A"
+        else f"{_fmt_dscr(d1)} against a {d1.min_dscr:.2f}x minimum"
+    )
     tco_hr_s = f"${d1.tco_chip_hr:.2f}" if d1.tco_chip_hr is not None else "N/A"
     rate_hr_s = f"${d1.committed_rate_hr:.3f}" if d1.committed_rate_hr is not None else "N/A"
     mtok_s = f"${d1.tco_per_mtok:.2f}" if d1.tco_per_mtok is not None else "N/A"
@@ -83,7 +93,7 @@ def render_index_html(fx: Any) -> str:
           <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
             <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
           </a>
-          <figcaption>Cost {tco_hr_s} per chip-hour · Committed rate {rate_hr_s} per chip-hour · Serving cost {mtok_s}/1M tokens · {d1.avg_dscr:.2f}x combined DSCR.</figcaption>
+          <figcaption>Cost {tco_hr_s} per chip-hour · Committed rate {rate_hr_s} per chip-hour · Serving cost {mtok_s}/1M tokens · {_fmt_dscr(d1)} combined DSCR.</figcaption>
         </figure>
       </section>
 
@@ -221,7 +231,7 @@ def render_index_html(fx: Any) -> str:
             </a>
             <figcaption>
               <h3>Page 3: Sources, Uses &amp; Debt Coverage</h3>
-              <p>See how the project raises and uses ${d1.sources_uses.total_m:,.1f}M. Combined debt coverage for Years 3–6 is {d1.avg_dscr:.2f}x against a {d1.min_dscr:.2f}x minimum.</p>
+              <p>See how the project raises and uses ${d1.sources_uses.total_m:,.1f}M. Combined debt coverage for Years {d1.dscr_start_year}–{d1.dscr_end_year} is {coverage}.</p>
             </figcaption>
           </figure>
           <figure>
@@ -388,9 +398,17 @@ def render_explorer_html(fx: Any) -> str:
     def fmt_life(d: Any) -> str:
         return f"{d.gpu_life_yrs} yrs" if d.gpu_life_yrs > 0 else "N/A"
 
-    def fmt_dscr(d: Any) -> str:
-        """Render the measured DSCR when the workbook applies the test."""
-        return f"{d.avg_dscr:.2f}x" if d.dscr_flag != "N/A" else "N/A"
+    def fmt_low(d: Any) -> str:
+        """Report the lowest service quarter within the selected window."""
+        if d.lowest_dscr is None or d.dscr_flag == "N/A":
+            return "N/A"
+        return f"{d.lowest_dscr:.2f}x · Q{d.lowest_dscr_q}"
+
+    low_row = (
+        f'<tr><th scope="row">Lowest quarterly DSCR</th><td class="unit">x · model quarter</td>{deal_cols(fmt_low)}</tr>'
+        if d1.dscr_excluded is not None
+        else ""
+    )
 
     def fmt_debt_yield(d: Any) -> str:
         """Render the measured debt yield when the workbook applies the advisory."""
@@ -471,7 +489,7 @@ def render_explorer_html(fx: Any) -> str:
           <div class="kpi-card">
             <span class="kpi-label">Deal 1 Project / Equity IRR</span>
             <span class="kpi-val">{d1.unlev_irr_pct:.1%} / {d1.lev_irr_pct:.1%}</span>
-            <span class="kpi-note">{d1.lev_moic_x:.2f}x MOIC · DSCR {fmt_dscr(d1)}</span>
+            <span class="kpi-note">{d1.lev_moic_x:.2f}x MOIC · DSCR {_fmt_dscr(d1)}</span>
           </div>
         </div>
       </section>
@@ -517,11 +535,12 @@ def render_explorer_html(fx: Any) -> str:
               <tr><th scope="row">Peak Senior + DDTL Debt</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_debt_m:,.1f}M")}</tr>
               <tr><th scope="row">Sponsor Common Equity</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.sponsor_equity_m:,.1f}M")}</tr>
               <tr><th scope="row">Peak Unsatisfied RPO Backlog</th><td class="unit">$M</td>{deal_cols(lambda d: f"${d.peak_rpo_m:,.1f}M")}</tr>
-              <tr><th scope="row">Combined DSCR (Years 3–6)</th><td class="unit">x</td>{deal_cols(fmt_dscr, "num strong")}</tr>
+              <tr><th scope="row">Combined DSCR (Years {d1.dscr_start_year}–{d1.dscr_end_year})</th><td class="unit">x</td>{deal_cols(_fmt_dscr, "num strong")}</tr>
+              {low_row}
               <tr><th scope="row">Year-3 Annualized Debt Yield</th><td class="unit">%</td>{deal_cols(fmt_debt_yield)}</tr>
               <tr><th scope="row">Stabilized Site NOI Yield on Cost</th><td class="unit">%</td>{deal_cols(lambda d: f"{d.yield_on_cost_pct:.2%}")}</tr>
               <tr class="group-row"><th colspan="7" scope="colgroup">Lender and Engineering Decisions</th></tr>
-              <tr><th scope="row">Required DSCR (Years 3–6)</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.dscr_flag, f"Min {d.min_dscr:.2f}x"), "text")}</tr>
+              <tr><th scope="row">Required DSCR (Years {d1.dscr_start_year}–{d1.dscr_end_year})</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.dscr_flag, f"Min {d.min_dscr:.2f}x"), "text")}</tr>
               <tr><th scope="row">Debt yield advisory (Year 3 Q4)</th><td class="unit">Status</td>{deal_cols(lambda d: fmt_lender_status(d.debt_yield_flag, f"Target {d.debt_yield_target_pct:.2%}"), "text")}</tr>
               <tr><th scope="row">Engineering adjustments</th><td class="unit">Status</td>{deal_cols(fmt_adjustments, "text")}</tr>
               <tr><th scope="row">Air diligence</th><td class="unit">Action</td>{deal_cols(lambda d: "Host review required" if d.mode_id == 2 else "Site air review required", "text")}</tr>
@@ -626,7 +645,7 @@ def render_explorer_html(fx: Any) -> str:
           <summary>Cooling and slab checks</summary>
           <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
           <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. Chillerless Tier 4 (<code>ASHRAE W45</code>) requires coolant inlet capability at or above <code>43C</code>.</p>
+          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. The Tier 4 estimate starts at 1.14 PUE and adds 0.06 below 43°C for liquid cooling. Confirm the design with the site engineer.</p>
         </details>
       </section>
 
@@ -686,7 +705,7 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
             else f"{d.y3_gaap_gm_pct:.1%} GAAP / {d.y3_burdened_gm_pct:.1%} burdened compute"
         )
         irr_col = f"{d.unlev_irr_pct:.1%} / {d.lev_irr_pct:.1%} ({d.lev_moic_x:.2f}x MOIC)"
-        debt_col = f"${d.peak_debt_m:,.1f}M / {d.avg_dscr:.2f}x"
+        debt_col = f"${d.peak_debt_m:,.1f}M / {_fmt_dscr(d)}"
         stat_col = (
             "Model integrity and required debt coverage pass"
             if d.cooling_flag == "PASS" and d.slab_flag == "PASS" and d.dscr_flag == "PASS"
@@ -702,11 +721,12 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
         )
 
     p = fx.probes
+    delayed_coverage = "is `N/A`" if p.delay_stress_dscr_flag == "N/A" else f"moves to `{p.delay_stress_dscr_x:.2f}x`"
     lines.append("")
     lines.append(
         f"- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** "
         f"Unlevered IRR moves to `{p.delay_stress_u_irr_pct:.1%}`, Levered IRR moves to `{p.delay_stress_l_irr_pct:.1%}`, "
-        f"Sponsor Common Equity rises to `${p.delay_stress_eq_m:,.1f}M`, and combined Years 3–6 DSCR moves to `{p.delay_stress_dscr_x:.2f}x`."
+        f"Sponsor Common Equity rises to `${p.delay_stress_eq_m:,.1f}M`, and combined Years {fx.deals[0].dscr_start_year}–{fx.deals[0].dscr_end_year} DSCR {delayed_coverage}."
     )
     lines.append(
         f"- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** "

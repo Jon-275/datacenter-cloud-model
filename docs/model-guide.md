@@ -45,10 +45,10 @@ Use **Open reviews** above page 1 to inspect site and engineering actions. On pa
 | --- | --- |
 | 1. Decision and returns | Project and sponsor returns, peak debt and its quarter, and any open reviews. Select peak debt to trace it to the lending schedule. |
 | 2. Unit economics | Active pricing and costs use chip-hours, tokens, or rent. The landlord view shows property gross profit and its percentage of revenue. The table shows selected accelerators. The chart shows all nine. |
-| 3. Funding and covenants | Ten-year sources and uses and the combined Years 3–6 debt service coverage ratio (DSCR). The chart shows annual ratios for context. A plus sign marks the years in the combined test. |
+| 3. Funding and covenants | Compare combined DSCR with the lowest quarterly ratio and its date. A plus sign marks the [selected covenant years](input-reference.md#covenant-years), initially Years 3–6. Only combined coverage sets the required result. |
 | 4. Assumptions and checks | The active inputs and check results, including exit, property debt, and equipment tax assumptions. |
 
-The **Sponsor cash-flow bridge** links to equity contributions, interim distributions, and net exit proceeds in Valuation & Returns.
+Project returns exclude borrowing costs. The **Sponsor cash-flow bridge** links to contributions, interim distributions and net exit proceeds after financing. If a return shows N/A, check **Valuation & Returns** for the reason and **Checks** for an unsupported customer advance.
 
 ### Print the four-page report
 
@@ -66,7 +66,7 @@ The benchmark includes hardware depreciation, facility or colocation costs, powe
 
 The first two sections hold the accelerator and cooling catalogs. **Check active rack fit** shows power, wet rack weight, and floor load for each generation against the hall limits.
 
-Use Checks to see the first affected quarter. It separates modeled upgrades from tenant cooling review, host slab review, and cooling that exceeds the supported design.
+Treat Tier 4 cooling performance as a planning assumption. Confirm the water temperature and site design with the equipment supplier. Use Checks to see the first affected quarter. It separates modeled upgrades from tenant cooling review, host slab review, and cooling that exceeds the supported design.
 
 ## Sensitivities
 
@@ -86,7 +86,9 @@ The five formula-driven grids are screening estimates. Read the note beneath eac
 
 Compare managed and consolidated IT capacity in the opening row. Managed capacity includes the equity-method joint venture. Consolidated capacity follows the ownership setting.
 
-Set the number of sites, capacity per site, and ownership for each cluster. Deal 0 links to the live single-campus case. Deals 1–5 use the inputs for that deal and the selected stress. For loan terms, open **Debt & Preferred**. Use the **Checks** link to trace the portfolio reconciliation.
+Set the site count, capacity per site, start year and ownership for each cluster. Deal 0 follows the active deal. Deals 1–5 use the selected deal's inputs. All use the active stress. The model recalculates each campus at its selected size. The 100 MW examples are for comparison.
+
+Check column C for input issues. Correct any flagged slot before using parent returns. In **Review financial results**, column D of total equity cash flow shows parent NPV. **Trace equity cash flow** explains contributions, distributions, sale proceeds and any unpaid claims. [Portfolio methods](model-methods.md#multi-campus-corporate-consolidation-and-federal-nol-shield)
 
 ## Appendix
 

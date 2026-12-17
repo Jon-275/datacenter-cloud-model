@@ -67,6 +67,21 @@ class WorkbookPrivacyTests(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._tmpdir.cleanup()
 
+    def test_defined_name_comment_privacy(self) -> None:
+        """Metric metadata is public even though a name is hidden from the grid."""
+        with TemporaryDirectory() as tmpdir, ZipFile(self.clean_xlsx) as z:
+            part = "xl/workbook.xml"
+            root = ET.fromstring(z.read(part), SAFE_XML_PARSER)
+            names = root.find(MAIN_NS + "definedNames")
+            if names is None:
+                names = ET.SubElement(root, MAIN_NS + "definedNames")
+            ET.SubElement(
+                names, MAIN_NS + "definedName", name="DCM.fin.rev", comment='["test@example.com","FY3","sum"]'
+            ).text = "1"
+            bad = self._mutate_zip(tmpdir, {part: ET.tostring(root)})
+            with self.assertRaisesRegex(PrivacyAuditError, "Email address"):
+                audit_workbook_privacy(bad, enforce_synthetic_inputs=False)
+
     def _mutate_zip(
         self,
         tmpdir: str,

@@ -495,6 +495,16 @@ class CellRef:
         return f"{qsheet(self.sheet)}!{c}{r}"
 
 
+@dataclass(frozen=True, slots=True)
+class ExportMetric:
+    """A stable workbook source, with its reporting period and aggregation convention."""
+
+    ref: CellRef
+    unit: str
+    period: str
+    aggregation: str
+
+
 @dataclass
 class WorkbookRegistry:
     """Symbolic cell, time-series row, section, and editable-range registry."""
@@ -505,6 +515,17 @@ class WorkbookRegistry:
     sections: dict[str, list[tuple[str, int]]] = field(default_factory=dict)
     editable_ranges: list[tuple[str, str, ValidationRule | None]] = field(default_factory=list)
     row_groups: dict[str, list[tuple[int, int]]] = field(default_factory=dict)
+
+    metrics: dict[str, ExportMetric] = field(default_factory=dict)
+
+    def register_metric(self, namespace: str, key: str, ref: CellRef, unit: str, period: str, aggregation: str) -> None:
+        """Associate a semantic export ID with an owning cell, independently of its caption."""
+        identity = f"{namespace}.{key}"
+        if not all(text.strip() for text in (namespace, key, unit, period, aggregation)):
+            raise ContractValidationError(f"Incomplete export metric {identity}")
+        if identity in self.metrics:
+            raise ContractValidationError(f"Duplicate export metric {identity}")
+        self.metrics[identity] = ExportMetric(ref, unit, period, aggregation)
 
     def register_cell(
         self,
