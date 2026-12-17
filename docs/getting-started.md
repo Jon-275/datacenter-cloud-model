@@ -1,10 +1,10 @@
 # Five-minute walkthrough
 
-In this example, you'll change the price of a chip-hour at a leased site, check the effect on returns and save a report.
-
-Open v0.6.0 in desktop Excel. Save a working copy so you can return to the original figures. Set **Formulas → Calculation Options** to **Automatic**.
+A customer offers $6.10 per chip-hour at a leased site. How much equity would you need if prices and utilization fell? Use the example below to compare the offer under Base and Downside, check the risks and print your report.
 
 [Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [View the summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md)
+
+Open the workbook in desktop Excel and save a working copy. On the **Formulas** tab, set **Calculation Options** to **Automatic**. The sample PDF shows the starting case. It stays the same when you edit the workbook.
 
 ## 1. Review the baseline
 
@@ -16,40 +16,52 @@ On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment de
 
 ## 2. Set up the deal
 
-1. Select **Edit case** on Summary. In the fixed rows at the top of Inputs, choose **Leased colo** in `C4` and **Downside** in `C5`. The deal label should show **GB300 Leased-Colo**.
-2. In **Deal Setup**, find **Committed price override** and select **Edit F51**. Enter `6.10`. Select **Deal Setup** at the top left to return.
-3. Check the opening rate. The offer is $6.10 per chip-hour. The Downside multiplier in `Inputs!G120` gives an effective price of `$6.10 × 0.85 = $5.185`. The price override now shows **Changed**. The other sample terms still need review.
+1. Select **Edit case** on Summary. On **Inputs**, choose **Leased colo** in `C4` and **Downside** in `C5`. Check that the deal name reads **GB300 Leased-Colo**.
+2. Select **Deal Setup** in the top left. Beside **Committed price override**, select **Edit F51**. Enter `6.10` and select **Deal Setup** again.
+3. Look for **Changed** beside the price override. In **Opening rate**, the quote is $6.10 per chip-hour. Downside applies the multiplier in `Inputs!G120`, so the effective rate is `$6.10 × 0.85 = $5.185`.
+
+Leave the multiplier alone. Changing `F51` changes this deal's quote. Changing `G120` affects every deal in Downside.
 
 ## 3. Compare scenarios
 
-Select **Compare cases** to open **Live scenario comparison**. Read the Base and Downside columns.
+Select **Compare cases** to open **Live scenario comparison** on **Sensitivities**. Compare Base in column B with Downside in column D.
 
-Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values. Both cases use the same offer. Downside also changes utilization, costs, borrowing spreads and the rate after the first contract.
+| Measure | Base | Downside |
+| --- | ---: | ---: |
+| Sponsor common equity | $791.0M | $1,242.1M |
+| Peak quarter-end debt | $1,645.6M | $1,727.9M |
+| Combined debt service coverage ratio (DSCR) | 3.12x | 2.39x |
 
-Downside requires another $451.0M of sponsor equity, calculated before rounding. Use **Custom** to try your own changes. Only the four standard scenarios can drive Summary. Leave Downside selected for this example.
+The sponsor needs another $451.0M of equity, calculated before rounding. Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values.
+
+Both cases use the same offer. Downside also changes utilization, capital costs, the electricity tariff, borrowing spreads and the rate after the first contract. To test price alone, use [Custom](model-guide.md#sensitivities). Leave Downside selected for the report.
 
 ## 4. Review open items
 
-Select **Review Summary**. On page 3, compare combined debt service coverage (2.39x) with the weakest quarter (1.88x in Q1 2029). The lender tests the combined figure.
+Select **Review Summary** below the comparison. On page 3, compare coverage over the full test period (2.39x) with the weakest quarter (1.88x in Q1 2029). The workbook tests the combined figure against the lender's minimum.
 
-Select **Open reviews**. Even with passing model and debt checks, the host needs to confirm two things.
+Select **Open reviews**. The model and debt checks pass, but two questions remain for the host.
 
-1. **Air or host review** opens the emissions screen. Ask the host for site emissions data. Select **Back to open reviews**.
-2. Read `Checks!F14`. The replacement racks weigh 1,800 kg each, below the 2,000 kg limit. Floor loading reaches 25 kN/m² against a limit of 24. Select **Rack and slab evidence** to see the limits. Ask the host to confirm both ratings. Select **Back to open reviews**.
+1. **What are the site's emissions?** Select **Air or host review**. The sheet shows **Pending host data**. Ask the host for annual [NOx emissions](glossary.md#nox) and the limit that applies to the site. Select **Back to open reviews**.
+2. **Can the floor carry the replacement racks?** Read `Checks!F14`. Each rack weighs 1,800 kg, below the 2,000 kg limit. The load on the floor reaches 25 kN/m², above the 24 kN/m² limit. Select **Rack and slab evidence** to see both ratings. Ask the host to confirm the limits and any reinforcement needed. Select **Back to open reviews**.
 
-On Checks, select **Due diligence** to find owners, evidence and follow-up actions. Select a review to trace its result. See [Checks](workbook-schedules.md#checks) for other flags.
+On **Checks**, select **Due diligence**. Note the owner and evidence needed for each open item. Select a review to trace the result. The [check codes](workbook-schedules.md#checks) explain the other flags.
 
 ## 5. Export Summary
 
-Return to **Due diligence** on Checks and select **Back to Summary**. Choose **File → Print** and print only the active Summary sheet. Choose Letter paper and portrait. Confirm four pages and look for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions** before saving a PDF.
+1. From **Due diligence**, select **Back to Summary**. Check the heading for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions**. That last label records your price edit.
+2. Choose **File** and then **Print**. Print only the active **Summary** sheet. Select Letter paper and portrait orientation.
+3. Preview all four pages. Check the funding figures on page 3 and the assumptions on page 4. Save the PDF with your working copy.
 
-To restore the example, enter `0` in `Inputs!F51` for catalog pricing. Set `Inputs!C4` and `Inputs!C5` to `1` for Deal 1 Base. Confirm the original returns on Summary.
+### Restore the sample
+
+After saving your work, reopen the untouched download or undo the three edits. Enter `0` in `Inputs!F51` to use the catalog price. Set `Inputs!C4` and `Inputs!C5` to `1`. Check for Deal 1 Base and the original returns on **Summary**.
 
 ## Worked examples
 
-Use these Base Case results to check an unedited copy. Deal 2 in the second row uses the catalog price and shows a sponsor IRR of 69.3%.
+The table shows each deal in Base with its sample terms. Deal 2 uses the catalog price, so its sponsor IRR is 69.3%. The walkthrough used a different quote.
 
-For the useful life test, select Deal 1 Base and change `Inputs!E12`. Restore it to `5` when finished. For the delay test, set `Inputs!C5` to `4`, then restore it to `1`.
+To test equipment life, select Deal 1 Base and change `Inputs!E12`. Restore it to `5` when finished. To test a delay, set `Inputs!C5` to `4`, then restore it to `1`.
 
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
 | Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |
@@ -94,6 +106,9 @@ To jump to a cell with the keyboard, open **Go To** in Excel and enter a referen
 
 | If you see this | Try this |
 | --- | --- |
-| Excel blocks an edit | Use the editable source cell shown beside the row. The calculated **Assumption** column is read-only. |
-| Checks flags a pasted input | Open **Check pasted inputs** on Checks and review the flagged range. |
-| A link does not open | Open the destination tab directly. Use the [workbook guide](model-guide.md) to find the section. |
+| Excel blocks an edit | On **Inputs**, select **Deal Setup** and follow the edit link beside the term. The **Assumption** column shows the result. |
+| The quote is right but the effective price differs | Check the scenario in `Inputs!C5` and the multiplier on **Opening rate**. |
+| The printed case differs from the comparison | Check the active deal and scenario on **Summary**. Custom only appears on **Sensitivities**. |
+| A return is unavailable | Review **Checks** for invalid inputs or excess customer advances. Then check **Return Solver Status** on **Valuation & Returns**. |
+| Checks flags a pasted value | Select **Check pasted inputs** on **Checks**. Correct the flagged range using the [input limits](input-reference.md). |
+| A link does not open | Use **Go To** or open the sheet directly. The [workbook guide](model-guide.md) lists the sections. |

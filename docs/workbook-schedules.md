@@ -83,15 +83,20 @@ Compare when the project pays for each asset with when it enters service. Deprec
 
 ## Debt & Preferred: how much can the project borrow and repay?
 
-This schedule sizes senior property loans, short-term GPU debt tranches, and preferred equity while tracking quarterly debt service coverage and debt yield.
+Start with the question on Summary. To explain peak debt, select the quarter in `Summary!B14`. To check the lender's coverage test, select the required DSCR line in `Summary!B85`.
+
+### How the project borrows
 
 - **PropCo senior loan (Section 1, Modes 1, 3, 4).** The maximum loan size reflects the loan-to-cost cap, a `5%` common equity cushion, and the debt yield and DSCR sizing targets. The model adds interest on the opening loan balance to project cost in proportion to the share of planned capacity that has yet to come online. The default amortization term is `80` quarters.
 - **Property loan basis (`Inputs`, section 11).** The default integrated basis uses operating EBITDA and a maintenance reserve in the sizing screen. Where the lender relies on the property alone, enter its supported base rent, unreimbursed owner operating costs, and annual cash tax and capital reserve. The standalone option uses property NOI and the resulting cash flow to size senior debt and excludes GPU debt claims. **Chip & Cooling Specs** shows both bases and each cap. The consolidated debt coverage check still uses actual modeled cash flows and debt service.
 - **GPU delayed-draw loan (`Section 2`).** In Modes 1 and 2, advances cover a share of net unprepaid IT hardware cost and each draw repays inside its customer contract. The default is `16` repayment quarters within a `20`-quarter contract. Mode 3 uses the modeled hardware financing term.
 - **Preferred equity and fees (section 3).** [Preferred dividends](glossary.md#perpetual-preferred) accrue during construction and switch to cash after the final phase opens. At sale, compare the accrued claim with the contractual floor, initially 1.80 times the investment.
-- **Debt service and lender checks (Section 4).** Compare the combined DSCR (`CHK-10`) with the required floor. Review the Year 3 Q4 debt yield advisory (`ADV-01`) separately.
-- **Quarter-end debt (rows 41–45).** Peak debt combines quarter-end senior and GPU debt. A tie uses the earliest quarter. Compare each ratio at peak debt with its maximum during the forecast.
-- **Required DSCR bridge (rows 47–54).** Set the [first and last years](input-reference.md#covenant-years) in `B51:B52`. Divide total cash available by total cash debt service in those years. Row 54 shows the lowest quarterly ratio, its first occurrence and the count of quarters excluded from the minimum. Only quarters with payments above $0.05M qualify for the minimum. [Check the Deal 1 calculation](model-methods.md#gpu-ddtl-and-preferred-moic-floor).
+### How to check the result
+
+- **Peak debt (rows 41–45).** Add the senior and GPU loan balances at each quarter end. The largest combined balance is [peak debt](glossary.md#peak-debt). If several quarters tie, the first appears on Summary. The two loans can peak at different times.
+- **Required coverage (rows 47–54).** Set the [first and last covenant years](input-reference.md#covenant-years) in `B51:B52`. Divide total cash available by total cash debt service for those years. Compare that ratio with the floor in `Inputs!C96`. This is the test in `CHK-10`. [Check the Deal 1 calculation](model-methods.md#gpu-ddtl-and-preferred-moic-floor).
+- **Weakest quarter (row 54).** Check the lowest ratio, the first quarter it occurred and the number of quarters excluded. Only quarters with payments above $0.05M qualify for this minimum.
+- **Debt yield.** Compare annualized earnings in the fourth quarter of Year 3 with the debt outstanding then. The advisory in `ADV-01` uses the target in `Inputs!C97`. Review it separately from coverage.
 
 The last ready-for-service quarter includes only phases with positive capacity. It governs the start of facility debt repayment and preferred cash dividends, as well as the timing of common distributions and utility collateral release.
 
@@ -119,9 +124,16 @@ Compare the project cash flows in row 10 with the sponsor's cash flows in row 15
 
 ## Checks: how to audit a status flag
 
-Select **Open reviews** on Summary or **Check results** on Inputs to open **Open reviews and modeled adjustments**. Each row gives a next action and links to its evidence. The air review link on Summary opens the emissions check. Select **Air planning screen** to see the evidence. The **Model integrity and required debt coverage** verdict is in the master row (`D18`) above this section. Review debt yield and site, host, and engineering findings on their own rows.
+Select **Open reviews** on Summary or **Check results** on Inputs. Start with the verdict in `Checks!D18`. It covers model integrity and required debt coverage. Read the debt yield, site and engineering findings separately.
 
-Select **Due diligence** to see the responsible party and evidence needed. **Stop** means a check failed. **Review** calls for a decision or evidence. **Costed** means the model includes a cooling or floor upgrade. Confirm the allowance with engineering. **Clear** applies only to the stated test.
+Select **Due diligence**. Column C names the owner, D shows the result and E lists the evidence or next step. Select the review in column B to trace a finding.
+
+| Priority | What to do |
+| --- | --- |
+| Stop | Resolve the failed check before using the result. |
+| Review | Ask the owner to confirm the assumption or provide the missing evidence. |
+| Costed | Check the allowance for cooling or floor reinforcement with engineering. |
+| Clear | The stated test passed. Other reviews may still be open. |
 
 Checks use the full precision of each ratio and threshold. Summary marks values as rounded when a ratio below its threshold displays as equal.
 

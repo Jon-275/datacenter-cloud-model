@@ -1,16 +1,18 @@
 # Review an investment with the workbook
 
-Use `$dc-investment-analyst` to review one campus at a time. Describe the deal in your own words. The assistant prepares the request, runs the cases and verifies the results. Each study starts from the v0.6.0 workbook. You get a separate Excel file for each case, a record of the assumptions and an investment memo. The public workbook stays unchanged.
+You can complete the [walkthrough](getting-started.md) in Excel alone. For a review that needs separate case files, a list of missing evidence and an investment memo, use `$dc-investment-analyst`. Each study covers one campus and leaves the original workbook unchanged.
 
 ## Try a first study
 
-Open the project folder in an assistant that supports project skills. Start a new chat so it can find the project skills. Try this request.
+Open the project folder in an assistant that supports project skills. Start a new chat and try this request.
 
 > Use $dc-investment-analyst with examples/analyst/deal.json. How much equity do I need in Downside? What would cause me to miss the lender's coverage requirement?
 
-Open `case-01.xlsx` and go to **Summary**. Compare the figures with [step 4 of the walkthrough](getting-started.md#4-review-open-items). Leave the case settings in place. The offer of $6.10 per chip-hour falls to $5.185 under Downside. Combined debt coverage is 2.39x. The weakest quarter is Q1 2029 at 1.88x.
+1. Open **Summary** in `case-00.xlsx` for Base and `case-01.xlsx` for Downside. The sponsor contributes $791.0M in Base and $1,242.1M in Downside. Both use the $6.10 offer from the [walkthrough](getting-started.md#3-compare-scenarios).
+2. Check `scenarios.md` for the effective price, returns and debt coverage. In Downside, coverage is 2.39x over the test period and 1.88x in the weakest quarter.
+3. Read `assumptions.md` and `audit.md` before sharing `memo.md`. The study's severe downside case uses a separate quote. It is independent of the Custom column in Excel.
 
-The example uses fictional terms. For a live deal, start a clean request, keep the original documents and review every assumption carried over from the example. Use an approved environment for confidential information. Keep private files out of source control and public searches.
+The example uses fictional terms. For a live deal, use an approved environment and a new request. Keep the original documents, review every sample assumption and keep confidential terms out of public searches and the repository.
 
 ## What could change the decision?
 

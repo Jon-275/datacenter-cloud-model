@@ -1,6 +1,8 @@
 # Calculation methods
 
-See how the model calculates power, costs, cash flow, debt, and returns. The forecast runs by quarter from 2027 through 2036. The 100 MW GB300 self-build examples show how to check the calculations.
+The workbook forecasts each quarter from 2027 through 2036. The examples use the 100 MW self-build site unless stated otherwise.
+
+To check a figure on **Summary**, find the same period in the [calculation schedules](workbook-schedules.md). For a difference in returns, start with [project and sponsor cash flows](#project-and-sponsor-irr-verification). For a difference in borrowing, check [loan sizing and repayment](#gpu-ddtl-and-preferred-moic-floor).
 
 [Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation schedules](workbook-schedules.md) · [Market benchmarks](requirements-and-benchmarks.md)
 

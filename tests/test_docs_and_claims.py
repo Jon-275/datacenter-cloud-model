@@ -308,6 +308,16 @@ class DocsAndClaimsTests(unittest.TestCase):
         )
         self.assertIn(f"The {abs(delta):.2f} percentage-point gap uses unrounded values", guide)
         self.assertIn("Both cases use the same offer", guide)
+        comparison = guide.split("## 3. Compare scenarios", 1)[1].split("## 4.", 1)[0]
+        for row, label in (
+            (96, "Sponsor common equity"),
+            (97, "Peak quarter-end debt"),
+            (98, "Combined debt service coverage ratio (DSCR)"),
+        ):
+            base, downside = (case["Sensitivities", f"{col}{row}"] for col in ("B", "D"))
+            amounts = f"{base:.2f}x | {downside:.2f}x" if row == 98 else f"${base:,.1f}M | ${downside:,.1f}M"
+            self.assertIn(f"| {label} | {amounts} |", comparison)
+        self.assertIn(f"${case['Sensitivities', 'D104']:,.1f}M", comparison)
 
     def test_debt_schedule_explains_construction_interest(self) -> None:
         """Check the senior loan explanation names the balance and capacity share."""
