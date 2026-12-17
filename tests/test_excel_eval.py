@@ -27,6 +27,22 @@ from excel_eval import (  # noqa: E402
 
 
 class ExcelEvalTests(unittest.TestCase):
+    def test_reuse_only_identical_formula_graphs(self) -> None:
+        """Literal edits must recalculate. Formula or sheet edits require validation again."""
+        cells = {("Loan", "D8"): "='Rates'!C1*2"}
+        sheets = {"Loan", "Rates"}
+        graph = compile_workbook(cells, sheets)
+        another = compile_workbook(dict(cells), set(sheets))
+        self.assertIs(graph, another)
+        for rate in (0.03, 0.05):
+            self.assertAlmostEqual(another.evaluate({("Rates", "C1"): rate})["Loan", "D8"], rate * 2)
+        with self.assertRaisesRegex(FormulaEvalError, "Unknown sheet"):
+            compile_workbook(cells, {"Loan"})
+        cells["Loan", "D8"] = "=D8"
+        with self.assertRaisesRegex(FormulaEvalError, "Circular"):
+            compile_workbook(cells, sheets)
+        self.assertAlmostEqual(graph.evaluate({("Rates", "C1"): 0.1})["Loan", "D8"], 0.2)
+
     def test_compilation_tokenizes_each_formula_once(self) -> None:
         formulas = {
             ("Model", "B1"): "=SUM('Other sheet'!$A$2:$A$1)",

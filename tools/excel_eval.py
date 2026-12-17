@@ -641,6 +641,14 @@ class CompiledWorkbook:
 
 def compile_workbook(formulas: dict[tuple[str, str], str], valid_sheets: set[str]) -> CompiledWorkbook:
     """Validate sheet references, run Kahn topological sort, and pre-compile all formulas to AST."""
+    return _compile_graph(tuple(formulas.items()), frozenset(valid_sheets))
+
+
+@lru_cache(maxsize=1)
+def _compile_graph(entries: tuple[tuple[tuple[str, str], str], ...], sheets: frozenset[str]) -> CompiledWorkbook:
+    """Reuse only the last exact formula graph, never input values or calculated results."""
+    formulas = dict(entries)
+    valid_sheets = set(sheets)
     rev_map: dict[tuple[str, str], list[tuple[str, str]]] = {k: [] for k in formulas}
     in_deg: dict[tuple[str, str], int] = {}
     compiled: dict[tuple[str, str], tuple[Any, ...]] = {}
