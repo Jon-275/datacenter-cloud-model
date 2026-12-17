@@ -1,0 +1,1 @@
+- **Explorer and lender view.** Follow workbook metric IDs through caption edits, reconcile exported caches and display the selected coverage window and its weakest quarter.

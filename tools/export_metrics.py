@@ -149,3 +149,35 @@ def bind_model_metrics(wb: Any, reg: WorkbookRegistry, unit_start: int) -> None:
         ("token_cost", "P", "$/1M tokens"),
     ):
         reg.register_metric("sku", key, CellRef("Unit Economics", col, unit_start), unit, "case", "by SKU")
+
+
+def verify_metric_caches(wb: Any, metrics: dict[str, ExportMetric], evaluated: dict[tuple[str, str], Any]) -> None:
+    """Reconcile every point in each exported range before applying scenario mutations."""
+    from openpyxl.utils.cell import column_index_from_string
+
+    from report_spec import SKU_LABELS
+
+    for key, metric in metrics.items():
+        rows, cols = 1, 1
+        if metric.aggregation == "by SKU":
+            rows = len(SKU_LABELS)
+        elif metric.aggregation == "series":
+            cols = 10 if metric.period == "FY1:FY10" else len(SKU_LABELS)
+        elif metric.period == "Q1:Q40":
+            cols = 40
+        ref = metric.ref
+        first = column_index_from_string(ref.col)
+        for offset in range(rows):
+            for col in range(first, first + cols):
+                cell = wb[ref.sheet].cell(ref.row + offset, col)
+                expected = evaluated[ref.sheet, cell.coordinate]
+                actual = cell.value
+                if actual == expected or (actual is None and expected == ""):
+                    continue
+                if (
+                    isinstance(actual, (float, int))
+                    and isinstance(expected, (float, int))
+                    and abs(actual - expected) < 1e-6
+                ):
+                    continue
+                raise ContractValidationError(f"Stale cache for {key} at {ref.sheet}!{cell.coordinate}")

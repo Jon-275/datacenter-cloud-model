@@ -6,6 +6,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.utils.cell import get_column_letter, column_index_from_string
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 
@@ -77,7 +78,7 @@ class ExportContractTests(unittest.TestCase):
 
         with TemporaryDirectory() as folder:
             target = Path(folder) / "model.xlsx"
-            build_model_workbook(target)
+            evaluated = build_model_workbook(target)
             wb = load_workbook(target)
             data = load_workbook(target, data_only=True)
             try:
@@ -94,9 +95,54 @@ class ExportContractTests(unittest.TestCase):
                 self.assertEqual(
                     _extract_charts(data, None)[0].bar_series[0][1][2], data[revenue.ref.sheet][revenue.ref.coord].value
                 )
+                # Stale values in the last quarter remain material even when Q1 reconciles.
+                from export_metrics import verify_metric_caches
+
+                debt = bindings["debt.tot_debt_end"].ref
+                last = data[debt.sheet].cell(debt.row, column_index_from_string(debt.col) + 39)
+                last.value += 1
+                with self.assertRaisesRegex(ContractValidationError, "debt.tot_debt_end"):
+                    verify_metric_caches(data, bindings, evaluated)
                 del data.defined_names["DCM.chart.revenue"]
                 with self.assertRaises(ContractValidationError):
                     _extract_charts(data, None)
             finally:
                 wb.close()
                 data.close()
+
+    def test_explorer_uses_binding_and_selected_window(self) -> None:
+        """Check the reported quarter independently of labels and default dates."""
+        from build_workbook import build_model_workbook
+        from excel_eval import evaluate_and_inject_cached_values
+        from export_web_fixtures import load_canonical_fixtures
+
+        with TemporaryDirectory() as folder:
+            target = Path(folder) / "model.xlsx"
+            build_model_workbook(target)
+            wb = load_workbook(target)
+            try:
+                bindings = load_metrics(wb)
+                for key in ("fin.rev", "fin.site_noi", "summary.required_dscr", "unit.active_tco_hr"):
+                    ref = bindings[key].ref
+                    wb[ref.sheet].cell(ref.row, 2 if key.startswith("summary") else 1).value = "Duplicate title"
+                for key in ("debt.dscr_start_year", "debt.dscr_end_year"):
+                    ref = bindings[key].ref
+                    wb[ref.sheet][ref.coord].value = 4
+                wb.save(target)
+            finally:
+                wb.close()
+            evaluated = evaluate_and_inject_cached_values(target)
+            deal = load_canonical_fixtures(target).deals[0]
+            self.assertEqual((deal.dscr_start_year, deal.dscr_end_year), (4, 4))
+            ref = bindings["fin.rev"].ref
+            self.assertEqual(deal.y3_rev_m, evaluated[ref.sheet, ref.coord])
+            ref = bindings["chart.coverage_year"].ref
+            markers = [
+                i + 1
+                for i in range(10)
+                if "+" in evaluated[ref.sheet, f"{get_column_letter(column_index_from_string(ref.col) + i)}{ref.row}"]
+            ]
+            self.assertEqual(markers, [4])
+            self.assertEqual(deal.dscr_excluded, 0)
+            self.assertIn(deal.lowest_dscr_q, range(13, 17))
+            self.assertLessEqual(deal.lowest_dscr, deal.avg_dscr)
