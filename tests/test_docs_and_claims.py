@@ -765,6 +765,8 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(len(fx.cooling_tiers), len(COOLING_TIERS))
 
         ev_base = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1})
+        baseline = (ROOT / "docs/getting-started.md").read_text(encoding="utf-8").split("## 2.", 1)[0]
+        self.assertIn(f"{ev_base['Summary', 'I46']:.1%} to {ev_base['Summary', 'I48']:.1%}", baseline)
         methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
         coverage = methods.split("**Deal 1 example (Debt & Preferred).**", 1)[1].split("\n", 1)[0]
         available, service, quarter, low = (ev_base["Debt & Preferred", cell] for cell in ("C49", "D49", "B54", "C54"))

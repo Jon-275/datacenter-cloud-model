@@ -12,9 +12,11 @@ On **Start Here**, select **Review the baseline**. Check the heading on **Summar
 
 Page 1 shows a projected internal rate of return (IRR) of 29.8% before financing and 53.9% on the sponsor's equity. Debt peaks at $2,488.7M in Q4 2028. Select the quarter to see the loan balances, then return to **Summary**. The site still needs an air review.
 
+On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment depreciation lowers the margin from 89.2% to 55.8%.
+
 ## 2. Select a case and edit its drivers
 
-1. Select **Edit case** on Summary. Set `Inputs!C4` to `2` for **GB300 Leased-Colo** and `C5` to `3` for **Downside Case**.
+1. Select **Edit case** on Summary. Set `Inputs!C4` to `2` for **GB300 Leased-Colo**. Leave `C5` at `1` to compare the two Base Cases. To continue the example, change `C5` to `3` for **Downside Case**.
 2. Select **Committed chip-hour pricing**. Look for **Edit F51** and enter `6.10` in `F51`. Column F holds Deal 2 assumptions. The Downside multiplier is in `Inputs!G120` under **Scenario drivers**.
 3. Select **Review Summary**. Look for **Custom assumptions** in the caption. The Downside multiplier gives an effective price of `$6.10 × 0.85 = $5.185` per chip-hour. Pages 1 and 2 show this rate. Page 4 shows the override and the rate for each generation.
 
@@ -74,6 +76,8 @@ For the useful life test, select Deal 1 Base and change `Inputs!E12`. Restore it
 
 Return to Deal 1 Base. On **Pre-NTP & Queue Security**, the air screen compares `3.69` short tons of annual emissions with the synthetic `100.00` threshold. The site still needs an air review.
 
+On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment depreciation lowers the margin from 89.2% to 55.8%.
+
 Select **Exposure** to compare balances at the same date. At the Q1 2027 peak, the `$48.0M` requirement includes `$31.2M` in standby letters of credit and `$16.8M` in restricted cash. The sponsor contributes `$1,040.4M` under the default split.
 
 Select **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` for all cash. Sponsor equity is `$1,058.3M` and sponsor IRR is `53.0%`. At `100%` letters of credit, these are `$1,030.7M` and `54.4%`. Restore `65%`.
@@ -87,6 +91,8 @@ On **Corporate Roll-Up**, the sample shows `1,200 MW` of managed capacity and `8
 To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Consolidated capacity rises to `1,200 MW`. Select **Results** and check `D38`. Ten-year consolidated revenue moves from `$153,529.8M` to `$162,861.0M`. Restore `I9 = 3` and `J9 = 25%`.
 
 ## Troubleshooting
+
+To jump to a cell with the keyboard, open **Go To** in Excel and enter a reference such as `Summary!I46`, `'Pre-NTP & Queue Security'!E23` or `'Corporate Roll-Up'!I9`. Keep the single quotes around sheet names that contain spaces.
 
 | If you see this | Try this |
 | --- | --- |
