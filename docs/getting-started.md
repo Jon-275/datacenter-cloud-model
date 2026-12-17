@@ -10,7 +10,7 @@ Open v0.5.0 in desktop Excel. Save a working copy so you can return to the origi
 
 On **Start Here**, select **Review the baseline**. Check the heading on **Summary**. You should see Deal 1, **GB300 Self-Build**, in the **Base Case**.
 
-On page 1, the project earns 29.8% before financing. The sponsor earns 53.9% on its equity. Debt peaks at $2,488.7M in Q4 2028. Select the quarter to see the loan balances, then return to **Summary**. The site still needs an air review.
+Page 1 shows a projected internal rate of return (IRR) of 29.8% before financing and 53.9% on the sponsor's equity. Debt peaks at $2,488.7M in Q4 2028. Select the quarter to see the loan balances, then return to **Summary**. The site still needs an air review.
 
 ## 2. Select a case and edit its drivers
 
