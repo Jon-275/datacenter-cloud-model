@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from campus_contracts import ADVANCE_WARNING, EXCESS_TOLERANCE_M, RentalCommitment, rental_commitment
 from campus_valuation import ExitWindow, common_proceeds
 from benchmark_finance import gpu_balance_factor, property_balance_factor
 from irr_policy import annualized_irr
@@ -265,7 +266,7 @@ CHIP_CATALOG: tuple[ChipSpec, ...] = (
         rack_it_kw=220.0,
         rack_peak_kw=265.0,
         hbm_gb_chip=432.0,
-        hbm_bw_tbs_chip=19.6,
+        hbm_bw_tbs_chip=23.3,  # Peak HBM bandwidth per MI455X, TB/s
         fp8_pf_chip=20.0,
         fp4_pf_chip=40.0,
         native_fp4=1,
@@ -479,7 +480,7 @@ DEFAULT_INPUTS: dict[str, Any] = {
     "land_interconnect_m_mw": 0.85,
     "core_shell_m_mw": 1.65,
     "base_mep_m_mw": 8.40,  # Scaled by cooling tier mep_capex_mult + cdu_piping_m_per_mw
-    "build_quarters": 4,  # 4-quarter construction S-curve prior to RFS
+    "build_quarters": 4,  # 4 quarters of even spend through RFS
     "sales_tax_rate": 0.065,
     "dc_tax_exemption_pct": 0.85,  # 85% sales tax exemption on qualified DC/IT equipment
     "shell_life_yrs": 30,
@@ -1009,6 +1010,7 @@ def run_model(
     it_g2_gaap_add = z()
     hw_deposit_paid = z()
     hw_deposit_applied = z()
+    contracts: list[RentalCommitment] = []
     new_rpo_bookings = z()
     prepay_cash_in = z()
     prepay_rev_amort = z()
@@ -1071,7 +1073,7 @@ def run_model(
         rq = rfs_qs[p_idx]  # 1-indexed quarter
         ref_q = refresh_rfs_qs[p_idx]
 
-        # Facility construction S-curve over build_q quarters ending at rq (if has_propco)
+        # Even facility spend over build_q quarters ending at rq (if has_propco)
         if has_propco:
             start_bq = max(1, rq - build_q + 1)
             n_bq = rq - start_bq + 1
@@ -1124,14 +1126,18 @@ def run_model(
 
             if not is_token_mode:
                 chips_tranche = mw * racks_per_mw_g1 * chip1.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-                qtr_comm_rev = chips_tranche * inp["committed_share"] * HOURS_PER_QTR * eff_g1_commit_rate_hr / 1e6
-                tcv = qtr_comm_rev * contract_q
-                sign_q = max(1, rq - 1)
-                new_rpo_bookings[sign_q - 1] += tcv
-                prepay = g1_cap * inp["committed_share"] * inp["customer_prepay_pct"]
-                prepay_cash_in[sign_q - 1] += prepay
-                for k in range(rq, min(service_end, rq + contract_q)):
-                    prepay_rev_amort[k - 1] += prepay / contract_q
+                contracts.append(
+                    rental_commitment(
+                        rq,
+                        contract_q,
+                        service_end,
+                        chips_tranche,
+                        eff_g1_commit_rate_hr,
+                        g1_cap,
+                        inp["committed_share"],
+                        inp["customer_prepay_pct"],
+                    )
+                )
 
         # Gen 2 Refresh IT procurement & RPO/Prepay at ref_q
         if refresh_on and 1 <= ref_q <= N_QUARTERS:
@@ -1146,14 +1152,23 @@ def run_model(
 
             if not is_token_mode:
                 chips_tranche2 = mw * racks_per_mw_g2 * chip2.chips_per_rack * (1.0 - inp["rma_spare_buffer"])
-                qtr_comm_rev2 = chips_tranche2 * inp["committed_share"] * HOURS_PER_QTR * eff_g2_commit_rate_hr / 1e6
-                tcv2 = qtr_comm_rev2 * contract_q
-                sign_q2 = max(1, ref_q - 1)
-                new_rpo_bookings[sign_q2 - 1] += tcv2
-                prepay2 = g2_cap * inp["committed_share"] * inp["customer_prepay_pct"]
-                prepay_cash_in[sign_q2 - 1] += prepay2
-                for k in range(ref_q, min(service_end, ref_q + contract_q)):
-                    prepay_rev_amort[k - 1] += prepay2 / contract_q
+                contracts.append(
+                    rental_commitment(
+                        ref_q,
+                        contract_q,
+                        service_end,
+                        chips_tranche2,
+                        eff_g2_commit_rate_hr,
+                        g2_cap,
+                        inp["committed_share"],
+                        inp["customer_prepay_pct"],
+                    )
+                )
+
+    for contract in contracts:
+        contract.post(new_rpo_bookings, prepay_cash_in, prepay_rev_amort)
+    advance_excess_m = sum(contract.excess for contract in contracts)
+    invalid_advance = advance_excess_m > EXCESS_TOLERANCE_M
 
     # Physical arrays across Q1..Q40
     utility_mw = (g1_active_mw * eff_pue + g2_active_mw * eff_pue_g2) if has_opco else (active_it_mw * eff_pue)
@@ -1431,6 +1446,7 @@ def run_model(
         aro_liab_end[q] = aro_liab_beg[q] + aro_init_add[q] + aro_accretion[q]
 
     # Causal Initial-Build IDC Markup & Book/Tax Depreciation (EC-06 & EC-07)
+    idc_da = z()
     fac_shell_da = z()
     fac_mep_da = z()
     it_book_da = z()
@@ -1450,9 +1466,11 @@ def run_model(
             aro_pis = mw * aro_per_mw
             esa_pis = mw * cap_esa_per_mw
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + shell_life_q)):
+                idc_da[k] += (shell_pis - mw * shell_mw) / shell_life_q
                 fac_shell_da[k] += (shell_pis + aro_pis) / shell_life_q
                 aro_asset_da[k] += aro_pis / shell_life_q
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + mep_life_q)):
+                idc_da[k] += (mep_pis - mw * mep_mw) / mep_life_q
                 fac_mep_da[k] += mep_pis / mep_life_q
             for k in range(rq - 1, min(N_QUARTERS, rq - 1 + esa_amort_q)):
                 esa_intang_amort[k] += esa_pis / esa_amort_q
@@ -1708,7 +1726,8 @@ def run_model(
     affo = ffo - maint_capex_m
 
     # Valuation & Returns (Unlevered Project & Levered Common Equity)
-    unlev_tax = np.maximum(0.0, ebit) * inp["corp_tax_rate"]
+    project_ebit = ebit + idc_da
+    unlev_tax = np.maximum(0.0, project_ebit) * inp["corp_tax_rate"]
     unlev_op_cf = (
         ebit
         - unlev_tax
@@ -1721,7 +1740,8 @@ def run_model(
         + cfo_ap
         + cfo_def_rev
     )
-    project_cfi = cfi
+    project_cfi = cfi + cap_idc_m
+    project_fac_ppe = fac_ppe_net_end - np.cumsum(cap_idc_m - idc_da)
     unlev_fcf = unlev_op_cf + project_cfi
 
     # Terminal Value at local exit (including release of any utility restricted cash net of environmental ARO settlement)
@@ -1782,7 +1802,7 @@ def run_model(
         ):
             trailing_ebitda = 4.0 * float(adj_ebitda[window.last])
     salvage_val = float(
-        fac_ppe_net_end[window.last] * ACCOUNTING.fac_salvage_net_ppe_mult
+        project_fac_ppe[window.last] * ACCOUNTING.fac_salvage_net_ppe_mult
         + active_it_bom_m[window.last] * inp["hw_salvage_pct"]
     )
     if int(inp["terminal_method"]) == 2:
@@ -1970,6 +1990,15 @@ def run_model(
         "total_rev_m": total_rev_m,
         "ex_pwr_rev_m": ex_pwr_rev_m,
         "prepay_cash_in": prepay_cash_in,
+        "rental_contracts": contracts,
+        "advance_excess_m": advance_excess_m,
+        "return_status": ADVANCE_WARNING if invalid_advance else "Valid terms",
+        "customer_collections_m": cash_billed_rev_m + cfo_ar,
+        "cash_billed_rev_m": cash_billed_rev_m,
+        "project_ebit": project_ebit,
+        "project_fac_ppe": project_fac_ppe,
+        "idc_da": idc_da,
+        "project_tax": unlev_tax,
         "prepay_rev_amort": prepay_rev_amort,
         "new_rpo_bookings": new_rpo_bookings,
         "rpo_beg": rpo_beg,
@@ -2067,13 +2096,13 @@ def run_model(
         "exit_gpu_replacement_m": exit_gpu_replacement_m,
         "exit_closure_m": exit_closure_m,
         "net_exit_eq": net_exit_eq,
-        "unlev_irr": unlev_irr,
-        "unlev_npv": unlev_npv,
-        "unlev_moic": unlev_moic,
-        "lev_irr": lev_irr,
-        "lev_npv": lev_npv,
-        "lev_moic": lev_moic,
-        "lev_payback_yrs": lev_payback_yrs,
+        "unlev_irr": None if invalid_advance else unlev_irr,
+        "unlev_npv": None if invalid_advance else unlev_npv,
+        "unlev_moic": None if invalid_advance else unlev_moic,
+        "lev_irr": None if invalid_advance else lev_irr,
+        "lev_npv": None if invalid_advance else lev_npv,
+        "lev_moic": None if invalid_advance else lev_moic,
+        "lev_payback_yrs": None if invalid_advance else lev_payback_yrs,
         "yield_on_cost": yield_on_cost,
         # Pre-NTP Permitting, Queue Security, MPT Slot Deposit, ESA Intangible & ARO outputs
         "nox_tons_yr": nox_tons_yr,

@@ -1,0 +1,1 @@
+- **Campus economics.** Flag advances above committed consideration by hardware generation and preserve the excess liability. Exclude construction interest from project investment, tax and salvage. Update MI455X peak bandwidth to 23.3 TB/s per GPU.
