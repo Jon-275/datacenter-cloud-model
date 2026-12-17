@@ -53,7 +53,7 @@ Project returns measure the investment before financing. The **Sponsor cash-flow
 
 ### Print the four-page report
 
-Page 4 rounds some costs. For the exact staffing and property costs per MW per year, use rows 81 and 83 on Inputs.
+Page 4 and Inputs round some costs. For exact annual staffing and property costs per MW, select the deal's source cells in rows 81 and 83 on Inputs (columns E through I). Read the values in the formula bar.
 
 The print area covers columns B through I. The on-screen navigation is outside the print area. Follow the [export steps](getting-started.md#5-export-summary).
 

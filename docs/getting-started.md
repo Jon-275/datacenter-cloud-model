@@ -16,7 +16,7 @@ On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment de
 
 ## 2. Select a case and edit its drivers
 
-1. Select **Edit case** on Summary. Set `Inputs!C4` to `2` for **GB300 Leased-Colo**. Leave `C5` at `1` to compare the two Base Cases. To continue the example, change `C5` to `3` for **Downside Case**.
+1. Select **Edit case** on Summary. Set `Inputs!C4` to `2` for **GB300 Leased-Colo**. Leave `C5` at `1` to compare the two Base Cases. Deal 2 also changes the service dates, cooling and GPU life. To continue the example, change `C5` to `3` for **Downside Case**.
 2. Select **Committed chip-hour pricing**. Look for **Edit F51** and enter `6.10` in `F51`. Column F holds Deal 2 assumptions. The Downside multiplier is in `Inputs!G120` under **Scenario drivers**.
 3. Select **Review Summary**. Look for **Custom assumptions** in the caption. The Downside multiplier gives an effective price of `$6.10 × 0.85 = $5.185` per chip-hour. Pages 1 and 2 show this rate. Page 4 shows the override and the rate for each generation.
 
@@ -75,8 +75,6 @@ For the useful life test, select Deal 1 Base and change `Inputs!E12`. Restore it
 ### Review air and collateral
 
 Return to Deal 1 Base. On **Pre-NTP & Queue Security**, the air screen compares `3.69` short tons of annual emissions with the synthetic `100.00` threshold. The site still needs an air review.
-
-On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment depreciation lowers the margin from 89.2% to 55.8%.
 
 Select **Exposure** to compare balances at the same date. At the Q1 2027 peak, the `$48.0M` requirement includes `$31.2M` in standby letters of credit and `$16.8M` in restricted cash. The sponsor contributes `$1,040.4M` under the default split.
 
