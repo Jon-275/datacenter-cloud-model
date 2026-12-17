@@ -8,6 +8,8 @@ from typing import Any
 
 import numpy as np
 
+from campus_capital import construction_spend, depreciation
+from campus_operations import OperatingCalendar, capacity_schedule, metered_power
 from campus_contracts import ADVANCE_WARNING, EXCESS_TOLERANCE_M, RentalCommitment, rental_commitment
 from campus_valuation import ExitWindow, common_proceeds
 from benchmark_finance import gpu_balance_factor, property_balance_factor
@@ -738,9 +740,6 @@ def run_model(
     cool = get_cooling(inp["cooling_tier_id"])
     scen = get_scenario(inp["scenario_id"])
 
-    gpu_life_q = max(1, int(inp["gpu_useful_life_yrs"]) * 4)
-    shell_life_q = max(1, int(inp["shell_life_yrs"]) * 4)
-    mep_life_q = max(1, int(inp["mep_life_yrs"]) * 4)
     contract_q = max(1, int(inp["contract_term_qtrs"]))
     build_q = max(1, int(inp["build_quarters"]))
     refresh_on = 1 if (has_opco and int(inp["enable_yr6_refresh"]) == 1) else 0
@@ -784,19 +783,9 @@ def run_model(
     )
     total_fac_mw = land_mw + shell_mw + mep_mw
 
-    # Phase RFS quarters shifted by scenario delay, scaled across 1..N modular data centers
-    dc_count = float(inp["campus_dc_count"])
-    rfs_qs = [
-        int(inp["phase1_rfs_q"]) + scen.delay_quarters,
-        int(inp["phase2_rfs_q"]) + scen.delay_quarters,
-        int(inp["phase3_rfs_q"]) + scen.delay_quarters,
-    ]
-    phase_mws = [
-        dc_count * float(inp["phase1_mw"]),
-        dc_count * float(inp["phase2_mw"]),
-        dc_count * float(inp["phase3_mw"]),
-    ]
-    last_rfs_q = max((quarter for mw, quarter in zip(phase_mws, rfs_qs, strict=True) if mw > 0), default=0)
+    calendar = OperatingCalendar.from_inputs(inp, scen.delay_quarters)
+    rfs_qs, phase_mws = calendar.rfs, calendar.phase_mw
+    last_rfs_q = calendar.last_rfs
     total_campus_mw = sum(phase_mws)
     refresh_rfs_qs = [rq + contract_q for rq in rfs_qs]
 
@@ -995,17 +984,14 @@ def run_model(
     def z() -> np.ndarray:
         return np.zeros(N_QUARTERS, dtype=float)
 
-    active_it_mw = z()
-    g1_active_mw = z()
-    g2_active_mw = z()
-    g1_in_contract_mw = z()
-    g1_post_contract_mw = z()
-    g2_in_contract_mw = z()
-
-    fac_land_shell_add = z()
-    fac_mep_add = z()
-    mpt_dep_paid = z()
-    mpt_dep_applied = z()
+    capacity = capacity_schedule(calendar)
+    active_it_mw = capacity.active
+    g1_active_mw, g2_active_mw = capacity.original, capacity.replacement
+    g1_in_contract_mw, g1_post_contract_mw = capacity.original_in_term, capacity.original_after_term
+    g2_in_contract_mw = capacity.replacement_in_term
+    fac_land_shell_add, fac_mep_add, mpt_dep_paid, mpt_dep_applied = construction_spend(
+        calendar, build_q, land_mw + shell_mw, mep_mw, repower_mep_mw, inp["mpt_slot_deposit_pct"]
+    )
     it_g1_gaap_add = z()
     it_g2_gaap_add = z()
     hw_deposit_paid = z()
@@ -1073,36 +1059,7 @@ def run_model(
         rq = rfs_qs[p_idx]  # 1-indexed quarter
         ref_q = refresh_rfs_qs[p_idx]
 
-        # Even facility spend over build_q quarters ending at rq (if has_propco)
-        if has_propco:
-            start_bq = max(1, rq - build_q + 1)
-            n_bq = rq - start_bq + 1
-            for q1 in range(start_bq, rq + 1):
-                if 1 <= q1 <= N_QUARTERS:
-                    fac_land_shell_add[q1 - 1] += mw * (land_mw + shell_mw) / n_bq
-                    fac_mep_add[q1 - 1] += mw * mep_mw / n_bq
-            if 1 <= rq <= N_QUARTERS:
-                mpt_dep_p = mw * mep_mw * float(inp["mpt_slot_deposit_pct"])
-                mpt_slot_q = max(1, start_bq - ACCOUNTING.mpt_slot_deposit_lead_qtrs)
-                mpt_dep_paid[mpt_slot_q - 1] += mpt_dep_p
-                for q1 in range(start_bq, rq + 1):
-                    mpt_dep_applied[q1 - 1] += mpt_dep_p / n_bq
-
-        # End covered service at the first quarter outside the host lease.
-        service_end = min(N_QUARTERS + 1, rq + lease_term_q) if is_leased_colo else N_QUARTERS + 1
-        for q1 in range(max(1, rq), service_end):
-            active_it_mw[q1 - 1] += mw
-            if has_opco:
-                if refresh_on and q1 >= ref_q:
-                    g2_active_mw[q1 - 1] += mw
-                    if q1 < ref_q + contract_q:
-                        g2_in_contract_mw[q1 - 1] += mw
-                else:
-                    g1_active_mw[q1 - 1] += mw
-                    if q1 < rq + contract_q:
-                        g1_in_contract_mw[q1 - 1] += mw
-                    else:
-                        g1_post_contract_mw[q1 - 1] += mw
+        service_end = calendar.service_end(rq)
 
         # Leased Colo ASC 842 ROU & straight-line vs cash rent (Mode 2)
         if is_leased_colo:
@@ -1143,8 +1100,6 @@ def run_model(
         if refresh_on and 1 <= ref_q <= N_QUARTERS:
             g2_cap = mw * it_capex_per_mw_g2
             it_g2_gaap_add[ref_q - 1] += g2_cap
-            if has_propco:
-                fac_mep_add[ref_q - 1] += mw * repower_mep_mw
             dep_q2 = max(1, ref_q - 2)
             dep_amt2 = g2_cap * inp["hw_vendor_deposit_pct"]
             hw_deposit_paid[dep_q2 - 1] += dep_amt2
@@ -1216,16 +1171,17 @@ def run_model(
     )
     blended_util = np.clip(blended_util, 0.0, 0.98)
 
-    weighted_util_lf_mw = (
-        (g1_active_mw * lf_g1 * eff_pue + g2_active_mw * lf_g2 * eff_pue_g2)
-        if has_opco
-        else (active_it_mw * PHYSICS.propco_default_thermal_lf * eff_pue)
+    metered_mwh = metered_power(
+        active_it_mw,
+        g1_active_mw,
+        g2_active_mw,
+        calendar.operates_fleet,
+        blended_util,
+        eff_pue,
+        eff_pue_g2,
+        lf_g1,
+        lf_g2,
     )
-    metered_load_mw = weighted_util_lf_mw * blended_util
-    if has_opco:
-        idle_mw = (g1_active_mw * eff_pue + g2_active_mw * eff_pue_g2) * PHYSICS.powered_idle_it_load_ratio
-        metered_load_mw = np.maximum(metered_load_mw, idle_mw)
-    metered_mwh = metered_load_mw * HOURS_PER_QTR
 
     tokens_bn_qtr = (
         ((billable_chips_g1 * tps_g1 + billable_chips_g2 * tps_g2) * infer_util * (HOURS_PER_QTR * 3600.0) / 1e9)
@@ -1388,10 +1344,8 @@ def run_model(
     init_energized_mw = sum(mw for mw, rq in zip(phase_mws, rfs_qs) if 1 <= rq <= N_QUARTERS)
     prentp_exp_m = z()
     esa_intang_add = z()
-    esa_intang_amort = z()
     esa_intang_beg, esa_intang_end = z(), z()
     aro_init_add = z()
-    aro_asset_da = z()
     aro_liab_beg, aro_accretion, aro_liab_end = z(), z(), z()
     gross_utility_sec_m, lc_posted_m = z(), z()
     restr_cash_beg, restr_cash_end = z(), z()
@@ -1445,70 +1399,25 @@ def run_model(
         aro_accretion[q] = aro_liab_beg[q] * q_aro_rate
         aro_liab_end[q] = aro_liab_beg[q] + aro_init_add[q] + aro_accretion[q]
 
-    # Causal Initial-Build IDC Markup & Book/Tax Depreciation (EC-06 & EC-07)
-    idc_da = z()
-    fac_shell_da = z()
-    fac_mep_da = z()
-    it_book_da = z()
-    tax_depr_m = z()
-
-    init_raw_fac = (init_energized_mw * total_fac_mw) if has_propco else 0.0
-    tot_idc = float(np.sum(cap_idc_m))
-    idc_markup = (init_raw_fac + tot_idc) / init_raw_fac if init_raw_fac > 0.0 else 1.0
-
-    for p_idx in range(3):
-        mw = phase_mws[p_idx]
-        rq = rfs_qs[p_idx]
-        ref_q = refresh_rfs_qs[p_idx]
-        if has_propco and 1 <= rq <= N_QUARTERS:
-            shell_pis = mw * shell_mw * idc_markup
-            mep_pis = mw * mep_mw * idc_markup
-            aro_pis = mw * aro_per_mw
-            esa_pis = mw * cap_esa_per_mw
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + shell_life_q)):
-                idc_da[k] += (shell_pis - mw * shell_mw) / shell_life_q
-                fac_shell_da[k] += (shell_pis + aro_pis) / shell_life_q
-                aro_asset_da[k] += aro_pis / shell_life_q
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + mep_life_q)):
-                idc_da[k] += (mep_pis - mw * mep_mw) / mep_life_q
-                fac_mep_da[k] += mep_pis / mep_life_q
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + esa_amort_q)):
-                esa_intang_amort[k] += esa_pis / esa_amort_q
-            # Planning lives: 39-year shell, 15-year MEP and straight-line ESA amortization.
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + ACCOUNTING.shell_tax_depr_qtrs)):
-                tax_depr_m[k] += shell_pis / ACCOUNTING.shell_tax_depr_qtrs
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + ACCOUNTING.mep_tax_depr_qtrs)):
-                tax_depr_m[k] += mep_pis / ACCOUNTING.mep_tax_depr_qtrs
-            for k in range(rq - 1, min(N_QUARTERS, rq - 1 + esa_amort_q)):
-                tax_depr_m[k] += esa_pis / esa_amort_q
-
-        if refresh_on and has_propco and 1 <= ref_q <= N_QUARTERS:
-            rep_pis = mw * repower_mep_mw
-            for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + mep_life_q)):
-                fac_mep_da[k] += rep_pis / mep_life_q
-            for k in range(ref_q - 1, min(N_QUARTERS, ref_q - 1 + ACCOUNTING.mep_tax_depr_qtrs)):
-                tax_depr_m[k] += rep_pis / ACCOUNTING.mep_tax_depr_qtrs
-
-    original_bonus_share = inp["year1_bonus_depr_pct"] * inp["original_gpu_bonus_eligible_share"]
-    refresh_bonus_share = inp["refresh_bonus_depr_pct"] * inp["refresh_gpu_bonus_eligible_share"]
-    for q in range(N_QUARTERS):
-        it_pis = it_g1_gaap_add[q] + it_g2_gaap_add[q]
-        if it_pis > 0.0:
-            for k in range(q, min(N_QUARTERS, q + gpu_life_q)):
-                it_book_da[k] += it_pis / gpu_life_q
-            bonus_it = it_g1_gaap_add[q] * original_bonus_share + it_g2_gaap_add[q] * refresh_bonus_share
-            tax_depr_m[q] += bonus_it
-            for k in range(q, min(N_QUARTERS, q + ACCOUNTING.it_macrs_depr_qtrs)):
-                tax_depr_m[k] += (it_pis - bonus_it) / ACCOUNTING.it_macrs_depr_qtrs
-
-    # Maintenance CapEx uses a twenty-quarter straight-line life for book and planning tax.
-    maint_da = z()
-    for q in range(N_QUARTERS):
-        for k in range(q, min(N_QUARTERS, q + ACCOUNTING.maint_capex_depr_qtrs)):
-            maint_da[k] += maint_capex_m[q] / ACCOUNTING.maint_capex_depr_qtrs
-    fac_mep_da_tot = fac_mep_da + maint_da
+    basis = depreciation(
+        calendar,
+        inp,
+        init_energized_mw * total_fac_mw,
+        cap_idc_m,
+        shell_mw,
+        mep_mw,
+        repower_mep_mw,
+        aro_per_mw,
+        cap_esa_per_mw,
+        esa_amort_q,
+        it_g1_gaap_add,
+        it_g2_gaap_add,
+        maint_capex_m,
+    )
+    fac_shell_da, fac_mep_da_tot = basis.shell, basis.mep
     fac_book_da = fac_shell_da + fac_mep_da_tot
-    tax_depr_m = tax_depr_m + maint_da
+    it_book_da, tax_depr_m, idc_da = basis.hardware, basis.tax, basis.interest
+    esa_intang_amort, aro_asset_da = basis.esa, basis.remediation
 
     # PP&E, MPT Slot Deposit & Vendor Deposit Roll-Forwards
     fac_ppe_net_beg, fac_ppe_net_end = z(), z()
