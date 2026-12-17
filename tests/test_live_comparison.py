@@ -1,0 +1,203 @@
+"""A single selected property, five independent stress columns and one shared covenant window."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import unittest
+
+from openpyxl import load_workbook
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+from build_workbook import build_model_workbook  # noqa: E402
+from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
+from model_data import ScenarioSpec, run_model  # noqa: E402
+
+SHEET = "Sensitivities"
+DEBT = "Debt & Preferred"
+
+
+class LiveComparisonTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        directory = TemporaryDirectory(prefix="live-comparison-")
+        cls.addClassCleanup(directory.cleanup)
+        cls.path = Path(directory.name) / "candidate.xlsx"
+        cls.cached = build_model_workbook(cls.path)
+        cls.literals, formulas, sheets = load_workbook_cells(cls.path)
+        cls.compiled = compile_workbook(formulas, sheets)
+
+    def test_same_deal_independent_model_all_modes_and_stresses(self) -> None:
+        """All stresses use the selected property even when the selected stress changes."""
+        for deal in range(1, 6):
+            first, last = 2, 7
+            values = self.compiled.evaluate(
+                self.literals
+                | {
+                    ("Inputs", "C4"): deal,
+                    ("Inputs", "C5"): "Delay",
+                    (DEBT, "B51"): first,
+                    (DEBT, "B52"): last,
+                }
+            )
+            for scenario, col in enumerate("BCDE", 1):
+                with self.subTest(deal=deal, stress=scenario):
+                    result = run_model({"scenario_id": scenario}, deal_id=deal)
+                    window = slice((first - 1) * 4, last * 4)
+                    service = result["tot_debt_service"][window]
+                    coverage = sum(result["cfads"][window]) / sum(service)
+                    low, quarter = min(
+                        (result["dscr"][i], i)
+                        for i in range(window.start, window.stop)
+                        if result["tot_debt_service"][i] > 0.05
+                    )
+                    expected = (
+                        result["lev_irr"],
+                        result["unlev_irr"],
+                        sum(result["common_eq_issued"]),
+                        max(result["propco_debt_end"] + result["ddtl_end"]),
+                        coverage,
+                        f"Q{quarter % 4 + 1} {2027 + quarter // 4}",
+                        low,
+                    )
+                    for row, metric in enumerate(expected, 94):
+                        value = values[SHEET, f"{col}{row}"]
+                        if metric is None or isinstance(metric, str):
+                            self.assertEqual(value, metric or "N/A")
+                        else:
+                            self.assertAlmostEqual(value, metric, delta=1e-6)
+            for row, addr in enumerate(("I10", "I8", "I12", "I14", "I13"), 94):
+                self.assertEqual(values[SHEET, f"E{row}"], values["Summary", addr])
+
+    def test_custom_matches_edited_scenario_but_does_not_change_summary_or_snapshot(self) -> None:
+        """A seven-input custom overlay matches independent edits in the Upside column."""
+        edits = (0.97, -0.025, 1.07, 1, 1.1, 85, -0.11)
+        modified = self.literals | {("Inputs", "E51"): 6.1}
+        inputs = {("Inputs", f"F{i}"): v for i, v in enumerate(edits, 120)}
+        custom = {(SHEET, f"F{i}"): v for i, v in enumerate(edits, 110)}
+        before = self.compiled.evaluate(modified | inputs)
+        after = self.compiled.evaluate(modified | inputs | custom)
+        self.assertNotEqual(after[SHEET, "B94"], self.cached[SHEET, "B94"])
+        for row in range(94, 101):
+            self.assertEqual(before[SHEET, f"F{row}"], before[SHEET, f"B{row}"])
+            self.assertEqual(after[SHEET, f"F{row}"], after[SHEET, f"C{row}"])
+            self.assertEqual(before[SHEET, f"C{row}"], after[SHEET, f"C{row}"])
+        for row, scale in enumerate((100, 100, 1, 1, 1), 94):
+            change = (after[SHEET, f"F{row}"] - after[SHEET, f"B{row}"]) * scale
+            self.assertAlmostEqual(after[SHEET, f"F{row + 8}"], change)
+        self.assertEqual(before["Summary", "I10"], after["Summary", "I10"])
+        self.assertEqual(after[SHEET, "D70"], self.cached[SHEET, "D70"])
+
+    def test_invalid_pastes_and_covenant_exclusions(self) -> None:
+        """A bad driver blocks only that scenario, while unavailable coverage has no change."""
+        for coord, value in (("F110", 0), ("F111", None), ("F113", 1.5), ("F115", "5"), ("F116", True)):
+            with self.subTest(coord=coord, value=value):
+                values = self.compiled.evaluate(self.literals | {(SHEET, coord): value})
+                self.assertEqual(values[SHEET, "F94"], "N/A")
+                self.assertEqual(values[SHEET, "F102"], "N/A")
+                self.assertEqual(values[SHEET, "B94"], self.cached[SHEET, "B94"])
+                self.assertTrue(
+                    any(
+                        v == 1 and values.get(("Checks", "B" + cell[1:]), "").startswith(SHEET)
+                        for (sheet, cell), v in values.items()
+                        if sheet == "Checks" and cell.startswith("C")
+                    )
+                )
+        for changes in ({(DEBT, "B51"): 8}, {("Inputs", "E93"): 0, ("Inputs", "E102"): 0}):
+            values = self.compiled.evaluate(self.literals | changes)
+            for col in "BCDEF":
+                for row in (98, 99, 100, 106):
+                    self.assertEqual(values[SHEET, f"{col}{row}"], "N/A")
+
+            for row in range(125, 129):
+                for col in "FG":
+                    self.assertEqual(values[SHEET, f"{col}{row}"], "N/A")
+
+    def test_invalid_standard_driver_does_not_taint_custom_or_other_scenarios(self) -> None:
+        """Reject a blank pasted into a non-active, zero-permitted delta rather than using zero."""
+        values = self.compiled.evaluate(self.literals | {("Inputs", "G121"): None})
+        self.assertEqual(values[SHEET, "D94"], "N/A")
+        self.assertEqual(values[SHEET, "D102"], "N/A")
+        for col in "BCEF":
+            self.assertEqual(values[SHEET, f"{col}94"], self.cached[SHEET, f"{col}94"])
+
+    def test_invalid_active_selectors_never_display_live_results(self) -> None:
+        """Reject a fractional ID even when INDEX would silently select a real deal."""
+        for coord, value in (("C4", 1.5), ("C5", "bad"), ("C4", True), ("C5", False)):
+            values = self.compiled.evaluate(self.literals | {("Inputs", coord): value})
+            for col in "BCDEF":
+                self.assertEqual(values[SHEET, f"{col}117"], "Check IDs")
+                for row in (94, 96, 98, 102):
+                    self.assertEqual(values[SHEET, f"{col}{row}"], "N/A")
+
+    def test_ranked_shocks_change_one_driver_on_edited_base(self) -> None:
+        """Compare a nonstandard Base and each separate shock to independent simulation."""
+        edited = (1.08, 0.03, 1.04, 1, 0.94, 50.0, 0.03)
+        values = self.compiled.evaluate(
+            self.literals
+            | {("Inputs", "C5"): "Downside"}
+            | {("Inputs", f"E{row}"): x for row, x in enumerate(edited, 120)}
+        )
+
+        def metrics(drivers: tuple[float, ...]) -> tuple[float, float, float]:
+            """Recalculate one temporary stress with the independent model."""
+            with patch("model_data.get_scenario", return_value=ScenarioSpec(1, "Test", *drivers)):
+                result = run_model()
+            return (
+                result["lev_irr"],
+                sum(result["common_eq_issued"]),
+                sum(result["cfads"][8:24]) / sum(result["tot_debt_service"][8:24]),
+            )
+
+        base = metrics(edited)
+        impacts = {}
+        for name, index, amount in (
+            ("Selling price −15%", 0, edited[0] * 0.85),
+            ("Utilization −10 pp", 1, edited[1] - 0.10),
+            ("Service delay +2 quarters", 3, edited[3] + 2),
+            ("Power tariff +10%", 4, edited[4] * 1.10),
+        ):
+            irr, equity, coverage = metrics(edited[:index] + (amount,) + edited[index + 1 :])
+            impacts[name] = (irr, (irr - base[0]) * 100, equity - base[1], coverage, coverage - base[2])
+        for rank, name in enumerate(sorted(impacts, key=lambda k: -abs(impacts[k][1])), 1):
+            row = 124 + rank
+            self.assertEqual(values[SHEET, f"A{row}"], name)
+            self.assertEqual(values[SHEET, f"B{row}"], rank)
+            for col, metric in zip("CDEFG", impacts[name], strict=True):
+                self.assertAlmostEqual(values[SHEET, f"{col}{row}"], metric, delta=1e-6)
+
+    def test_ranking_excludes_unsupported_and_out_of_bounds_shocks(self) -> None:
+        """A landlord has no utilization stress and a seven-quarter Base cannot slip another two."""
+        values = self.compiled.evaluate(self.literals | {("Inputs", "C4"): 4, ("Inputs", "E123"): 7})
+        labels = {values[SHEET, f"A{r}"]: r for r in range(125, 129)}
+        for label in ("Utilization −10 pp", "Service delay +2 quarters"):
+            for col in "BCDEFG":
+                self.assertEqual(values[SHEET, f"{col}{labels[label]}"], "N/A")
+
+    def test_navigation_validation_and_protection(self) -> None:
+        """Exactly seven editable Custom cells carry the same rules as their Inputs counterparts."""
+        book = load_workbook(self.path)
+        self.addCleanup(book.close)
+        sheet = book[SHEET]
+        self.assertEqual(sheet["E1"].hyperlink.location, "'Sensitivities'!A90")
+        self.assertEqual(sheet["G1"].hyperlink.location, "'Sensitivities'!A122")
+        self.assertEqual(sheet["A132"].hyperlink.location, "'Sensitivities'!A90")
+        self.assertIn("thresholds.md", sheet["A131"].value)
+        self.assertTrue(sheet.protection.sheet)
+        self.assertEqual(
+            {
+                cell.coordinate
+                for row in sheet.iter_rows(min_row=90, max_row=117, max_col=7)
+                for cell in row
+                if not cell.protection.locked
+            },
+            {f"F{i}" for i in range(110, 117)},
+        )
+        for i in range(7):
+            source = next(d for d in book["Inputs"].data_validations.dataValidation if f"E{120 + i}" in d)
+            target = next(d for d in sheet.data_validations.dataValidation if f"F{110 + i}" in d)
+            for attr in ("type", "operator", "formula1", "formula2", "allowBlank"):
+                self.assertEqual(getattr(source, attr), getattr(target, attr))

@@ -1,4 +1,4 @@
-"""Project the live single-campus formula dependencies for fixed deal selectors."""
+"""Project the live single-campus formula dependencies for specific deals or stresses."""
 
 from __future__ import annotations
 
@@ -54,14 +54,17 @@ def build_numbered_cases(
     destination: Worksheet,
     roots: set[CellKey],
     *,
-    selector: CellKey,
+    selector: CellKey | None,
     start_row: int,
     deal_count: int,
     overrides: list[dict[CellKey, str]] | None = None,
+    stress_names: tuple[str, ...] = (),
 ) -> tuple[dict[CellKey, str], ...]:
     """Write live case-specific dependencies and return locators for the requested outputs."""
 
-    varying = {selector}
+    if selector is None and (not overrides or len(stress_names) != deal_count):
+        raise ValueError("A stress comparison needs named driver bindings for every case")
+    varying = {selector} if selector else set()
     if overrides:
         if len(overrides) != deal_count or any(set(case) != set(overrides[0]) for case in overrides):
             raise ValueError("Each projected campus must override the same sources")
@@ -75,7 +78,7 @@ def build_numbered_cases(
 
     @cache
     def varies(cell: CellKey) -> bool:
-        """Identify source formulas that depend on the active deal selector."""
+        """Identify source formulas that depend on any of the supplied inputs."""
         return cell in varying or any(
             varies(dependency) for part in parts(cell) if isinstance(part, CellReference) for dependency in part.cells()
         )
@@ -102,14 +105,14 @@ def build_numbered_cases(
         source_row, source_column = coordinate_to_tuple(cell[1])
         by_sheet[cell[0]].append((source_row, source_column, cell))
 
-    destination.cell(
-        start_row, 1, "9. Trace sized campus calculations" if overrides else "7. Trace numbered deal calculations"
-    )
+    title = "9. Trace sized campus calculations" if overrides else "7. Trace numbered deal calculations"
+    destination.cell(start_row, 1, "Trace scenario calculations" if stress_names else title)
     destination.cell(start_row + 1, 1, "Live inputs and quarterly schedule formulas. Read-only calculation detail.")
     target_row = start_row + 3
     cases: list[dict[CellKey, str]] = []
     for deal in range(1, deal_count + 1):
-        destination.cell(target_row, 1, f"Slot {deal}" if overrides else f"Deal {deal}")
+        label = f"Slot {deal}" if overrides else f"Deal {deal}"
+        destination.cell(target_row, 1, stress_names[deal - 1] if stress_names else label)
         target_row += 1
         positions: dict[CellKey, tuple[int, int]] = {}
         for sheet, coordinates in by_sheet.items():

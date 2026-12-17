@@ -126,7 +126,7 @@ class ReferenceComparisonTests(unittest.TestCase):
         self.addCleanup(workbook.close)
         sheet = workbook[SHEET]
 
-        self.assertEqual(sheet["A65"].value, "Reference case comparison")
+        self.assertEqual(sheet["A65"].value, "Historical comparison · fixed synthetic snapshots")
         self.assertEqual(sheet["C1"].hyperlink.location, "'Sensitivities'!A65")
         self.assertEqual(sheet["F67"].hyperlink.location, "'Inputs'!C4")
         self.assertTrue(sheet.protection.sheet)

@@ -80,10 +80,10 @@ def _snapshot_choice(values: Iterable[str]) -> str:
 
 def build_reference_comparison(ws: Worksheet, reg: WorkbookRegistry) -> None:
     """Compare registered Summary outputs with one fixed synthetic case inside Sensitivities."""
-    title = "Reference case comparison"
+    title = "Historical comparison · fixed synthetic snapshots"
     ws.merge_cells("C1:D1")
     _set_link(
-        ws, "C1", "Compare reference cases", f"{qsheet(ws.title)}!A{COMPARISON_ROW}", "Open the reference comparison"
+        ws, "C1", "Historical snapshots", f"{qsheet(ws.title)}!A{COMPARISON_ROW}", "Open the reference comparison"
     )
     ws.row_dimensions[COMPARISON_ROW].height = 22
     _merge_write(
