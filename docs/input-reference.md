@@ -1,6 +1,6 @@
 # Inputs reference
 
-Choose a deal in `Inputs!C4` and a scenario in `C5`. Select **Deal Setup** and follow the edit link beside a term. To find a term outside the list, select **Advanced terms**. Column C below the selectors shows the value the model uses.
+In `Inputs!C4` and `C5`, choose a deal and scenario by name or number. Select **Deal Setup** and follow the edit link beside a term. To find a term outside the list, select **Advanced terms**. Column C below the selectors shows the value the model uses.
 
 | What you want to change | Where to edit | Who it affects |
 | --- | --- | --- |
