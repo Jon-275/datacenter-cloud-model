@@ -1,0 +1,22 @@
+{
+  "version": "v0.5.0",
+  "name": "Leased campus pricing study",
+  "as_of": "2026-12-16",
+  "deal": 2,
+  "terms": {
+    "commit_rate_override_hr": {"value": 6.10, "unit": "$/Chip-hr", "source": "Illustrative offer, section 1", "date": "2026-12-10", "kind": "sample"}
+  },
+  "required": ["commit_rate_override_hr", "grid_power_mwh", "colo_lease_term_qtrs"],
+  "benchmarks": [
+    {"key": "grid_power_mwh", "low": 0.060, "high": 0.070, "unit": "$/kWh", "source": "Illustrative utility quote, table A", "date": "2026-12-11", "scope": "Firm grid supply, energy only, before on-site blending", "comparable": true, "kind": "sample"}
+  ],
+  "hurdles": {"equity_irr": 0.20, "dscr": 1.50},
+  "scenarios": [
+    {"name": "Downside", "stress": 3},
+    {"name": "Upside", "stress": 2},
+    {"name": "Delayed start", "stress": 4},
+    {"name": "Severe downside", "stress": 3, "terms": {
+      "commit_rate_override_hr": {"value": 4.00, "unit": "$/Chip-hr", "source": "Illustrative pricing stress before the downside multiplier", "date": "2026-12-16", "kind": "estimate"}
+    }}
+  ]
+}
