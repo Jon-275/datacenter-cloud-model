@@ -505,6 +505,7 @@ def audit_workbook_privacy(
             dn_name = dn.get("name", "")
             dn_body = dn.text or ""
             _scan_text_value(dn_name, f"definedName {dn_name!r}")
+            _scan_text_value(dn.get("comment", ""), f"definedName {dn_name!r} comment")
             _scan_text_value(dn_body, f"definedName {dn_name!r} formula")
 
         # 7. SharedStrings audit
