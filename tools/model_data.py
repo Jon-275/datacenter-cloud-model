@@ -10,6 +10,8 @@ import numpy as np
 
 from campus_capital import construction_spend, depreciation
 from campus_operations import OperatingCalendar, capacity_schedule, metered_power
+from campus_financing import debt_schedule, settle_cash
+from campus_tax import annual_cash_tax_schedule as annual_cash_tax_schedule, tax_schedule
 from campus_contracts import ADVANCE_WARNING, EXCESS_TOLERANCE_M, RentalCommitment, rental_commitment
 from campus_valuation import ExitWindow, common_proceeds
 from benchmark_finance import gpu_balance_factor, property_balance_factor
@@ -688,31 +690,6 @@ def cdu_count_for_racks(racks: float | np.ndarray, chip: ChipSpec, cool: Cooling
     return np.zeros_like(racks) if isinstance(racks, np.ndarray) else 0.0
 
 
-def annual_cash_tax_schedule(taxable_earnings: np.ndarray, tax_rate: float) -> tuple[np.ndarray, np.ndarray]:
-    """Roll post-2017 losses at year-end and true up provisional cash payments in Q4."""
-    if len(taxable_earnings) % 4:
-        raise ValueError("The tax schedule requires complete four-quarter fiscal years")
-    loss_carryforward = np.zeros(len(taxable_earnings))
-    cash_taxes = np.zeros(len(taxable_earnings))
-    opening_nol = 0.0
-    for first in range(0, len(taxable_earnings), 4):
-        year_to_date = 0.0
-        installments = 0.0
-        for q in range(first, first + 4):
-            year_to_date += float(taxable_earnings[q])
-            taxable_profit = max(0.0, year_to_date)
-            used_nol = min(opening_nol, ACCOUNTING.irc172_nol_offset_cap * taxable_profit)
-            payment = (taxable_profit - used_nol) * tax_rate - installments
-            if q == first + 3:
-                opening_nol += max(0.0, -year_to_date) - used_nol
-            else:
-                payment = max(0.0, payment)
-            cash_taxes[q] = payment
-            installments += payment
-            loss_carryforward[q] = opening_nol
-    return loss_carryforward, cash_taxes
-
-
 def run_model(
     overrides: dict[str, Any] | None = None,
     deal_id: int | float | None = None,
@@ -1280,65 +1257,20 @@ def run_model(
     # Maintenance CapEx driven by revenue ex-pass-through power (EC-10)
     maint_capex_m = ex_pwr_rev_m * inp["maint_capex_pct_rev"]
 
-    # Debt & IDC Setup (PropCo Loan, GPU DDTL, Preferred Equity)
-    propco_debt_beg, propco_debt_draw, propco_debt_repay, propco_debt_end = z(), z(), z(), z()
-    cap_idc_m, propco_cash_int_m = z(), z()
-    pref_beg, pref_draw, pref_pik, pref_cash_div, pref_end = z(), z(), z(), z(), z()
-
-    ddtl_beg, ddtl_draw, ddtl_repay, ddtl_end, ddtl_cash_int_m = z(), z(), z(), z(), z()
-    debt_fees_paid, unamort_fees_beg, fee_amort_m, unamort_fees_end = z(), z(), z(), z()
-
-    eff_tot_campus_mw = max(0.001, total_campus_mw)
-
-    for q in range(N_QUARTERS):
-        q1 = q + 1
-        propco_debt_beg[q] = propco_debt_end[q - 1] if q > 0 else 0.0
-        raw_fac_spend = fac_land_shell_add[q] + fac_mep_add[q]
-        # Exact un-energized MW fraction for IDC capitalization (EC-07)
-        in_build_share = max(0.0, 1.0 - active_it_mw[q] / eff_tot_campus_mw)
-        cap_idc_m[q] = propco_debt_beg[q] * propco_rate_q * in_build_share
-        propco_cash_int_m[q] = propco_debt_beg[q] * propco_rate_q * (1.0 - in_build_share)
-
-        tot_fac_cap_q = raw_fac_spend + cap_idc_m[q]
-        propco_debt_draw[q] = tot_fac_cap_q * eff_propco_ltc
-        if q1 > last_rfs_q and propco_debt_beg[q] > 0:
-            rem_q = max(1, int(inp["propco_amort_qtrs"]) - (q1 - last_rfs_q - 1))
-            propco_debt_repay[q] = min(propco_debt_beg[q], propco_debt_beg[q] / rem_q)
-        propco_debt_end[q] = propco_debt_beg[q] + propco_debt_draw[q] - propco_debt_repay[q]
-
-        # Preferred Equity
-        pref_beg[q] = pref_end[q - 1] if q > 0 else 0.0
-        pref_draw[q] = tot_fac_cap_q * eff_pref_share
-        if q1 <= last_rfs_q:
-            pref_pik[q] = pref_beg[q] * pref_rate_q
-        else:
-            pref_cash_div[q] = pref_beg[q] * pref_rate_q
-        pref_end[q] = pref_beg[q] + pref_draw[q] + pref_pik[q]
-
-        # GPU DDTL SPV Debt
-        ddtl_beg[q] = ddtl_end[q - 1] if q > 0 else 0.0
-        it_add_q = it_g1_gaap_add[q] + it_g2_gaap_add[q]
-        net_unprepaid_it = it_add_q * (
-            1.0 - (inp["committed_share"] * inp["customer_prepay_pct"] if not is_token_mode else 0.0)
-        )
-        ddtl_draw[q] = net_unprepaid_it * eff_ddtl_advance_rate
-        ddtl_cash_int_m[q] = ddtl_beg[q] * ddtl_rate_q
-
-        sched_ddtl_rep = 0.0
-        for past_q in range(max(0, q - eff_ddtl_amort_q), q):
-            sched_ddtl_rep += ddtl_draw[past_q] / eff_ddtl_amort_q
-        ddtl_repay[q] = min(ddtl_beg[q], sched_ddtl_rep)
-        ddtl_end[q] = ddtl_beg[q] + ddtl_draw[q] - ddtl_repay[q]
-
-        # Debt Issuance Fees
-        unamort_fees_beg[q] = unamort_fees_end[q - 1] if q > 0 else 0.0
-        debt_fees_paid[q] = (propco_debt_draw[q] + ddtl_draw[q]) * inp["debt_upfront_fee_pct"]
-        fee_amort_n = max(1, int(inp["fee_amort_qtrs"]))
-        sched_fee_am = 0.0
-        for past_q in range(max(0, q - fee_amort_n + 1), q + 1):
-            sched_fee_am += debt_fees_paid[past_q] / fee_amort_n
-        fee_amort_m[q] = min(unamort_fees_beg[q] + debt_fees_paid[q], sched_fee_am)
-        unamort_fees_end[q] = unamort_fees_beg[q] + debt_fees_paid[q] - fee_amort_m[q]
+    loans = debt_schedule(
+        calendar,
+        inp,
+        active_it_mw,
+        fac_land_shell_add + fac_mep_add,
+        it_g1_gaap_add + it_g2_gaap_add,
+        propco_rate_q=propco_rate_q,
+        ddtl_rate_q=ddtl_rate_q,
+        pref_rate_q=pref_rate_q,
+        eff_propco_ltc=eff_propco_ltc,
+        eff_pref_share=eff_pref_share,
+        eff_ddtl_advance_rate=eff_ddtl_advance_rate,
+        eff_ddtl_amort_q=eff_ddtl_amort_q,
+    )
 
     # Pre-NTP DevEx (ASC 970-360), ESA Connection Rights Intangible (ASC 805-50), ARO (ASC 410-20) & Queue Security
     init_energized_mw = sum(mw for mw, rq in zip(phase_mws, rfs_qs) if 1 <= rq <= N_QUARTERS)
@@ -1403,7 +1335,7 @@ def run_model(
         calendar,
         inp,
         init_energized_mw * total_fac_mw,
-        cap_idc_m,
+        loans.cap_idc_m,
         shell_mw,
         mep_mw,
         repower_mep_mw,
@@ -1426,7 +1358,7 @@ def run_model(
     vend_dep_beg, vend_dep_end = z(), z()
     capex_ap_beg, capex_ap_end = z(), z()
 
-    tot_fac_cash_capex = fac_land_shell_add + fac_mep_add + cap_idc_m + maint_capex_m
+    tot_fac_cash_capex = fac_land_shell_add + fac_mep_add + loans.cap_idc_m + maint_capex_m
     cash_fac_capex = tot_fac_cash_capex + mpt_dep_paid - mpt_dep_applied
     tot_it_gaap_add = it_g1_gaap_add + it_g2_gaap_add
 
@@ -1501,39 +1433,15 @@ def run_model(
         - jv_fee_m
     )
 
-    tot_cash_interest = propco_cash_int_m + ddtl_cash_int_m
-    ebt = ebit - tot_cash_interest - fee_amort_m
+    tot_cash_interest = loans.propco_cash_int_m + loans.ddtl_cash_int_m
+    ebt = ebit - tot_cash_interest - loans.fee_amort_m
 
-    # Book vs. Cash Taxes with NOL Carryforward & Deferred Tax Liability
-    book_nol_beg, book_nol_end = z(), z()
-    book_tax_prov, def_tax_exp = z(), z()
-    dtl_beg, dtl_end = z(), z()
-
-    tax_ebt = adj_ebitda - tax_depr_m - tot_cash_interest - fee_amort_m
-    tax_nol_end, cash_tax_paid = annual_cash_tax_schedule(tax_ebt, inp["corp_tax_rate"])
-    for q in range(N_QUARTERS):
-        book_nol_beg[q] = book_nol_end[q - 1] if q > 0 else 0.0
-        dtl_beg[q] = dtl_end[q - 1] if q > 0 else 0.0
-
-        if ebt[q] < 0:
-            book_nol_end[q] = book_nol_beg[q] - ebt[q]
-            book_taxable = 0.0
-        else:
-            used_b = min(book_nol_beg[q], ebt[q])
-            book_nol_end[q] = book_nol_beg[q] - used_b
-            book_taxable = ebt[q] - used_b
-        book_tax_prov[q] = book_taxable * inp["corp_tax_rate"]
-
-        raw_dtl_delta = book_tax_prov[q] - cash_tax_paid[q]
-        if dtl_beg[q] + raw_dtl_delta < 0:
-            def_tax_exp[q] = -dtl_beg[q]
-            book_tax_prov[q] = cash_tax_paid[q] + def_tax_exp[q]
-        else:
-            def_tax_exp[q] = raw_dtl_delta
-        dtl_end[q] = dtl_beg[q] + def_tax_exp[q]
-
+    tax_ebt = adj_ebitda - tax_depr_m - tot_cash_interest - loans.fee_amort_m
+    tax = tax_schedule(ebt, tax_ebt, inp["corp_tax_rate"])
+    book_tax_prov, cash_tax_paid = tax.expense, tax.payments
+    def_tax_exp, dtl_end, tax_nol_end = tax.deferred_expense, tax.deferred_balance, tax.nol
     net_income = ebt - book_tax_prov
-    net_income_common = net_income - pref_pik - pref_cash_div
+    net_income_common = net_income - loans.pref_pik - loans.pref_cash_div
 
     # Working Capital (AR & OpEx AP)
     ar_beg, ar_end, ap_beg, ap_end = z(), z(), z(), z()
@@ -1554,7 +1462,7 @@ def run_model(
         + it_book_da
         + esa_intang_amort
         + aro_accretion
-        + fee_amort_m
+        + loans.fee_amort_m
         + cfo_lease_adj
         + def_tax_exp
         + cfo_ar
@@ -1564,32 +1472,27 @@ def run_model(
     cfi_restr_cash = -(restr_cash_end - restr_cash_beg)
     cfi = -(cash_fac_capex + cash_it_capex + esa_intang_add) + cfi_restr_cash
     debt_pref_cff = (
-        propco_debt_draw - propco_debt_repay + ddtl_draw - ddtl_repay - debt_fees_paid + pref_draw - pref_cash_div
+        loans.propco_debt_draw
+        - loans.propco_debt_repay
+        + loans.ddtl_draw
+        - loans.ddtl_repay
+        - loans.debt_fees_paid
+        + loans.pref_draw
+        - loans.pref_cash_div
     )
 
-    cash_beg, cash_end = z(), z()
-    common_eq_issued, common_cash_dist = z(), z()
-    common_pic_beg, common_pic_end = z(), z()
-    ret_earn_beg, ret_earn_end = z(), z()
-
-    for q in range(N_QUARTERS):
-        q1 = q + 1
-        cash_beg[q] = cash_end[q - 1] if q > 0 else 0.0
-        common_pic_beg[q] = common_pic_end[q - 1] if q > 0 else 0.0
-        ret_earn_beg[q] = ret_earn_end[q - 1] if q > 0 else 0.0
-
-        pre_common_cash = cash_beg[q] + cfo[q] + cfi[q] + debt_pref_cff[q]
-        if pre_common_cash < inp["min_cash_buffer_m"]:
-            common_eq_issued[q] = inp["min_cash_buffer_m"] - pre_common_cash
-        elif (
-            q1 > last_rfs_q + ACCOUNTING.sweep_stabilization_lag_qtrs
-            and pre_common_cash > inp["cash_sweep_threshold_m"]
-        ):
-            common_cash_dist[q] = (pre_common_cash - inp["cash_sweep_threshold_m"]) * inp["common_dist_sweep_pct"]
-
-        cash_end[q] = pre_common_cash + common_eq_issued[q] - common_cash_dist[q]
-        common_pic_end[q] = common_pic_beg[q] + common_eq_issued[q]
-        ret_earn_end[q] = ret_earn_beg[q] + net_income_common[q] - common_cash_dist[q]
+    cash = settle_cash(
+        cfo,
+        cfi,
+        debt_pref_cff,
+        net_income_common,
+        inp["min_cash_buffer_m"],
+        inp["cash_sweep_threshold_m"],
+        inp["common_dist_sweep_pct"],
+        last_rfs_q,
+    )
+    common_eq_issued, common_cash_dist = cash.calls, cash.distributions
+    cash_end, common_pic_end, ret_earn_end = cash.ending, cash.paid_in, cash.retained
 
     cff = debt_pref_cff + common_eq_issued - common_cash_dist
     net_change_cash = cfo + cfi + cff
@@ -1605,22 +1508,29 @@ def run_model(
         + it_ppe_net_end
         + esa_intang_end
         + rou_end
-        + unamort_fees_end
+        + loans.unamort_fees_end
     )
     tot_liab = (
-        ap_end + capex_ap_end + def_rev_end + lease_liab_end + propco_debt_end + ddtl_end + aro_liab_end + dtl_end
+        ap_end
+        + capex_ap_end
+        + def_rev_end
+        + lease_liab_end
+        + loans.propco_debt_end
+        + loans.ddtl_end
+        + aro_liab_end
+        + dtl_end
     )
-    tot_equity = pref_end + common_pic_end + ret_earn_end
+    tot_equity = loans.pref_end + common_pic_end + ret_earn_end
     tot_liab_eq = tot_liab + tot_equity
     bs_diff = tot_assets - tot_liab_eq
 
     # Credit, Covenant & REIT FFO/AFFO Metrics
     cfads = adj_ebitda - cash_tax_paid - maint_capex_m
-    tot_debt_service = tot_cash_interest + propco_debt_repay + ddtl_repay
+    tot_debt_service = tot_cash_interest + loans.propco_debt_repay + loans.ddtl_repay
     dscr = np.divide(
         cfads, tot_debt_service, out=np.zeros_like(cfads), where=tot_debt_service > ACCOUNTING.dscr_min_debt_svc_m
     )
-    tot_debt_end = propco_debt_end + ddtl_end
+    tot_debt_end = loans.propco_debt_end + loans.ddtl_end
     debt_yield = np.divide(
         adj_ebitda * 4.0,
         tot_debt_end,
@@ -1628,7 +1538,7 @@ def run_model(
         where=tot_debt_end > ACCOUNTING.debt_ratio_min_denom_m,
     )
     rpo_to_ddtl = np.divide(
-        rpo_end, ddtl_end, out=np.zeros_like(rpo_end), where=ddtl_end > ACCOUNTING.debt_ratio_min_denom_m
+        rpo_end, loans.ddtl_end, out=np.zeros_like(rpo_end), where=loans.ddtl_end > ACCOUNTING.debt_ratio_min_denom_m
     )
 
     ffo = net_income + fac_book_da + esa_intang_amort + aro_accretion
@@ -1649,8 +1559,8 @@ def run_model(
         + cfo_ap
         + cfo_def_rev
     )
-    project_cfi = cfi + cap_idc_m
-    project_fac_ppe = fac_ppe_net_end - np.cumsum(cap_idc_m - idc_da)
+    project_cfi = cfi + loans.cap_idc_m
+    project_fac_ppe = fac_ppe_net_end - np.cumsum(loans.cap_idc_m - idc_da)
     unlev_fcf = unlev_op_cf + project_cfi
 
     # Terminal Value at local exit (including release of any utility restricted cash net of environmental ARO settlement)
@@ -1736,8 +1646,8 @@ def run_model(
         project_proceeds,
         float(cash_end[window.last]),
         float(tot_debt_end[window.last]),
-        float(pref_end[window.last]),
-        float(np.sum(pref_draw[:exit_quarter])),
+        float(loans.pref_end[window.last]),
+        float(np.sum(loans.pref_draw[:exit_quarter])),
         inp["pref_moic_floor"],
     )
     lev_cf_vec = window.settle(-common_eq_issued + common_cash_dist, net_exit_eq)
@@ -1876,7 +1786,7 @@ def run_model(
         "tokens_bn_qtr": tokens_bn_qtr,
         "fac_land_shell_add": fac_land_shell_add,
         "fac_mep_add": fac_mep_add,
-        "cap_idc_m": cap_idc_m,
+        "cap_idc_m": loans.cap_idc_m,
         "maint_capex_m": maint_capex_m,
         "tot_fac_cash_capex": tot_fac_cash_capex,
         "it_g1_gaap_add": it_g1_gaap_add,
@@ -1938,7 +1848,7 @@ def run_model(
         "adj_ebitda": adj_ebitda,
         "ebit": ebit,
         "tot_cash_interest": tot_cash_interest,
-        "fee_amort_m": fee_amort_m,
+        "fee_amort_m": loans.fee_amort_m,
         "ebt": ebt,
         "book_tax_prov": book_tax_prov,
         "cash_tax_paid": cash_tax_paid,
@@ -1946,21 +1856,21 @@ def run_model(
         "def_tax_exp": def_tax_exp,
         "net_income": net_income,
         "net_income_common": net_income_common,
-        "propco_debt_beg": propco_debt_beg,
-        "propco_debt_draw": propco_debt_draw,
-        "propco_debt_repay": propco_debt_repay,
-        "propco_debt_end": propco_debt_end,
-        "propco_cash_int_m": propco_cash_int_m,
-        "ddtl_beg": ddtl_beg,
-        "ddtl_draw": ddtl_draw,
-        "ddtl_repay": ddtl_repay,
-        "ddtl_end": ddtl_end,
-        "ddtl_cash_int_m": ddtl_cash_int_m,
-        "pref_beg": pref_beg,
-        "pref_draw": pref_draw,
-        "pref_pik": pref_pik,
-        "pref_cash_div": pref_cash_div,
-        "pref_end": pref_end,
+        "propco_debt_beg": loans.propco_debt_beg,
+        "propco_debt_draw": loans.propco_debt_draw,
+        "propco_debt_repay": loans.propco_debt_repay,
+        "propco_debt_end": loans.propco_debt_end,
+        "propco_cash_int_m": loans.propco_cash_int_m,
+        "ddtl_beg": loans.ddtl_beg,
+        "ddtl_draw": loans.ddtl_draw,
+        "ddtl_repay": loans.ddtl_repay,
+        "ddtl_end": loans.ddtl_end,
+        "ddtl_cash_int_m": loans.ddtl_cash_int_m,
+        "pref_beg": loans.pref_beg,
+        "pref_draw": loans.pref_draw,
+        "pref_pik": loans.pref_pik,
+        "pref_cash_div": loans.pref_cash_div,
+        "pref_end": loans.pref_end,
         "cfo": cfo,
         "cfi": cfi,
         "cff": cff,
@@ -1973,7 +1883,7 @@ def run_model(
         "fac_ppe_net_end": fac_ppe_net_end,
         "it_ppe_net_end": it_ppe_net_end,
         "rou_end": rou_end,
-        "unamort_fees_end": unamort_fees_end,
+        "unamort_fees_end": loans.unamort_fees_end,
         "tot_assets": tot_assets,
         "ap_end": ap_end,
         "capex_ap_end": capex_ap_end,
