@@ -36,9 +36,9 @@ class ModelDecisionViewsTests(unittest.TestCase):
         """Keep the edit, check and comparison loop in each first view."""
         for sheet, address, target in (
             ("Inputs", "A3", "'Checks'!A20"),
-            ("Inputs", "D1", "'Sensitivities'!A65"),
+            ("Inputs", "D1", "'Sensitivities'!A90"),
             ("Summary", "B1", "'Checks'!A20"),
-            ("Summary", "D1", "'Sensitivities'!A65"),
+            ("Summary", "D1", "'Sensitivities'!A90"),
             ("Sensitivities", "F68", "'Summary'!B1"),
             ("Pre-NTP & Queue Security", "E3", "'Pre-NTP & Queue Security'!A53"),
             ("Pre-NTP & Queue Security", "A57", "'Pre-NTP & Queue Security'!A23"),
@@ -51,6 +51,31 @@ class ModelDecisionViewsTests(unittest.TestCase):
         heading = debt[bridge.split("!")[-1]].row
         self.assertEqual(debt[f"C{heading + 1}"].value, "Combined CFADS ($M)")
         self.assertEqual(debt[f"D{heading + 1}"].value, "Combined cash debt service ($M)")
+
+    def test_live_case_and_diligence(self) -> None:
+        """One named selection must feed the summary, live deltas and action list."""
+        named = self.compiled.evaluate(
+            self.literals | {("Inputs", "C4"): "Leased colo", ("Inputs", "C5"): "Downside", ("Inputs", "F51"): 6.10}
+        )
+        self.assertAlmostEqual(named["Summary", "I10"], 0.420298, places=5)
+        self.assertIn("84.86%", named["Summary", "B24"])
+        self.assertIn("42.03%", named["Summary", "B24"])
+        self.assertIn("Downside", named["Corporate Roll-Up", "A12"])
+        checks = self.book["Checks"]
+        target = checks["B24"].hyperlink.location.split("!")[-1]
+        start = checks[target].row
+        self.assertEqual(named["Checks", target], "Due diligence")
+        self.assertIn("host", str(named["Checks", f"E{start + 5}"]).lower())
+        self.assertIn("Review", str(named["Checks", f"A{start + 5}"]))
+        self.assertEqual(named["Checks", "D16"], "PASS")
+        self.assertEqual(named["Inputs", "G2"], "Custom assumptions")
+        self.assertEqual(named["Checks", "D18"], "PASS")
+        bad = self.compiled.evaluate(self.literals | {("Inputs", "E120"): "bad rate"})
+        self.assertEqual(bad["Checks", "D16"], "FAIL")
+        self.assertEqual(bad["Summary", "I10"], "N/A")
+        self.assertEqual(bad["Inputs", "D154"], "Check")
+        self.assertIn("Downside", named["Summary", "B2"])
+        self.assertIn("Leased", named["Checks", "D3"])
 
     def test_scoped_pass_can_coexist_with_open_reviews_and_modeled_adjustments(self) -> None:
         """Put site and engineering decisions directly below the scoped verdict."""
@@ -111,6 +136,9 @@ class ModelDecisionViewsTests(unittest.TestCase):
         self.assertEqual(restored[("Summary", "B2")], baseline[("Summary", "B2")])
         invalid = self.compiled.evaluate(self.literals | selected | {("Inputs", "C5"): "bad", ("Inputs", "F51"): 6.10})
         self.assertIn("Invalid", invalid[("Summary", "B2")])
+        self.assertIn("Check", invalid["Summary", "B3"])
+        self.assertEqual(invalid["Summary", "I10"], "N/A")
+        self.assertEqual(invalid["Checks", "D16"], "FAIL")
         self.assertNotIn("Custom assumptions", invalid[("Summary", "B2")])
 
     def test_open_diligence_and_engineering_evidence_are_reachable(self) -> None:

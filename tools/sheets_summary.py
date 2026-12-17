@@ -460,8 +460,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions[1].height = 23
     for area, addr, label, target in (
         ("B1:C1", "B1", "Open reviews", "'Checks'!A20"),
-        ("D1:E1", "D1", "Compare cases", "'Sensitivities'!A65"),
-        ("F1:G1", "F1", "Edit case", "'Inputs'!C4"),
+        ("D1:E1", "D1", "Compare cases", "'Sensitivities'!A90"),
+        ("F1:G1", "F1", "Edit case", "'Inputs'!A150"),
         ("H1:I1", "H1", "Start Here", "'Start Here'!B3"),
     ):
         ws.merge_cells(area)
@@ -1594,7 +1594,14 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     # Block A (Row 112 header + Rows 113–122 = 10 pairs)
     _write_p4_band(112, "A1. Archetype, Hardware & Cooling", "A2. Global Stress & Campus Schedule")
     block_a_pairs: list[tuple[str, str, str | None, str, str, str | None]] = [
-        ("Active Reference Deal (1-5)", f"={deal_sel}", FMT_INT, "Global Stress Overlay (1-4)", f"={scen_id}", FMT_INT),
+        (
+            "Selected deal",
+            f"=IF(ISNUMBER('Inputs'!$C$4),'Inputs'!$C$4,{deal_sel})",
+            FMT_INT,
+            "Selected scenario",
+            f"=IF(ISNUMBER('Inputs'!$C$5),'Inputs'!$C$5,{scen_id})",
+            FMT_INT,
+        ),
         (
             "Operating Mode (1-4)",
             f'=IFERROR(CHOOSE({op_mode},"1: Self-Build","2: Leased-Colo","3: Token Factory","4: Pure PropCo"),"INVALID")',

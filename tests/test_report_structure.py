@@ -1155,7 +1155,7 @@ class ReportStructureTests(unittest.TestCase):
             for cell in row
             if cell.value is not None
         ).lower()
-        self.assertIn("1 to n", all_text)
+        self.assertIn("one campus", all_text)
         self.assertIn("synthetic", all_text)
         self.assertIn("no macros required", all_text)
         self.assertNotIn("zero macros", all_text)
@@ -1163,9 +1163,9 @@ class ReportStructureTests(unittest.TestCase):
         self.assertLess(len(all_text.split()), 155)
         self.assertFalse(any(cell.data_type == "f" for row in ws.iter_rows() for cell in row))
         self.assertEqual(ws["B6"].value, "1. Review the baseline")
-        self.assertEqual(ws["B8"].value, "2. Select a case and edit its drivers")
-        self.assertEqual(ws["B10"].value, "3. Check exceptions")
-        self.assertEqual(ws["B12"].value, "4. Compare with a reference")
+        self.assertEqual(ws["B8"].value, "2. Set up the deal")
+        self.assertEqual(ws["B10"].value, "3. Compare scenarios")
+        self.assertEqual(ws["B12"].value, "4. Review open items")
         self.assertEqual(ws["B14"].value, "5. Export Summary")
 
         for coord, expected_loc in START_HERE_LINKS.items():
@@ -1185,7 +1185,7 @@ class ReportStructureTests(unittest.TestCase):
         self.assertEqual(inputs["A3"].value, "Check results")
         expected_routes = {
             "B1": ("Review Summary", "'Summary'!B1"),
-            "D1": ("Compare cases", "'Sensitivities'!A65"),
+            "D1": ("Compare cases", "'Sensitivities'!A90"),
             "F1": ("Back to Start Here", "'Start Here'!B3"),
             "B3": ("Scenario drivers", "'Inputs'!A118"),
             "D3": ("Sizing", "'Inputs'!A21"),
@@ -1221,7 +1221,7 @@ class ReportStructureTests(unittest.TestCase):
                         f"{scenario.scen_id}: {scenario.name} · Stress drivers {get_column_letter(4 + scenario.scen_id)}",
                     )
                     self.assertEqual(values[("Inputs", "G2")], "Original preset")
-        labels = {("Inputs", coord): self.formulas[("Inputs", coord)] for coord in ("D4", "D5")}
+        labels = {("Inputs", coord): self.formulas[("Inputs", coord)] for coord in ("D4", "D5", "K6", "K7")}
         display = compile_workbook(labels, self.valid_sheets)
         for invalid in (0, 2.5, 6, "2", "bad"):
             values = display.evaluate(
@@ -1252,7 +1252,7 @@ class ReportStructureTests(unittest.TestCase):
         self.assertNotIn("F16", deal_range.sqref)
         self.assertNotIn("G120", deal_range.sqref)
         self.assertIn("G120", scenario_range.sqref)
-        for source_range, selector, max_id in ((deal_range, "$C$4", 5), (scenario_range, "$C$5", 4)):
+        for source_range, selector, max_id in ((deal_range, "$K$6", 5), (scenario_range, "$K$7", 4)):
             with self.subTest(selector=selector):
                 (rule,) = inputs.conditional_formatting[source_range]
                 self.assertEqual(rule.type, "expression")
@@ -1490,7 +1490,13 @@ class ReportStructureTests(unittest.TestCase):
         project_irr = reg.cell("summary", "unlev_irr")
         equity_irr = reg.cell("summary", "lev_irr")
         shown = headline.evaluate(
-            {(project_irr.sheet, project_irr.coord): 0.0, (equity_irr.sheet, equity_irr.coord): "N/A"}
+            {
+                ("Inputs", "K4"): True,
+                ("Inputs", "K5"): True,
+                ("Inputs", "K151"): True,
+                (project_irr.sheet, project_irr.coord): 0.0,
+                (equity_irr.sheet, equity_irr.coord): "N/A",
+            }
         )
         self.assertIn("N/A Equity IRR (0.0% Project)", shown[("Summary", "B3")])
 
@@ -1689,6 +1695,7 @@ class ReportStructureTests(unittest.TestCase):
                 "Peak collateral and year-end": "'Pre-NTP & Queue Security'!A53",
                 "Sponsor cash-flow bridge": "'Valuation & Returns'!A141",
                 "Phase handoff": "'Capacity & Power'!A43",
+                "Base and Downside": "'Sensitivities'!A90",
                 "All nine chart cost components": "'Unit Economics'!A5",
                 "Active billing basis and price": "'Unit Economics'!E18",
                 "Page 1 · Decision": "'Summary'!B2",
@@ -1816,7 +1823,7 @@ class ReportStructureTests(unittest.TestCase):
         self.assertEqual(len(data_rows), 32)
 
         referenced_input_coords: set[str] = set()
-        inp_ref_re = re.compile(r"'Inputs'!\$?C\$?(\d+)")
+        inp_ref_re = re.compile(r"'Inputs'!\$?([CK])\$?(\d+)")
 
         for rr in data_rows:
             self.assertTrue(ws_sum[f"B{rr}"].value, f"Missing left label at Summary!B{rr}")
@@ -1826,10 +1833,10 @@ class ReportStructureTests(unittest.TestCase):
                 self.assertIsInstance(f_str, str, f"Expected formula at Summary!{vcol}{rr}")
                 self.assertTrue(str(f_str).startswith("="), f"Expected '=' formula at Summary!{vcol}{rr}")
                 for m in inp_ref_re.finditer(str(f_str)):
-                    referenced_input_coords.add(f"$C${m.group(1)}")
+                    referenced_input_coords.add(f"${m.group(1)}${m.group(2)}")
 
         # The unstressed override appears in the live label beside the effective rates.
-        referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(ws_sum["F124"].value))
+        referenced_input_coords.update(f"${m.group(1)}${m.group(2)}" for m in inp_ref_re.finditer(ws_sum["F124"].value))
 
         # The additional decisions read from live inputs in the printable report.
         audit_rows = {
@@ -1847,7 +1854,7 @@ class ReportStructureTests(unittest.TestCase):
             formula = str(ws_sum[coord].value)
             self.assertTrue(formula.startswith("="))
             self.assertEqual(self.base_vals[("Summary", coord)], expected)
-            referenced_input_coords.update(f"$C${m.group(1)}" for m in inp_ref_re.finditer(formula))
+            referenced_input_coords.update(f"${m.group(1)}${m.group(2)}" for m in inp_ref_re.finditer(formula))
 
         # Sign-off row 148 must also be a live formula referencing Checks
         self.assertTrue(str(ws_sum["B148"].value).startswith("="))
