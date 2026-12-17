@@ -1308,7 +1308,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "GAAP & Burdened Compute P&L, Zero-Circularity Cash Flow Statement, Fully Reconciled Balance Sheet (A = L + E) & AFFO",
         reg=reg,
     )
-    f: dict[str, int] = {}
+    f: dict[str, Any] = {}
     ref["fin"] = f
     a = ref["assump"]
     x = ref["capex"]
@@ -1479,19 +1479,7 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     p = ref.get("prentp")
     has_pr = isinstance(p, dict) and SH_PRENTP in wb.sheetnames
     q_pr = qsheet(SH_PRENTP)
-    f["sga_exp"] = write_ts_row(
-        ws,
-        r,
-        "Sales, General & Administrative (SG&A)",
-        "$M",
-        "From OpEx & Leases",
-        lambda q, cl, pl: f"={q_opex}!{cl}{o['sga_exp']}",
-        FMT_CURR_M,
-        "sum",
-        reg=reg,
-        ns="fin",
-        key="sga_exp",
-    )
+    f["sga_exp"] = r
     r += 1
     f["prentp_lc_exp"] = write_ts_row(
         ws,
@@ -2445,6 +2433,41 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         key="affo",
     )
 
+    # Standalone campuses have no management fee. Each JV pays its fee in cash this quarter.
+    fee_input = r + 2
+    f["jv_fee_pct"] = f"D{fee_input}"
+    write_cell(ws, fee_input, 1, "JV management fee rate", border=BORDER_GRID)
+    write_cell(ws, fee_input, 3, "Portfolio JVs only", border=BORDER_GRID)
+    write_cell(ws, fee_input, 4, "=0", num_fmt=FMT_PCT, border=BORDER_GRID)
+    if reg is not None:
+        reg.register_cell("fin", "jv_fee_pct", SH_FIN, "D", fee_input, editable=False)
+    f["jv_fee_m"] = write_ts_row(
+        ws,
+        fee_input + 1,
+        "JV management fee paid",
+        "$M",
+        "Included in SG&A",
+        lambda q, cl, pl: f"={cl}{f['rev']}*{f['jv_fee_pct']}",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="fin",
+        key="jv_fee_m",
+    )
+    write_ts_row(
+        ws,
+        f["sga_exp"],
+        "Sales, General & Administrative (SG&A)",
+        "$M",
+        "OpEx plus JV fees paid",
+        lambda q, cl, pl: f"={q_opex}!{cl}{o['sga_exp']}+{cl}{f['jv_fee_m']}",
+        FMT_CURR_M,
+        "sum",
+        reg=reg,
+        ns="fin",
+        key="sga_exp",
+    )
+
     # Finalize Lender Covenant rows on Debt & Preferred (DSCR uses agg="ratio", EC-01)
     ws_d = wb[SH_DEBT]
     write_ts_row(
@@ -2733,7 +2756,7 @@ def _write_lease_exit_memo(ws: Worksheet, row: int, ref: dict[str, Any]) -> str:
     lost_rent_staff = f"{expiring_mw}/{active_mw}*({q_opex}!{q40}{o['colo_rent']}+{q_opex}!{q40}{o['dc_staff']})"
     lost_revenue = f"{committed}+{spot}"
     lost_cost = (
-        f"D{row + 2}*({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']})"
+        f"D{row + 2}*({a['sre_infra_pct_rev']}+{a['rd_pct_rev']}+{a['sga_pct_rev']}+{q_fin}!{f['jv_fee_pct']})"
         f"+{lost_power_water}+{lost_rma}+{lost_rent_staff}"
     )
     leased_exit_earnings = (
@@ -2870,6 +2893,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         else ""
     )
 
+    def_rev_exit = f"{q_rev}!{q40}{rv['def_end']}"
     v["term_ev_row"] = r
     # Rows 31–34 share the exit memo with the lease bridge. Keep the main waterfall in place.
     exit_cost = "$I$34"
@@ -2879,10 +2903,10 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         r,
         "Total Unlevered Project Cash Flow",
         "$M",
-        "Unlevered FCF + Terminal EV + Exit Escrow/ARO Settlement - Exit Costs",
+        "Unlevered FCF + Terminal EV + Exit Escrow/ARO Settlement - Exit Costs - Deferred Revenue",
         lambda q, cl, pl: (
             f"={cl}{v['unlev_op_cf']}+{cl}{v['unlev_capex']}+{cl}{v['term_ev_row']}"
-            + (f"{exit_restr_aro}-{exit_cost}" if q == 40 else "")
+            + (f"{exit_restr_aro}-{exit_cost}-{def_rev_exit}" if q == 40 else "")
         ),
         FMT_CURR_M,
         "sum",
@@ -2923,12 +2947,11 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
     r += 1
 
-    # Deduct unearned Q40 Deferred Revenue liability in Terminal Method 1 + Preferred MOIC floor (EC-10)
+    # Deduct unearned Q40 Deferred Revenue liability and Preferred MOIC floor (EC-10)
     pref_payoff = (
         f"IF({q_debt}!D{d['pref_draw']}>0,"
         f"MAX({q_debt}!{q40}{d['pref_end']},{q_debt}!D{d['pref_draw']}*{a['pref_moic_floor']}),0)"
     )
-    def_rev_exit = f"IF(OR({a['terminal_method']}=1,{q_cap}!C{c['host_lease_gap']}>0),{q_rev}!{q40}{rv['def_end']},0)"
     net_eq_exit = (
         f"MAX(0,{q40}{v['term_ev_row']}+{q_fin}!{q40}{f['bs_cash']}{exit_restr_aro}"
         f"-{q_debt}!{q40}{d['tot_debt_end']}-{def_rev_exit}-{pref_payoff}-{exit_cost})"
@@ -3030,7 +3053,7 @@ def build_valuation_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "unlev_moic",
             "Unlevered Project MOIC",
             "x",
-            f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']}-{exit_cost})/(-D{v['unlev_capex']}),0)",
+            f"=IFERROR((D{v['unlev_op_cf']}+D{v['term_ev_row']}{exit_restr_aro}-{exit_cost}-{def_rev_exit})/(-D{v['unlev_capex']}),0)",
             FMT_MULT,
         ),
         ("lev_irr", "Levered Sponsor Equity IRR (Annualized)", "%", sponsor_irr, FMT_PCT),

@@ -1,0 +1,1 @@
+- **Campus exit.** Use the local holding period for lease rights and the preferred payoff. Settle unearned advances at sale or liquidation. Charge JV fees as a same-quarter cash expense.

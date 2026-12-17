@@ -8,6 +8,7 @@ from typing import Any
 
 import numpy as np
 
+from campus_valuation import ExitWindow, common_proceeds
 from benchmark_finance import gpu_balance_factor, property_balance_factor
 from irr_policy import annualized_irr
 from contracts import ACCOUNTING, DEAL_PRESETS, PHYSICS, ContractValidationError
@@ -709,10 +710,20 @@ def annual_cash_tax_schedule(taxable_earnings: np.ndarray, tax_rate: float) -> t
     return loss_carryforward, cash_taxes
 
 
-def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | None = None) -> dict[str, Any]:
+def run_model(
+    overrides: dict[str, Any] | None = None,
+    deal_id: int | float | None = None,
+    *,
+    exit_quarter: int = 40,
+    exit_multiple: float | None = None,
+    jv_fee_pct: float = 0.0,
+) -> dict[str, Any]:
     """Run full 40-quarter deterministic simulation matching the exact Excel formulas."""
     inp = resolve_inputs(overrides, deal_id=deal_id)
 
+    window = ExitWindow(exit_quarter, inp["exit_ebitda_mult"] if exit_multiple is None else exit_multiple)
+    if not 0 <= jv_fee_pct <= 1:
+        raise ValueError("JV fee must be a share of revenue between zero and one.")
     mode = int(inp["operating_mode"])
 
     has_propco = 1 if mode in (1, 3, 4) else 0
@@ -1543,15 +1554,24 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
     sre_staff_m = (ex_pwr_rev_m * inp["sre_infra_pct_rev"]) if has_opco else z()
     tech_and_infra_m = it_book_da + sre_staff_m
     rd_m = (inp["rd_base_qtr_m"] + ex_pwr_rev_m * inp["rd_pct_rev"]) if has_opco else z()
+    jv_fee_m = total_rev_m * jv_fee_pct
     sga_m = inp["sga_base_qtr_m"] + ex_pwr_rev_m * inp["sga_pct_rev"]
 
     cash_opex_below_gp = sre_staff_m + rd_m + sga_m + lc_fee_m + prentp_exp_m
     tot_cash_costs = direct_cash_cogs + cash_opex_below_gp
 
     site_noi = total_rev_m - direct_cash_cogs
-    adj_ebitda = total_rev_m - tot_cash_costs
+    adj_ebitda = total_rev_m - tot_cash_costs - jv_fee_m
     ebit = (
-        gaap_gross_profit - tech_and_infra_m - rd_m - sga_m - lc_fee_m - prentp_exp_m - esa_intang_amort - aro_accretion
+        gaap_gross_profit
+        - tech_and_infra_m
+        - rd_m
+        - sga_m
+        - lc_fee_m
+        - prentp_exp_m
+        - esa_intang_amort
+        - aro_accretion
+        - jv_fee_m
     )
 
     tot_cash_interest = propco_cash_int_m + ddtl_cash_int_m
@@ -1701,26 +1721,27 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
         + cfo_ap
         + cfo_def_rev
     )
-    unlev_fcf = unlev_op_cf + cfi
+    project_cfi = cfi
+    unlev_fcf = unlev_op_cf + project_cfi
 
-    # Terminal Value at Q40 (including release of any Q40 utility restricted cash net of environmental ARO settlement)
-    y10_noi = float(np.sum(site_noi[36:40]))
-    y10_ebitda = float(np.sum(adj_ebitda[36:40]))
-    earliest_rfs = min((rq for mw, rq in zip(phase_mws, rfs_qs) if mw > 0), default=N_QUARTERS + 1)
+    # Terminal Value at local exit (including release of any utility restricted cash net of environmental ARO settlement)
+    trailing_noi = window.trailing(site_noi)
+    trailing_ebitda = window.trailing(adj_ebitda)
+    earliest_rfs = min((rq for mw, rq in zip(phase_mws, rfs_qs) if mw > 0), default=exit_quarter + 1)
     host_lease_gap = 0
-    if is_leased_colo and inp["committed_share"] > 0 and earliest_rfs <= N_QUARTERS:
-        modeled_refresh = refresh_on and earliest_rfs + contract_q <= N_QUARTERS
+    if is_leased_colo and inp["committed_share"] > 0 and earliest_rfs <= exit_quarter:
+        modeled_refresh = refresh_on and earliest_rfs + contract_q <= exit_quarter
         host_lease_gap = max(0, contract_q * (2 if modeled_refresh else 1) - lease_term_q)
     renew_at_exit = bool(is_leased_colo and inp["exit_renew_expiring_host_lease"])
     renewed_host_mw = 0.0
     if is_leased_colo:
-        exit_mw = float(active_it_mw[-1])
-        expiring_mw = sum(mw for mw, start in zip(phase_mws, rfs_qs) if start + lease_term_q == N_QUARTERS + 1)
+        exit_mw = float(active_it_mw[window.last])
+        expiring_mw = sum(mw for mw, start in zip(phase_mws, rfs_qs) if start + lease_term_q == exit_quarter + 1)
         if renew_at_exit and expiring_mw > 0:
             renewed_host_mw = expiring_mw
-            y10_ebitda = 4.0 * float(adj_ebitda[-1])
+            trailing_ebitda = 4.0 * float(adj_ebitda[window.last])
         elif exit_mw - expiring_mw <= 0:
-            y10_ebitda = 0.0
+            trailing_ebitda = 0.0
         elif expiring_mw > 0:
             # All Q40-ending halls have the same age because the workbook uses a common host term.
             age = lease_term_q - 1
@@ -1731,41 +1752,45 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
                 expiring_mw if not gen2 and not in_contract else 0.0,
                 expiring_mw if gen2 and in_contract else 0.0,
                 expiring_mw if gen2 and not in_contract else 0.0,
-                spot_util[-1],
+                spot_util[window.last],
             )
             lost_revenue = committed + spot
-            remaining_g1_mw = g1_active_mw[-1] - (0.0 if gen2 else expiring_mw)
-            remaining_g2_mw = g2_active_mw[-1] - (expiring_mw if gen2 else 0.0)
+            remaining_g1_mw = g1_active_mw[window.last] - (0.0 if gen2 else expiring_mw)
+            remaining_g2_mw = g2_active_mw[window.last] - (expiring_mw if gen2 else 0.0)
             remaining_g1_power = remaining_g1_mw * eff_pue
             remaining_g2_power = remaining_g2_mw * eff_pue_g2
             remaining_mwh = (
                 max(
-                    (remaining_g1_power * lf_g1 + remaining_g2_power * lf_g2) * blended_util[-1],
+                    (remaining_g1_power * lf_g1 + remaining_g2_power * lf_g2) * blended_util[window.last],
                     (remaining_g1_power + remaining_g2_power) * PHYSICS.powered_idle_it_load_ratio,
                 )
                 * HOURS_PER_QTR
             )
-            lost_mwh = metered_mwh[-1] - remaining_mwh
-            lost_utility_cost = lost_mwh * (power_rate_mwh[-1] + inp["water_chem_mwh"]) / 1e6
+            lost_mwh = metered_mwh[window.last] - remaining_mwh
+            lost_utility_cost = lost_mwh * (power_rate_mwh[window.last] + inp["water_chem_mwh"]) / 1e6
             lost_bom = expiring_mw * (it_capex_per_mw_g2 if gen2 else it_capex_per_mw_g1)
             lost_rma_cost = lost_bom * inp["rma_maint_pct_it"] / 4
-            lost_hall_cost = expiring_mw / exit_mw * (colo_rent_exp[-1] + dc_staff_m[-1])
-            revenue_cost_share = inp["sre_infra_pct_rev"] + inp["rd_pct_rev"] + inp["sga_pct_rev"]
+            lost_hall_cost = expiring_mw / exit_mw * (colo_rent_exp[window.last] + dc_staff_m[window.last])
+            revenue_cost_share = inp["sre_infra_pct_rev"] + inp["rd_pct_rev"] + inp["sga_pct_rev"] + jv_fee_pct
             lost_contribution = (
                 lost_revenue * (1 - revenue_cost_share) - lost_utility_cost - lost_rma_cost - lost_hall_cost
             )
-            y10_ebitda = 4.0 * (float(adj_ebitda[-1]) - lost_contribution)
-        elif any(mw > 0 and max(rq, 37) < rq + lease_term_q <= N_QUARTERS for mw, rq in zip(phase_mws, rfs_qs)):
-            y10_ebitda = 4.0 * float(adj_ebitda[-1])
+            trailing_ebitda = 4.0 * (float(adj_ebitda[window.last]) - lost_contribution)
+        elif any(
+            mw > 0 and max(rq, exit_quarter - 3) < rq + lease_term_q <= exit_quarter
+            for mw, rq in zip(phase_mws, rfs_qs)
+        ):
+            trailing_ebitda = 4.0 * float(adj_ebitda[window.last])
     salvage_val = float(
-        fac_ppe_net_end[39] * ACCOUNTING.fac_salvage_net_ppe_mult + active_it_bom_m[39] * inp["hw_salvage_pct"]
+        fac_ppe_net_end[window.last] * ACCOUNTING.fac_salvage_net_ppe_mult
+        + active_it_bom_m[window.last] * inp["hw_salvage_pct"]
     )
     if int(inp["terminal_method"]) == 2:
         term_ev = salvage_val
     elif is_pure_propco:
-        term_ev = y10_noi / inp["exit_cap_rate"]
+        term_ev = trailing_noi / inp["exit_cap_rate"]
     else:
-        term_ev = y10_ebitda * inp["exit_ebitda_mult"]
+        term_ev = trailing_ebitda * window.multiple
     term_ev = max(0.0, term_ev)
 
     going_concern = int(inp["terminal_method"]) == 1 and term_ev > 0
@@ -1774,29 +1799,19 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
     exit_closure_m = inp["exit_closure_cost_m"]
     exit_cost_m = exit_host_renewal_m + exit_gpu_replacement_m + exit_closure_m
 
-    exit_restr_net_aro = float(restr_cash_end[39]) - float(aro_liab_end[39])
-    unlev_cf_vec = unlev_fcf.copy()
-    unlev_cf_vec[39] += term_ev + exit_restr_net_aro - exit_cost_m
-
-    # Levered Common Equity CF: -Contributions + Cash Distributions + Net Exit Equity (net of unearned DefRev in Method 1)
-    tot_pref_invested = float(np.sum(pref_draw))
-    pref_payoff = (
-        max(float(pref_end[39]), tot_pref_invested * inp["pref_moic_floor"]) if tot_pref_invested > 0.0 else 0.0
+    exit_restr_net_aro = float(restr_cash_end[window.last]) - float(aro_liab_end[window.last])
+    # The buyer assumes unearned advances or the seller refunds them at liquidation.
+    project_proceeds = term_ev + exit_restr_net_aro - exit_cost_m - float(def_rev_end[window.last])
+    unlev_cf_vec = window.settle(unlev_fcf, project_proceeds)
+    net_exit_eq = common_proceeds(
+        project_proceeds,
+        float(cash_end[window.last]),
+        float(tot_debt_end[window.last]),
+        float(pref_end[window.last]),
+        float(np.sum(pref_draw[:exit_quarter])),
+        inp["pref_moic_floor"],
     )
-    exit_def_rev_ded = float(def_rev_end[39]) if int(inp["terminal_method"]) == 1 or host_lease_gap > 0 else 0.0
-    net_exit_eq = max(
-        0.0,
-        term_ev
-        + float(cash_end[39])
-        + exit_restr_net_aro
-        - float(tot_debt_end[39])
-        - exit_def_rev_ded
-        - pref_payoff
-        - exit_cost_m,
-    )
-
-    lev_cf_vec = -common_eq_issued + common_cash_dist
-    lev_cf_vec[39] += net_exit_eq
+    lev_cf_vec = window.settle(-common_eq_issued + common_cash_dist, net_exit_eq)
     cum_lev_cf = np.cumsum(lev_cf_vec)
 
     q_wacc = (1.0 + inp["wacc"]) ** 0.25 - 1.0
@@ -1804,13 +1819,15 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
 
     unlev_irr = annualized_irr(unlev_cf_vec)
     unlev_npv = float(np.sum(unlev_cf_vec / ((1.0 + q_wacc) ** np.arange(1, N_QUARTERS + 1))))
-    u_capex_out = float(-np.sum(cfi))
-    unlev_moic = (float(np.sum(unlev_op_cf)) + term_ev - exit_cost_m) / u_capex_out if u_capex_out > 0.0 else 0.0
+    u_capex_out = float(-np.sum(project_cfi[:exit_quarter]))
+    unlev_moic = (
+        (float(np.sum(unlev_op_cf[:exit_quarter])) + project_proceeds) / u_capex_out if u_capex_out > 0.0 else 0.0
+    )
 
     lev_irr = annualized_irr(lev_cf_vec)
     lev_npv = float(np.sum(lev_cf_vec / ((1.0 + q_ke) ** np.arange(1, N_QUARTERS + 1))))
-    l_neg = float(np.sum(common_eq_issued))
-    l_pos = float(np.sum(common_cash_dist) + net_exit_eq)
+    l_neg = float(np.sum(common_eq_issued[:exit_quarter]))
+    l_pos = float(np.sum(common_cash_dist[:exit_quarter]) + net_exit_eq)
     lev_moic = l_pos / l_neg if l_neg > 0.0 else 0.0
     deficit_indices = np.flatnonzero(cum_lev_cf < 0.0)
     lev_payback_yrs = 0.0
@@ -2042,6 +2059,10 @@ def run_model(overrides: dict[str, Any] | None = None, deal_id: int | float | No
         "lev_cf_vec": lev_cf_vec,
         "cum_lev_cf": cum_lev_cf,
         "term_ev": term_ev,
+        "exit_cost_m": exit_cost_m,
+        "host_lease_gap": host_lease_gap,
+        "project_cfi": project_cfi,
+        "jv_fee_m": jv_fee_m,
         "exit_host_renewal_m": exit_host_renewal_m,
         "exit_gpu_replacement_m": exit_gpu_replacement_m,
         "exit_closure_m": exit_closure_m,
