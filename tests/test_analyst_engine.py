@@ -55,6 +55,20 @@ class EngineTests(unittest.TestCase):
             self.assertIn("commit_rate_override_hr", case["missing"])
         self.assertEqual(plan["cases"][0]["terms"]["commit_rate_override_hr"]["normalized"], 6.10)
 
+    def test_required_evidence_follows_the_effective_case(self) -> None:
+        """A scenario can change evidence for that case alone."""
+        request = parse(self.raw)
+        key = "commit_rate_override_hr"
+        request["required"] = [key]
+        for base, change, gaps in (
+            ("contract", "estimate", [[], [], [], [], [key]]),
+            ("sample", "quoted", [[key], [key], [key], [key], []]),
+        ):
+            with self.subTest(base=base, change=change):
+                request["terms"][key]["kind"] = base
+                request["scenarios"][-1]["terms"][key]["kind"] = change
+                self.assertEqual([case["missing"] for case in self.release.prepare(request)["cases"]], gaps)
+
     def test_evidence(self) -> None:
         """Never confuse a catalog fallback with an actual zero quote."""
         request = parse(self.raw)

@@ -207,7 +207,7 @@ class Release:
                     stress=stress,
                     terms=changes,
                     inputs=inputs,
-                    missing=[k for k in required if k not in base or base[k]["kind"] in ("sample", "estimate")],
+                    missing=[k for k in required if k not in changes or changes[k]["kind"] in ("sample", "estimate")],
                 )
             )
         comparisons = []

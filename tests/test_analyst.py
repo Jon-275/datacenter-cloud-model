@@ -153,6 +153,14 @@ class AnalystTests(unittest.TestCase):
                     analyst.run(self.raw, entry / "site" / "test")
             build.assert_not_called()
 
+    def test_verify_rejects_linked_parent(self) -> None:
+        """Verification and generation require the same direct study path."""
+        self.dest.mkdir()
+        link = self.dest.parent / "linked-parent"
+        link.symlink_to(self.dest.parent, target_is_directory=True)
+        with self.assertRaisesRegex(ValueError, "symlinks"):
+            analyst.verify(self.raw, link / self.dest.name)
+
     def test_publish_failure(self) -> None:
         """Roll back partially transferred files if the receipt cannot be linked."""
         import os

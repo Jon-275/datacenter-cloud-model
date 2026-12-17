@@ -55,9 +55,14 @@ def build(raw: bytes, folder: Path) -> None:
     (folder / "receipt.json").write_text(encode(files), encoding="utf-8")
 
 
+def require_direct_path(dest: Path) -> None:
+    """Reject links anywhere in a study path before reading or creating files."""
+    require(not any(p.is_symlink() for p in [dest, *dest.parents]), "Use a direct destination without symlinks")
+
+
 def run(raw: bytes, dest: Path) -> None:
     """Reserve a new directory exclusively. Move a complete receipt last."""
-    require(not any(p.is_symlink() for p in [dest, *dest.parents]), "Use a direct destination without symlinks")
+    require_direct_path(dest)
     actual = dest.resolve()
     for ancestor in actual.parents:
         if ancestor.exists() and ancestor.samefile(ROOT):
@@ -84,7 +89,8 @@ def run(raw: bytes, dest: Path) -> None:
 
 def verify(raw: bytes, dest: Path) -> None:
     """Reproduce from a separately supplied request. Never execute an imported workbook."""
-    require(not dest.is_symlink() and dest.is_dir(), "Missing study folder")
+    require_direct_path(dest)
+    require(dest.is_dir(), "Missing study folder")
     saved = {p.name: p for p in dest.iterdir() if p.name != ".DS_Store"}
     require(all(not p.is_symlink() and p.is_file() for p in saved.values()), "Unexpected file in the study")
     require((dest / "request.json").read_bytes() == raw, "The request differs from the saved study")
