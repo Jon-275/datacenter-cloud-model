@@ -110,7 +110,7 @@ Use whole-number codes in selector rows:
 | 34 | Powered Land & Substation Interconnect Cost | $M / MW | $0.85 | >= 0 | M1, M3, M4 | Non-depreciable powered land and utility substation basis per IT MW. |
 | 35 | Core & Shell Civil / Structural Cost | $M / MW | $1.65 | >= 0 | M1, M3, M4 | Powered shell civil and structural cost per Critical IT MW. |
 | 36 | Base Electrical & Mechanical (Air Baseline) | $M / MW | $8.40 | >= 0 | M1, M3, M4 | Baseline air-cooled electrical and mechanical plant per IT MW. |
-| 37 | Construction S-Curve Duration per Phase | Quarters | 4 | 1..120 | M1, M3, M4 | Quarters of straight-line construction S-curve spend prior to RFS. |
+| 37 | Construction quarters per phase | Quarters | 4 | 1..120 | M1, M3, M4 | Spread costs evenly through the service quarter. |
 | 38 | State & Local Statutory Sales Tax Rate | % | 6.50% | 0%..100% | All | Statutory state and local sales tax rate before data center exemptions. |
 | 39 | Data Center Tax Incentive Exemption Share | % | 85.0% | 0%..100% | All | Share of qualified MEP and IT equipment exempt from sales tax. |
 | 40 | Effective After-Exemption Equipment Tax Multiplier | x | 1.01x | Calculated | All | 1 + SalesTax * (1 - Exemption%) |
@@ -203,7 +203,7 @@ Use whole-number codes in selector rows:
 | 93 | PropCo Construction / Term Loan Max LTC | % | 65.0% | 0%..100% | M1, M3, M4 | Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx. |
 | 94 | PropCo Debt Credit Spread over SOFR | bps | 250.0 | >= 0 | M1, M3, M4 | Senior PropCo credit spread in basis points over SOFR. |
 | 95 | PropCo Term Loan Amortization Schedule | Quarters | 80 | 1..120 | M1, M3, M4 | Post-stabilization straight-line amortization horizon for PropCo debt. |
-| 96 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Loan sizing and required DSCR floor (Years 3-6). |
+| 96 | Lender Minimum DSCR Covenant & Sizing Target | x | 1.25x | > 0 | All | Loan sizing and DSCR floor. The test defaults to Years 3–6. |
 | 97 | Debt Yield Sizing and Advisory Target | % | 9.50% | 1%..50% | All | Loan sizing and the Year 3 Q4 advisory target. |
 | 98 | Enable PropCo Perpetual Preferred Tranche (0/1) | Binary | 1 | 0..1 | M1, M3, M4 | Enables structured perpetual preferred equity tranche on facility build. |
 | 99 | Preferred Equity Share of Facility Build | % | 10.0% | 0%..100% | M1, M3, M4 | Share of facility CapEx funded by perpetual preferred equity. |
