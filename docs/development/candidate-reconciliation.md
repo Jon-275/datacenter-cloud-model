@@ -32,13 +32,13 @@ Total negative quarterly equity flows increased from $5,062.24 to $6,789.32. Mor
 
 ## Desktop checks
 
-The source workbook is from [the candidate build](https://github.com/Jon-275/datacenter-cloud-model/commit/b3279cf48cc7b8d45d059ef03a8b8fe5e0f15aab). Two offline Ubuntu builds matched on the workbook, four-page PDF and five previews. The prior workbook SHA-256 was `afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03`.
+The source workbook is from [the candidate build](https://github.com/Jon-275/datacenter-cloud-model/commit/f1552a551e9af188bd17bb785fae6971296960e1). Two offline Ubuntu builds matched on the workbook, four-page PDF and five previews. The prior workbook SHA-256 was `afd0a38ab93c1105ea840c58e243756c5b0016c83bd8f7045e4f989913c6bb03`.
 
 | Candidate artifact | SHA-256 |
 | --- | --- |
-| Workbook | `16f5c941e389a50076f44af10f9a80eeed5c3d231b31c415259126ef0823a34c` |
-| Summary PDF | `d833a816c2927d416db8b8fe9601255c1c1919752f185ea6999d5b980e1a7740` |
+| Workbook | `7ac90aec9c3a7c2ea08d858ae1dc7df80ad198be53c44b643a792490966e0b6d` |
+| Summary PDF | `76896e8e28026729ce4e3fa4095ddba8cb63c59d2ec538f67b028ab89cd6549a` |
 
-Excel for Mac 16.118 (16.118.26121439) and LibreOffice Calc 26.8.3.1 each matched 2,079 checks across 19 cases. Excel recalculated a separate copy, restored the starting values and printed four Summary pages. Calc recalculated copies with all formula caches removed. Each application agreed with the workbook evaluator on the tested statuses and within $0.01 million on cash flows.
+Excel for Mac 16.118 (16.118.26121439) and LibreOffice Calc 26.8.3.1 each matched 2,356 distinct cell comparisons across 22 cases. Excel recalculated a separate copy, restored the starting values and printed four Summary pages. Calc recalculated copies with all formula caches removed. Each application agreed with the workbook evaluator on the tested statuses and within $0.01 million on cash flows.
 
-The tests covered the base case and walkthrough, expiring and renewed leases, delayed starts, a zero-size profile, an excessive advance, a small site, loan and tax controls, JV and minority ownership, covenant windows, payment at closing and a debt-free case. Seven cases included every quarter of revenue, tax, parent cash and project and sponsor returns. The [workbook regression tests](../../tests/test_audit_workbook.py) include the original audit failures.
+The tests covered the base case and walkthrough, expiring and renewed leases, delayed starts, a zero-size profile, an excessive advance, a small site, loan and tax controls, JV and minority ownership, covenant windows, payment at closing and a debt-free case. All cases included the ten annual sale illustrations. Seven cases included every quarter of revenue, tax, parent cash and project and sponsor returns. The [workbook regression tests](../../tests/test_audit_workbook.py) include the original audit failures.
