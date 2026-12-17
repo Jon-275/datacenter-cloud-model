@@ -13,6 +13,7 @@ from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO
 from model_input_rules import RULE_CORPORATE_ARCHETYPE
 from sheets_corporate_financials import CASH_FLOW_BRIDGE, write_corporate_financials
 from start_here import _set_internal_link
+from workbook_portfolio import exit_grid, project_slots
 from workbook_case_formulas import build_numbered_cases
 from xl_styles import (
     ALIGN_CENTER,
@@ -64,14 +65,14 @@ RULE_DC_COUNT = ValidationRule(
     "whole",
     "between",
     "1",
-    "500",
-    "Enter 1 to 500 modular data centers in this regional cluster.",
+    "200",
+    "Enter 1 to 200 modular data centers in this regional cluster.",
 )
 RULE_MW = ValidationRule(
     "decimal", "between", "0", "5000", "Enter Critical IT MW per data center between 0 and 5,000 MW."
 )
 RULE_START_YR = ValidationRule(
-    "whole", "between", "1", "8", "Enter NTP Start Fiscal Year between 1 (FY27) and 8 (FY34)."
+    "whole", "between", "1", "10", "Enter NTP Start Fiscal Year between 1 (FY27) and 10 (FY36)."
 )
 RULE_CONS_MODE = ValidationRule(
     "whole",
@@ -480,7 +481,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 FMT_INT,
                 RULE_BIN,
             ),
-            "80% post-TCJA taxable income cap; 1 = Full Valuation Allowance blocks NOL offset",
+            "Set cap to 0% to block deductions. Allowance affects book tax only.",
         ),
         (
             ("corp_ke", "Corporate Sponsor Cost of Equity (Ke)", "%", DEFAULT_HOLDCO.corp_ke, FMT_PCT_2, RULE_HURDLE),
@@ -625,6 +626,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     cr["navigation_rows"] = (slot_rows[0], holdco_section, sec3_hdr_row, sec4_hdr_row, sec5_hdr_row)
     sec5_group_start = r5
 
+    exit_row = exit_grid(wb, ref)
     # Metrics needed per Archetype (0..5), each is a contiguous 6-row block (row 0 = Active Link, rows 1..5 = Deals 1..5):
     #   act_mw, rev, ex_rev, ebitda, da, spv_int, capex_net, restr_cash, spv_debt
     arch_blocks: dict[str, int] = {}
@@ -644,7 +646,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ("arch_int", "SPV Debt Cash Interest & Fee Amortization", "$M", FMT_CURR_M, "sum"),
         ("arch_op_inc", "Campus Earnings Before Tax", "$M", FMT_CURR_M, "sum"),
         ("arch_fcf_pre", "Campus Levered Cash Flow Before Cash Taxes (Excl. Escrow)", "$M", FMT_CURR_M, "sum"),
-        ("arch_exit_eq", "Campus Net Terminal Equity Value (EBITDA x Mult - Debt)", "$M", FMT_CURR_M, "end"),
+        ("arch_exit_eq", "Campus Net Terminal Equity Value (at sale)", "$M", FMT_CURR_M, "end"),
         ("arch_cfo", "Campus Operating Cash Flow", "$M", FMT_CURR_M, "sum"),
         ("arch_tax", "Campus Cash Taxes", "$M", FMT_CURR_M, "sum"),
         ("arch_book_nol", "Ending Campus Book Tax Loss Carryforward", "$M", FMT_CURR_M, "end"),
@@ -697,12 +699,16 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     deal_selector = split_sheet_ref(a["active_deal_id"], SH_INPUTS)
     deal_selector = (deal_selector[0], norm_addr(deal_selector[1]))
     profile_columns = [fy_col(y) for y in range(1, 11)] + [q_col(q) for q in range(1, 41)]
-    roots = {
-        (sheet, f"{column}{row}")
-        for terms in profile_sources.values()
-        for sheet, row, _ in terms
-        for column in profile_columns
-    } | {campus_mw}
+    roots = (
+        {
+            (sheet, f"{column}{row}")
+            for terms in profile_sources.values()
+            for sheet, row, _ in terms
+            for column in profile_columns
+        }
+        | {campus_mw}
+        | {(SH_VAL, f"{fy_col(y)}{exit_row}") for y in range(1, 11)}
+    )
     cash_bridge_header_row = r5 + len(metric_specs) * (deal_count + 1) + 1
     case_cells = ({cell: f"{qsheet(cell[0])}!{cell[1]}" for cell in roots},) + build_numbered_cases(
         wb,
@@ -715,18 +721,17 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     def profile_formula(metric: str, deal: int, column: str) -> str:
         """Apply the same source reconciliation and scaling to each deal."""
-        if metric == "arch_exit_eq":
-            return (
-                f"=MAX(0,{column}{arch_blocks['arch_ebitda'] + deal}*{cr['corp_mult']}"
-                f"-{column}{arch_blocks['arch_debt'] + deal})"
-            )
         sources = case_cells[deal]
+        if metric == "arch_exit_eq":
+            size = sources[campus_mw]
+            sale = sources[SH_VAL, f"{column}{exit_row}"]
+            return f"=IF({size}>0,{sale}*100/{size},0)"
         subtotal = "".join(
             f"{'+' if sign > 0 else '-'}{sources[sheet, f'{column}{row}']}"
             for sheet, row, sign in profile_sources[metric]
         ).removeprefix("+")
         size = sources[campus_mw]
-        return f"=IF({size}>0,({subtotal})*100/MAX(0.001,{size}),0)"
+        return f"=IF({size}>0,({subtotal})*100/{size},0)"
 
     for metric, label, unit, fmt, aggregation in metric_specs:
         arch_blocks[metric] = r5
@@ -756,7 +761,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_row_group(SH_CORP, sec5_group_start, r5 - 1)
     cr["sec5_end_row"] = r5 - 1
 
-    # Helper building dynamic 8-slot shifted & scaled expression across Archetypes 0..5 for FY y_i (1..10)
+    slot_blocks = project_slots(wb, ws, ref, profile_sources, deal_selector, exit_row)
+
     def _portfolio_sum_expr(
         block_key: str,
         y_i: int,
@@ -764,20 +770,18 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         mode_filter: str = "all",  # Consolidation before or after the specified ownership share.
         quarterly: bool = False,
     ) -> str:
-        b_start = arch_blocks[block_key]
-        b_end = b_start + 5
+        """Shift each sized campus to its actual start and attribute ownership once."""
+        b_start = slot_blocks[block_key]
         parts: list[str] = []
-        for sr in slot_rows:
+        for index, sr in enumerate(slot_rows):
             if quarterly:
                 tau = f"({y_i}-($H${sr}-1)*4)"
                 start, end, periods = "O", "BB", 40
             else:
                 tau = f"({y_i}-$H${sr}+1)"
                 start, end, periods = "E", "N", 10
-            val_lookup = (
-                f"IF(OR({tau}<1,{tau}>{periods}),0,"
-                f"IFERROR(INDEX(${start}${b_start}:${end}${b_end},IF($D${sr}>=0,$D${sr}+1,99),{tau}),0))*MAX(0,$G${sr}/100)"
-            )
+            row = b_start + index
+            val_lookup = f"IF(OR({tau}<1,{tau}>{periods}),0,INDEX(${start}${row}:${end}${row},1,{tau}))"
             if mode_filter == "all":
                 cond = f"($B${sr}=1)"
                 mult = "1"
@@ -852,9 +856,9 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     write_corp_row(
         s4_row_num,
         "s4_cip_mw",
-        "Stage 4: Post-NTP Under-Construction (CIP) Critical IT MW",
+        "Stage 4: Unenergized IT MW after NTP",
         "MW",
-        "Post-NTP campus MW under S-curve construction",
+        "In construction or retired",
         lambda y_i, cl, pl: (
             "=MAX(0,("
             + "+".join(f"IF(AND($B${sr}=1,{y_i}>=$H${sr}),$G${sr},0)" for sr in slot_rows)
@@ -927,11 +931,16 @@ def finalize_corporate_navigation(wb: Workbook, ref: dict[str, Any]) -> None:
             align=ALIGN_WRAP_LEFT,
             font=FONT_SUBTITLE,
         )
+    total = corp["port_tot_row"]
+    status = (
+        f'IF({corp["profile_errors"]}>0,"Check slot inputs",IF(G{total}=0,"No campuses",'
+        f'IF(N{corp["s5_managed_mw"]}>0,"Operating",IF(D{corp["s5_managed_mw"]}>0,"Run-off","Before operations"))))'
+    )
     write_cell(
         ws,
         2,
         5,
-        f'="Funnel, L/C and NOL check: "&{check.abs_ref}',
+        f'={status}&" · Portfolio: "&{check.abs_ref}',
         align=ALIGN_WRAP_LEFT,
         font=FONT_SUBTITLE,
     )

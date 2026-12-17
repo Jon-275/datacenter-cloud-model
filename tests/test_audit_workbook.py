@@ -52,3 +52,39 @@ class AuditWorkbookTests(unittest.TestCase):
         none = self.calc.evaluate(self.cells | {(INPUTS, "E93"): 0, (INPUTS, "E102"): 0})
         self.assertEqual(none[DEBT, f"C{low}"], "N/A")
         self.assertEqual(none[DEBT, f"D{low}"], 16)
+
+    def test_slot_blockers_and_exit(self) -> None:
+        """A green active deal cannot excuse an unresolved or overfunded campus."""
+        one = {(CORP, f"B{r}"): 0 for r in range(7, 11)} | {(CORP, "E6"): 1, (CORP, "F6"): 100}
+        zero = one | {(INPUTS, "C4"): 2} | {(INPUTS, f"E{r}"): 0 for r in (23, 25, 27)}
+        bad = self.calc.evaluate(self.cells | zero)
+        self.assertEqual(bad["Checks", "D27"], "FAIL")
+        self.assertIn("AUDIT FAIL", bad["Summary", "B5"])
+        self.assertFalse(isinstance(bad[CORP, "D59"], (float, int)))
+        self.assertIn("MW", bad[CORP, "C6"])
+        off = self.calc.evaluate(self.cells | zero | {(CORP, "B6"): 0})
+        self.assertIn("No campuses", off[CORP, "E2"])
+        self.assertEqual(off["Checks", "D27"], "PASS")
+        advance = {
+            (INPUTS, f"E{r}"): v
+            for r, v in {15: 0, 23: 100, 24: 3, 25: 0, 27: 0, 51: 2, 54: 1, 55: 1, 56: 0.30}.items()
+        }
+        bad = self.calc.evaluate(self.cells | one | advance)
+        self.assertIn("AUDIT FAIL", bad["Summary", "B5"])
+        self.assertIn("advance", bad[CORP, "C6"].lower())
+        self.assertEqual(bad["Checks", "D27"], "FAIL")
+        self.assertFalse(isinstance(bad[CORP, "D59"], (float, int)))
+        leased = (
+            one
+            | {(CORP, "D6"): 2, (INPUTS, "C4"): 2}
+            | {(INPUTS, f"F{r}"): v for r, v in {15: 0, 23: 100, 24: 3, 25: 0, 27: 0, 55: 38, 62: 38, 131: 0}.items()}
+        )
+        for year in (1, 2, 3):
+            term = 38 - (year - 1) * 4
+            case = leased | {(CORP, "H6"): year, (INPUTS, "F55"): term, (INPUTS, "F62"): term}
+            for mode, stake in ((1, 1), (2, 0.6), (3, 0.25)):
+                result = self.calc.evaluate(self.cells | case | {(CORP, "I6"): mode, (CORP, "J6"): stake})
+                self.assertEqual(result["Checks", "D27"], "PASS")
+                self.assertAlmostEqual(result[CORP, "BB59"] - result[CORP, "BB58"], 0, places=6)
+            renewed = self.calc.evaluate(self.cells | case | {(INPUTS, "F131"): 1})
+            self.assertGreater(renewed[CORP, "BB59"] - renewed[CORP, "BB58"], 100)

@@ -817,19 +817,23 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f"+MAX(0,MAX({sh_cr}!E{cr['lc_sub_escrow']}:N{cr['lc_sub_escrow']})-{sh_cr}!{cr['lc_limit']})"
             f"+MAX(0,-MIN({sh_cr}!E{cr['nol_end']}:N{cr['nol_end']}))"
         )
+        if "profile_errors" in cr:
+            chk13_f += f"+{sh_cr}!{cr['profile_errors']}"
+        if "corp_cash_residual" in cr:
+            chk13_f += f"+ABS({sh_cr}!D{cr['corp_cash_residual']})"
         write_cell(ws, r, 1, "CHK-13", align=ALIGN_CENTER, border=BORDER_GRID)
         write_cell(
             ws,
             r,
             2,
-            "Corporate Multi-Campus Funnel, L/C Cap & NOL Conservation",
+            "Campus inputs, capacity, cash, L/C and losses",
             bold=True,
             align=ALIGN_L_WRAP,
             border=BORDER_GRID,
         )
         write_cell(ws, r, 3, chk13_f, num_fmt=FMT_DEC_2, border=BORDER_GRID)
         write_cell(ws, r, 4, f'=IF(C{r}<0.01,"PASS","FAIL")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
-        cn13 = ws.cell(r, 5, "0 = 5-Stage MW funnel reconciles, HoldCo L/C within limit & NOL pool >= $0")
+        cn13 = ws.cell(r, 5, "Review enabled campuses in Corporate Roll-Up, column C.")
         cn13.font = FONT_NOTE_ARIAL
         cn13.border = BORDER_GRID
         extra_chk_rows.append(r)
@@ -854,6 +858,24 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         reg.register_cell("checks", "chk_14_status", "Checks", "D", r, editable=False)
     r += 1
 
+    if "advance_excess_m" in rv:
+        write_cell(ws, r, 1, "CHK-15", border=BORDER_GRID)
+        _set_link(
+            ws, f"B{r}", "Customer advance vs. contract", f"{sh_rv}!{rv['advance_excess_m']}", "Review excess advances"
+        )
+        write_cell(ws, r, 3, f"={sh_rv}!{rv['advance_excess_m']}", num_fmt=FMT_DEC_2, border=BORDER_GRID)
+        write_cell(ws, r, 4, f'=IF(C{r}>0.00000001,"FAIL","PASS")', bold=True, align=ALIGN_CENTER, border=BORDER_GRID)
+        write_cell(
+            ws,
+            r,
+            5,
+            f'=IF(D{r}="FAIL","Advance exceeds bookings. Reduce prepayment.","Advance covered by committed revenue.")',
+            border=BORDER_GRID,
+        )
+        extra_chk_rows.append(r)
+        if reg is not None:
+            reg.register_cell("checks", "advance_status", "Checks", "D", r)
+        r += 1
     e_start, e_end = extra_chk_rows[0], extra_chk_rows[-1]
     _format_check_results(ws, e_start, e_end)
     write_cell(

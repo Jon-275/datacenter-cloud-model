@@ -57,8 +57,15 @@ def build_numbered_cases(
     selector: CellKey,
     start_row: int,
     deal_count: int,
+    overrides: list[dict[CellKey, str]] | None = None,
 ) -> tuple[dict[CellKey, str], ...]:
     """Write live case-specific dependencies and return locators for the requested outputs."""
+
+    varying = {selector}
+    if overrides:
+        if len(overrides) != deal_count or any(set(case) != set(overrides[0]) for case in overrides):
+            raise ValueError("Each projected campus must override the same sources")
+        varying.update(overrides[0])
 
     @cache
     def parts(cell: CellKey) -> tuple[str | CellReference, ...]:
@@ -69,7 +76,7 @@ def build_numbered_cases(
     @cache
     def varies(cell: CellKey) -> bool:
         """Identify source formulas that depend on the active deal selector."""
-        return cell == selector or any(
+        return cell in varying or any(
             varies(dependency) for part in parts(cell) if isinstance(part, CellReference) for dependency in part.cells()
         )
 
@@ -85,7 +92,7 @@ def build_numbered_cases(
         if cell in projected:
             continue
         projected.add(cell)
-        if varies(cell):
+        if cell not in varying and varies(cell):
             for part in parts(cell):
                 if isinstance(part, CellReference) and use_projection(part):
                     pending.extend(part.cells())
@@ -95,12 +102,14 @@ def build_numbered_cases(
         source_row, source_column = coordinate_to_tuple(cell[1])
         by_sheet[cell[0]].append((source_row, source_column, cell))
 
-    destination.cell(start_row, 1, "7. Trace numbered deal calculations")
+    destination.cell(
+        start_row, 1, "9. Trace sized campus calculations" if overrides else "7. Trace numbered deal calculations"
+    )
     destination.cell(start_row + 1, 1, "Live inputs and quarterly schedule formulas. Read-only calculation detail.")
     target_row = start_row + 3
     cases: list[dict[CellKey, str]] = []
     for deal in range(1, deal_count + 1):
-        destination.cell(target_row, 1, f"Deal {deal}")
+        destination.cell(target_row, 1, f"Slot {deal}" if overrides else f"Deal {deal}")
         target_row += 1
         positions: dict[CellKey, tuple[int, int]] = {}
         for sheet, coordinates in by_sheet.items():
@@ -132,6 +141,9 @@ def build_numbered_cases(
             return f"{_source_address(first)}{suffix}"
 
         for source_key, (row, column) in positions.items():
+            if overrides and source_key in varying:
+                destination.cell(row, column, overrides[deal - 1][source_key])
+                continue
             if source_key == selector:
                 destination.cell(row, column, deal)
                 continue
