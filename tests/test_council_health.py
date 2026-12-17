@@ -15,6 +15,14 @@ DECISIONS_DIR = ROOT / "docs" / "decisions"
 
 
 class CouncilHealthTests(unittest.TestCase):
+    def test_build_timing_is_diagnostic(self) -> None:
+        """Review output correctness independently of build duration."""
+        card = (COUNCIL_DIR / "operability.md").read_text(encoding="utf-8")
+        self.assertNotRegex(card.lower(), r"(?:5|five)[ -]?seconds?|runtime regression above budget")
+        self.assertIn("diagnostic", card.lower())
+        for safeguard in ("atomic", "SHA-256", "fullCalcOnLoad", "cached", "reproducible"):
+            self.assertIn(safeguard, card)
+
     def test_review_scope_follows_model_and_release_risk(self) -> None:
         """Route both reviewers by risk while leaving routine edits to automated tests."""
         config = tomllib.loads((ROOT / "devloop.toml").read_text(encoding="utf-8"))
