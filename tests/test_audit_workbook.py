@@ -89,6 +89,8 @@ class AuditWorkbookTests(unittest.TestCase):
             bad = self.calc.evaluate(self.cells | edits | {first: invalid})
             self.assertEqual(bad[self.metric("checks.master_status")], "AUDIT FAIL")
             self.assertEqual(bad[required], "N/A")
+            self.assertIn("check years", bad[self.integrity].lower())
+            self.assertEqual(bad["Checks", f"D{self.row('Checks', 'CHK-10')}"], "N/A")
         none = self.calc.evaluate(self.cells | self.inputs("E", propco_max_ltc=0, ddtl_advance_rate=0))
         self.assertEqual(none[low], "N/A")
         self.assertEqual(none[excluded], 16)
@@ -187,12 +189,18 @@ class AuditWorkbookTests(unittest.TestCase):
     def test_deferred_payment_at_sale(self) -> None:
         """Changing the unpaid percentage must not create cash on delivery at closing."""
         edits = self.inputs("E", phase1_rfs_q=20, phase2_rfs_q=20, phase3_rfs_q=20)
-        paid, credit = [
-            self.calc.evaluate(self.cells | edits | self.inputs("E", unpaid_capex_ap_pct=frac)) for frac in (0, 0.2)
-        ]
-        for label in ("Total Unlevered Project Cash Flow", "Total Levered Sponsor Common Cash Flow"):
-            addr = f"{q_col(40)}{self.row(VAL, label)}"
-            self.assertAlmostEqual(paid[VAL, addr], credit[VAL, addr])
+        for method in (1, 2):
+            terms = self.inputs("E", terminal_method=method)
+            paid, credit = [
+                self.calc.evaluate(self.cells | edits | terms | self.inputs("E", unpaid_capex_ap_pct=frac))
+                for frac in (0, 0.2)
+            ]
+            for label in ("Total Unlevered Project Cash Flow", "Total Levered Sponsor Common Cash Flow"):
+                addr = f"{q_col(40)}{self.row(VAL, label)}"
+                self.assertAlmostEqual(paid[VAL, addr], credit[VAL, addr])
+            # Earlier payments can change NPV. The last distribution must go through the waterfall.
+            sweep = self.row("Three Statements", "Less: Excess Cash Distributions to Common Equity")
+            self.assertEqual(credit["Three Statements", f"{q_col(40)}{sweep}"], 0)
 
     def test_reference_window_mismatch(self) -> None:
         """A preset reference is meaningful only for its own loan window."""

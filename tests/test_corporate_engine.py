@@ -92,7 +92,12 @@ class CorporatePortfolioEngineTests(unittest.TestCase):
         slot = CampusSlotSpec(1, "Expiry", archetype_id=2, overrides=terms)
         expired = run_corporate_portfolio([slot])
         self.assertEqual(expired["corp_term_ev"], 0.0)
-        self.assertAlmostEqual(expired["corp_net_exit_eq"], run_model(terms, deal_id=2)["net_exit_eq"])
+        campus = run_model(terms, deal_id=2)
+        self.assertAlmostEqual(expired["campus_exit_m"], campus["net_exit_eq"])
+        claims = expired["convert_bal_m"][-1] + expired["holdco_lc_sub_m"][-1]
+        self.assertAlmostEqual(
+            expired["corp_net_exit_eq"], max(0, campus["net_exit_eq"] + expired["parent_cash_m"][-1] - claims)
+        )
         self.assertGreater(run_corporate_portfolio([replace(slot, ntp_start_year=2)])["corp_term_ev"], 0)
         renewed = replace(slot, overrides=terms | {"exit_renew_expiring_host_lease": 1})
         self.assertGreater(run_corporate_portfolio([renewed])["corp_term_ev"], 0)

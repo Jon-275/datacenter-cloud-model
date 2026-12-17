@@ -92,6 +92,10 @@ class CampusSettlementTests(unittest.TestCase):
                 case = run_model(params | dict(unpaid_capex_ap_pct=0.2), 1, exit_quarter=q)
                 n = q - 1
                 self.assertGreater(case["capex_ap_end"][n], 0)
+                self.assertGreaterEqual(
+                    case["cash_end"][n] + 1e-8, case["capex_ap_end"][n] + case["inp"]["min_cash_buffer_m"]
+                )
+                self.assertEqual(case["common_cash_dist"][n], 0)
                 operating = case["ar_end"][n] - case["ap_end"][n] if method == 2 else 0
                 net = (
                     case["term_ev"]

@@ -509,6 +509,8 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     dscr_text = _lender_result_text(
         chk_dscr_stat, chk_dscr_val, min_dscr, "0.00x", cov["dscr_exempt"], "no material debt service"
     )
+    valid_years = reg.cell("debt", "dscr_valid").abs_ref if reg and "debt_evidence_row" in ref else "1"
+    dscr_text = f'IF({valid_years}=0,"N/A (check years)",{dscr_text})'
     debt_yield_text = _lender_result_text(
         chk_dy_stat, chk_dy_val, min_dy, "0.00%", cov["debt_yield_exempt"], "no material debt balance"
     )
@@ -1289,6 +1291,7 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f'"Required DSCR ("&{window}&"): "&TEXT({required_cfads},"$#,##0.0")'
             f'&"M CFADS / "&TEXT({required_service},"$#,##0.0")&"M cash debt service")'
         )
+        bridge = f'=IF({valid_years}=0,"Required DSCR: N/A (check years)",{bridge[1:]})'
         bridge_link = _merge_write(ws, 85, 2, 85, 9, bridge, font=FONT_NAV_LINK, align=ALIGN_L_WRAP)
         bridge_link.hyperlink = Hyperlink(ref="B85", location=f"{sh_db}!A{ref['required_dscr_bridge_row']}")
 

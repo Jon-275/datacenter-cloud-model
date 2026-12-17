@@ -408,11 +408,13 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     stab_cfads_sum = f"SUM({sh_db}!{q9_l}{d['cfads']}:{q24_l}{d['cfads']})"
     stab_ds_sum = f"SUM({sh_db}!{q9_l}{d['tot_debt_svc']}:{q24_l}{d['tot_debt_svc']})"
+    valid_years = "1"
     dscr_period = '"Years 3 to 6"'
     if reg is not None and "slot_rows" in ref.get("corp", {}):
         build_debt_evidence(wb, ref, reg)
         stab_cfads_sum = reg.cell("debt", "required_cfads").abs_ref
         stab_ds_sum = reg.cell("debt", "required_tot_debt_svc").abs_ref
+        valid_years = reg.cell("debt", "dscr_valid").abs_ref
         dscr_period = reg.cell("debt", "dscr_period").abs_ref
     dscr_exempt = f"{stab_ds_sum}<=0.05"
     debt_yield_exempt = f"{sh_db}!{q12_l}{d['tot_debt_end']}<=0.1"
@@ -518,7 +520,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             "CHK-10",
             "Post-Stabilization Lender DSCR Covenant",
             f"=IF({stab_ds_sum}>0.05,{stab_cfads_sum}/{stab_ds_sum},0)",
-            lambda rr: f'=IF(OR({dscr_exempt},C{rr}>={min_dscr}),"PASS","REVIEW")',
+            lambda rr: f'=IF({valid_years}=0,"N/A",IF(OR({dscr_exempt},C{rr}>={min_dscr}),"PASS","REVIEW"))',
             FMT_MULT,
             "Stabilized Years 3-6 CFADS / Debt Service vs. Lender Minimum DSCR Covenant",
         ),
@@ -611,7 +613,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.cell(dscr_chk_row, 2).border = BORDER_GRID
     ws.cell(
         dscr_chk_row, 5
-    ).value = f'=IF({dscr_exempt},"No material debt service","Minimum "&TEXT({min_dscr},"0.00x"))&" | "&{dscr_period}&" combined"'
+    ).value = f'=IF({valid_years}=0,"Check covenant years",IF({dscr_exempt},"No material debt service","Minimum "&TEXT({min_dscr},"0.00x"))&" | "&{dscr_period}&" combined")'
 
     # Row 17: Covenant Advisory Memo — Stabilized Year-3 Debt Yield
     dy_row = r
@@ -690,6 +692,7 @@ def build_cover_checks_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     dscr_text = _lender_result_text(
         f"D{dscr_chk_row}", f"C{dscr_chk_row}", min_dscr, "0.00x", dscr_exempt, "no material debt service"
     )
+    dscr_text = f'IF({valid_years}=0,"N/A (check years)",{dscr_text})'
     dy_text = _lender_result_text(
         f"D{dy_row}", f"C{dy_row}", min_dy, "0.00%", debt_yield_exempt, "no material debt balance"
     )

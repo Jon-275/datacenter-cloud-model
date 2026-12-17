@@ -159,6 +159,9 @@ def settle_cash(
     sweep_threshold: float,
     sweep_share: float,
     last_rfs_q: int,
+    *,
+    sale_quarter: int | None = None,
+    closing_invoice: float = 0.0,
 ) -> Treasury:
     """Fund deficits first. Only distribute free cash after the campus stabilizes."""
 
@@ -179,9 +182,16 @@ def settle_cash(
         ret_earn_beg[q] = ret_earn_end[q - 1] if q > 0 else 0.0
 
         pre_common_cash = cash_beg[q] + cfo[q] + cfi[q] + debt_pref_cff[q]
-        if pre_common_cash < minimum:
-            common_eq_issued[q] = minimum - pre_common_cash
-        elif q1 > last_rfs_q + ACCOUNTING.sweep_stabilization_lag_qtrs and pre_common_cash > sweep_threshold:
+        # Reserve vendor credit before the cash cure. Only the waterfall pays common at sale.
+        at_sale = q1 == sale_quarter
+        required = minimum + (closing_invoice if at_sale else 0.0)
+        if pre_common_cash < required:
+            common_eq_issued[q] = required - pre_common_cash
+        elif (
+            not at_sale
+            and q1 > last_rfs_q + ACCOUNTING.sweep_stabilization_lag_qtrs
+            and pre_common_cash > sweep_threshold
+        ):
             common_cash_dist[q] = (pre_common_cash - sweep_threshold) * sweep_share
 
         cash_end[q] = pre_common_cash + common_eq_issued[q] - common_cash_dist[q]

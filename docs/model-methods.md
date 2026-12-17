@@ -172,7 +172,7 @@ Borrowing funds shortfalls. The parent calls equity for the remaining deficit an
 
 All campuses sell at the end of Year 10. A campus starting in Year 2 has nine years of construction and operating history at sale. Value each campus using its own then-current rights, assets and obligations. Use the parent multiple for compute operations, the property cap rate for landlords, or the selected salvage method.
 
-Settle unpaid equipment invoices at closing. A buyer takes normal operating receivables and payables with the business. On liquidation, collect receivables and pay operating invoices at face value.
+At closing, reserve cash for unpaid equipment invoices before calculating any equity contribution. Suspend the regular cash sweep. Pay equipment vendors and other claims before distributing the remaining sale proceeds to common equity. A buyer takes normal operating receivables and payables with the business. On liquidation, collect receivables and pay operating invoices at face value.
 
 Add campus cash and releasable escrow. Deduct retirement obligations, exit costs, deferred revenue, debt and the greater of accrued preferred equity or its contractual minimum. Common proceeds cannot fall below zero at each campus. Allocate these proceeds by ownership.
 

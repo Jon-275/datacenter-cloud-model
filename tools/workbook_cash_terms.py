@@ -51,7 +51,7 @@ def write_invoice_balance(
     )
 
 
-def distribution_formula(a: Mapping[str, str], cash: str, quarter: str) -> str:
+def distribution_formula(a: Mapping[str, str], cash: str, quarter: str, horizon: str) -> str:
     """Keep both the sweep threshold and the operating minimum before distributing."""
     retained = f"MAX({a['min_cash_buffer_m']},{a['cash_sweep_threshold_m']})"
-    return f"=IF({quarter}>{a['last_active_rfs_q']}+2,MAX(0,{cash}-{retained})*{a['common_dist_sweep_pct']},0)"
+    return f"=IF(AND({quarter}<>{horizon},{quarter}>{a['last_active_rfs_q']}+2),MAX(0,{cash}-{retained})*{a['common_dist_sweep_pct']},0)"

@@ -1953,13 +1953,20 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ns="fin",
         key="pre_eq_cash",
     )
+    horizon = f"{qsheet(SH_CAP)}!H{ref['cap']['horizon']}"
+
+    def call_at_close(q: int, cl: str, pl: str | None) -> str:
+        """Reserve the local closing invoice before common cash is measured."""
+        reserve = f"IF({q}={horizon},{q_capex}!{cl}{x['capex_ap_end']},0)"
+        return f"=MAX(0,{a['min_cash_buffer_m']}+{reserve}-{cl}{f['pre_eq_cash']})"
+
     write_ts_row(
         ws,
         f["eq_issued"],
         "Plus: Sponsor Common Equity Contributions",
         "$M",
-        "Auto-funds equity share & maintains Min Cash Floor",
-        lambda q, cl, pl: f"=MAX(0,{a['min_cash_buffer_m']}-{cl}{f['pre_eq_cash']})",
+        "Fund minimum cash and reserve closing invoices",
+        call_at_close,
         FMT_CURR_M,
         "sum",
         reg=reg,
@@ -1971,8 +1978,8 @@ def build_three_statements_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f["eq_dist"],
         "Less: Excess Cash Distributions to Common Equity",
         "$M",
-        "Keep the greater of minimum cash and the sweep threshold",
-        lambda q, cl, pl: distribution_formula(a, f"{cl}{f['pre_eq_cash']}", f"{cl}{qi}"),
+        "At closing, pay common only through the sale waterfall",
+        lambda q, cl, pl: distribution_formula(a, f"{cl}{f['pre_eq_cash']}", f"{cl}{qi}", horizon),
         FMT_CURR_M,
         "sum",
         reg=reg,

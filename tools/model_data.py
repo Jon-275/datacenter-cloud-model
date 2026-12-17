@@ -1493,6 +1493,8 @@ def run_model(
         inp["cash_sweep_threshold_m"],
         inp["common_dist_sweep_pct"],
         last_rfs_q,
+        sale_quarter=exit_quarter,
+        closing_invoice=float(capex_ap_end[window.last]),
     )
     common_eq_issued, common_cash_dist = cash.calls, cash.distributions
     cash_end, common_pic_end, ret_earn_end = cash.ending, cash.paid_in, cash.retained
