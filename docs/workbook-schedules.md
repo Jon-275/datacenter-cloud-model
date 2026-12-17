@@ -1,6 +1,6 @@
 # Calculation schedules
 
-Open **Appendix** and choose the question you want to answer. For time series, column D shows the ten-year total or ending balance. Columns E through N show years and O through BB show quarters. The **Annual** and **Quarterly** links jump to those columns.
+Open **Appendix** and choose the question you want to answer. Column D summarizes the ten-year period. Check the row label for a total, balance, average or ratio. Columns E through N show years and O through BB show quarters. The **Annual** and **Quarterly** links jump to those columns.
 
 **Capacity & Power** opens with annual columns visible. Choose outline level `2` to show quarters, or level `1` to return to annual results.
 
@@ -22,6 +22,9 @@ Open **Appendix** and choose the question you want to answer. For time series, c
 
 <a id="pre-ntp-and-queue-security"></a>
 
+<a id="pre-ntp-queue-security-what-site-inputs-affect-the-planning-schedule"></a>
+<a id="pre-ntp--queue-security-what-site-inputs-affect-the-planning-schedule"></a>
+
 ## Pre-NTP & Queue Security: what must happen before construction?
 
 This schedule tracks air review assumptions, generator emissions estimates and transformer deposits before [Notice to Proceed](glossary.md#ntp). It also splits utility queue collateral between Standby L/Cs and cash.
@@ -33,7 +36,7 @@ This schedule tracks air review assumptions, generator emissions estimates and t
 
 <a id="capacity-and-power"></a>
 
-## Capacity & Power: can the site support the planned equipment?
+## Capacity & Power: where do megawatts, racks and floor space bottleneck?
 
 Start with the planned IT load. Check the service date, utility requirement and rack count for each phase.
 
@@ -50,10 +53,13 @@ Compare when the project pays for each asset with when it enters service. Deprec
 
 - **Facility (section 1).** Land, shell and [building systems](glossary.md#mep) costs spread across construction quarters. Check the credit for transformer deposits, interest during construction, maintenance and any upgrades for replacement equipment.
 - **Equipment (section 2).** The default [supplier](glossary.md#oem) deposit is 20% two quarters before service, with Q1 the earliest payment. The remaining 80% splits between delivery (60%) and the following quarter (20%). Inputs rows 59 and 60 control the split. Sale settles any balance still due.
-- **Depreciation (sections 3 and 5).** The book lives are 30 years for the shell, 15 for building systems, five for maintenance and four to six for GPUs. Check [tax eligibility](input-reference.md#it-tax-depreciation-eligibility) for both original and replacement equipment. The model depreciates the remaining IT tax basis over 20 quarters.
+- **Depreciation (sections 3 and 5).** The default book lives are 30 years for the shell, 15 for building systems, five for maintenance and four to six for GPUs. Check [tax eligibility](input-reference.md#it-tax-depreciation-eligibility) for both original and replacement equipment. The model depreciates the remaining IT tax basis over 20 quarters.
 - **Closing balances (section 4).** Add purchases to opening property and equipment and subtract depreciation. Use `CHK-06` to check the reconciliation.
 
 <a id="revenue-and-rpo"></a>
+
+<a id="revenue-rpo-how-do-take-or-pay-backlog-and-prepayments-amortize"></a>
+<a id="revenue--rpo-how-do-take-or-pay-backlog-and-prepayments-amortize"></a>
 
 ## Revenue & RPO: when does a booking become revenue?
 
@@ -71,6 +77,9 @@ Compare when the project pays for each asset with when it enters service. Deprec
 - **Leased halls (section 3).** Before handover, check [future lease payments](glossary.md#uncommenced-lease). After handover, trace the [right-of-use asset and lease liability](glossary.md#asc-842). Compare the last covered quarter with the customer commitment.
 
 <a id="debt-and-preferred"></a>
+
+<a id="debt-preferred-how-are-facilities-sized-amortized-and-covenanted"></a>
+<a id="debt--preferred-how-are-facilities-sized-amortized-and-covenanted"></a>
 
 ## Debt & Preferred: how much can the project borrow and repay?
 

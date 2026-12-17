@@ -152,7 +152,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | --- | --- | --- | --- |
 | <a id="abs"></a>**ABS** | Asset-Backed Securities | Bond financing backed by pools of contracted data center leases or GPU cash flows. | Benchmarks |
 | <a id="bps"></a>**bps** | Basis Points | Interest-rate unit equal to `0.01%` (`100 bps = 1.00%`). | `Inputs`, `Debt & Preferred` |
-| <a id="cash-sweep"></a>**Cash Sweep** | Excess Cash Distribution | After ramp-up, common shareholders receive a share of cash above the higher of the minimum reserve and the sweep threshold. The sale quarter skips this payment. | `Inputs`, `Three Statements` |
+| <a id="cash-sweep"></a>**Cash Sweep** | Excess Cash Distribution | After ramp-up, the sponsor receives a share of cash above the higher of the reserve and sweep threshold. This stops at sale. | `Inputs`, `Three Statements` |
 | <a id="cfads"></a>**CFADS** | Cash Flow Available for Debt Service | Cash available to pay debt after cash taxes and maintenance spending. The model starts with adjusted EBITDA. | `Debt & Preferred`, `Summary` |
 | <a id="convertible-notes"></a>**Convertible Notes** | Convertible Senior Notes | Debt that may convert into shares. This model assumes cash coupons and principal repayment at sale. | `Corporate Roll-Up` |
 | <a id="ddtl"></a>**DDTL** | Delayed Draw Term Loan | A loan that the borrower draws in stages as equipment becomes available. | `Inputs`, `Debt & Preferred` |

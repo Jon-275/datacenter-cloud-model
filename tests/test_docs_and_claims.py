@@ -290,6 +290,9 @@ class DocsAndClaimsTests(unittest.TestCase):
         live = case[("Sensitivities", "C70")]
         reference = case[("Sensitivities", "D70")]
         delta = case[("Sensitivities", "E70")]
+        coverage = guide.split("## 3. Check exceptions", 1)[1].split("## 4.", 1)[0]
+        self.assertIn(f"({case['Summary', 'E88']:.2f}x)", coverage)
+        self.assertIn(f"({case['Debt & Preferred', 'C54']:.2f}x in {case['Debt & Preferred', 'B54']})", coverage)
         self.assertIn("**Edit case** on Summary", guide)
         self.assertIn("`Inputs!G120`", guide)
         self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
@@ -762,6 +765,20 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertEqual(len(fx.cooling_tiers), len(COOLING_TIERS))
 
         ev_base = self.compiled.evaluate({**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1})
+        methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
+        coverage = methods.split("**Deal 1 example (Debt & Preferred).**", 1)[1].split("\n", 1)[0]
+        available, service, quarter, low = (ev_base["Debt & Preferred", cell] for cell in ("C49", "D49", "B54", "C54"))
+        self.assertIn(f"${available:,.1f}M", coverage)
+        self.assertIn(f"${service:,.1f}M", coverage)
+        self.assertIn(f"{available / service:.2f}x", coverage)
+        self.assertIn(f"{low:.2f}x in {quarter}", coverage)
+        for sheet, heading, cells in (
+            ("Three Statements", "**Deal 1 example (Summary page 2).**", ("G7", "G10", "G12")),
+            ("Valuation & Returns", "**Deal 1 example.**", ("D12", "D13", "D14")),
+        ):
+            example = methods.split(heading, 1)[1].split("\n", 1)[0]
+            for cell in cells:
+                self.assertIn(f"${abs(ev_base[sheet, cell]):,.1f}M", example)
         ev_uc3_cash = self.compiled.evaluate(
             {**self.literals, ("Inputs", "C4"): 1, ("Inputs", "C5"): 1, ("Pre-NTP & Queue Security", "E23"): 0.0}
         )
