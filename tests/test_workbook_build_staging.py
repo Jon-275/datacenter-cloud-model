@@ -40,8 +40,8 @@ class WorkbookBuildStagingTests(unittest.TestCase):
             with patch.object(Workbook, "save", synchronized_save), ThreadPoolExecutor(2) as pool:
                 results = [pool.submit(build_model_workbook, final) for _ in range(2)]
                 for result in results:
-                    # The test measures file ownership and integrity while the writers compete.
-                    self.assertGreater(len(result.result(timeout=60)), 10_000)
+                    # The barrier bounds synchronization. The pool waits for both builds on exit.
+                    self.assertGreater(len(result.result()), 10_000)
             self.assertEqual(len(set(staging_paths)), 2)
             self.assertEqual(list(location.iterdir()), [final])
             ordinary = location / "ordinary"

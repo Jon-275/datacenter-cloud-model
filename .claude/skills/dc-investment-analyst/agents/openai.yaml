@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Center Investment Analyst"
+  short_description: "Review a data center investment from terms to memo"
+  default_prompt: "Use $dc-investment-analyst to review my deal, compare scenarios and prepare a decision memo."

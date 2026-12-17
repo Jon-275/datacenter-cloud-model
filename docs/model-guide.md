@@ -1,6 +1,6 @@
 # Workbook guide
 
-Use this guide with v0.5.0. For a first pass, [work through a leased site](getting-started.md). To investigate a number, start from the page or schedule below.
+Use this guide with v0.6.0. For a first pass, [work through a leased site](getting-started.md). To investigate a number, start from the page or schedule below.
 
 [Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation methods](model-methods.md)
 
@@ -10,7 +10,9 @@ Select **Review the baseline**. Note the deal and scenario on Summary before cha
 
 ## Inputs
 
-Choose the deal in `C4` and the stress in `C5`. Follow the source column shown beside each selector. For example, Deal 2 uses column F for deal terms. Downside uses column G for scenario changes. The calculated **Assumption** column shows the value in use.
+Select **Deal Setup** on Inputs. Pick a deal in `C4` and a scenario in `C5`. You can also type their numbers. Use the edit link beside a term to reach the correct blue cell. Return with **Deal Setup**. The list changes with the operating model.
+
+**Sample** means the value matches the original example. **Changed** means the value differs. Check both against your documents. The opening rate shows what the customer pays after the selected scenario adjustment. Use **Advanced terms** for assumptions outside this list.
 
 ### Four operating models at a glance
 
@@ -73,7 +75,12 @@ Treat Tier 4 cooling performance as a planning assumption. Confirm the water tem
 
 ## Sensitivities
 
-**Compare reference cases** opens the live case alongside a fixed snapshot from December 3, 2026. Choose the reference in `B66`. Even an unedited case can differ from that snapshot because the model has changed. The comparison shows sponsor equity IRR, sponsor capital, peak debt, and required DSCR. Changes use unrounded values. IRR changes are in percentage points. If the coverage periods differ, the DSCR change in row 73 shows N/A. The other comparisons still work.
+Select **Compare cases** on Summary or Inputs. Read across **Live scenario comparison** for the same deal and covenant years. The first table shows results. The second shows changes from Base. An IRR difference is in percentage points. If either result is unavailable, the change is also unavailable.
+
+- **Base, Upside, Downside and Delay** use the shared scenario drivers on Inputs. Editing a driver affects all deals that use that scenario. Selecting a scenario changes the active report and portfolio.
+- **Custom** uses its own assumptions in `F110:F116`. Start with the values in the Base column. A price multiplier of 0.90 cuts the price by 10%. A utilization change of −5% removes five percentage points. Custom stays on the comparison sheet. It does not change the active report. Reset or review these terms when switching deals.
+- Select **Rank shocks** to see which change has the largest effect on equity IRR. Each test changes one Base assumption. Selling price falls 15%, utilization falls 10 percentage points, service starts two quarters later or power costs rise 10%. The optional analyst study tests a wider range and estimates when returns or debt coverage fall below a target.
+- **Historical snapshots** opens fixed examples dated December 3, 2026. Use `B66` to select one. Differences can include model changes and different contract terms. When coverage years differ, the DSCR change shows N/A.
 
 The five formula-driven grids are screening estimates. Read the note beneath each grid before applying the result to a deal.
 

@@ -49,9 +49,9 @@ ALIGN_CENTER = Alignment(horizontal="center", vertical="center")
 
 START_HERE_LINKS: dict[str, str] = {
     "B6": "Summary!B1",
-    "B8": "Inputs!C4",
-    "B10": "Checks!A20",
-    "B12": "Sensitivities!A65",
+    "B8": "Inputs!A150",
+    "B10": "Sensitivities!A90",
+    "B12": "Checks!A20",
     "B14": "Summary!B1",
     "B18": "Appendix!B3",
     "F18": "'Pre-NTP & Queue Security'!A53",
@@ -207,12 +207,23 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws.row_dimensions[row].height = height
 
     _merge_band(ws, 3, 2, 9, "Data center financial model", font=FONT_TITLE, align=ALIGN_LEFT)
-    _merge_band(ws, 4, 2, 9, "Compare five reference deals for 1 to N data centers.", font=FONT_BODY)
+    _merge_band(
+        ws,
+        4,
+        2,
+        9,
+        "Assess one campus or review a portfolio. Start with the sample or enter your own terms.",
+        font=FONT_BODY,
+    )
     for row, label, description in (
-        (6, "1. Review the baseline", "Read the case, returns and open actions on Summary."),
-        (8, "2. Select a case and edit its drivers", "Set C4 and C5, then edit the indicated source columns."),
-        (10, "3. Check exceptions", "Review model integrity, required debt coverage and the open actions."),
-        (12, "4. Compare with a reference", "Compare the live results with a dated reference snapshot."),
+        (6, "1. Review the baseline", "Check the project return, sponsor equity and peak borrowing on Summary."),
+        (8, "2. Set up the deal", "Choose the deal and scenario. Use Deal Setup to edit the key terms."),
+        (10, "3. Compare scenarios", "Compare Base, Upside, Downside, Delay and Custom on the same deal."),
+        (
+            12,
+            "4. Review open items",
+            "Open Due diligence to see who should confirm each assumption or resolve a warning.",
+        ),
         (14, "5. Export Summary", "Print the active Summary sheet. Choose Letter and preview four portrait pages."),
     ):
         ws.row_dimensions[row].height = 23
@@ -238,7 +249,7 @@ def build_start_here_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         22,
         2,
         9,
-        "The cases are synthetic. Save a local copy before entering private terms. No macros required.",
+        "The examples are synthetic. Save a local copy for private terms. No macros required.",
         font=FONT_FOOTNOTE,
     )
 
@@ -341,7 +352,7 @@ def build_appendix_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     )
 
     _set_internal_link(ws, "B6", "Back to Summary", "Summary!B3", "Review the investment summary")
-    _set_internal_link(ws, "C6", "Edit assumptions", "Inputs!C4", "Open the active deal and scenario inputs")
+    _set_internal_link(ws, "C6", "Edit assumptions", "Inputs!A150", "Open the active deal and scenario inputs")
 
     # Table header row (Row 7)
     ws.row_dimensions[7].height = 24

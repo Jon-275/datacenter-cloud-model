@@ -30,6 +30,7 @@ from sheets_core import (  # noqa: E402
     build_unit_economics_sheet,
     finalize_capex_links,
 )
+from live_comparison import build_live_comparison  # noqa: E402
 from sheets_exec import build_cover_checks_sheet, build_dashboard_sheet, build_sensitivities_sheet  # noqa: E402
 from sheets_finance import (  # noqa: E402
     build_debt_preferred_sheet,
@@ -73,6 +74,7 @@ def _build_release_registry() -> WorkbookRegistry:
         build_appendix_sheet(wb, ref)
         build_dashboard_sheet(wb, ref)
         build_sensitivities_sheet(wb, ref)
+        build_live_comparison(wb, ref)
         wb._sheets = [wb[n] for n in TAB_ORDER]
         return reg
     finally:

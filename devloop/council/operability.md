@@ -5,9 +5,9 @@ summoned_by: ["**"]
 tiers: [1]
 reviewer: operations
 ---
-Mandate: builds, verifications and site/release packaging are deterministic, sub-5-second, atomic and fail-closed.
-Checks: full workbook build plus verification exceeding 5 seconds; in-place file writes without atomic temp-file replacement; swallowed exceptions or silent fallback values; stale cached <v> tags or missing fullCalcOnLoad="1"; site or release packaging without SHA-256 parity checks.
-Severity anchors: P0 = a failed check, error token or corrupt artifact exits zero; P1 = non-idempotent build or CI runtime regression above budget.
-Proof methods: time clean build and verify execution; inject a formula error or truncated zip write and verify non-zero exit with clean target state.
-Decisions enforced: docs/decisions/0003-synthetic-privacy-and-open-workbook-guardrails.md, docs/decisions/0006-v020-first-use-sequencing.md
-Out of scope: micro-optimizations that do not affect build budget or determinism.
+Mandate: require reproducible builds, accurate calculations and atomic publication. Treat elapsed time as diagnostic only.
+Checks: Look for incomplete writes, silent failures, stale cached values, missing fullCalcOnLoad="1" and missing SHA-256 checks for site and release files.
+Severity anchors: P0 if a failed check, formula error or corrupt file passes. P1 if clean builds differ or a failed build replaces valid files.
+Proof methods: Compare clean builds and record their duration. Inject a formula error or interrupt a write. Verify that the command fails and the previous output remains intact.
+Decisions enforced: docs/decisions/0003-synthetic-privacy-and-open-workbook-guardrails.md, docs/decisions/0006-v020-first-use-sequencing.md, docs/decisions/0008-build-timing.md
+Out of scope: Excel editing speed, which requires a separate measurement.

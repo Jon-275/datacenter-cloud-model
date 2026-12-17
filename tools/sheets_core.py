@@ -13,6 +13,7 @@ from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
 from model_input_rules import MODEL_INPUT_RULES, PHASE_CAPACITY_KEYS, RULE_POS
 from model_data import CHIP_CATALOG, DEFAULT_INPUTS, SCENARIOS
 from start_here import _set_internal_link
+from input_validation import _cell_guard_term
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
@@ -32,7 +33,6 @@ from xl_styles import (
     FMT_MULT,
     FMT_PCT,
     FMT_PCT_2,
-    FONT_DETAIL_TITLE,
     FONT_INPUT_SELECTED,
     FONT_NOTE,
     FONT_REPORT_SECTION,
@@ -88,6 +88,32 @@ def _valid_selection(selector: str, last_id: int) -> str:
     return f"IF(ISNUMBER({selector}),AND({selector}=INT({selector}),{selector}>=1,{selector}<={last_id}),FALSE)"
 
 
+DEAL_CHOICES = ("Self-build", "Leased colo", "Token sales", "Landlord", "Retrofit")
+STRESS_CHOICES = ("Base", "Upside", "Downside", "Delay")
+
+
+def selector_rule(options: tuple[str, ...]) -> ValidationRule:
+    """Offer plain labels first and preserve numeric imports and keyboard entry."""
+    choices = (*options, *(str(i) for i in range(1, len(options) + 1)))
+    return ValidationRule(
+        "list",
+        None,
+        ",".join(choices),
+        None,
+        "Choose an item from the list.",
+        "Select by name",
+        "Choose a name or enter its number.",
+    )
+
+
+def selector_number(coord: str, options: tuple[str, ...]) -> str:
+    """Translate the selected name once for all schedules, preserving invalid-ID checks."""
+    switch = "0"
+    for i, label in reversed(list(enumerate(options, 1))):
+        switch = f'IF({coord}="{label}",{i},{switch})'
+    return f"=IF(ISNUMBER({coord}),{coord},{switch})"
+
+
 def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     """Build the editable deal and scenario source tables and their first-use controls."""
     ws = wb.create_sheet(SH_INPUTS)
@@ -95,19 +121,19 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.sheet_view.showGridLines = False
     ws.freeze_panes = "D7"
-    ws.cell(1, 1, "Deal assumptions").font = FONT_DETAIL_TITLE
+    _set_internal_link(ws, "A1", "Deal Setup", "'Inputs'!A150", "Return to the active deal and pricing terms")
     ws.merge_cells("B1:C1")
     ws.merge_cells("D1:E1")
     ws.merge_cells("F1:G1")
     _set_internal_link(ws, "B1", "Review Summary", "'Summary'!B1", "Read the updated report")
-    _set_internal_link(ws, "D1", "Compare cases", "'Sensitivities'!A65", "Compare with a fixed reference")
+    _set_internal_link(ws, "D1", "Compare cases", "'Sensitivities'!A90", "Compare stresses on this deal")
     _set_internal_link(ws, "F1", "Back to Start Here", "'Start Here'!B3", "Open the workbook task list")
     ws.merge_cells("D2:F2")
     write_cell(
         ws,
         2,
         4,
-        "Set C4 and C5. Edit the listed source.\n1 Base · 2 Upside · 3 Downside · 4 Delay",
+        "Choose a name in C4 and C5.\nSelect Deal Setup for key terms.",
         align=ALIGN_WRAP_LEFT,
     )
     _set_internal_link(ws, "A3", "Check results", "'Checks'!A20", "Review checks and open actions")
@@ -132,18 +158,22 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     a_map: dict[str, Any] = {}
     ref["assump"] = a_map
     q_in = qsheet(SH_INPUTS)
-    deal_valid = _valid_selection("$C$4", len(DEAL_PRESETS))
-    scenario_valid = _valid_selection("$C$5", len(SCENARIOS))
+    ws["K6"] = selector_number("$C$4", DEAL_CHOICES)
+    ws["K7"] = selector_number("$C$5", STRESS_CHOICES)
+    ws.column_dimensions["K"].hidden = True
+    ws.column_dimensions["L"].hidden = True
+    deal_valid = _valid_selection("$K$6", len(DEAL_PRESETS))
+    scenario_valid = _valid_selection("$K$7", len(SCENARIOS))
     deal_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(DEAL_PRESETS)))
     scenario_columns = ",".join(f'"{get_column_letter(col)}"' for col in range(5, 5 + len(SCENARIOS)))
-    deal_column = f"CHOOSE($C$4,{deal_columns})"
-    scenario_column = f"CHOOSE($C$5,{scenario_columns})"
+    deal_column = f"CHOOSE($K$6,{deal_columns})"
+    scenario_column = f"CHOOSE($K$7,{scenario_columns})"
     no_fill = PatternFill()
     table_rule = Border(bottom=THIN_GRAY)
     deal_edit_ranges = ["E6:I6"]
     section_links: dict[str, str] = {}
 
-    write_cell(ws, 4, 1, "Active deal (1-5)", bold=True)
+    write_cell(ws, 4, 1, "Choose a deal", bold=True)
     write_cell(ws, 4, 2, f'=IF({deal_valid},"Edit "&{deal_column},"Invalid ID")', bold=True, align=ALIGN_CENTER)
     write_cell(ws, 4, 3, 1, num_fmt=FMT_INT, is_input=True, bold=True, fill=FILL_INPUT)
     ws.merge_cells("D4:F4")
@@ -151,29 +181,27 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         4,
         4,
-        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$C$4)&" · Deal inputs "&{deal_column},"Invalid deal ID")',
+        f'=IF({deal_valid},INDEX($E$6:$I$6,1,$K$6)&" · Deal inputs "&{deal_column},"Invalid deal ID")',
         font=FONT_INPUT_SELECTED,
         align=ALIGN_WRAP_LEFT,
     )
 
-    a_map["active_deal_id"] = f"{q_in}!$C$4"
+    a_map["active_deal_id"] = f"{q_in}!$K$6"
     a_map["active_deal_id_row"] = 4
     if reg is not None:
         reg.register_cell(
-            "inputs", "active_deal_id", SH_INPUTS, "C", 4, editable=True, rule=MODEL_INPUT_RULES["active_deal_id"]
+            "inputs", "active_deal_id", SH_INPUTS, "C", 4, editable=True, rule=selector_rule(DEAL_CHOICES)
         )
 
-    write_cell(ws, 5, 1, "Active scenario (1-4)", bold=True)
+    write_cell(ws, 5, 1, "Choose a scenario", bold=True)
     write_cell(ws, 5, 2, f'=IF({scenario_valid},"Edit "&{scenario_column},"Invalid ID")', bold=True, align=ALIGN_CENTER)
     write_cell(ws, 5, 3, 1, num_fmt=FMT_INT, is_input=True, bold=True, fill=FILL_INPUT)
     ws.merge_cells("D5:F5")
 
-    a_map["scenario_id"] = f"{q_in}!$C$5"
+    a_map["scenario_id"] = f"{q_in}!$K$7"
     a_map["scenario_id_row"] = 5
     if reg is not None:
-        reg.register_cell(
-            "inputs", "scenario_id", SH_INPUTS, "C", 5, editable=True, rule=MODEL_INPUT_RULES["scenario_id"]
-        )
+        reg.register_cell("inputs", "scenario_id", SH_INPUTS, "C", 5, editable=True, rule=selector_rule(STRESS_CHOICES))
 
     # Row 6: Table Column Headers
     a_map["deal_header_row"] = 6
@@ -224,6 +252,12 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ) -> str:
         """Build an editable deal row using its shared model rule."""
         nonlocal r
+        # Check original cells before INDEX can turn a missing value into zero.
+        guards = [_cell_guard_term(f"{col}{r}", MODEL_INPUT_RULES[key]) for col in "EFGHI"]
+        if None in guards:
+            raise ValueError(f"Missing validation for {key}")
+        terms = ",".join(str(g) for g in guards)
+        ws[f"L{r}"] = f"=IFERROR(CHOOSE($K$6,{terms}),1)"
         is_top10 = key in TOP_10_DRIVER_KEYS
         set_row_height(ws, r, HT_INPUT_ROW)
         write_cell(ws, r, 1, label, bold=is_top10)
@@ -232,7 +266,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             3,
-            f"=IFERROR(INDEX(E{r}:I{r},1,IF($C$4>=1,$C$4,99)),0)",
+            f"=IFERROR(INDEX(E{r}:I{r},1,IF($K$6>=1,$K$6,99))*1,0)",
             num_fmt=fmt,
             bold=True,
             fill=FILL_SELECTED,
@@ -1039,8 +1073,8 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Used when Terminal Method = 2",
     )
 
-    # Bottom Section 8: Global Stress Matrix (Cols E..H indexed by $C$5)
-    sec("8. Global Stress Overlay Matrix (Indexed via $C$5 Across Cols E:H)", "Scenario drivers")
+    # Bottom Section 8: Global Stress Matrix (Cols E..H indexed by $K$7)
+    sec("8. Scenario drivers shared across all deals", "Scenario drivers")
     grp5_start = r
     set_row_height(ws, r, 32)
     for c_i, h_txt in [
@@ -1066,7 +1100,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         5,
         4,
-        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$C$5)&" · Stress drivers "&{scenario_column},"Invalid scenario ID")',
+        f'=IF({scenario_valid},INDEX($E${r}:$H${r},1,$K$7)&" · Stress drivers "&{scenario_column},"Invalid scenario ID")',
         font=FONT_INPUT_SELECTED,
         align=ALIGN_WRAP_LEFT,
     )
@@ -1131,7 +1165,9 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             RULE_DELTA_PCT,
         ),
     ]
-    for skey, slbl, sunit, sfmt, svals, srule in scen_rows:
+    for guard_row, (skey, slbl, sunit, sfmt, svals, srule) in enumerate(scen_rows, 155):
+        violations = ",".join(str(_cell_guard_term(f"{col}{r}", srule)) for col in "EFGH")
+        ws[f"K{guard_row}"] = f"=IFERROR(CHOOSE(K7,{violations}),1)"
         set_row_height(ws, r, HT_INPUT_ROW)
         write_cell(ws, r, 1, slbl)
         write_cell(ws, r, 2, sunit, align=ALIGN_CENTER)
@@ -1139,7 +1175,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             3,
-            f"=IFERROR(INDEX(E{r}:H{r},1,IF($C$5>=1,$C$5,99)),0)",
+            f"=IF(K{guard_row}=0,INDEX(E{r}:H{r},1,$K$7),0)",
             num_fmt=sfmt,
             bold=True,
             fill=FILL_SELECTED,
@@ -1292,10 +1328,22 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Eligible share of replacement equipment placed in service. The rest uses the planning life.",
     )
 
+    # Catalog rates matter only for rental deals without a committed override.
+    def catalog_rate_ok(key: str) -> str:
+        """Test the source before applying a scenario or converting a blank to zero."""
+        rate = f"INDEX({q_sp}!W{cs}:W{ce},C{a_map[key + '_row']})"
+        return f"AND(ISNUMBER({rate}),{rate}>0)"
+
+    ws["K163"] = (
+        f"=IFERROR(IF(AND(C{a_map['operating_mode_row']}<=2,C{a_map['commit_rate_override_hr_row']}=0),"
+        f"AND({catalog_rate_ok('primary_chip_id')},IF(C{a_map['enable_yr6_refresh_row']}=1,"
+        f"{catalog_rate_ok('refresh_chip_id')},TRUE)),TRUE),FALSE)"
+    )
+    ws["K162"] = f"=AND(K163,SUM(L8:L{r - 1})=0,C{a_map['total_campus_mw_row']}>0)"
     source_fill = conditional_status_fill(FILL_ACTIVE_DEAL)
     for ranges, valid, selector in (
-        (" ".join(deal_edit_ranges), deal_valid, "$C$4"),
-        (f"E{scenario_header_row}:H{last_scenario_row}", scenario_valid, "$C$5"),
+        (" ".join(deal_edit_ranges), deal_valid, "$K$6"),
+        (f"E{scenario_header_row}:H{last_scenario_row}", scenario_valid, "$K$7"),
     ):
         formula = f"IF({valid},COLUMN()-COLUMN($D$6)={selector},FALSE)"
         ws.conditional_formatting.add(ranges, FormulaRule(formula=[formula], fill=source_fill))
@@ -1307,7 +1355,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         a_map["eff_g1_commit_rate_hr_row"],
         3,
-        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g1_r}>=1,C{g1_r},99)),0))*{price_local}",
+        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g1_r}>=1,C{g1_r},99))*1,0))*{price_local}",
         num_fmt=effective_rate_format,
         bold=True,
         fill=FILL_SUBTOTAL,
@@ -1317,7 +1365,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         ws,
         a_map["eff_g2_commit_rate_hr_row"],
         3,
-        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g2_r}>=1,C{g2_r},99)),0))*{price_local}",
+        f"=IF(C{ov_r}>0,C{ov_r},IFERROR(INDEX({q_sp}!W{cs}:W{ce},IF(C{g2_r}>=1,C{g2_r},99))*1,0))*{price_local}",
         num_fmt=effective_rate_format,
         bold=False,
         fill=FILL_ZEBRA,

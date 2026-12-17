@@ -69,11 +69,11 @@ class InputsNavigationTests(unittest.TestCase):
                 self.assertNotIn("$", cell.number_format)
                 self.assertFalse(cell.protection.locked)
                 (rule,) = [rule for rule in self.inputs.data_validations.dataValidation if address in rule]
-                self.assertEqual(
-                    (rule.type, rule.operator, rule.formula1, rule.formula2), ("whole", "between", "1", upper_limit)
-                )
+                self.assertEqual(rule.type, "list")
+                self.assertIn("Leased" if address == "C4" else "Downside", rule.formula1)
+                self.assertIn(upper_limit, rule.formula1)
                 self.assertTrue(rule.showErrorMessage)
-        display_coords = ("B4", "B5", "D4", "D5")
+        display_coords = ("B4", "B5", "D4", "D5", "K6", "K7")
         for address in display_coords:
             self.assertTrue(self.inputs[address].protection.locked)
         self.assertEqual(self.inputs["C6"].value, "Assumption\nRead-only")
@@ -91,6 +91,8 @@ class InputsNavigationTests(unittest.TestCase):
                     self.assertEqual(values[("Inputs", "B5")], f"Edit {scenario_column}")
                     self.assertIn(deal.short_label, values[("Inputs", "D4")])
                     self.assertIn(f"{scenario.scen_id}: {scenario.name}", values[("Inputs", "D5")])
+        named = display.evaluate(self.literals | {("Inputs", "C4"): "Leased colo", ("Inputs", "C5"): "Downside"})
+        self.assertEqual((named["Inputs", "B4"], named["Inputs", "B5"]), ("Edit F", "Edit G"))
         for invalid in (0, 2.5, 6, "2", "bad"):
             with self.subTest(invalid=invalid):
                 values = display.evaluate(self.literals | {("Inputs", "C4"): invalid, ("Inputs", "C5"): invalid})
@@ -117,3 +119,20 @@ class InputsNavigationTests(unittest.TestCase):
                 else:
                     self.assertEqual(values[read_only], self.base_values[read_only])
                     self.assertEqual(values[result], self.base_values[result])
+
+    def test_setup_is_always_reachable_and_only_links_to_editable_sources(self) -> None:
+        """Allow return from any edit, with no second set of inputs."""
+        sheet = self.inputs
+        self.assertEqual(sheet["A1"].hyperlink.location, "'Inputs'!A150")
+        self.assertEqual(sheet["A150"].value, "Deal Setup")
+        self.assertEqual(sheet["D1"].hyperlink.location, "'Sensitivities'!A90")
+        self.assertEqual(sheet["B150"].hyperlink.location, "'Inputs'!A7")
+        for cells in sheet.iter_rows(min_row=150, max_row=175, max_col=9):
+            self.assertTrue(all(cell.protection.locked for cell in cells))
+        for row in (154, *range(157, 176)):
+            link = sheet[f"E{row}"]
+            self.assertIn("HYPERLINK(\"#'Inputs'!\"", link.value)
+            self.assertEqual(link.font.underline, "single")
+            label = self.base_values["Inputs", link.coordinate]
+            self.assertTrue(label.startswith("Edit "))
+            self.assertFalse(sheet[label[5:]].protection.locked)

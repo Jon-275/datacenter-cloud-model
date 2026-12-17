@@ -53,7 +53,9 @@ jobs:
           .venv/bin/python tools/build_site.py --output /tmp/datacenter-site-ci
       - name: Run the full repository test suite
         if: steps.changes.outputs.code != 'false'
-        run: .venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+        run: .venv/bin/python tests/run_suite.py
       - name: Verify byte-for-byte rebuild reproducibility
         id: parity
         if: steps.changes.outputs.code != 'false'

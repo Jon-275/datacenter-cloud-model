@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Center Market Benchmarks"
+  short_description: "Compare deal terms with dated, comparable quotes"
+  default_prompt: "Use $dc-market-benchmarking to check the pricing and power assumptions against comparable market sources."

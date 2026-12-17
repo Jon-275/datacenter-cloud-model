@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Center Model Audit"
+  short_description: "Reconcile project cash flows and challenge assumptions"
+  default_prompt: "Use $dc-model-audit to independently check the workbook, cash flows and credit terms before review."

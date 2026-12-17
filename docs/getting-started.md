@@ -2,7 +2,7 @@
 
 In this example, you'll change the price of a chip-hour at a leased site, check the effect on returns and save a report.
 
-Open v0.5.0 in desktop Excel. Save a working copy so you can return to the original figures. Set **Formulas → Calculation Options** to **Automatic**.
+Open v0.6.0 in desktop Excel. Save a working copy so you can return to the original figures. Set **Formulas → Calculation Options** to **Automatic**.
 
 [Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [View the summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md)
 
@@ -14,40 +14,40 @@ Page 1 shows a projected internal rate of return (IRR) of 29.8% before financing
 
 On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment depreciation lowers the margin from 89.2% to 55.8%.
 
-## 2. Select a case and edit its drivers
+## 2. Set up the deal
 
-1. Select **Edit case** on Summary. Set `Inputs!C4` to `2` for **GB300 Leased-Colo**. Leave `C5` at `1` to compare the two Base Cases. Deal 2 also changes the service dates, cooling and GPU life. To continue the example, change `C5` to `3` for **Downside Case**.
-2. Select **Committed chip-hour pricing**. Look for **Edit F51** and enter `6.10` in `F51`. Column F holds Deal 2 assumptions. The Downside multiplier is in `Inputs!G120` under **Scenario drivers**.
-3. Select **Review Summary**. Look for **Custom assumptions** in the caption. The Downside multiplier gives an effective price of `$6.10 × 0.85 = $5.185` per chip-hour. Pages 1 and 2 show this rate. Page 4 shows the override and the rate for each generation.
+1. Select **Edit case** on Summary. In the fixed rows at the top of Inputs, choose **Leased colo** in `C4` and **Downside** in `C5`. The deal label should show **GB300 Leased-Colo**.
+2. In **Deal Setup**, find **Committed price override** and select **Edit F51**. Enter `6.10`. Select **Deal Setup** at the top left to return.
+3. Check the opening rate. The offer is $6.10 per chip-hour. The Downside multiplier in `Inputs!G120` gives an effective price of `$6.10 × 0.85 = $5.185`. The price override now shows **Changed**. The other sample terms still need review.
 
-## 3. Check exceptions
+## 3. Compare scenarios
 
-On Summary, compare combined debt service coverage (2.39x) with the weakest quarter (1.88x in Q1 2029) on page 3. The lender test uses the combined figure.
+Select **Compare cases** to open **Live scenario comparison**. Read the Base and Downside columns.
 
-Select **Open reviews** on Summary or **Check results** on Inputs. Two items need information from the host even when the model and debt checks pass.
+Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values. Both cases use the same offer. Downside also changes utilization, costs, borrowing spreads and the rate after the first contract.
 
-1. Select **Air or host review**. Look four rows above the host review at `D15` for **Pending host data**. Ask the host for emissions data. Select **Back to open reviews**.
-2. Select **Rack and slab evidence**. Ask the host to confirm the floor can carry the racks. Select **Back to open reviews**.
+Downside requires another $451.0M of sponsor equity, calculated before rounding. Use **Custom** to try your own changes. Only the four standard scenarios can drive Summary. Leave Downside selected for this example.
 
-See [Checks](workbook-schedules.md#checks) for other flags.
+## 4. Review open items
 
-## 4. Compare with a reference
+Select **Review Summary**. On page 3, compare combined debt service coverage (2.39x) with the weakest quarter (1.88x in Q1 2029). The lender tests the combined figure.
 
-On Checks, select **Back to Summary**, then **Compare cases**. Enter `2` for **Deal 2 Base** in `Sensitivities!B66`. This changes only the comparison.
+Select **Open reviews**. Even with passing model and debt checks, the host needs to confirm two things.
 
-Sponsor equity IRR is `42.03%` versus `69.73%` for the December 3, 2026 Deal 2 Base snapshot. The 27.70 percentage-point gap uses unrounded values and reflects the Downside stress, the price override, and model changes since the snapshot.
+1. **Air or host review** opens the emissions screen. Ask the host for site emissions data. Select **Back to open reviews**.
+2. Read `Checks!F14`. The replacement racks weigh 1,800 kg each, below the 2,000 kg limit. Floor loading reaches 25 kN/m² against a limit of 24. Select **Rack and slab evidence** to see the limits. Ask the host to confirm both ratings. Select **Back to open reviews**.
 
-For a like-for-like test, save a copy of your current case and change one assumption at a time. Select **Review Summary** to prepare the report.
+On Checks, select **Due diligence** to find owners, evidence and follow-up actions. Select a review to trace its result. See [Checks](workbook-schedules.md#checks) for other flags.
 
 ## 5. Export Summary
 
-Select **Summary** alone. In **File → Print**, choose **Active Sheets**, Letter paper, and portrait. Confirm four pages. Look for **GB300 Leased-Colo**, **Downside Case**, and **Custom assumptions** on page 4 before saving a PDF.
+Return to **Due diligence** on Checks and select **Back to Summary**. Choose **File → Print** and print only the active Summary sheet. Choose Letter paper and portrait. Confirm four pages and look for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions** before saving a PDF.
 
-After saving the report, restore the sample. Set `Inputs!F51` to `0` to use the catalog price. Set `Inputs!C4`, `Inputs!C5` and `Sensitivities!B66` to `1`. Confirm the original returns on Summary.
+To restore the example, enter `0` in `Inputs!F51` for catalog pricing. Set `Inputs!C4` and `Inputs!C5` to `1` for Deal 1 Base. Confirm the original returns on Summary.
 
 ## Worked examples
 
-Use these Base Case results to check an unedited copy. To compare Deal 2 with the historical reference above, look at the second row. The current Base Case uses the catalog price and shows a sponsor IRR of 69.3%.
+Use these Base Case results to check an unedited copy. Deal 2 in the second row uses the catalog price and shows a sponsor IRR of 69.3%.
 
 For the useful life test, select Deal 1 Base and change `Inputs!E12`. Restore it to `5` when finished. For the delay test, set `Inputs!C5` to `4`, then restore it to `1`.
 

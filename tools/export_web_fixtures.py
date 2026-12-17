@@ -225,8 +225,8 @@ class ModelFixtures:
 
 # Curated plain-English metadata per parameter key for `docs/input-reference.md`
 INPUT_METADATA: dict[str, tuple[str, str]] = {
-    "active_deal_id": ("1..5", "Selects active reference deal column (E:I) copied into Column C."),
-    "scenario_id": ("1..4", "Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers."),
+    "active_deal_id": ("Name or 1..5", "Choose a deal by name or number to set the active column."),
+    "scenario_id": ("Name or 1..4", "Choose Base, Upside, Downside or Delay."),
     "operating_mode": ("1..4", "1=Self-Build Neocloud, 2=Leased-Colo, 3=Token Factory, 4=Turnkey PropCo."),
     "primary_chip_id": ("1..9", "Gen-1 accelerator SKU deployed across Phases 1-3 at initial RFS."),
     "refresh_chip_id": ("1..9", "If row 15 is on, each phase switches to this chip after the contract term in row 55."),
@@ -781,8 +781,8 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         r += 1
 
     s0 = "Deal and stress controls"
-    add_item(s0, "INPUT", "active_deal_id", "Active Reference Deal (1-5)", "Deal 1-5", 1)
-    add_item(s0, "INPUT", "scenario_id", "Global Stress Overlay (1-4)", "Scen 1-4", 1)
+    add_item(s0, "INPUT", "active_deal_id", "Choose a deal", "Deal 1-5", 1)
+    add_item(s0, "INPUT", "scenario_id", "Choose a scenario", "Scen 1-4", 1)
     r += 1  # Row 6 = Table column header row
 
     s1 = "1. Global operating mode, hardware, cooling and workload selectors"
@@ -1558,7 +1558,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
         "0.0%",
     )
 
-    s8 = "8. Global stress overlay parameter matrix"
+    s8 = "8. Scenario drivers shared across all deals"
     r += 2  # Section banner + scenario header row
     s_base = SCENARIOS[0]
     scen_defs = [
@@ -1590,7 +1590,7 @@ def _synthesize_inputs_rows_fallback() -> tuple[InputRowFixture, ...]:
                 default_display=format_input_value(sval, sunit, sfmt),
                 bounds_display=sbnd,
                 modes_display="All",
-                note="Indexed across Global Stress Overlays 1-4 via C5.",
+                note="Uses the scenario selected in C5.",
             )
         )
         r += 1

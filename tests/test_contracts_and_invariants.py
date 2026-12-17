@@ -401,9 +401,11 @@ class EngineCoreAndInvariantsTests(unittest.TestCase):
 
         # Verify Inputs C4/C5 + Cols E:I contract
         a = self.ref["assump"]
-        self.assertEqual(a["active_deal_id"], "'Inputs'!$C$4")
+        self.assertEqual(self.reg.cell("inputs", "active_deal_id").coord, "C4")
+        self.assertEqual(a["active_deal_id"], "'Inputs'!$K$6")
         self.assertEqual(a["active_deal_id_row"], 4)
-        self.assertEqual(a["scenario_id"], "'Inputs'!$C$5")
+        self.assertEqual(self.reg.cell("inputs", "scenario_id").coord, "C5")
+        self.assertEqual(a["scenario_id"], "'Inputs'!$K$7")
         self.assertEqual(a["scenario_id_row"], 5)
         self.assertEqual(a["deal_header_row"], 6)
         self.assertIn("commit_rate_override_hr", a)

@@ -27,6 +27,17 @@ from excel_eval import (  # noqa: E402
 
 
 class ExcelEvalTests(unittest.TestCase):
+    def test_internal_edit_link(self) -> None:
+        """A task link must stay inside the workbook and return its visible label."""
+        formula = '=HYPERLINK("#\'Inputs\'!"&A1,"Edit "&A1)'
+        graph = compile_workbook({("Inputs", "B1"): formula}, {"Inputs"})
+        self.assertEqual(graph.evaluate({("Inputs", "A1"): "F51"})["Inputs", "B1"], "Edit F51")
+        with self.assertRaises(FormulaEvalError):
+            compile_workbook({("Inputs", "B1"): '=HYPERLINK("https://example.com","Edit")'}, {"Inputs"}).evaluate({})
+
+        with self.assertRaises(FormulaEvalError):
+            compile_workbook({("Inputs", "B1"): '=HYPERLINK("#Inputs!E8","Edit F51")'}, {"Inputs"}).evaluate({})
+
     def test_reuse_only_identical_formula_graphs(self) -> None:
         """Literal edits must recalculate. Formula or sheet edits require validation again."""
         cells = {("Loan", "D8"): "='Rates'!C1*2"}

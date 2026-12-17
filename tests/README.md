@@ -49,8 +49,13 @@ Run lint, privacy, workbook DAG, and unit test suites before opening or updating
 .venv/bin/ruff format --check tools tests
 .venv/bin/python tools/check_workbook_privacy.py --tracked
 .venv/bin/python tests/verify_workbook.py
-.venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v
+OPENBLAS_NUM_THREADS=1 .venv/bin/python tests/run_suite.py
 ```
+
+CI uses four processes on one runner. Each module runs together, with its own temporary
+directory. The run fails if a test fails or if the results differ from the list of
+discovered test IDs. For a serial run, use
+`.venv/bin/python -m unittest discover -s tests -p 'test_*.py' -v`.
 
 | Test suite | What it verifies |
 | --- | --- |

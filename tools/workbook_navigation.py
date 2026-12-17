@@ -69,7 +69,7 @@ def build_preset_status(wb: Workbook, ref: dict[str, Any]) -> None:
     ws = wb["Inputs"]
     ws.column_dimensions["K"].hidden = True
     for row, count in ((4, len(DEAL_PRESETS)), (5, len(SCENARIOS))):
-        selector = f"$C${row}"
+        selector = f"$K${row + 2}"
         ws[f"K{row}"] = (
             f"=IF(ISNUMBER({selector}),AND({selector}=INT({selector}),{selector}>=1,{selector}<={count}),FALSE)"
         )
@@ -88,7 +88,8 @@ def build_preset_status(wb: Workbook, ref: dict[str, Any]) -> None:
                 raise ValueError(f"Expected a numeric preset at {sheet}!{seed.coordinate}")
             source = f"{qsheet(sheet)}!{seed.coordinate}"
             terms.append(f"IF(AND(ISNUMBER({source}),{source}={seed.value}),0,1)")
-        ws[f"K{flag_row}"] = f"=IF($K${selector_row},IFERROR(CHOOSE($C${selector_row},{','.join(terms)}),1),0)"
+        ws[f"K{flag_row}"] = f"=IF($K${selector_row},IFERROR(CHOOSE($K${selector_row + 2},{','.join(terms)}),1),0)"
+        ref.setdefault("preset_flags", {})[sheet, first_row] = f"K{flag_row}"
         flag_row += 1
     ws["K3"] = "=" + _catalog_edits(wb, ref, reg)
     ws["K2"] = (

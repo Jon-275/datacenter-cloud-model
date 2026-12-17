@@ -1,6 +1,6 @@
 # Inputs reference
 
-Select the deal in `Inputs!C4` and the stress in `C5`. Check the source columns beside the selectors before editing. A change to a stress can affect every deal using it.
+Select **Deal Setup**. In `Inputs!C4` and `C5`, choose a deal and scenario by name or number. Use the edit links beside the selected terms. **Advanced terms** opens the full list. Changes to standard scenario drivers affect every deal that uses them.
 
 | Where to edit | What to enter |
 | --- | --- |
@@ -37,12 +37,12 @@ Check these assumptions before comparing returns. The default column shows the s
 
 ## Selector code tables
 
-Use whole numbers for these selections. The Modes column in the detailed tables shows where an input applies. For example, M2 means leased colocation. All means all four modes.
+Choose a name or number for the deal and scenario. Use whole numbers for the other selections. The Modes column in the detailed tables shows where an input applies. For example, M2 means leased colocation. All means all four modes.
 
 | Selector | Valid codes and meanings |
 | --- | --- |
 | Reference Deal (`C4`) | `1` = GB300 Self-Build · `2` = GB300 Leased-Colo · `3` = Rubin Token Factory · `4` = Turnkey PropCo · `5` = Air Retrofit / Custom |
-| Global Stress (`C5`) | `1` = Base Case · `2` = Upside Case · `3` = Downside Case · `4` = 6-Mo Energization Delay (`+2` qtr RFS slip, `+8%` CapEx, 3 percentage point drop in spot and inference utilization, `+5.0%` electricity tariff multiplier, `+75 bps` spread) |
+| Scenario (`C5`) | `1` = Base Case · `2` = Upside Case · `3` = Downside Case · `4` = 6-Mo Energization Delay (`+2` qtr RFS slip, `+8%` CapEx, 3 percentage point drop in spot and inference utilization, `+5.0%` electricity tariff multiplier, `+75 bps` spread) |
 | Operating Mode | `1` = Self-Build Neocloud (`M1`) · `2` = Leased-Colo Neocloud (`M2`) · `3` = Full-Stack Token Factory (`M3`) · `4` = Turnkey PropCo Landlord (`M4`) |
 | Accelerator SKU | `1` = HGX H200 Air · `2` = DGX/HGX B200 · `3` = GB200 NVL72 · `4` = GB300 NVL72 · `5` = Vera Rubin VR200 NVL72 · `6` = Instinct MI355X · `7` = Helios MI455X · `8` = TPU v7 Ironwood · `9` = Trainium3 UltraServer |
 | Cooling Tier | `1` = Tier A Air (`<=50 kW`) · `2` = Tier B Air + L2A Sidecar (`<=145 kW`) · `3` = Tier C Chiller DLC (`<=260 kW`) · `4` = Tier D Warm-Water DLC (`ASHRAE W45`, `<=300 kW`) |
@@ -65,8 +65,8 @@ Use whole numbers for these selections. The Modes column in the detailed tables 
 
 | Row | Parameter | Units | Default | Bounds | Modes | Notes |
 | ---: | --- | --- | ---: | --- | --- | --- |
-| 4 | Active deal (1-5) | Deal ID | 1 | 1..5 | All | Selects active reference deal column (E:I) copied into Column C. |
-| 5 | Active scenario (1-4) | Scenario ID | 1 | 1..4 | All | Applies Base, Upside, Downside, or 6-Month Energization Delay multipliers. |
+| 4 | Choose a deal | Deal ID | 1 | Self-build, Leased colo, Token sales, Landlord, Retrofit, 1, 2, 3, 4, 5 | All | Choose a deal by name or number to set the active column. |
+| 5 | Choose a scenario | Scenario ID | 1 | Base, Upside, Downside, Delay, 1, 2, 3, 4 | All | Choose Base, Upside, Downside or Delay. |
 
 <a id="architecture-operating-mode-and-accounting-selectors"></a>
 
@@ -237,9 +237,9 @@ Use whole numbers for these selections. The Modes column in the detailed tables 
 | 116 | Terminal Valuation Method (1=Mult/Cap, 2=Salvage) | Code 1-2 | 1 | 1..2 | All | 1 = Exit Cap Rate (Mode 4) or EV/EBITDA (Modes 1-3); 2 = Asset Salvage. |
 | 117 | End-of-Horizon Hardware Salvage (% Active BOM) | % | 10.0% | 0%..100% | M1, M2, M3 | Terminal hardware residual value % of active gross IT BOM under Method 2. |
 
-<a id="global-stress-overlay-matrix-indexed-via-c-5-across-cols-e-h"></a>
+<a id="scenario-drivers-shared-across-all-deals"></a>
 
-## Global stress overlay matrix (indexed via $C$5 across Cols E:H)
+## Scenario drivers shared across all deals
 
 **Rows 120-126.**
 

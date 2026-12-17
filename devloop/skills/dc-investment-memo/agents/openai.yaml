@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Center Investment Memo"
+  short_description: "Prepare an investment memo and committee slides"
+  default_prompt: "Use $dc-investment-memo to draft a committee memo and slides from the verified cases."

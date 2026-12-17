@@ -121,6 +121,8 @@ Compare the project cash flows in row 10 with the sponsor's cash flows in row 15
 
 Select **Open reviews** on Summary or **Check results** on Inputs to open **Open reviews and modeled adjustments**. Each row gives a next action and links to its evidence. The air review link on Summary opens the emissions check. Select **Air planning screen** to see the evidence. The **Model integrity and required debt coverage** verdict is in the master row (`D18`) above this section. Review debt yield and site, host, and engineering findings on their own rows.
 
+Select **Due diligence** to see the responsible party and evidence needed. **Stop** means a check failed. **Review** calls for a decision or evidence. **Costed** means the model includes a cooling or floor upgrade. Confirm the allowance with engineering. **Clear** applies only to the stated test.
+
 Checks use the full precision of each ratio and threshold. Summary marks values as rounded when a ratio below its threshold displays as equal.
 
 | Check code | What it verifies | Action if flagged (`REVIEW`, `AUTO-*`, or `FAIL`) |

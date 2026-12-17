@@ -1,0 +1,4 @@
+interface:
+  display_name: "Data Center Deal Intake"
+  short_description: "Turn project documents into a sourced workbook case"
+  default_prompt: "Use $dc-deal-intake to map these project documents into a new private case and list missing terms."

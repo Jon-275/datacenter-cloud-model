@@ -112,16 +112,16 @@ def render_index_html(fx: Any) -> str:
               <p>Open Summary to see the case, returns, peak debt and open reviews.</p>
             </li>
             <li>
-              <h3>Select a case and edit its drivers</h3>
-              <p>Set the deal and stress in <code>Inputs!C4:C5</code>, then edit the indicated source cell.</p>
+              <h3>Set up the deal</h3>
+              <p>Choose a deal and scenario by name. Use Deal Setup to review the key terms.</p>
             </li>
             <li>
-              <h3>Check exceptions</h3>
-              <p>Open Checks to review model integrity, required debt coverage and any open actions.</p>
+              <h3>Compare scenarios</h3>
+              <p>Compare the same deal across five scenarios. See how much equity each requires.</p>
             </li>
             <li>
-              <h3>Compare with a reference</h3>
-              <p>Use Sensitivities to compare the live case with a dated reference snapshot.</p>
+              <h3>Review open items</h3>
+              <p>Open Due diligence on Checks to find the owner and evidence for each issue.</p>
             </li>
             <li>
               <h3>Export Summary</h3>
@@ -133,7 +133,7 @@ def render_index_html(fx: Any) -> str:
 
       <section id="modes" class="wrap section-tight">
         <h2 id="canvas-heading">Compare four operating models</h2>
-        <p>Choose a deal in <code>Inputs!C4</code>. To change its operating model, edit the blue cell in that deal's column in <code>Inputs!E8:I8</code>.</p>
+        <p>Choose the closest example on Inputs. Deal Setup shows the key terms for the selected operating model.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="canvas-heading">
           <table class="data-table">
             <caption>Comparison of revenue, assets, costs, and financing across the four supported operating modes</caption>
@@ -496,7 +496,7 @@ def render_explorer_html(fx: Any) -> str:
 
       <section id="deals" class="wrap section-tight">
         <h2 id="deals-heading">1. Five Base Case snapshots</h2>
-        <p>Each snapshot uses <code>Inputs!C5 = 1</code>. Set <code>Inputs!C4</code> to a deal from <code>1</code> through <code>5</code> to reproduce it. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
+        <p>These examples use Base. Choose a deal on Inputs to reproduce it. Use Compare cases in Excel to test changes to that deal. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
         <div class="story-callout">
           The leased case shows ${d2.sources_uses.total_m / 1000:,.2f}B in 10-year capital uses and a {d2.lev_irr_pct:.1%} sponsor equity IRR.
           The self-build case shows ${d1.sources_uses.total_m / 1000:,.2f}B and {d1.lev_irr_pct:.1%}.

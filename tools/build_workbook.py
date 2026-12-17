@@ -9,6 +9,9 @@ from typing import Any
 
 from openpyxl import Workbook
 
+from deal_setup import build_deal_setup
+from live_comparison import build_live_comparison
+from decision_workflow import build_decision_workflow
 from contracts import TAB_ORDER as _CANONICAL_TABS, WorkbookRegistry
 from excel_eval import evaluate_and_inject_cached_values, reserve_workbook_staging_file
 from export_metrics import bind_model_metrics, save_metrics
@@ -83,6 +86,9 @@ def build_model_workbook(output_path: Path) -> dict[tuple[str, str], Any]:
         build_appendix_sheet(wb, ref)
         build_dashboard_sheet(wb, ref)
         build_sensitivities_sheet(wb, ref)
+        build_deal_setup(wb, ref)
+        build_live_comparison(wb, ref)
+        build_decision_workflow(wb, ref)
 
         # 4. Native stacked-below openpyxl charts
         write_report_chart_sources(wb["Summary"], reg, int(ref["unit"]["tbl_start_r"]))

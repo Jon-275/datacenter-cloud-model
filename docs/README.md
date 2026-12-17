@@ -1,4 +1,4 @@
-# Workbook guides for v0.5.0
+# Workbook guides for v0.6.0
 
 <a id="documentation"></a>
 <a id="get-started"></a>
@@ -14,10 +14,10 @@ Follow the [five-minute walkthrough](getting-started.md) to change a price in th
 | In the workbook | What to do | Where to look |
 | --- | --- | --- |
 | Start Here | Open the sample and note the active deal and scenario. | [Workbook guide](model-guide.md) |
-| Inputs | Choose a deal, set the stress and edit the source cells. | [Inputs reference](input-reference.md) and [market benchmarks](requirements-and-benchmarks.md) |
+| Inputs | Select Deal Setup, choose a scenario and edit the key terms. | [Inputs reference](input-reference.md) and [market benchmarks](requirements-and-benchmarks.md) |
 | Summary | Check returns, peak borrowing and debt coverage. Follow up on open items. | [Read the four pages](model-guide.md#summary) and [interpret check codes](workbook-schedules.md#checks) |
 | Unit Economics and Chip & Cooling Specs | Compare the selling price with the cost per unit. Check the hall can support the racks. | [Costs and equipment](model-guide.md#unit-economics) |
-| Sensitivities | Compare your case with a fixed reference or test a range of prices. | [Case comparisons](model-guide.md#sensitivities) |
+| Sensitivities | Compare five scenarios on the same deal and rank changes to returns. | [Case comparisons](model-guide.md#sensitivities) |
 | Corporate Roll-Up | Set site sizes, start dates and ownership. Review the cash available to the parent. | [Portfolio analysis](model-guide.md#corporate-roll-up) |
 | Appendix | Trace a result back to a quarter or check a formula. | [Calculation schedules](workbook-schedules.md) and [calculation methods](model-methods.md) |
 
