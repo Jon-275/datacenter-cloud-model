@@ -1,0 +1,1 @@
+- Publish the v0.7.0 workbook, Summary PDF, Explorer and walkthrough together.
