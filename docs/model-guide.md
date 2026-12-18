@@ -13,10 +13,15 @@ The five numbered links take you through a single investment. For several sites,
 ## Inputs
 
 1. Choose the closest sample deal in `C4`. Select **Base** in `C5` so you can check your terms before testing a downside.
-2. Select **Deal Setup**. The terms depend on the operating model. Follow the **Edit** link beside each term to its blue source cell. Select **Deal Setup** in `A1` to return.
-3. Compare **Quote** with **Effective** on the opening rate line. If they differ, check the scenario multiplier. Select **Advanced terms** for assumptions outside the list.
+2. Enter the terms in the highlighted deal column, E through I. The **Show** filter in `D6` starts with **Key** and **Section**. Choose **Select All** for advanced and technical inputs. The forecast covers 2027 through 2036.
+3. Select **Deal Setup** in `A1`. Check the unit for each term. **Edit deal** links to the original cell. For a private working copy, enter the site name or location in the matching column of `E178:I178`.
+4. Compare **Quote**, **× stress** and **Effective** on row 154. **Edit stress** changes the selected scenario for every deal. A zero chip-hour override uses the catalog rate. If the sheet says **Check**, correct the missing or invalid term before relying on the result.
 
-**Sample** means the entry matches the example. **Changed** means it differs. Neither label tells you whether the value agrees with a contract. Review the [key assumptions](input-reference.md#key-assumptions-start-here) before relying on the forecast.
+### Check the evidence
+
+On **Deal Setup**, compare **Changed** in column D with **Open** or **Confirmed** in F. Editing a quote changes the forecast. Confirming it records your review. Use the link in column G to [record the source](input-reference.md#check-the-source).
+
+Check the open count in `C176` before switching scenarios. A contract recorded for Base leaves an estimated Downside term open. A zero catalog override stays open too.
 
 ### Four operating models at a glance
 
@@ -44,12 +49,12 @@ Select **Review Summary**. Confirm the deal and scenario at the top of each page
 
 | Page | What to read |
 | --- | --- |
-| 1. Decision and returns | Project and sponsor returns, peak debt and its quarter, and any open reviews. Select the quarter in `B14` to see the property and GPU loan balances. |
-| 2. Unit economics | Active pricing and costs use chip-hours, tokens, or rent. The landlord view shows property gross profit and its percentage of revenue. The table shows selected accelerators. The chart shows all nine. |
+| 1. Decision and returns | Read the active case first. Select `B14` for the loan balances. Compare Base in D and Downside in F for the same offer. Column H shows Downside less Base before rounding. Select a measure to see its calculation. |
+| 2. Unit economics | Active pricing and costs use chip-hours, tokens, or rent. The landlord view shows property gross profit and its percentage of revenue. Check the primary accelerator and the operating forecast. The chart compares all nine accelerators. |
 | 3. Funding and covenants | Compare the combined debt service coverage ratio (DSCR) with the quarterly low. A plus sign marks each year in the test. Select the required DSCR line in `B85` to see the calculation. |
-| 4. Assumptions and checks | The active inputs and check results, including exit, property debt, and equipment tax assumptions. |
+| 4. Assumptions and checks | Check how many key terms still need evidence. Review the active inputs, exit costs, property debt and equipment tax assumptions. |
 
-Project IRR measures the return before financing. Sponsor equity IRR reflects when owners contribute cash and when they get it back. Read the **Sponsor cash-flow bridge** to see how much depends on selling the business. If a return is missing, check **Checks** for input errors and excess customer advances, then read **Return Solver Status** on **Valuation & Returns**.
+Project [IRR](glossary.md#irr) measures the return before financing. Sponsor equity IRR reflects when owners contribute cash and when they get it back. Read the **Sponsor cash-flow bridge** to see how much depends on selling the business. If a return is missing, check **Checks** for input errors and excess customer advances, then read **Return Solver Status** on **Valuation & Returns**.
 
 ### Follow up before sharing
 
@@ -95,9 +100,20 @@ Custom stays on this sheet. Check those seven inputs again when you switch deals
 
 ### Find the biggest risks
 
-Select **Rank shocks**. Each row changes one Base assumption. The tests cut price by 15%, cut utilization by 10 percentage points, delay service by two quarters or raise power costs by 10%. Read the effect on equity IRR alongside the size of the change.
+Select **Rank shocks**. In `B121`, choose **Equity IRR**, **Equity** or **Coverage**. The largest absolute change comes first. The top two available shocks appear on Summary. Each row changes one Base assumption. The tests cut price by 15%, cut utilization by 10 percentage points, delay service by two quarters or raise power costs by 10%. Compare signed changes in percentage points, millions of dollars or multiples of debt service.
 
 **Historical snapshots** contains fixed examples. Select one in `B66`. Check the contract terms before comparing results. If the coverage years differ, the DSCR change shows N/A.
+
+### Test a break-even limit
+
+Select **Break-even** in `C120`. The trials start from live Base and leave the active report unchanged.
+
+1. In `B144`, choose **Price**, **Power**, **Delay** or **Utilization**. Check the unit in `B145`, step in `D145` and status in `F145`.
+2. Enter your sponsor IRR target in `D144`. The sample uses 20%. Enter a common equity limit in millions of dollars in `F144`. Zero uses Base equity.
+3. Read rows 149–151 separately for sponsor return, combined lender coverage and funding. Compare **Pass input** with **Fail input** and check the results alongside them. Use the [tested interval](glossary.md#break-even) when negotiating.
+4. Review the nine trials in `A155:G163`. **All pass** or **None pass** describes only this range. **Nonmonotone** means the results change direction. If a result is missing, check the Base terms and covenant years. A landlord has no utilization test.
+
+For a delay, `B152` gives the first additional quarter over the funding limit. Zero means Base already exceeds it. For power, `B153` gives the first tested tariff that misses a return or coverage target. Check `C153` for which test failed. See [how each trial works](model-methods.md#break-even-trials).
 
 ### Read the sensitivity tables
 
@@ -113,11 +129,12 @@ The five formula-driven grids are screening estimates. Read the note beneath eac
 
 ## Corporate Roll-Up
 
-Compare managed and consolidated IT capacity in the opening row. Managed capacity includes the equity-method joint venture. Consolidated capacity follows the ownership setting.
+Read year-end managed MW in `A2`, consolidated MW in `C2` and fourth-quarter parent cash in `H2` for 2036. Rows 29 and 30 show capacity over time. `D29` and `D30` show the peaks.
 
-1. In rows 6–10, enter the number of sites, capacity per site, start year and ownership for each group. Deal 0 follows the active deal. Deals 1–5 keep their own inputs. All sites use the scenario selected on Inputs.
-2. Check column C and resolve any flagged rows. Each campus uses the size you entered. Compare the [sample joint venture](getting-started.md#review-a-portfolio) with full ownership to see which figures change.
-3. Select **Results**. Read ten-year consolidated revenue in `D38` and the net present value of the parent's equity cash flows in `D59`. Use Excel's **Go To** command to reach `A214`, **Trace equity cash flow**, and see what the parent receives. Check `D240` for unpaid claims.
+1. In rows 6–10, select **Follow active** or a fixed deal in D. Check the source in C. Enter site count in E, MW per site in F and start year in H. All sites use the scenario selected on Inputs.
+2. Choose the ownership method in I and the parent's share in J. Column N explains which capacity consolidates. Test the [sample joint venture](getting-started.md#review-a-portfolio) to see how ownership affects cash.
+3. Enter the pipeline multiple in K. Each 1.0 adds one more group's worth of planned capacity. Column L shows that pipeline in MW. Keep it separate from operating capacity.
+4. Select **Parent cash** in `H3` to trace the balance in `N232` before calls and payouts. A negative value means a funding shortfall. Check `D240` for unpaid claims. Select **Results** to compare ten-year revenue in `D38` with the present value of parent equity cash flows in `D59`.
 
 [Portfolio inputs](input-reference.md#portfolio-inputs) · [Ownership, cash flow and sale proceeds](model-methods.md#multi-campus-corporate-consolidation-and-federal-nol-shield)
 
@@ -135,4 +152,4 @@ Assess tenant default, equipment resale, currency hedges and cross-border taxes 
 <a id="desktop-verification-v040"></a>
 <a id="desktop-verification-v050"></a>
 
-Validated on Mac. Excel 16.118 recalculated the leased example and printed all four Summary pages.
+Use desktop Excel with automatic calculation. Check all four pages in Print Preview before sharing.

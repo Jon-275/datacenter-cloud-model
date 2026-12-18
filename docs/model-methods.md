@@ -158,6 +158,19 @@ The model certifies one root using cash flow sign changes. When there is more th
 
 <a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
 
+## Break-even trials
+
+[Sensitivities](model-guide.md#test-a-break-even-limit) changes one driver from Base and recalculates borrowing at every point. Returns and combined coverage must meet or exceed their targets. Common equity must stay at or below the funding limit.
+
+| Driver | What the nine trials change |
+| --- | --- |
+| Price | Test 40% through 150% of Base. For chip rentals the displayed rate is the opening committed price. Spot prices move too. Inference uses the blended token price. Property rent excludes fees. |
+| Power | Test zero through three times the blended Base tariff per MWh. Keep the generation mix fixed. |
+| Delay | Shift service by zero through eight whole quarters from the original dates. The additional delay above Base subtracts any delay already in Base. |
+| Utilization | Test spot use from zero to 98% of uncommitted capacity or inference use from zero to 90%. |
+
+Read **Minimum** as the lowest passing trial and **Maximum** as the highest. The adjacent failing trial bounds the estimate. Two limits can differ because returns include sale proceeds while coverage uses cash available during the lender's test period.
+
 ## Multi-campus corporate consolidation and Federal NOL shield
 
 Each slot uses its selected deal, phase mix and stress. The model resizes each phase to the slot's megawatts per site and applies the site count before calculating costs, debt and cash. The 100 MW profiles are for comparison. Fixed campus costs and minimum cash apply once per slot.
@@ -174,7 +187,7 @@ HoldCo estimates taxable income from annual book earnings before tax. It adds lo
 
 The parent receives its share of campus cash distributions and contributes its share of funding. Add management fees, subtract overhead, coupons and letter-of-credit fees, and replace consolidated campus tax payments with the group estimate. Changes in cash escrow replaced by letters of credit also affect parent cash.
 
-Borrowing funds shortfalls. The parent calls equity for the remaining deficit and retains surplus cash up to outstanding note principal and letter-of-credit substitutions. Distributions come from cash above those claims. With no enabled campuses, an unused credit facility can still incur a commitment fee.
+On **Corporate Roll-Up**, the parent cash line shows the last quarter of each year before equity calls and payouts. Use the quarterly columns to find earlier funding needs. Borrowing funds shortfalls. The parent calls equity for the remaining deficit and retains surplus cash up to outstanding note principal and letter-of-credit substitutions. Distributions come from cash above those claims. With no enabled campuses, an unused credit facility can still incur a commitment fee.
 
 ### Sale and parent equity value
 

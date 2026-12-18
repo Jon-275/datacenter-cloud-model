@@ -12,6 +12,25 @@
 
 ### Security
 
+## 0.7.0 - 2026-12-17
+
+### Added
+
+- Compare Base and Downside on page one of Summary. See the change in sponsor returns, equity, peak borrowing and debt coverage.
+- Rank individual risks by return, equity or coverage. Test limits for selling price, electricity cost, delay and utilization in Excel.
+- Record dated evidence for each deal and scenario. See which key terms still need review.
+
+### Changed
+
+- Choose the deal, ownership and start year by name on Corporate Roll-Up. Trace managed and consolidated capacity to parent cash.
+- Follow the leased offer from the first quote to a four-page report and compare the results with the investment memo.
+- Run tests in parallel on one CI runner and check that each test runs once.
+
+### Fixed
+
+- Withhold affected forecasts and portfolio results if required terms are missing or invalid.
+- Keep a separately repriced stress case distinct from Downside on the same offer.
+
 ## 0.6.0 - 2026-12-17
 
 ### Added

@@ -17,41 +17,44 @@ On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment de
 ## 2. Set up the deal
 
 1. Select **Edit case** on Summary. On **Inputs**, choose **Leased colo** in `C4` and **Downside** in `C5`. Check that the deal name reads **GB300 Leased-Colo**.
-2. Select **Deal Setup** in the top left. Beside **Committed price override**, select **Edit F51**. Enter `6.10` and select **Deal Setup** again.
-3. Look for **Changed** beside the price override. In **Opening rate**, the quote is $6.10 per chip-hour. Downside applies the multiplier in `Inputs!G120`, so the effective rate is `$6.10 × 0.85 = $5.185`.
+2. In the highlighted column F, enter `6.10` in `F51` for the committed price per chip-hour. Select **Deal Setup** at the top left.
+3. Look for **Changed** beside **Committed price override**. On row 154, check the quote of $6.10 per chip-hour. Downside applies the multiplier in `Inputs!G120`, so the effective rate is `$6.10 × 0.85 = $5.185`.
 
 Leave the multiplier alone. Changing `F51` changes this deal's quote. Changing `G120` affects every deal in Downside.
 
 ## 3. Compare scenarios
 
-Select **Compare cases** to open **Live scenario comparison** on **Sensitivities**. Compare Base in column B with Downside in column D.
+Select **Review Summary**. On page 1, read **Same deal and terms**. Compare Base in column D with Downside in column F. The heading shows the active report, Downside.
 
 | Measure | Base | Downside |
 | --- | ---: | ---: |
+| Project IRR | 42.83% | 24.16% |
 | Sponsor common equity | $791.0M | $1,242.1M |
 | Peak quarter-end debt | $1,645.6M | $1,727.9M |
+| First quarter at peak debt | Q3 2028 | Q3 2028 |
 | Combined debt service coverage ratio (DSCR) | 3.12x | 2.39x |
+| Weakest quarterly DSCR | 2.38x in Q1 2030 | 1.88x in Q1 2029 |
 
 The sponsor needs another $451.0M of equity, calculated before rounding. Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values.
 
-Both cases use the same offer. Downside also changes utilization, capital costs, the electricity tariff, borrowing spreads and the rate after the first contract. To test price alone, use [Custom](model-guide.md#sensitivities). Leave Downside selected for the report.
+Both cases use the same offer. Downside also changes utilization, capital costs, the electricity tariff, borrowing spreads and the rate after the first contract. Select **Compare cases** to open **Live scenario comparison** on **Sensitivities**. Select **Rank shocks**. Under **Equity IRR**, the two biggest changes come from **Selling price −15%** and **Service delay +2 quarters**. Each test changes one assumption from Base. Leave Downside selected for the report.
 
 ## 4. Review open items
 
-Select **Review Summary** below the comparison. On page 3, compare coverage over the full test period (2.39x) with the weakest quarter (1.88x in Q1 2029). The workbook tests the combined figure against the lender's minimum.
+Select **Compare live scenarios**, then **Review Summary** below the comparison. On page 3, compare coverage over the full test period (2.39x) with the weakest quarter (1.88x in Q1 2029). The workbook tests the combined figure against the lender's minimum.
 
 Select **Open reviews**. The model and debt checks pass, but two questions remain for the host.
 
 1. **What are the site's emissions?** Select **Air or host review**. The sheet shows **Pending host data**. Ask the host for annual [NOx emissions](glossary.md#nox) and the limit that applies to the site. Select **Back to open reviews**.
 2. **Can the floor carry the replacement racks?** Read `Checks!F14`. Each rack weighs 1,800 kg, below the 2,000 kg limit. The load on the floor reaches 25 kN/m², above the 24 kN/m² limit. Select **Rack and slab evidence** to see both ratings. Ask the host to confirm the limits and any reinforcement needed. Select **Back to open reviews**.
 
-On **Checks**, select **Due diligence**. Note the owner and evidence needed for each open item. Select a review to trace the result. The [check codes](workbook-schedules.md#checks) explain the other flags.
+On **Checks**, select **Due diligence**. Note the owner and evidence needed for each open item. Select a review to trace the result or look up the [check code](workbook-schedules.md#checks). The **Key terms** review shows 19 key terms still open. The offer is fictional, so leave the price evidence open. For a real offer, [record the source](model-guide.md#check-the-evidence) separately for each scenario.
 
 ## 5. Export Summary
 
 1. From **Due diligence**, select **Back to Summary**. Check the heading for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions**. That last label records your price edit.
 2. Choose **File** and then **Print**. Print only the active **Summary** sheet. Select Letter paper and portrait orientation.
-3. Preview all four pages. Check the funding figures on page 3 and the assumptions on page 4. Save the PDF with your working copy.
+3. Preview all four pages. Check the $451.0M increase on page 1, the funding figures on page 3 and the open terms on page 4. Save the PDF with your working copy.
 
 ### Restore the sample
 
@@ -98,7 +101,9 @@ Select **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` fo
 
 On **Corporate Roll-Up**, the sample shows `1,200 MW` of managed capacity and `800 MW` of consolidated capacity. The `400 MW` equity-method joint venture appears in managed capacity only. The `2,975 MW` of total power runway includes the managed capacity and `1,775 MW` of pre-construction pipeline.
 
-To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Consolidated capacity rises to `1,200 MW`. Select **Results** and check `D38`. Ten-year consolidated revenue moves from `$153,529.8M` to `$162,861.0M`. Restore `I9 = 3` and `J9 = 25%`.
+Check row 9. The pipeline multiple of 1.5 adds `600 MW` of planned capacity to the venture's 400 MW. In the untouched sample, `H2` shows `-$498M` to the nearest million. Select **Parent cash** to trace the shortfall before capital calls and payouts.
+
+To test full ownership of that joint venture, choose **Wholly owned** in `I9` and set `J9` to `100%`. Consolidated capacity rises to `1,200 MW`. Select **Results** and check `D38`. Ten-year consolidated revenue moves from `$153,529.8M` to `$162,861.0M`. Restore **Equity-method JV** in `I9` and `25%` in `J9`. Check that consolidated capacity and parent cash return to their starting values.
 
 ## Troubleshooting
 
@@ -106,7 +111,7 @@ To jump to a cell with the keyboard, open **Go To** in Excel and enter a referen
 
 | If you see this | Try this |
 | --- | --- |
-| Excel blocks an edit | On **Inputs**, select **Deal Setup** and follow the edit link beside the term. The **Assumption** column shows the result. |
+| Excel blocks an edit | On **Inputs**, follow **Edit deal** in **Deal Setup** to the blue input cell. For hidden rows, open **Show** in `D6` and choose **Select All**. |
 | The quote is right but the effective price differs | Check the scenario in `Inputs!C5` and the multiplier on **Opening rate**. |
 | The printed case differs from the comparison | Check the active deal and scenario on **Summary**. Custom only appears on **Sensitivities**. |
 | A return is unavailable | Review **Checks** for invalid inputs or excess customer advances. Then check **Return Solver Status** on **Valuation & Returns**. |

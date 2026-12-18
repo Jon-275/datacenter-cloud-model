@@ -1,12 +1,22 @@
 # Inputs reference
 
-In `Inputs!C4` and `C5`, choose a deal and scenario by name or number. Select **Deal Setup** and follow the edit link beside a term. To find a term outside the list, select **Advanced terms**. Column C below the selectors shows the value the model uses.
+Save a private copy. Choose a deal in `Inputs!C4` and a scenario in `C5`. Select **Deal Setup** in A1 to see the terms for that business. Follow **Edit** in column E to change a value, or select **Enter deal terms** to work down the highlighted column. Use **Show** in D6 and select all rows to see advanced and technical inputs. Column C below the selectors shows the value the model uses.
+
+Enter a site name or location in row 178 under your deal. Check the units beside each amount. A blank required field can leave returns unavailable. Use zero only when you mean zero or when the field specifies a fallback.
 
 | What you want to change | Where to edit | Who it affects |
 | --- | --- | --- |
 | A deal term | Use column E for Self-build, F for Leased colo, G for Token sales, H for Landlord or I for Retrofit. | The selected deal across scenarios, including sites in the portfolio that use that deal. |
 | A standard scenario | In rows 120–126 use E for Base, F for Upside, G for Downside or H for Delay. | Every deal that uses the scenario. |
 | A separate test | On [Sensitivities](model-guide.md#sensitivities), edit `F110:F116`. | The Custom column in the comparison. |
+
+### Check the source
+
+**Sample** means the value matches the starting example. **Changed** means it differs. Neither tells you whether a quote is reliable.
+
+Select the link in column G of Deal Setup. In D, type the value you reviewed in the units shown. Choose the source type in E. Enter the document date in F and the reference in G. Use a value in D, never a formula that follows the input.
+
+**Confirmed** means a quote, contract or published source has a date and reference and its recorded value matches the term. Check the document yourself. An estimate, a missing source or a changed value stays **Open**. A zero chip-hour override uses the catalog and stays open. Review each scenario separately. Row 176 counts open terms for the selected case.
 
 ### Enter amounts and rates
 
@@ -41,7 +51,7 @@ Start with the inputs that apply to your business. The examples show Deal 1 unle
 
 ## Selector code tables
 
-Choose a name or number for the deal and scenario. Use whole numbers for the other selections. The Modes column in the detailed tables shows where an input applies. For example, M2 means leased colocation. All means all four modes.
+Choose a name or number for the deal and scenario. Use whole numbers for the other selectors on Inputs. The Modes column in the detailed tables shows where an input applies. For example, M2 means leased colocation. All means all four modes.
 
 | Selector | Valid codes and meanings |
 | --- | --- |
@@ -290,8 +300,8 @@ Choose a name or number for the deal and scenario. Use whole numbers for the oth
 | ---: | --- | --- | ---: | --- | --- | --- |
 | 136 | Property Loan Cash-Flow Basis | Code 1-2 | 1 | 1..2 | All | 1=Integrated operating cash flow. 2=Standalone property NOI; excludes GPU debt claims. |
 | 137 | Standalone Base Rent for Loan Sizing | $/kW-mo | $0.00 | >= 0 | All | Use lender-supported annualized rent for the property at stabilization. Zero implies no rental NOI. |
-| 138 | Annual Standalone Owner Operating Cost | $M/MW | $0.00 | >= 0 | All | Annual property costs paid by the owner after tenant reimbursements, per critical IT MW. |
-| 139 | Annual Standalone Cash Tax and CapEx Reserve | $M/MW | $0.00 | >= 0 | All | Annual cash taxes and recurring capital reserves per critical IT MW, for the DSCR sizing test. |
+| 138 | Annual Standalone Owner Operating Cost | $M/MW-yr | $0.00 | >= 0 | All | Annual property costs paid by the owner after tenant reimbursements, per critical IT MW. |
+| 139 | Annual Standalone Cash Tax and CapEx Reserve | $M/MW-yr | $0.00 | >= 0 | All | Annual cash taxes and recurring capital reserves per critical IT MW, for the DSCR sizing test. |
 
 <a id="it-tax-depreciation-eligibility"></a>
 
@@ -308,7 +318,7 @@ Choose a name or number for the deal and scenario. Use whole numbers for the oth
 
 <a id="site-inputs"></a>
 
-## Pre-NTP & Queue Security assumptions (Appendix Tab 9)
+## Pre-NTP & Queue Security assumptions
 
 On **Pre-NTP & Queue Security**, enter the site assumptions for Deals 1–5 in columns E through I. Column D shows the deal selected in `Inputs!C4`. Check the timing, collateral and transformer deposits before reviewing the cash requirement.
 
@@ -350,7 +360,7 @@ The default covers Years 3–6. The [required coverage test](workbook-schedules.
 
 <a id="portfolio-inputs"></a>
 
-## Corporate Roll-Up portfolio and HoldCo assumptions (Tab 7)
+## Corporate Roll-Up portfolio and HoldCo assumptions
 
 Use rows 6–10 for each cluster and rows 14–21 for [HoldCo](glossary.md#holdco). The model resizes the source phases to the selected megawatts per site before calculating campus cash flows. Check column C for any issue with an enabled slot.
 
@@ -359,13 +369,13 @@ Use rows 6–10 for each cluster and rows 14–21 for [HoldCo](glossary.md#holdc
 | Column | Header | Units | Bounds | Preloaded Slots 1-5 (`Rows 6-10`) | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `B` | Enabled | Binary | 0, 1 | `1, 1, 1, 1, 1` | `1` includes the cluster. `0` turns it off. |
-| `D` | Archetype (0-5) | Code 0-5 | 0..5 | `1, 2, 3, 4, 5` | `0` uses the active deal. Codes `1..5` select a specific deal. Each uses the active stress. |
+| `D` | Deal | Name or code | 0..5 | `1, 2, 3, 4, 5` | Choose **Follow active** to use the deal on Inputs. A named deal stays fixed. All sites use the active scenario. |
 | `E` | Data Centers (N) | Count | 1..200 | `3, 2, 2, 4, 2` | Enter a whole number of sites. |
 | `F` | MW / Data Center | MW | 0..5,000 | `100, 75, 50, 100, 125` | Enabled slots require positive MW. Column G shows total site count times MW per site. |
-| `H` | NTP Start Yr | Year 1-10 | 1..10 | `1, 1, 2, 1, 2` | Construction start year. Year 1 is FY2027 and Year 10 is FY2036. |
-| `I` | Consol. Mode | Code 1-3 | 1..3 | `1, 1, 1, 3, 2` | `1` = Wholly-Owned, `2` = Consolidated VIE w/ NCI, `3` = Equity-Method JV. |
+| `H` | Start year | Fiscal year | 1..10 | `1, 1, 2, 1, 2` | Construction start year. Year 1 is FY2027 and Year 10 is FY2036. |
+| `I` | Ownership | Name or code | 1..3 | `1, 1, 1, 3, 2` | Choose Wholly owned, Consolidated VIE or Equity-method JV. |
 | `J` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Parent equity ownership share in the cluster (`100%` in Mode `1`). |
-| `K` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | Pre-NTP queue and early pipeline multiple above active cluster MW. |
+| `K` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | At 1.5×, each 100 MW of planned sites adds 150 MW of early pipeline. This capacity is separate from operating sites. |
 
 ### Parent HoldCo overhead, L/C line, convertible notes & NOL inputs (`Rows 14-21`)
 

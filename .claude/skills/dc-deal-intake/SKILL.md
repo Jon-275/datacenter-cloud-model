@@ -1,6 +1,6 @@
 ---
 name: dc-deal-intake
-description: Map data center term sheets, power tariffs, leases and equipment quotes into a private v0.6.0 campus workbook. Use for a new deal, a revised quote, a source register or a missing information list.
+description: Map data center term sheets, power tariffs, leases and equipment quotes into a private v0.7.0 campus workbook. Use for a new deal, a revised quote, a source register or a missing information list.
 ---
 
 # Data Center Deal Intake

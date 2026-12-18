@@ -10,7 +10,7 @@ Use the figures below to check whether a quote is comparable. Use the [Inputs re
 2. Match the billing unit. Divide annual rent per kW by 12 for a monthly input. Multiply a price per kWh by 1,000 for a price per MWh.
 3. Check what the price covers. For electricity, separate energy, demand charges and taxes. For leased space, find out whether the host bills power separately.
 
-If terms are missing, record the assumption you used and [test the effect on returns](model-guide.md#sensitivities).
+[Record the evidence](model-guide.md#check-the-evidence) for the selected deal and scenario. Include the source and date. If terms are missing, label the assumption **Estimate** and [test the effect on returns](model-guide.md#test-a-break-even-limit).
 
 ### Assumption register
 

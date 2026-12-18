@@ -10,15 +10,15 @@ Open the project folder in an assistant that supports project skills. Start a ne
 
 1. Open **Summary** in `case-00.xlsx` for Base and `case-01.xlsx` for Downside. The sponsor contributes $791.0M in Base and $1,242.1M in Downside. Both use the $6.10 offer from the [walkthrough](getting-started.md#3-compare-scenarios).
 2. Check `scenarios.md` for the effective price, returns and debt coverage. In Downside, coverage is 2.39x over the test period and 1.88x in the weakest quarter.
-3. Read `assumptions.md` and `audit.md` before sharing `memo.md`. The study's severe downside case uses a separate quote. It is independent of the Custom column in Excel.
+3. Read `assumptions.md` and `audit.md` before sharing `memo.md`. The memo compares the same $6.10 offer in both cases. Downside requires $451.0M more equity and reduces sponsor IRR by 42.83 percentage points. The separate $4.00 offer tests a further price cut.
 
-The example uses fictional terms. For a live deal, use an approved environment and a new request. Keep the original documents, review every sample assumption and keep confidential terms out of public searches and the repository.
+The example uses fictional terms. The study keeps source details in `assumptions.md`. If you continue in Excel, record the documents you review in Deal Setup. For a live deal, use an approved environment and a new request. Keep the original documents, review every sample assumption and keep confidential terms out of public searches and the repository.
 
 ## What could change the decision?
 
-Read `thresholds.md` to see how each risk affects equity returns, cash needed and debt coverage. Each test changes one assumption from Base. The largest change appears first. The size of the shock matters.
+Read `thresholds.md` to see how each risk affects equity returns, cash needed and debt coverage. Each test changes one assumption from Base. The largest change in sponsor IRR appears first. In Excel, you can also rank by equity required or coverage. The size of the shock matters.
 
-The study tests selling prices from 40% to 150% of Base, power costs from zero to three times Base, delays up to eight quarters and utilization up to the operating limit. It reports a break-even range when the results cross a target consistently. A result that passes throughout the range can still fail outside it. Review gaps and unavailable results in the report. Check the lender's minimum separately from any targets you set.
+The study tests selling prices from 40% to 150% of Base, power costs from zero to three times Base, delays up to eight quarters and utilization up to the operating limit. Excel shows nine tested points. The study checks a finer range and reports an interval when the results cross a target consistently. A result that passes throughout the range can still fail outside it. Review gaps and unavailable results in the report. Check the lender's minimum separately from any targets you set.
 
 ## Focus on one question
 
@@ -50,7 +50,7 @@ The first workbook is Base. Each additional workbook follows the order in the [e
 Start with these four fields in `private/deal.json`. Choose the closest starting point from the [inputs reference](input-reference.md).
 
 ```json
-{"version": "v0.6.0", "name": "Leased site", "as_of": "2026-12-16", "deal": 2}
+{"version": "v0.7.0", "name": "Leased site", "as_of": "2026-12-16", "deal": 2}
 ```
 
 Deal 1 builds a GPU campus. Deal 2 leases space. Deal 3 sells tokens. Deal 4 leases a facility to a tenant. Deal 5 models a retrofit. The starting point sets the defaults for all terms you leave out.

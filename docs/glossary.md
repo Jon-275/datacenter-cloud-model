@@ -158,6 +158,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="ddtl"></a>**DDTL** | Delayed Draw Term Loan | A loan that the borrower draws in stages as equipment becomes available. | `Inputs`, `Debt & Preferred` |
 | <a id="debt-yield"></a>**Debt Yield** | Lender Debt Yield Ratio | Annualized adjusted EBITDA divided by the outstanding debt balance. | `Debt & Preferred`, `Summary` |
 | <a id="development-spread"></a>**Development Spread** | Build Yield Minus Exit Cap Rate | Stabilized yield on cost minus the assumed exit cap rate. | `Valuation & Returns` |
+| <a id="break-even"></a>**Break-even interval** | Tested range | Two adjacent input values where one passes a target and the other fails. A narrower step gives a more precise estimate. | `Sensitivities` |
 | <a id="dscr"></a>**DSCR** | Debt Service Coverage Ratio | Cash available for debt service divided by scheduled principal and interest. A ratio of 1.25x means cash is 25% above the payments. | `Debt & Preferred`, `Summary` |
 | <a id="equity-cure"></a>**Equity Cure** | Minimum-Cash Sponsor Injection | Extra cash the sponsor puts in when cash would otherwise fall below the minimum. | `Three Statements` |
 | <a id="ev-ebitda"></a>**EV/EBITDA** | Enterprise Value Multiple | Sale value divided by operating earnings before interest, taxes, depreciation and amortization. The model values only continuing operations under this method. | `Inputs`, `Valuation & Returns` |
@@ -176,6 +177,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="ltv"></a>**LTV** | Loan-to-Value Ratio | Debt principal divided by appraised or market enterprise value of the underlying asset. | Benchmarks |
 | <a id="moic"></a>**MOIC** | Multiple on Invested Capital | Total cumulative cash returned divided by total cash invested (`2.50x` means `$2.50` back per `$1.00` invested). | `Summary`, `Valuation & Returns` |
 | <a id="npv"></a>**NPV** | Net Present Value | The value today of expected future cash flows after subtracting the cost of the investment. | `Summary`, `Valuation & Returns` |
+| <a id="percentage-point"></a>**Percentage point** | Difference between two percentages | A return falling from 20% to 18% drops two percentage points (pp). | `Summary`, `Sensitivities` |
 | <a id="peak-debt"></a>**Peak debt** | Highest combined loan balance | The largest sum of senior property debt and GPU debt at any quarter end. Preferred equity is separate. | `Summary`, `Debt & Preferred` |
 | <a id="perpetual-preferred"></a>**Perpetual Preferred** | Structured Preferred Equity | Investors earn dividends during construction and receive cash after the last phase opens. A minimum payout applies at sale. | `Inputs`, `Debt & Preferred` |
 | <a id="pik"></a>**PIK** | Payment-in-Kind | Interest or dividends added to the balance owed instead of paid in cash. | `Debt & Preferred` |
@@ -227,6 +229,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="irc-172"></a>**IRC Sec. 172** | Federal NOL Deduction | The model uses an 80% annual deduction limit for its assumed pool of post-2017 losses. | `Corporate Roll-Up` |
 | <a id="irc-197"></a>**IRC Sec. 197** | Tax Intangible Amortization | U.S. tax rule governing amortization of acquired business and contract intangibles. | `Pre-NTP & Queue Security` |
 | <a id="macrs"></a>**IRS MACRS** | Modified Accelerated Cost Recovery System | U.S. tax depreciation framework. The planning schedule uses simplified straight-line recovery periods. | `CapEx & D&A`, `Three Statements` |
+| <a id="pipeline-multiple"></a>**Pipeline multiple** | Planned capacity relative to the group | Multiply the group's megawatts by this figure to estimate additional capacity before construction. | `Corporate Roll-Up` |
 | <a id="jv"></a>**JV** | Joint Venture | Co-owned campus partnership between the operator/developer and an institutional capital partner. | `Corporate Roll-Up` |
 | <a id="nci"></a>**NCI** | Noncontrolling Interest | Minority partner's share (`1 - Sponsor Stake`) of net income, levered cash flow, and exit value in a consolidated `VIE`. | `Corporate Roll-Up` |
 | <a id="nol"></a>**NOL** | Net Operating Loss Carryforward | Accumulated prior-period tax losses carried forward to reduce future cash income taxes. | `Three Statements`, `Corporate Roll-Up` |

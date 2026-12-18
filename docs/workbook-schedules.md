@@ -126,7 +126,7 @@ Compare the project cash flows in row 10 with the sponsor's cash flows in row 15
 
 Select **Open reviews** on Summary or **Check results** on Inputs. Start with the verdict in `Checks!D18`. It covers model integrity and required debt coverage. Read the debt yield, site and engineering findings separately.
 
-Select **Due diligence**. Column C names the owner, D shows the result and E lists the evidence or next step. Select the review in column B to trace a finding.
+Select **Due diligence**. Column C names the owner, D shows the result and E lists the evidence or next step. Select the review in column B to trace a finding. **Key terms** links to [Deal Setup](model-guide.md#check-the-evidence). Check the count for the active deal and scenario even when coverage passes.
 
 | Priority | What to do |
 | --- | --- |
