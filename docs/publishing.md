@@ -45,7 +45,7 @@ uv sync --locked --only-group site
 Open `http://localhost:8000` and `http://localhost:8000/explorer.html`. `tools/build_site.py` enforces four release gates before completing:
 
 1. **Directory safety marker:** refuses to clear a non-empty output folder unless it contains `.datacenter-model-site`.
-2. **Release identity.** Reads the workbook, report, license, previews, and site sources from the manifest's exact Git commit. Checks each approved digest before and after copying. Publishes the manifest and checksums in `downloads/`. When the approved homepage opts into public guides, the builder renders the approved guide files from `guides_revision` as static HTML under `guides/`. Older snapshots keep their original pinned links.
+2. **Release identity.** Reads the workbook, report, license, previews, and site sources from the manifest's exact Git commit. Checks each approved digest before and after copying. Publishes the manifest and checksums in `downloads/`. A matching content pointer selects the reviewed pages and guides separately. Otherwise the manifest selects the site and `guides_revision`. Only approved guide routes can be rendered. Keep the historical archive out of downloads, search indexes and navigation.
 3. **Zero-JS / zero-tracker audit:** parses every generated `.html` file via `HTMLParser` and rejects `<script>`, `<form>`, `<input>`, `<iframe>`, inline event attributes, and external asset dependencies.
 4. **Local link and `#fragment` resolution:** verifies every local `href`, `src`, and `#anchor` target across the homepage, Explorer, and any published guide pages.
 
@@ -63,7 +63,7 @@ Run `.venv/bin/python -m unittest tests.test_example_pdf -v` to reconcile every 
 
 ## Cut a verified GitHub release
 
-1. Merge the release candidate through a PR. Run the checks in the [maintainer guide](../tests/README.md) on the resulting reviewed `main` commit. Retain the previous active manifest. The initial manifest records an approved snapshot with a null release tag. It records platform verification as unverified until tested builds are documented for those exact workbook bytes.
+1. Merge the release candidate through a PR. Run the checks in the [maintainer guide](../tests/README.md) on the resulting reviewed `main` commit. Record the last verified deployment commit, its receipt, the raw manifest digest and the optional content pointer digest. Preserve those exact files for recovery. Require the [desktop and usability checks](development/enterprise-operations.md#3-desktop-it-compatibility-and-rollback) for the candidate workbook. Only claim validation for the bytes tested.
 2. Generate a candidate manifest from the reviewed artifact commit. Use a tag of the form `vMAJOR.MINOR.PATCH`. If the guides are approved at a different commit, add `--guides GUIDE_REVISION`. Use a checkout with the reviewed commits available.
 
 ```sh
@@ -89,9 +89,12 @@ For the walkthrough-only site, update detailed documentation in `docs/`. Pages p
 
 Save a draft pointer to `scratch/content-revision.json`. Build the preview with `.venv/bin/python tools/build_site.py --content scratch/content-revision.json --reviewed-ref origin/main`. Verify that the deployment receipt identifies the content commit and pointer digest.
 
-To restore the earlier copy, restore or remove the pointer through a PR. If a later release selects a different source commit, the site uses that release's pages and guides until a matching pointer is approved.
+### Recover a verified deployment
 
-To roll back downloads, restore the prior active manifest through a PR and verify Pages against that build. Leave published tags and release assets intact.
+1. Find the last passing **Verify deployed Pages** receipt. Match the deployment commit, manifest digest and content pointer digest to the saved files. The workbook evidence must match its SHA-256.
+2. For a copy defect, restore the matching pointer or its previous absence in a PR. For a download defect, restore the manifest and pointer together from that deployment. Preserve the raw manifest bytes. Leave published tags and release files intact.
+3. Build the proposed selection with `.venv/bin/python tools/build_site.py --reviewed-ref origin/main`. Run `.venv/bin/python tools/check_public_release.py --github` to compare the staged bundle with the published assets. Stop on any mismatch.
+4. After merge, check the new deployment receipt and run `.venv/bin/python tools/check_public_release.py --github --pages` against the verified build. Confirm public downloads and guide bookmarks without signing in. If the earlier bundle also fails, investigate the mismatch and prepare a reviewed correction under a new version.
 
 ## Repository metadata
 

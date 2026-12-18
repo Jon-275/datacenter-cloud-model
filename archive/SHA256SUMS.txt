@@ -1,0 +1,3 @@
+b1fcb268ca5e43afa111a277cbdee54399d7d7672f7eb152e0f3c2de738eecea  docs/development/contribution-plan.md
+9c21eb89cd46c5b3be1a61f82535aabca0854a7b70098cbb2c8c11a255052493  docs/development/candidate-reconciliation.md
+e42e12133f8105b760df4d840f4a75de0a6281f0b8f6b5d0f794294d500a6ecd  docs/development/desktop-verification.md

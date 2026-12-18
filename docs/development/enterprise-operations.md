@@ -6,29 +6,31 @@ Operational controls for releasing, deploying, auditing, and usability-testing `
 
 ## 1. Roles and separation of duties
 
-Every tagged release records four sign-offs on the release pull request:
+Record four sign-offs on the release pull request.
 
 | Role | Responsibility | Required exit evidence |
 | --- | --- | --- |
-| **Release Maintainer** | Cuts a deterministic release from reviewed `main` and verifies `SHA256SUMS.txt` and site download hashes. | Two clean builds match byte-for-byte; `devloop doctor --check` and CI pass. |
+| **Release Maintainer** | Cuts a deterministic release from reviewed `main` and verifies `SHA256SUMS.txt` and site download hashes. | Two clean builds match byte-for-byte. `devloop doctor --check` and CI pass. |
 | **Financial & Claims Auditor** | Verifies 3-statement balance, Python/Excel parity across 164+ states, PDF reconciliation, and glossary/claim checks. | `verify_workbook.py`, `test_contracts_and_invariants.py`, `test_prentp_and_corporate_rollup.py`, `test_example_pdf.py`, and `test_docs_and_claims.py` pass. |
 | **Enterprise Security & IT Owner** | Verifies macro-free `.xlsx` packaging, stripped metadata, synthetic-only inputs, and desktop compatibility. | `check_workbook_privacy.py --tracked` passes with zero external links, `/JS`, or `/URI` entries. |
-| **UX & First-Use Lead** | Runs layout, protection, accessibility, and 5-participant first-use usability checks. | `test_workbook_layout.py`, `test_workbook_protection.py`, and first-use scorecard pass. |
+| **UX & First-Use Lead** | Checks layout, protection, accessibility and both first-use studies. | `test_workbook_layout.py`, `test_workbook_protection.py`, and separate scorecards record the results. |
 
-The v0.2.0 participant study uses the published workbook under the [release sequencing decision](../decisions/0006-v020-first-use-sequencing.md). The release review records the technical exit evidence and the pending scorecard.
+The [release sequencing decision](../decisions/0006-v020-first-use-sequencing.md) permitted the v0.2.0 study to follow publication. Its coded results remain outstanding with the UX lead. Keep that record separate from the current candidate. The six tasks and scoring target still apply.
 
 ## 2. Deterministic release artifacts and SHA-256 chain of custody
 
-1. **Macro-free `.xlsx` distribution:** Pure OOXML `.xlsx` files (with `fullCalcOnLoad="1"` and cached `<v>` values) avoid VBA `vbaProject.bin` attack surface and IT macro blocks while keeping every formula visible.
+1. **Workbook integrity.** Deliver a macro-free `.xlsx` with visible formulas, automatic calculation, `fullCalcOnLoad="1"` and a verified cached value for every formula. Reject missing or stale values, errors and circular references before replacing a valid file.
 2. **Bit-for-bit reproducibility.** GitHub CI rebuilds the workbook, report, and five previews twice on Ubuntu 24.04 x64 with the system Python 3.12 and dependencies in `uv.lock`. It compares both clean builds with the tracked files. Desktop qualification uses those exact workbook bytes.
 3. **Release bundle.** Each GitHub Release attaches the workbook, tagged PDF, license, five PNG previews, release manifest, and SHA-256 inventory. The staged site and GitHub release checks reconcile those files to the reviewed source. The deployed-site verifier checks the public files again after Pages activation.
 
 ## 3. Desktop IT compatibility and rollback
 
-- **Desktop qualification.** The desktop ledger records results separately for the public download and rebuilt candidates. Windows remains unverified. [Builds and evidence](desktop-verification.md)
-- **Protected View and sheet protection:** Downloaded files open in Excel Protected View until trusted. Once enabled, passwordless `<sheetProtection>` prevents accidental formula edits while keeping formulas visible (`hidden="0"`) and allowing `Review -> Unprotect Sheet` with no password in private copies.
-- **Print layout.** Select `Summary` alone and confirm four portrait pages in Print Preview. Columns B:I print, and column K holds screen-only directions and links. [Tested paper sizes](desktop-verification.md)
-- **Rollback steps:** If a calculation defect surfaces after release, halt distribution of the affected tag and point links to the prior verified tag. Reproduce the issue on synthetic inputs, add a failing regression test, and cut a patch release after council review.
+The [v0.6.0 desktop evidence](v060-verification.md#desktop-checks) applies to that workbook digest. The IT owner records the Excel build, platform, date and exact workbook digest for each candidate. Windows remains unverified. Keep all untested combinations marked unverified.
+
+1. Open a fresh copy in a new Excel instance. Record open, edit, full calculation and print times. Measure build times separately for [diagnosis](../decisions/0008-build-timing.md).
+2. Check that keyboard navigation reaches the editable cells. Confirm that formula cells remain visible and protected without a password. Try an invalid paste and verify that Checks names the issue. Reset the example, save, reopen and reconcile the results.
+3. Select Summary alone. Verify four portrait pages, the active case, evidence, open items and complete figures. Record the paper size and compare the export to the recalculated workbook.
+4. If a defect affects the live site, follow [deployment recovery](../publishing.md#recover-a-verified-deployment). Reproduce calculation errors with synthetic inputs and add a regression test before correcting the build.
 
 ## 4. Confidentiality and synthetic data controls
 
@@ -37,13 +39,27 @@ The v0.2.0 participant study uses the published workbook under the [release sequ
 
 ## 5. Five-participant first-use usability benchmark
 
-Test five first-time evaluators across Strategic Finance, Commercial Pricing, and Infrastructure Credit (including keyboard-only coverage). Score unaided completion within **7 minutes** on a fresh synthetic workbook (target: **4 of 5** complete all six tasks without hints):
+Use five first-time evaluators from finance, pricing and credit. Include a keyboard-only run. Each starts with an untouched synthetic workbook. At least **4 of 5** must finish all six tasks correctly within **7 minutes** without hints. Give the evaluator only the task. Keep the expected results with the scorer.
 
-| Task | Prompt | Expected baseline behavior |
+| Task | Scoring check |
+| --- | --- |
+| 1. Review the baseline | Identify the 100 MW self-build, year-three GAAP and burdened gross margins, project and sponsor returns, model integrity, coverage and debt yield. |
+| 2. Compare a lease | Choose Leased colo in `Inputs!C4`. Explain the changes in peak debt, unit cost and burdened margin. |
+| 3. Check cooling or useful life | Explain the cooling and floor changes for Retrofit, or compare four and six years of GPU life and distinguish the two margins. |
+| 4. Change pre-construction collateral | On Pre-NTP & Queue Security, compare the 3.69 short tons of annual NOx in `D15` to the screen. Explain why air review remains open. Show how changing `E23` from 0% to 100% replaces restricted cash with letters of credit. |
+| 5. Reconcile ownership | On Corporate Roll-Up, reconcile 1,200 MW managed to 800 MW consolidated. Set `I9` to Wholly owned and `J9` to 100%. Confirm 1,200 MW consolidated. Restore Equity-method JV and 25%, then verify capacity and cash. |
+| 6. Preview Summary | Select only Summary. Show all four portrait pages and locate the key assumptions on page four. |
+
+## 6. Timed investment review
+
+Use ten independent first-time evaluators across finance, credit and operations. Include a keyboard-only run and exclude designers. Give each evaluator a fresh workbook and fictional terms. Keep expected figures with the scorer. Time each task from prompt to correct answer.
+
+| Task | Limit | Scoring check |
 | --- | --- | --- |
-| **1. Base campus summary** | Find Deal 1's Critical IT MW, Year-3 GAAP vs. Burdened Gross Margin, Unlevered/Levered IRR, and check status. | `Start Here -> Summary` shows the `100 MW` GB300 Self-Build case, both returns and margins, and separate passes for model integrity, DSCR and the debt-yield advisory. |
-| **2. Self-build vs. lease** | Switch `Inputs!C4` from `1` to `2` and state how Peak Debt, Unit TCO, and Burdened Margin move. | Deal `2` removes PropCo debt, turns on `ASC 842` colocation leases, and updates `Summary` immediately. |
-| **3. Cooling & useful life** | Switch to Deal `5` (Air Retrofit) or test a 4-year vs. 6-year GPU life; explain which flags change. | Deal `5` triggers `AUTO-RETROFIT` and `SLAB-UPGRADED`; changing GPU life shifts Burdened GM while leaving GAAP GM unchanged. |
-| **4. Pre-NTP collateral** | Open **Pre-NTP & Queue Security**. Compare the estimated NOx and synthetic screen and test 0% vs. 100% Standby L/Cs in `E23`. | `D15` shows 3.69 short tons per year. Site air review is required. Shifting `E23` swaps restricted cash for off-balance-sheet L/Cs. |
-| **5. Corporate roll-up** | Open `Corporate Roll-Up` (`Tab 7`) and compare Total Managed MW vs. GAAP Consolidated MW across JV modes. | `D29` shows `1,200 MW` managed vs. `800 MW` consolidated (`D30`) with Campus 4 in `Mode 3` Equity-Method JV (`CHK-13 = PASS`). |
-| **6. Summary PDF export** | Preview the 4-page summary report for printing and locate the highlighted primary assumptions. | `File -> Print -> Active Sheets` on `Summary` shows 4 portrait pages ending with Page 4 (*Active Model Assumptions*). |
+| Identify the investment | 2 minutes | Name the deal, model, return, peak debt and main open issue. |
+| Enter a new offer | 10 minutes | Confirm units, effective rate and missing evidence. Leave other deals unchanged. |
+| Compare Base and Downside | 2 minutes | Explain the changes in return, equity and coverage for the same offer. |
+| Identify the largest risks | 3 minutes | Rank the drivers and distinguish a failed test from missing evidence. Assign the next action. |
+| Prepare the report | 5 minutes | Preview and save all four pages for the active case, including assumptions and open items. |
+
+Report each task separately. The target is **9 of 10** completing every task on time without coaching or technical guides. Record the workbook digest, access method, elapsed times, errors, first obstacle, hints and help consulted. Mark file inspection, assisted work and unavailable interface actions separately from unaided Excel completion. Investigate each incorrect financial conclusion. Retest changes with fresh evaluators. Keep the two scorecards separate.
