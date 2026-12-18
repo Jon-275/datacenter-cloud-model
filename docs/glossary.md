@@ -56,7 +56,7 @@ Definitions for the commercial, permitting, engineering, silicon, finance, and a
 | <a id="pre-ntp"></a>**Pre-NTP** | The period before construction approval. Work includes securing land, permits, grid studies and transformer orders. |
 | <a id="ntp"></a>**NTP** (Notice to proceed) | Authorization to start construction once the project meets its land, permit and power requirements. |
 | <a id="cip"></a>**CIP** (Construction in progress) | Capacity or spending under construction between NTP and handover. [Track construction costs](workbook-schedules.md#capex-and-da). |
-| <a id="s-curve"></a>**Straight-line spending** | Each phase spreads land, building and equipment costs evenly over its construction quarters. |
+| <a id="s-curve"></a>**Straight-line spending** | The model spreads land, shell and building systems costs evenly over each phase's construction quarters. Server payments follow a separate schedule. |
 | <a id="rfs"></a>**RFS** (Ready for service) | The quarter a hall has power, passes commissioning and can start earning revenue. |
 
 ### Grid connection and deposits
@@ -168,7 +168,7 @@ The workbook estimates emissions. Confirm the rules, operating limits and timing
 | <a id="pflops"></a>**PFLOPS / PF / EF** | Computing speed. A petaflop is 10¹⁵ floating-point operations per second. An exaflop is 10¹⁸. |
 | <a id="rma"></a>**RMA** (Return merchandise authorization) | The RMA reserve holds spare GPUs for failures. The example sets aside 3% and excludes them from billable capacity. |
 | <a id="sku"></a>**SKU** (Stock-keeping unit) | Identifies a chip platform, such as GB300 NVL72 or TPU v7 Ironwood. `Inputs!C9` shows the active selection from 1 to 9. |
-| <a id="tco"></a>**TCO** (Total cost of ownership) | Cost per chip-hour or token, including equipment depreciation, site or lease costs, power, operations and interest. |
+| <a id="tco"></a>**TCO** (Total cost of ownership) | Cost per chip-hour or per million tokens, including equipment depreciation, site or lease costs, power, operations and interest. |
 | <a id="tdp-tbp"></a>**TDP / TBP** (Thermal design power / total board power) | TDP indicates how much heat cooling must remove. TBP measures power draw for the entire board. Both use watts. |
 | <a id="tpu"></a>**TPU** (Tensor processing unit) | Google's AI chip. Examples include TPU v6e and TPU v7 Ironwood. |
 
@@ -195,7 +195,7 @@ The workbook estimates emissions. Confirm the rules, operating limits and timing
 | <a id="interactivity"></a>**Interactivity (tok/s/user)** | Tokens delivered to one user each second. A higher speed target can reduce the number of requests processed together and raise cost. |
 | <a id="throughput"></a>**Throughput (tok/s/chip)** | Tokens each billable chip produces per second across all users. |
 | <a id="pareto-frontier"></a>**Pareto frontier** | The highest throughput per chip at each target speed per user. |
-| <a id="joules-per-token"></a>**Joules per token** | Energy per token in watt-seconds, including facility overhead. `Unit Economics!C28` uses the mix of input and output tokens. |
+| <a id="joules-per-token"></a>**Joules per token** | Energy used to process one token. `Unit Economics!C28` divides facility power in watts at inference load by tokens processed per second. |
 | <a id="bf16-fp8"></a>**BF16 / FP8** | 16-bit and 8-bit number formats for training models and running inference. |
 | <a id="fp4"></a>**FP4 / NVFP4 / MXFP4** | Four-bit formats can fit roughly twice as many values in memory as eight-bit formats and improve speed on supported chips. |
 | <a id="kv-cache"></a>**KV cache** (Key-value cache) | Chip memory that stores earlier context so the model can reuse it. |
