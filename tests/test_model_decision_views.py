@@ -84,6 +84,12 @@ class ModelDecisionViewsTests(unittest.TestCase):
             self.assertEqual(report["Summary", f"{col}22"], f"{low:.2f}x in {quarter}")
         for row, expected in ((16, -42.83), (18, 451.0)):
             self.assertAlmostEqual(report["Summary", f"H{row}"], expected, places=2 if row == 16 else 1)
+        self.assertEqual(report["Summary", "F15"], "Downside · no delay")
+        self.assertIn("One change to Base at a time", report["Summary", "B23"])
+        delayed = self.compiled.evaluate(inputs | {("Inputs", "G123"): 2})
+        self.assertEqual(delayed["Summary", "F15"], "Downside · 2Q delay")
+        missing = self.compiled.evaluate(inputs | {("Inputs", "G123"): None})
+        self.assertEqual(missing["Summary", "F15"], "Downside · check")
         for rank in (125, 126):
             self.assertIn(report["Sensitivities", f"A{rank}"], report["Summary", "B23"])
         cash = self.compiled.evaluate(self.literals | {("Inputs", "E93"): 0, ("Inputs", "E102"): 0})

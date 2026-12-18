@@ -25,7 +25,7 @@ The [release sequencing decision](../decisions/0006-v020-first-use-sequencing.md
 
 ## 3. Desktop IT compatibility and rollback
 
-The [v0.6.0 desktop evidence](v060-verification.md#desktop-checks) applies to that workbook digest. The IT owner records the Excel build, platform, date and exact workbook digest for each candidate. Windows remains unverified. Keep all untested combinations marked unverified.
+Use the [current desktop checks](v070-verification.md#desktop-checks) for v0.7.0. Retain the [v0.6.0 desktop evidence](v060-verification.md#desktop-checks) with its matching manifest. For each candidate, record the Excel build, platform, date and workbook digest. Mark a platform verified only after testing that file.
 
 1. Open a fresh copy in a new Excel instance. Record open, edit, full calculation and print times. Measure build times separately for [diagnosis](../decisions/0008-build-timing.md).
 2. Check that keyboard navigation reaches the editable cells. Confirm that formula cells remain visible and protected without a password. Try an invalid paste and verify that Checks names the issue. Reset the example, save, reopen and reconcile the results.

@@ -34,8 +34,19 @@ def _comparison(ws: Worksheet, reg: WorkbookRegistry, valuation: dict[str, Any])
         address = reg.cell("sensitivities", f"{scenario}_{key}").abs_ref
         return f'IF(ISNUMBER({address}),TEXT({address},"{fmt}"),"N/A")'
 
+    def case_heading(name: str, column: str) -> str:
+        """Distinguish the actual service delay from the independent shock beneath the table."""
+        delay = reg.cell("inputs", "scen_delay_qtrs").col_at(column, abs_col=True, abs_row=True)
+        equity = reg.cell("sensitivities", f"{name.lower()}_sponsor_equity").abs_ref
+        return f'="{name} · "&IF(ISNUMBER({equity}),IF({delay}=0,"no delay",{delay}&"Q delay"),"check")'
+
     ws.row_dimensions[15].height = 20
-    for start, title in ((2, "Same deal and terms"), (4, "Base"), (6, "Downside"), (8, "Change from Base")):
+    for start, title in (
+        (2, "Same deal and terms"),
+        (4, case_heading("Base", "E")),
+        (6, case_heading("Downside", "G")),
+        (8, "Change from Base"),
+    ):
         _merge_write(
             ws,
             15,
@@ -107,12 +118,12 @@ def _comparison(ws: Worksheet, reg: WorkbookRegistry, valuation: dict[str, Any])
 
     sensitivity = qsheet("Sensitivities")
     risks = (
-        f'=IF(ISNUMBER({sensitivity}!B125),"Largest shifts in "&{sensitivity}!B121&" vs Base    •    "&{sensitivity}!A125'
+        f'=IF(ISNUMBER({sensitivity}!B125),"One change to Base at a time    •    "&{sensitivity}!B121&"    •    "&{sensitivity}!A125'
         f'&IF(ISNUMBER({sensitivity}!B126),"    •    "&{sensitivity}!A126,""),"No ranked changes available")'
     )
     ws.row_dimensions[23].height = 24
     ws.merge_cells("B23:I23")
-    _set_link(ws, "B23", risks, f"{sensitivity}!A120", "Review the ranked changes to Base")
+    _set_link(ws, "B23", risks, f"{sensitivity}!A120", "Review each risk separately against Base")
     ws["B23"].alignment = ALIGN_L_WRAP
     sheet = qsheet("Valuation & Returns")
     ws["B24"].value = (

@@ -37,7 +37,7 @@ Select **Review Summary**. On page 1, read **Same deal and terms**. Compare Base
 
 The sponsor needs another $451.0M of equity, calculated before rounding. Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values.
 
-Both cases use the same offer. Downside also changes utilization, capital costs, the electricity tariff, borrowing spreads and the rate after the first contract. Select **Compare cases** to open **Live scenario comparison** on **Sensitivities**. Select **Rank shocks**. Under **Equity IRR**, the two biggest changes come from **Selling price −15%** and **Service delay +2 quarters**. Each test changes one assumption from Base. Leave Downside selected for the report.
+Both cases use the same offer and start on time. Along with the price cut, Downside changes utilization, capital costs, the electricity tariff, borrowing spreads and the rate after the first contract. Select **Compare cases** to open **Live scenario comparison** on **Sensitivities**. Select **Rank shocks**. Under **Equity IRR**, the two biggest changes come from **Selling price −15%** and **Service delay +2 quarters**. These are separate tests. Each changes one assumption from Base. Leave Downside selected for the report.
 
 ## 4. Review open items
 
