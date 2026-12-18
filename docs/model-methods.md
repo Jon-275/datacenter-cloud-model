@@ -135,7 +135,7 @@ The workbook writes off the remaining basis evenly over 156 quarters for the she
 
 **Three Statements** estimates payments in Q1–Q3 using positive taxable income to date. Q4 settles the annual liability, including any refund of overpayments. Book tax uses a separate estimate of book income and deferred tax.
 
-An annual loss increases the site's loss carryforward. In a profitable year, the deduction is the smaller of the opening loss balance and 80% of taxable income. This follows a single post-2017 pool under the [federal loss rules](https://uscode.house.gov/us/usc/119-120/t26/s172/). State rules, carrybacks and ownership changes fall outside the estimate.
+An annual loss increases the site's loss carryforward. In a profitable year, the deduction is the smaller of the opening loss balance and 80% of taxable income. This follows a single post-2017 pool under the [federal loss rules](https://www.law.cornell.edu/uscode/text/26/172#a_2_B_ii). State rules, carrybacks and ownership changes fall outside the estimate.
 
 Sponsor returns include installments and settlement. Project returns exclude borrowing. They remove capitalized interest from investment and facility salvage value, reverse its depreciation and tax only positive adjusted operating income.
 

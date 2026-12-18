@@ -194,7 +194,7 @@ In Tier D, liquid-cooled equipment with an inlet limit below 43°C needs a trim 
 31. [Core Scientific, Q3 2026 Form 10-Q](https://www.sec.gov/Archives/edgar/data/1839341/000183934126000030/core-20260930.htm)
 32. [IREN, FY2026 Form 10-K](https://www.sec.gov/Archives/edgar/data/1878848/000187884826000052/iren-20260630.htm)
 33. [Digital Realty, FY2025 Form 10-K](https://www.sec.gov/Archives/edgar/data/1297996/000110465926015365/dlr-20251231x10k.htm)
-34. [FERC Order 2023-A, generator interconnection procedures and agreements](https://www.federalregister.gov/documents/2024/04/16/2024-06563/improvements-to-generator-interconnection-procedures-and-agreements)
+34. [FERC Order 2023-A, generator interconnection procedures and agreements](https://www.govinfo.gov/content/pkg/FR-2024-04-16/pdf/2024-06563.pdf)
 35. [PJM Manual 14H, New Service Requests Cycle Process, revision 06, August 2026](https://www.pjm.com/-/media/DotCom/documents/manuals/archive/m14h/m14hv06-new-service-requests-cycle-process-08-19-2026.pdf)
 36. [PJM, large load and retail credit support filing ER26-3380-000, September 2026](https://www.pjm.com/-/media/DotCom/documents/ferc/filings/2026/20260910-er26-3380-000.pdf)
 37. [ERCOT, large load interconnection process and Texas SB 6](https://www.ercot.com/files/docs/2025/12/24/Large-Load-Interconnection-Process-Q-A.pdf)
