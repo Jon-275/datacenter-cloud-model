@@ -381,7 +381,7 @@ Use rows 6–10 for each cluster and rows 14–21 for [HoldCo](glossary.md#holdc
 | `F` | MW / Data Center | MW | 0..5,000 | `100, 75, 50, 100, 125` | Enabled slots require positive MW. Column G shows total site count times MW per site. |
 | `H` | Start year | Fiscal year | 1..10 | `1, 1, 2, 1, 2` | Construction start year. Year 1 is FY2027 and Year 10 is FY2036. |
 | `I` | Ownership | Name or code | 1..3 | `1, 1, 1, 3, 2` | Choose Wholly owned, Consolidated VIE or Equity-method JV. |
-| `J` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Parent equity ownership share in the cluster (`100%` in Mode `1`). |
+| `J` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Enter the parent's share for a VIE or joint venture. **Wholly owned** always uses 100%, even if J still shows a smaller stake. |
 | `K` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | At 1.5×, each 100 MW of planned sites adds 150 MW of early pipeline. This capacity is separate from operating sites. |
 
 ### Parent HoldCo overhead, L/C line, convertible notes & NOL inputs (`Rows 14-21`)

@@ -683,6 +683,9 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             sp_pdf = Path(tmpdir) / "social.pdf"
             sp_pdf.write_bytes(social_pdf)
             s_text = PdfReader(str(sp_pdf)).pages[0].extract_text() or ""
+            self.assertIn("Data center investment model", s_text)
+            self.assertIn("Compare returns, equity needs and peak debt", s_text)
+            self.assertNotRegex(s_text.lower(), r"\b\d+[- ]tabs?\b")
             self.assertIn("GAAP Revenue", s_text)
             self.assertIn("Adjusted EBITDA", s_text)
 

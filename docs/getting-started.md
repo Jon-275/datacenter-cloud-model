@@ -54,7 +54,7 @@ On **Checks**, select **Due diligence**. Note the owner and evidence needed for 
 
 1. From **Due diligence**, select **Back to Summary**. Check the heading for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions**. That last label records your price edit.
 2. Choose **File** and then **Print**. Print only the active **Summary** sheet. Select Letter paper and portrait orientation.
-3. Preview all four pages. Check the $451.0M increase on page 1, the funding figures on page 3 and the open terms on page 4. Save the PDF with your working copy.
+3. Preview all four pages. Check the $451.0M increase on page 1, the funding figures on page 3 and the open terms on page 4. On Mac, open the **PDF** menu in the print window and choose **Save as PDF**. Save the report with your working copy.
 
 ### Restore the sample
 
@@ -111,6 +111,7 @@ To jump to a cell with the keyboard, open **Go To** in Excel and enter a referen
 
 | If you see this | Try this |
 | --- | --- |
+| Excel rejects a percentage | If Excel has already added the % sign, enter just the number. Check that the cell shows the intended percentage before moving on. |
 | Excel blocks an edit | On **Inputs**, follow **Edit deal** in **Deal Setup** to the blue input cell. For hidden rows, open **Show** in `D6` and choose **Select All**. |
 | The quote is right but the effective price differs | Check the scenario in `Inputs!C5` and the multiplier on **Opening rate**. |
 | The printed case differs from the comparison | Check the active deal and scenario on **Summary**. Custom only appears on **Sensitivities**. |
