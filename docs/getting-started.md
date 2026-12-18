@@ -53,8 +53,9 @@ On **Checks**, select **Due diligence**. Note the owner and evidence needed for 
 ## 5. Export Summary
 
 1. From **Due diligence**, select **Back to Summary**. Check the heading for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions**. That last label records your price edit.
-2. Choose **File** and then **Print**. Print only the active **Summary** sheet. Select Letter paper and portrait orientation.
-3. Preview all four pages. Check the $451.0M increase on page 1, the funding figures on page 3 and the open terms on page 4. On Mac, open the **PDF** menu in the print window and choose **Save as PDF**. Save the report with your working copy.
+2. If you see **AUDIT FAIL**, stop and open **Checks**. With missing inputs, Excel can draw an empty chart series as a zero line. Page 4 may show partial totals. Correct the inputs and recalculate before sharing the report.
+3. Choose **File** and then **Print**. Print only the active **Summary** sheet. Select Letter paper and portrait orientation.
+4. Preview all four pages. Check the $451.0M increase on page 1, the funding figures on page 3 and the open terms on page 4. On Mac, open the **PDF** menu in the print window and choose **Save as PDF**. Save the report with your working copy.
 
 ### Restore the sample
 
