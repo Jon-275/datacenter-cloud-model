@@ -348,11 +348,11 @@ class SiteAndExplorerTests(unittest.TestCase):
         """Each decision and threshold comes from its owning row in each Base Case."""
         explorer = (ROOT / "site/explorer.html").read_text(encoding="utf-8")
         self.assertIn("Five Base Case snapshots", explorer)
-        self.assertIn("per 1M tokens in serving cost", explorer)
         self.assertNotIn("Engineering &amp; Covenant Checks", explorer)
         site = _AccessibilityParser()
         site.feed(explorer)
         rows = {row[0]: row[2:] for row in site.tables[0].rows if len(row) == 7}
+        self.assertEqual(len(rows["Serving Cost per 1M Tokens"]), 5)
 
         workbook_path = ROOT / "workbook/datacenter-neocloud-model.xlsx"
         literals, formulas, sheets = load_workbook_cells(workbook_path)

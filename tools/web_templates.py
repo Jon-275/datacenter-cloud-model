@@ -57,7 +57,7 @@ def render_index_html(fx: Any) -> str:
       </a>
       <nav aria-label="Main navigation">
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Walkthrough</a>
-        <a href="explorer.html">Explorer</a>
+        <a id="modes" href="explorer.html"><span id="canvas-heading">Explorer</span></a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides on GitHub</a>
       </nav>
     </header>
@@ -74,7 +74,6 @@ def render_index_html(fx: Any) -> str:
           <div id="compatibility" class="requirements">
             <!-- desktop-validation -->
           </div>
-          <p id="modes"><a id="canvas-heading" class="text-link" href="explorer.html">Compare the sample deals in Explorer &rarr;</a></p>
         </div>
         <figure id="report" class="hero-report">
           <a href="downloads/datacenter-ic-example.pdf" aria-label="View the example Summary PDF">
@@ -417,7 +416,7 @@ def render_explorer_html(fx: Any) -> str:
             </tbody>
           </table>
         </div>
-        <p><a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md#power-cooling-and-floor-loads">How the model checks cooling and floor loads</a></p>
+        <p><a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md#power-cooling-and-floor-loads">Cooling and floor loads</a> · <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/workbook-schedules.md#checks-how-to-audit-a-status-flag">Check a warning</a></p>
       </section>
 
       <section id="methodology" class="wrap section-tight">

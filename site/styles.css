@@ -288,6 +288,7 @@ p {
 }
 
 .hero-report figcaption {
+  text-wrap: balance;
   font-size: 0.84rem;
   margin: 14px 0 0;
   text-align: center;
