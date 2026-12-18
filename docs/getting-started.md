@@ -64,7 +64,7 @@ After saving your work, reopen the untouched download or undo the three edits. E
 
 The table shows each deal in Base with its sample terms. Deal 2 uses the catalog price, so its sponsor IRR is 69.3%. The walkthrough used a different quote.
 
-To test equipment life, select Deal 1 Base and change `Inputs!E12`. Restore it to `5` when finished. To test a delay, set `Inputs!C5` to `4`, then restore it to `1`.
+To test equipment life, select Deal 1 Base. Open the **Show** filter in `Inputs!D6` and choose **Select All**. Change `Inputs!E12`. Restore it to `5` when finished. To test a delay, set `Inputs!C5` to `4`, then restore it to `1`.
 
 <!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
 | Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |

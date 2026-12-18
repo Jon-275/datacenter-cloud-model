@@ -21,7 +21,13 @@ def _entry(ws: Worksheet, reg: WorkbookRegistry, addr: str, rule: ValidationRule
     """Keep the register optional. The review formula independently checks pasted entries."""
     cell = ws[addr]
     write_cell(ws, cell.row, cell.column, None, num_fmt=fmt, is_input=True)
-    reg.add_editable_range(ws.title, addr, replace(rule, allow_blank=True, evidence=True))
+    optional = replace(rule, allow_blank=True, evidence=True)
+    reg.add_editable_range(ws.title, addr, optional)
+    check = _cell_guard_term(addr, optional)
+    if check is None:
+        raise ValueError(f"Missing paste check for {addr}")
+    count = ws[f"K{cell.row}"]
+    count.value = f"{count.value}+{check}" if count.value else f"={check}"
 
 
 def _record(ws: Worksheet, reg: WorkbookRegistry, row: int, source: str, label: str, field: DealField) -> None:
@@ -61,7 +67,8 @@ def build_evidence(ws: Worksheet, ref: dict[str, Any], terms: dict[str, str]) ->
         """=IF(K4,HYPERLINK("#'Inputs'!"&CHOOSE(K6,"E","F","G","H","I")&"178","Edit "&CHOOSE(K6,"E","F","G","H","I")&"178"),"Check")"""
     )
     ws["D178"].font = FONT_REPORT_LINK
-    ws["C178"] = '=IF(K4,IF(ISTEXT(INDEX(E178:I178,1,K6)),INDEX(E178:I178,1,K6),"Sample"),"Check")'
+    reg.register_cell("review", "open_terms", ws.title, "C", 176)
+    reg.register_cell("review", "invalid_metadata", ws.title, "K", 177)
     for col in "EFGHI":
         _entry(ws, reg, f"{col}178", TEXT, "@")
     ws.merge_cells("A179:I179")
@@ -90,6 +97,7 @@ def build_evidence(ws: Worksheet, ref: dict[str, Any], terms: dict[str, str]) ->
                 rows[deal.deal_id, scenario.scen_id, key] = row
                 field = fields[key]
                 _record(ws, reg, row, field.source(deal.deal_id), label, field)
+    ws["K177"] = f"=SUM(K178:K{max(rows.values())})"
     ws["K176"] = f"=IF(AND(K4,K5),{FIRST}+((K6-1)*{len(SCENARIOS)}+K7-1)*{block},0)"
     ws["A176"] = "Evidence for the selected case"
     ws["C176"] = f'=IF(K150,{len(SLOTS)}-COUNTIF(F157:F{156 + len(SLOTS)},"Confirmed"),"Check")'

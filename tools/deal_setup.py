@@ -50,6 +50,7 @@ def build_deal_setup(wb: Workbook, ref: dict[str, Any]) -> None:
     ws["K150"] = "=AND(K152,K5)"
     ws["K152"] = f"=IFERROR(AND(K4,ISNUMBER({mode}),INT({mode})={mode},{mode}>=1,{mode}<=4),FALSE)"
     ws["K153"] = f"=AND(K5,ISNUMBER({stress}),{stress}>0)"
+    ref["reg"].register_cell("review", "price_valid", ws.title, "K", 151)
     ws["K151"] = (
         "=IFERROR(AND(K150,K153,K163,ISNUMBER(C158),C158>=0,"
         f"IF({mode}=3,AND(COUNT(C159:C162)=4,MIN(C159:C162)>=0,MAX(C159:C161)<=1),"

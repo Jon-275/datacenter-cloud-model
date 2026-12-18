@@ -1,5 +1,6 @@
 # Workbook guides
 
+<a id="workbook-guides-for-v060"></a>
 <a id="documentation"></a>
 <a id="get-started"></a>
 

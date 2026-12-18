@@ -156,7 +156,6 @@ Sustained sponsor equity payback is the quarter after the last cumulative cash d
 
 The model certifies one root using cash flow sign changes. When there is more than one sign change, it tests the discount polynomial separately on both sides of a zero return. If a calculation engine reports an inaccurate rate for a certified root, a bounded 44-step search retries from the cash flows. The numerical search accepts quarterly compounding factors from 0.01 to 100. A zero return can be valid. If the model finds multiple roots or cannot certify or resolve a single root, the report shows `N/A`. See **Return Solver Status** in **Valuation & Returns** for the reason. For a valid contract, check NPV and MOIC alongside the IRR status. An unsupported advance blocks these returns too.
 
-<a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
 
 ## Break-even trials
 
@@ -170,6 +169,8 @@ The model certifies one root using cash flow sign changes. When there is more th
 | Utilization | Test spot use from zero to 98% of uncommitted capacity or inference use from zero to 90%. |
 
 Read **Minimum** as the lowest passing trial and **Maximum** as the highest. The adjacent failing trial bounds the estimate. Two limits can differ because returns include sale proceeds while coverage uses cash available during the lender's test period.
+
+<a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
 
 ## Multi-campus corporate consolidation and Federal NOL shield
 

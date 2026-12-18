@@ -1888,7 +1888,28 @@ class ReportStructureTests(unittest.TestCase):
             for row in range(part.min_row, part.max_row + 1)
         }
         self.assertIn(178, private_rows)
-        self.assertIn("C176", ws_sum["B110"].value)
+        self.assertIn("$C$176", ws_sum["B110"].value)
+        marker = "Private document number 1234"
+        private_fields = {
+            ("Inputs", cell.coordinate): marker
+            for dv in ws_inp.data_validations.dataValidation
+            if dv.type == "textLength" and dv.allow_blank
+            for part in dv.sqref.ranges
+            for row in ws_inp.iter_rows(
+                min_row=part.min_row, max_row=part.max_row, min_col=part.min_col, max_col=part.max_col
+            )
+            for cell in row
+        }
+        self.assertIn(("Inputs", "E178"), private_fields)
+        self.assertIn(("Inputs", "G182"), private_fields)
+        edited = self.compiled.evaluate(self.literals | private_fields)
+        ref_pattern = re.compile(r"(?:'Inputs'|Inputs)!\$?[A-Z]+\$?(\d+)(?::\$?[A-Z]+\$?(\d+))?", re.I)
+        for row in ws_sum.iter_rows(min_row=2, max_row=151, min_col=2, max_col=9):
+            for cell in row:
+                self.assertNotIn(marker, str(edited.get(("Summary", cell.coordinate))), cell.coordinate)
+                if cell.data_type == "f":
+                    for start, end in ref_pattern.findall(cell.value):
+                        self.assertLess(max(int(start), int(end or start)), min(private_rows), cell.coordinate)
         for rr in range(4, ws_inp.max_row + 1):
             if rr in private_rows:
                 self.assertNotIn(f"$C${rr}", referenced_input_coords)

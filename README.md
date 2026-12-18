@@ -4,13 +4,13 @@ Compare data center investments from a single site to a portfolio. Use the Excel
 
 **[Download the workbook](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Review the website](https://jon-275.github.io/datacenter-cloud-model/)**
 
-<a href="https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf"><img src="https://jon-275.github.io/datacenter-cloud-model/assets/summary.png" alt="Example summary showing project and sponsor returns, unit costs and Base versus Downside funding" width="680"></a>
+<a href="docs/examples/datacenter-ic-example.pdf"><img src="docs/images/summary.png" alt="Example summary showing project and sponsor returns, unit costs and Base versus Downside funding" width="680"></a>
 
 ## Get started
 
 Save a working copy in desktop Excel and set calculation to **Automatic**. No macros required. The PDF shows a fixed example. Print **Summary** for your own figures.
 
-The [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) shows how a $6.10 offer for a chip-hour affects the equity needed at a leased site. If you're reading on GitHub, open the [matching walkthrough](docs/getting-started.md) here.
+For the website download, the [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) shows how a $6.10 offer for a chip-hour affects the equity needed at a leased site. For the steps below, use the [workbook](workbook/datacenter-neocloud-model.xlsx) in this repository and its [matching walkthrough](docs/getting-started.md).
 
 ## Review your own deal
 

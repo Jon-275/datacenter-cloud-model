@@ -255,9 +255,10 @@ def _diligence(ws: Worksheet, ref: dict[str, Any]) -> None:
     ws.row_dimensions[footer].height = 24
     ws.row_dimensions[footer + 1].height = 37
     _set_link(ws, f"B{footer + 1}", "Key terms", "'Inputs'!A150", "Check each source for this deal and scenario")
-    ws[f"A{footer + 1}"] = """=IF('Inputs'!C176=0,"Clear","Review")"""
+    open_terms = ref["reg"].cell("review", "open_terms").abs_ref
+    ws[f"A{footer + 1}"] = f"""=IF({open_terms}=0,"Clear","Review")"""
     ws[f"C{footer + 1}"] = "Analyst"
-    ws[f"D{footer + 1}"] = """='Inputs'!C176&" open" """
+    ws[f"D{footer + 1}"] = f"""={open_terms}&" open" """
     write_cell(
         ws,
         footer + 1,
@@ -278,10 +279,15 @@ def build_decision_workflow(wb: Workbook, ref: dict[str, Any]) -> None:
     """Use completed schedules so no financial calculation depends on a display panel."""
     summary = wb["Summary"]
     _comparison(summary, ref["reg"], ref["val"])
+    reg = ref["reg"]
+    open_terms = reg.cell("review", "open_terms").abs_ref
     summary["B110"] = (
-        """="Active Model Assumptions  •  "&IF(ISNUMBER('Inputs'!C176),'Inputs'!C176&" key terms open","Check selection")"""
+        f"""="Active Model Assumptions  •  "&IF(ISNUMBER({open_terms}),{open_terms}&" key terms open","Check selection")"""
     )
-    valid = "AND('Inputs'!$K$4,'Inputs'!$K$5,'Inputs'!$K$151,'Inputs'!$K$162,SUM('Inputs'!$K$155:$K$161)=0)"
+    valid = (
+        f"AND({reg.cell('review', 'price_valid').abs_ref},{reg.cell('review', 'deal_valid').abs_ref},"
+        f"{reg.cell('review', 'stress_errors').abs_ref}=0)"
+    )
     active = {"B3", "B14", "B24", "B38", "B39", "B58", "B74", "B85", "B94", "I14"}
     for rows, columns in (
         (range(8, 14), "EI"),

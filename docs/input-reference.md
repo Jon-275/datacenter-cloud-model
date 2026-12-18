@@ -14,7 +14,9 @@ Enter a site name or location in row 178 under your deal. Check the units beside
 
 **Sample** means the value matches the starting example. **Changed** means it differs. Neither tells you whether a quote is reliable.
 
-Select the link in column G of Deal Setup. In D, type the value you reviewed in the units shown. Choose the source type in E. Enter the document date in F and the reference in G. Use a value in D, never a formula that follows the input.
+Select the link in column G of Deal Setup. In D, type the value you reviewed in the units shown. Choose the source type in E. Enter the document date in F and the reference in G. Enter the value itself. A formula that follows the input cannot confirm the quote.
+
+Keep site names and document references to 80 characters each. Leave missing details blank. If **Checks** flags a paste, check the date, source type and length of the reference as well as the amount.
 
 **Confirmed** means a quote, contract or published source has a date and reference and its recorded value matches the term. Check the document yourself. An estimate, a missing source or a changed value stays **Open**. A zero chip-hour override uses the catalog and stays open. Review each scenario separately. Row 176 counts open terms for the selected case.
 
@@ -318,6 +320,9 @@ Choose a name or number for the deal and scenario. Use whole numbers for the oth
 
 <a id="site-inputs"></a>
 
+<a id="pre-ntp--queue-security-assumptions-appendix-tab-9"></a>
+<a id="pre-ntp-queue-security-assumptions-appendix-tab-9"></a>
+
 ## Pre-NTP & Queue Security assumptions
 
 On **Pre-NTP & Queue Security**, enter the site assumptions for Deals 1–5 in columns E through I. Column D shows the deal selected in `Inputs!C4`. Check the timing, collateral and transformer deposits before reviewing the cash requirement.
@@ -359,6 +364,8 @@ On **Debt & Preferred**, enter the **First covenant year** in `B51` and the **La
 The default covers Years 3–6. The [required coverage test](workbook-schedules.md#debt-and-preferred) uses the floor in `Inputs!C96`. The lowest quarterly ratio highlights potential shortfalls within the selected years.
 
 <a id="portfolio-inputs"></a>
+
+<a id="corporate-roll-up-portfolio-and-holdco-assumptions-tab-7"></a>
 
 ## Corporate Roll-Up portfolio and HoldCo assumptions
 

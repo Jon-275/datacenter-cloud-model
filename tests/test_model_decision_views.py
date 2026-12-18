@@ -32,6 +32,23 @@ class ModelDecisionViewsTests(unittest.TestCase):
         """Find a named support row in the first column of a sheet."""
         return next(cell.row for (cell,) in self.book[sheet].iter_rows(max_col=1) if cell.value == text)
 
+    def test_optional_sources_and_portfolio_switch_pastes(self) -> None:
+        """Invalid optional entries need attention even though the economics are unchanged."""
+        baseline = self.compiled.evaluate(self.literals)
+        self.assertEqual(baseline["Checks", "D16"], "PASS")
+        for address, value in (("E178", "A" * 81), ("F182", -1), ("E182", "Unknown"), ("G899", "  "), ("D182", "bad")):
+            with self.subTest(address=address):
+                edited = self.compiled.evaluate(self.literals | {("Inputs", address): value})
+                self.assertEqual(edited["Checks", "D16"], "FAIL")
+                self.assertEqual(edited["Checks", "D18"], "AUDIT FAIL")
+                self.assertEqual(edited["Summary", "E8"], baseline["Summary", "E8"])
+        sheet = "Corporate Roll-Up"
+        cleared = self.compiled.evaluate(self.literals | {(sheet, "D6"): None})
+        self.assertEqual(cleared["Checks", "D16"], "FAIL")
+        for switch, expected in ((None, "Check inputs"), (0, "Disabled")):
+            edited = self.compiled.evaluate(self.literals | {(sheet, "B6"): switch})
+            self.assertEqual(edited[sheet, "N6"], expected)
+
     def test_analyst_links_between_edit_results_and_evidence(self) -> None:
         """Keep the edit, check and comparison loop in each first view."""
         for sheet, address, target in (

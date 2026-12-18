@@ -201,7 +201,14 @@ def build_thresholds(
     write_cell(
         ws, 150, 2, f'=IF(B117="Ready",{reg.cell("inputs", "propco_min_dscr_cov").abs_ref},"Check")', num_fmt=FMT_MULT
     )
-    write_cell(ws, 151, 2, f'=IF({_cell_guard_term("F144", RULE_NONNEG)}=0,IF(F144=0,B96,F144),"Check")', num_fmt=MONEY)
+    base_equity = reg.cell("sensitivities", "base_sponsor_equity").local_abs
+    write_cell(
+        ws,
+        151,
+        2,
+        f'=IF({_cell_guard_term("F144", RULE_NONNEG)}=0,IF(F144=0,{base_equity},F144),"Check")',
+        num_fmt=MONEY,
+    )
     _bounds(ws, 149, "B", "E", "Sponsor equity IRR", FMT_PCT_2)
     _bounds(ws, 150, "C", "F", "Combined lender coverage", FMT_MULT)
     _bounds(ws, 151, "D", "G", "Common equity limit ($M)", MONEY)

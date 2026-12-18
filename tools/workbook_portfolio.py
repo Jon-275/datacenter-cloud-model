@@ -171,9 +171,11 @@ def project_slots(
         )
         ws[f"H{rr}"] = "=" + "+".join(v for v in violations if v)
         select = f"IF(H{rr}>0,1,I{rr})"
-        ws[f"C{sr}"] = f'=IF(B{sr}=0,"Disabled",IF({follow},"Active · ","Fixed · ")&CHOOSE({select},{names}))'
+        ws[f"C{sr}"] = (
+            f'=IF(AND(ISNUMBER(B{sr}),B{sr}=0),"Disabled",IF({follow},"Active · ","Fixed · ")&CHOOSE({select},{names}))'
+        )
         ws[f"N{sr}"] = (
-            f'=IF(B{sr}=0,"Disabled",IF(H{rr}>0,"Check inputs",'
+            f'=IF(AND(ISNUMBER(B{sr}),B{sr}=0),"Disabled",IF(H{rr}>0,"Check inputs",'
             f'IF(K{rr}=3,TEXT(G{sr},"#,##0.0")&" MW managed only",'
             f'IF(K{rr}=2,"Consolidated with minority interest",IF(J{sr}=1,"Fully consolidated","Full ownership uses 100%")))))'
         )
@@ -205,9 +207,10 @@ def project_slots(
         return [q_col(q) for q in range(1, 41)]
 
     # Project the source checks with the slot selector. INDEX alone turns a cleared quote into catalog pricing.
-    terms = (CAMPUS, "K162")
+    deal_check = reg.cell("review", "deal_valid")
+    terms = (deal_check.sheet, deal_check.coord)
     stress = _valid_selection(a["scenario_id"], len(STRESS_CHOICES))
-    scenario_ok = f"AND({stress},SUM({qsheet(CAMPUS)}!$K$155:$K$161)=0)"
+    scenario_ok = f"AND({stress},{reg.cell('review', 'stress_errors').abs_ref}=0)"
     roots = {(sh, f"{col}{row}") for k in keys for sh, row, _ in source[k] for col in cols(k)} | {gap, excess, terms}
     cases = build_numbered_cases(
         wb, ws, roots, selector=selector, start_row=fields + len(slots) + 2, deal_count=len(slots), overrides=bindings

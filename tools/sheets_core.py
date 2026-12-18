@@ -1340,6 +1340,10 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         f"{catalog_rate_ok('refresh_chip_id')},TRUE)),TRUE),FALSE)"
     )
     ws["K162"] = f"=AND(K163,SUM(L8:L{r - 1})=0,C{a_map['total_campus_mw_row']}>0)"
+    ws["K164"] = f"=SUM(K155:K{154 + len(scen_rows)})"
+    if reg is not None:
+        reg.register_cell("review", "deal_valid", ws.title, "K", 162)
+        reg.register_cell("review", "stress_errors", ws.title, "K", 164)
     source_fill = conditional_status_fill(FILL_ACTIVE_DEAL)
     for ranges, valid, selector in (
         (" ".join(deal_edit_ranges), deal_valid, "$K$6"),

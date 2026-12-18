@@ -76,6 +76,7 @@ def _header(ws: Worksheet, row: int, label: str) -> None:
 def _drivers(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, selectors_valid: str) -> list[dict[CellKey, str]]:
     """Bind each overlay directly to its source, checking blanks before Excel converts them to zero."""
     rules = {coord: rule for sheet, coord, rule in reg.editable_ranges if sheet == "Inputs" and rule}
+    deal_check = reg.cell("review", "deal_valid").abs_ref
     bindings: list[dict[CellKey, str]] = []
     _header(ws, 109, "Stress drivers")
     write_cell(ws, 117, 1, "Driver checks", bold=True)
@@ -107,9 +108,7 @@ def _drivers(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, selectors_valid
             checks.append(guard)
             # Keep intermediate arithmetic defined even on pasted text. Invalid outputs are withheld below.
             binding[driver.sheet, driver.coord] = f'=IF({col}$117="Ready",{source},{base.value})'
-        status = (
-            f'=IF({selectors_valid},IF(AND({"+".join(checks)}=0,\'Inputs\'!$K$162),"Ready","Check inputs"),"Check IDs")'
-        )
+        status = f'=IF({selectors_valid},IF(AND({"+".join(checks)}=0,{deal_check}),"Ready","Check inputs"),"Check IDs")'
         write_cell(ws, 117, index, status, align=ALIGN_CENTER)
         bindings.append(binding)
     return bindings
@@ -176,7 +175,6 @@ def build_live_comparison(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.row_dimensions.group(135, 139, hidden=True)
     ws.row_dimensions.group(170, ws.max_row, hidden=True)
     ws.print_area = "A1:G168"
-    build_thresholds(wb, ws, reg, cases[0], tuple(k for k, _, _ in DRIVERS))
     for col, name in enumerate(CASES, 2):
         write_cell(ws, 132, col, name, bold=True, align=ALIGN_CENTER)
     ws.row_dimensions[132].height = 22
@@ -209,6 +207,8 @@ def build_live_comparison(wb: Workbook, ref: dict[str, Any]) -> None:
                 change = f'=IF(AND(ISNUMBER({col}{row}),ISNUMBER($B{row})),({col}{row}-$B{row})*{scale},"N/A")'
                 digits = "#,##0.0" if unit == "$M" else "0.00"
                 write_cell(ws, row + 8, i, change, num_fmt=f"+{digits};-{digits};{digits}", border=BORDER_GRID)
+
+    build_thresholds(wb, ws, reg, cases[0], tuple(k for k, _, _ in DRIVERS))
 
 
 def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[CellKey, str]) -> None:
