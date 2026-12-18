@@ -28,7 +28,7 @@
 
 ### Fixed
 
-- Withhold affected forecasts and portfolio results if required terms are missing or invalid.
+- Flag invalid site inputs and withhold the portfolio’s headline capacity, parent cash and equity value. Detailed schedules can still show partial totals.
 - Keep a separately repriced stress case distinct from Downside on the same offer.
 
 ## 0.6.0 - 2026-12-17

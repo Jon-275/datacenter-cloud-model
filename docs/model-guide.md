@@ -129,6 +129,8 @@ The five formula-driven grids are screening estimates. Read the note beneath eac
 
 ## Corporate Roll-Up
 
+Check `E2` first. If it says **Check slot inputs** or **Portfolio: FAIL**, fix the flagged sites in rows 6–10 before using the totals. The schedules can still show partial revenue in `D38` and partial cash in `N232` when a site is excluded.
+
 Read year-end managed MW in `A2`, consolidated MW in `C2` and fourth-quarter parent cash in `H2` for 2036. Rows 29 and 30 show capacity over time. `D29` and `D30` show the peaks.
 
 1. In rows 6–10, select **Follow active** or a fixed deal in D. Check the source in C. Enter site count in E, MW per site in F and start year in H. All sites use the scenario selected on Inputs.
