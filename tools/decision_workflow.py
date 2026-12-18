@@ -303,7 +303,7 @@ def build_decision_workflow(wb: Workbook, ref: dict[str, Any]) -> None:
     for rows, columns in (
         (range(8, 14), "EI"),
         (range(42, 50), "EI"),
-        ((52,), "EFGHI"),
+        ((52,), "BDEFGHI"),
         (range(54, 58), "EFGHI"),
         (range(78, 85), "DEHI"),
         (range(87, 94), "DEFGHI"),

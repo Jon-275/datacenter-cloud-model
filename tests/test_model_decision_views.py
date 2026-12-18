@@ -69,6 +69,18 @@ class ModelDecisionViewsTests(unittest.TestCase):
         self.assertEqual(debt[f"C{heading + 1}"].value, "Combined CFADS ($M)")
         self.assertEqual(debt[f"D{heading + 1}"].value, "Combined cash debt service ($M)")
 
+    def test_invalid_inputs_withhold_the_entire_accelerator_row(self) -> None:
+        """Do not print a plausible SKU or partial MW alongside unavailable forecasts."""
+        for address, value in (("E23", None), ("E9", 3.5), ("E11", -3), ("C5", None), ("E51", -1)):
+            with self.subTest(address=address):
+                result = self.compiled.evaluate(self.literals | {("Inputs", address): value})
+                self.assertEqual(result["Checks", "D18"], "AUDIT FAIL")
+                for col in "BDEFGHI":
+                    self.assertEqual(result["Summary", f"{col}52"], "N/A")
+        restored = self.compiled.evaluate(self.literals)
+        self.assertEqual(restored["Summary", "B52"], "GB300")
+        self.assertAlmostEqual(restored["Summary", "D52"], 100.0)
+
     def test_printed_comparison_keeps_the_offer_when_the_report_changes(self) -> None:
         """Tie both columns to separate active cases, including the peak and weakest quarters."""
         inputs = self.literals | {("Inputs", "C4"): 2, ("Inputs", "F51"): 6.10}
