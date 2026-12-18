@@ -1562,7 +1562,11 @@ def _build_social_preview_pdf(
                 by_s = y_zero if val_i >= 0.0 else (y_zero - bh)
                 cs.rect_fill(bx + offset_x, by_s, bw, bh, clr_i)
 
-    cs.text(28.0, 16.0, "Illustrative figures for the self-build example", bold=False, size=7.5, rgb=C_SOCIAL_MINT)
+    for row in pages[0] if pages else ():
+        if row.kind == "kicker" and row.spans:
+            case = row.spans[0].text.partition("•")[-1].strip()
+            cs.text(28.0, 16.0, case, bold=False, size=7.5, rgb=C_SOCIAL_MINT)
+            break
 
     w = _DeterministicPDFWriter()
     cat_id = w.add_obj(b"")
