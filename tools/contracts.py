@@ -469,6 +469,28 @@ class ValidationRule:
     prompt_title: str = "Input guideline"
     prompt_msg: str = ""
     allow_blank: bool = False
+    evidence: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class DealField:
+    """One definition controls source coordinates, validation and analyst intake."""
+
+    key: str
+    label: str
+    unit: str
+    row: int
+    rule: ValidationRule
+    defaults: tuple[float, ...]
+    modes: tuple[int, ...]
+    review_modes: tuple[int, ...]
+    scope: str = "Deal"
+
+    def source(self, deal: int) -> str:
+        """Resolve a permanent source even when the operating model changes."""
+        if type(deal) is not int or not 1 <= deal <= len(self.defaults):
+            raise ContractValidationError("Unknown deal")
+        return f"{get_column_letter(4 + deal)}{self.row}"
 
 
 @dataclass(frozen=True, slots=True)

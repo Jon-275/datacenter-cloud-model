@@ -214,7 +214,8 @@ def _collect_sheet_guard_terms(
     active_col_rules: list[tuple[str, ValidationRule]] = []
 
     for sh, sqref, rule in reg.editable_ranges:
-        if sh != sheet_name or rule is None:
+        # Optional evidence has its own Open/Confirmed check and never changes financing.
+        if sh != sheet_name or rule is None or rule.evidence:
             continue
         for part in sqref.split():
             part_coords = expand_sqref(part)

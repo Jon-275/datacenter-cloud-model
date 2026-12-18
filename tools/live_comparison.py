@@ -20,6 +20,7 @@ from sheets_summary import (
     _merge_write,
     _set_link,
 )
+from workbook_thresholds import add_controls, build_thresholds
 from workbook_case_formulas import CellKey, build_numbered_cases
 from xl_styles import (
     ALIGN_CENTER,
@@ -159,14 +160,31 @@ def build_live_comparison(wb: Workbook, ref: dict[str, Any]) -> None:
     deal_valid = reg.cell("inputs", "active_deal_id").col_at("K", abs_col=True, abs_row=True)
     stress_valid = reg.cell("inputs", "scenario_id").col_at("K", abs_col=True, abs_row=True)
     bindings = _drivers(wb, ws, reg, f"AND({deal_valid}=TRUE,{stress_valid}=TRUE)")
+    add_controls(ws, reg)
     _refresh_checks_paste_guard(wb, ref)
     sources = [reg.cell(namespace, key) for namespace, key, *_ in METRICS]
     roots = {(cell.sheet, cell.coord) for cell in sources}
+    peak = reg.cell("debt", "peak_review_quarter")
+    roots.add((peak.sheet, peak.coord))
+    for field in ("eff_g1_commit_rate_hr", "blended_tok_price", "blended_base_mwh"):
+        ref_cell = reg.cell("inputs", field)
+        roots.add((ref_cell.sheet, ref_cell.coord))
     cases = build_numbered_cases(
-        wb, ws, roots, selector=None, start_row=142, deal_count=len(CASES), overrides=bindings, stress_names=CASES
+        wb, ws, roots, selector=None, start_row=180, deal_count=len(CASES), overrides=bindings, stress_names=CASES
     )
     _rank_shocks(wb, ws, reg, bindings[0])
-    reg.register_row_group(ws.title, 135, ws.max_row)
+    ws.row_dimensions.group(135, 139, hidden=True)
+    ws.row_dimensions.group(170, ws.max_row, hidden=True)
+    ws.print_area = "A1:G168"
+    build_thresholds(wb, ws, reg, cases[0], tuple(k for k, _, _ in DRIVERS))
+    for col, name in enumerate(CASES, 2):
+        write_cell(ws, 132, col, name, bold=True, align=ALIGN_CENTER)
+    ws.row_dimensions[132].height = 22
+    ws.row_dimensions[133].height = 20
+    write_cell(ws, 133, 1, "Peak debt quarter", bold=True)
+    for i, (col, name, case) in enumerate(zip("BCDEF", CASES, cases, strict=True), 2):
+        reg.register_cell("sensitivities", f"{name.lower()}_peak_review_quarter", ws.title, col, 133)
+        write_cell(ws, 133, i, f'=IF({col}$117="Ready",{case[peak.sheet, peak.coord]},"N/A")', border=BORDER_GRID)
     _header(ws, 93, "Same deal")
     _header(ws, 101, "Change from Base")
     for row, (source, (_, key, label, unit, fmt)) in enumerate(zip(sources, METRICS, strict=True), 94):
@@ -194,7 +212,7 @@ def build_live_comparison(wb: Workbook, ref: dict[str, Any]) -> None:
 
 
 def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[CellKey, str]) -> None:
-    """Stress one live Base driver at a time. Rank available equity IRR changes by magnitude."""
+    """Stress one live Base driver at a time. Rank available changes by the selected measure."""
     has_compute = reg.cell("inputs", "has_opco").abs_ref
     shocks = (
         ("Selling price −15%", "scen_price_mult", "$B$110*0.85", "TRUE"),
@@ -202,7 +220,8 @@ def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[
         ("Service delay +2 quarters", "scen_delay_qtrs", "$B$113+2", "$B$113<=6"),
         ("Power tariff +10%", "scen_power_mult", "$B$114*1.10", "TRUE"),
     )
-    ws["A134"] = "Trace ranking and scenarios"
+    ws["A134"] = "Trace ranked shocks"
+    ws["A169"] = "Trace trials and scenarios"
     bindings = []
     for row, (label, key, expression, supported) in enumerate(shocks, 136):
         driver = reg.cell("inputs", key)
@@ -233,7 +252,7 @@ def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[
         "Combined DSCR",
         "DSCR change (x)",
     )
-    for i, label in enumerate((*headers, "Absolute pp", "Eligible"), 1):
+    for i, label in enumerate((*headers, "Absolute effect", "Eligible"), 1):
         write_cell(ws, 135, i, label, bold=True, align=ALIGN_WRAP_LEFT)
     ws.row_dimensions[135].height = 32
     for row, case in enumerate(cases, 136):
@@ -249,12 +268,13 @@ def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[
                 f'=IF(AND(I{row}=1,ISNUMBER({source}),ISNUMBER({baseline})),({source}-{baseline})*{scale},"N/A")'
             )
         # A negative sorting key puts unavailable shocks last. Earlier source rows win exact ties.
-        ws[f"H{row}"] = f"=IF(ISNUMBER(D{row}),ABS(D{row}),-1)"
+        selected = f'IF($B$121="Equity IRR",D{row},IF($B$121="Equity",E{row},IF($B$121="Coverage",G{row},"N/A")))'
+        ws[f"H{row}"] = f"=IF(ISNUMBER({selected}),ABS({selected}),-1)"
         ahead = [f"IF(H{i}{'>=' if i < row else '>'}H{row},1,0)" for i in range(136, 140) if i != row]
         ws[f"B{row}"] = "=1+" + "+".join(ahead)
 
     for addr in ("G1", "A120"):
-        _set_link(ws, addr, "Rank shocks", "'Sensitivities'!A122", "Compare separate changes to Base")
+        _set_link(ws, addr, "Rank shocks", "'Sensitivities'!A120", "Compare separate changes to Base")
     title = "Ranked sensitivities · one change to Base at a time"
     reg.register_section(ws.title, title, 122)
     _merge_write(ws, 122, 1, 122, 7, title, font=FONT_RPT_SEC, fill=FILL_RPT_BAND)
@@ -262,7 +282,7 @@ def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[
     for row, text in (
         (
             123,
-            '="Largest absolute change in sponsor equity IRR first. All changes are relative to live Base. DSCR uses "&'
+            '="Choose the ranking in B121. Largest absolute change in "&B121&" from Base first. DSCR uses "&'
             + reg.cell("debt", "dscr_period").abs_ref
             + ' &"."',
         ),
@@ -274,7 +294,7 @@ def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[
             130,
             "N/A means unavailable or outside driver limits. Total delay cannot exceed 8 quarters. The utilization adjustment cannot fall below −50 pp.",
         ),
-        (131, "For numerical break-even ranges and hurdle tests, see thresholds.md in the optional analyst study."),
+        (131, "Use Break-even below to test a hurdle. The optional study refines the interval in thresholds.md."),
     ):
         ws.row_dimensions[row].height = 28
         _merge_write(ws, row, 1, row, 7, text, font=FONT_NAV_NOTE, align=ALIGN_WRAP_LEFT)
@@ -300,7 +320,7 @@ def _rank_shocks(wb: Workbook, ws: Worksheet, reg: WorkbookRegistry, base: dict[
             for r in (138, 137, 136):
                 value = f"IF($B{r}={rank},{col}{r},{value})"
             if col == "B":
-                value = f'IF(ISNUMBER(D{row}),{rank},"N/A")'
+                value = f'IF(COUNTIF(H136:H139,">=0")>={rank},{rank},"N/A")'
             write_cell(
                 ws,
                 row,

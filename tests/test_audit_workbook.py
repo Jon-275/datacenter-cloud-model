@@ -50,7 +50,7 @@ class AuditWorkbookTests(unittest.TestCase):
     @classmethod
     def row(cls, sheet: str, label: str, column: str = "A") -> int:
         """Require exactly one row matching the business caption in the given column."""
-        (row,) = [r for r, text in cls.labels[sheet, column].items() if label in text]
+        (row,) = [r for r, text in cls.labels[sheet, column].items() if label in text and not text.startswith("Row ")]
         return row
 
     def metric(self, name: str) -> Cell:

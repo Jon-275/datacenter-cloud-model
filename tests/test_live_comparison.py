@@ -215,16 +215,119 @@ class LiveComparisonTests(unittest.TestCase):
             for col in "BCDEFG":
                 self.assertEqual(values[SHEET, f"{col}{labels[label]}"], "N/A")
 
+    def test_rank_by_funding_or_coverage(self) -> None:
+        """Rerank by the requested metric and suppress unavailable ranks."""
+        for metric, col in (("Equity", "E"), ("Coverage", "G")):
+            values = self.compiled.evaluate(self.literals | {(SHEET, "B121"): metric})
+            effects = [abs(values[SHEET, f"{col}{r}"]) for r in range(125, 129)]
+            self.assertEqual(effects, sorted(effects, reverse=True))
+        for changes in ({(SHEET, "B121"): "invalid"}, {(SHEET, "B121"): "Coverage", (DEBT, "B51"): 8}):
+            values = self.compiled.evaluate(self.literals | changes)
+            self.assertTrue(all(values[SHEET, f"B{row}"] == "N/A" for row in range(125, 129)))
+
+    def test_leased_limits_and_delay(self) -> None:
+        """Independently check every grid point and the brackets for both hurdles."""
+        changes = {("Inputs", "C4"): 2, ("Inputs", "C5"): 3, ("Inputs", "F51"): 6.1}
+        for driver, key, start, step in (
+            ("Price", "price_mult", 0.4, 1.1 / 8),
+            ("Power", "power_price_mult", 0, 3 / 8),
+            ("Delay", "delay_quarters", 0, 1),
+            ("Utilization", "spot_base_util", 0, 0.98 / 8),
+        ):
+            values = self.compiled.evaluate(self.literals | changes | {(SHEET, "B144"): driver})
+            self.assertEqual(values[SHEET, "B133"], "Q3 2028")
+            self.assertEqual(values[SHEET, "D133"], "Q3 2028")
+            self.assertAlmostEqual(values["Summary", "I10"], 0.4202983318)
+            for i in range(9):
+                x = start + step * i
+                terms = {"commit_rate_override_hr": 6.1}
+                if driver == "Utilization":
+                    model = run_model(terms | {key: x}, deal_id=2)
+                else:
+                    model = run_model(terms, deal_id=2, sensitivity=(key, x))
+                equity = sum(model["common_eq_issued"])
+                coverage = sum(model["cfads"][8:24]) / sum(model["tot_debt_service"][8:24])
+                for col, metric in zip("BCD", (model["lev_irr"], coverage, equity), strict=True):
+                    self.assertAlmostEqual(values[SHEET, f"{col}{155 + i}"], metric, delta=1e-6)
+            if driver == "Price":
+                for row, target in ((149, 0.2), (150, 1.25)):
+                    self.assertEqual(values[SHEET, f"C{row}"], "Minimum")
+                    for col in ("D", "E"):
+                        point = values[SHEET, f"{col}{row}"]
+                        model = run_model(terms, deal_id=2, sensitivity=("price_mult", point / 6.1))
+                        result = (
+                            model["lev_irr"]
+                            if row == 149
+                            else sum(model["cfads"][8:24]) / sum(model["tot_debt_service"][8:24])
+                        )
+                        self.assertEqual(result >= target, col == "D")
+            if driver == "Delay":
+                self.assertEqual(values[SHEET, "C150"], "Nonmonotone")
+                self.assertEqual(values[SHEET, "B152"], 1)
+                self.assertAlmostEqual(values[SHEET, "D156"], 848.996419819, delta=1e-6)
+
+    def test_trial_overlays_preserve_edited_base_and_credit_years(self) -> None:
+        """Apply a utilization test to a custom token Base with independent debt tests."""
+        edits = (1.12, -0.04, 1.04, 1, 0.96, 75, -0.02)
+        changes = {
+            ("Inputs", "C4"): 3,
+            ("Inputs", "C5"): "Delay",
+            (SHEET, "B144"): "Utilization",
+            (DEBT, "B51"): 2,
+            (DEBT, "B52"): 7,
+        } | {("Inputs", f"E{i}"): value for i, value in enumerate(edits, 120)}
+        values = self.compiled.evaluate(self.literals | changes)
+        self.assertEqual(values[SHEET, "A163"], 90)
+        self.assertEqual(values[SHEET, "B145"], "%")
+        scenario = ScenarioSpec(1, "Edited", edits[0], 0, *edits[2:])
+        with patch("model_data.get_scenario", return_value=scenario):
+            for row in (155, 161, 163):
+                utilization = values[SHEET, f"A{row}"] / 100
+                model = run_model({"inference_fleet_util": utilization}, deal_id=3)
+                coverage = sum(model["cfads"][4:28]) / sum(model["tot_debt_service"][4:28])
+                self.assertAlmostEqual(values[SHEET, f"C{row}"], coverage, delta=1e-6)
+                self.assertAlmostEqual(values[SHEET, f"D{row}"], sum(model["common_eq_issued"]), delta=1e-6)
+
+    def test_threshold_guards(self) -> None:
+        """Do not coerce an invalid target, driver, landlord utilization or absent service to zero."""
+        for edits, address, status in (
+            ({(SHEET, "B144"): "Unknown"}, "C149", "Check inputs"),
+            ({(SHEET, "D144"): None}, "C149", "Check inputs"),
+            ({(SHEET, "F144"): -1}, "C151", "Check inputs"),
+            ({("Inputs", "C4"): 4, (SHEET, "B144"): "Utilization"}, "C149", "Unsupported"),
+            ({(DEBT, "B51"): 8}, "C150", "Unavailable"),
+        ):
+            values = self.compiled.evaluate(self.literals | edits)
+            self.assertEqual(values[SHEET, address], status)
+            self.assertEqual(values[SHEET, "D" + address[1:]], "N/A")
+            if status == "Check inputs":
+                self.assertTrue(
+                    any(
+                        value == 1 and values.get(("Checks", "B" + coord[1:]), "").startswith(SHEET)
+                        for (sheet, coord), value in values.items()
+                        if sheet == "Checks" and coord.startswith("C")
+                    )
+                )
+
     def test_navigation_validation_and_protection(self) -> None:
         """Exactly seven editable Custom cells carry the same rules as their Inputs counterparts."""
         book = load_workbook(self.path)
         self.addCleanup(book.close)
         sheet = book[SHEET]
         self.assertEqual(sheet["E1"].hyperlink.location, "'Sensitivities'!A90")
-        self.assertEqual(sheet["G1"].hyperlink.location, "'Sensitivities'!A122")
+        self.assertEqual(sheet["G1"].hyperlink.location, "'Sensitivities'!A120")
         self.assertEqual(sheet["A132"].hyperlink.location, "'Sensitivities'!A90")
-        self.assertIn("thresholds.md", sheet["A131"].value)
+        self.assertEqual(sheet["C120"].hyperlink.location, "'Sensitivities'!A142")
+        for cell in ("B121", "B144", "D144", "F144"):
+            self.assertFalse(sheet[cell].protection.locked)
+            self.assertTrue(any(cell in dv for dv in sheet.data_validations.dataValidation))
         self.assertTrue(sheet.protection.sheet)
+        for tab in (sheet, book["Valuation & Returns"]):
+            self.assertTrue(tab.row_dimensions[tab.max_row].hidden)
+            self.assertEqual(tab.row_dimensions[tab.max_row].outlineLevel, 1)
+            self.assertTrue(tab.print_area)
+            self.assertTrue(tab.protection.sheet)
+            self.assertTrue(all(c.protection.locked and not c.protection.hidden for c in tab[tab.max_row]))
         self.assertEqual(
             {
                 cell.coordinate

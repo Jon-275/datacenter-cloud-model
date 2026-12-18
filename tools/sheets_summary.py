@@ -543,8 +543,17 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             f'=IF({air}="Host review","Air review: Get emissions data from the site host.",'
             f'"Site air review required. "&{air}&" (synthetic NOx screen).")'
         )
-        air_link = _merge_write(ws, 6, 2, 6, 9, action, font=FONT_NAV_LINK, align=ALIGN_L_WRAP, fill=FILL_RPT_BAND)
+        ws.row_dimensions[6].height = 27
+        air_link = _merge_write(ws, 6, 2, 6, 5, action, font=FONT_NAV_LINK, align=ALIGN_L_WRAP, fill=FILL_RPT_BAND)
         air_link.hyperlink = Hyperlink(ref="B6", location=f"{qsheet('Checks')}!B{cov['air_review_row']}")
+
+        floor_action = (
+            f'=IF({chk_slab_stat}="REVIEW HOST SLAB","Ask the host to confirm rack and floor limits.",'
+            f'IF({chk_slab_stat}="SLAB-UPGRADED","Floor reinforcement included. Review its cost.",'
+            '"Review rack weight and floor loading."))'
+        )
+        slab = _merge_write(ws, 6, 6, 6, 9, floor_action, font=FONT_NAV_LINK, align=ALIGN_L_WRAP, fill=FILL_RPT_BAND)
+        slab.hyperlink = Hyperlink(ref="F6", location=f"{qsheet('Checks')}!{cov['slab_status_cell']}")
 
     # Headline Two-Column KPI Cards (Rows 7–13)
     ws.row_dimensions[7].height = 20
@@ -699,78 +708,14 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         fill=FILL_RPT_BAND,
     )
 
-    # 5-Checkpoint Financial Table (Rows 15–23)
-    ws.row_dimensions[15].height = 20
-    _merge_write(ws, 15, 2, 15, 3, "Financial forecast checkpoints", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
-    for ci, htxt in (
-        (4, "Units"),
-        (5, "10-Yr / End"),
-        (6, "FY27E"),
-        (7, "FY29E"),
-        (8, "FY32E"),
-        (9, "FY36E"),
-    ):
-        _merge_write(
-            ws,
-            15,
-            ci,
-            15,
-            ci,
-            htxt,
-            font=FONT_RPT_THEAD,
-            align=ALIGN_CENTER if ci == 4 else ALIGN_RIGHT,
-            fill=FILL_RPT_HEAD,
-        )
-
-    ic_rows = [
-        ("Energized Critical IT Capacity", "MW", sh_cp, c["active_it_mw"], FMT_DEC_1, False),
-        ("Total GAAP Revenue", "$M", sh_ts, f["rev"], FMT_CURR_M, True),
-        ("Site Net Operating Income (NOI)", "$M", sh_ts, f["site_noi"], FMT_CURR_M, False),
-        ("Adjusted EBITDA", "$M", sh_ts, f["adj_ebitda"], FMT_CURR_M, True),
-        ("Operating Cash Flow (incl. Prepays)", "$M", sh_ts, f["cfo"], FMT_CURR_M, False),
-        ("Total Cash CapEx (Facility + IT)", "$M", sh_ts, f["cfi"], FMT_CURR_M, False),
-        ("Ending Senior + SPV Debt", "$M", sh_db, d["tot_debt_end"], FMT_CURR_M, False),
-        ("Levered Sponsor Common Cash Flow", "$M", sh_vl, v["lev_tot_cf"], FMT_CURR_M, True),
-    ]
-    ckpt_cols = ("D", fy1, fy3, fy6, fy10)
-    for r_ic, (lbl, unit, sh_src, src_r, fmt, is_b) in enumerate(ic_rows, start=16):
-        ws.row_dimensions[r_ic].height = 18
-        rf = FILL_RPT_BAND if is_b else (FILL_RPT_ALT if r_ic % 2 == 0 else None)
-        rb = BDR_RPT_SUB if is_b else BDR_RPT_CELL
-        _merge_write(
-            ws,
-            r_ic,
-            2,
-            r_ic,
-            3,
-            lbl,
-            font=FONT_RPT_LABEL_B if is_b else FONT_RPT_LABEL,
-            fill=rf,
-            border=rb,
-        )
-        _merge_write(ws, r_ic, 4, r_ic, 4, unit, font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=rf, border=rb)
-        for c_off, src_col in enumerate(ckpt_cols, start=5):
-            _merge_write(
-                ws,
-                r_ic,
-                c_off,
-                r_ic,
-                c_off,
-                f"={sh_src}!{src_col}{src_r}",
-                font=FONT_RPT_VAL_B if (is_b or c_off == 5) else FONT_RPT_VAL,
-                align=ALIGN_RIGHT,
-                num_fmt=fmt,
-                fill=rf,
-                border=rb,
-            )
-
+    # The live comparison is bound after the scenario calculations are built.
     ws.row_dimensions[24].height = 22
     p1_takeaway_formula = (
         f'="Common equity: "&TEXT(I12,"$#,##0.0")&"M  •  Interim cash: "&'
         f'TEXT({sh_vl}!D{v["lev_dist"]},"$#,##0.0")&"M  •  Net exit: "&'
         f'TEXT({sh_vl}!D{v["lev_exit_eq"]},"$#,##0.0")&"M"'
         if "sponsor_bridge_row" in ref
-        else '="Summary: FY29E adjusted EBITDA is "&TEXT(G19,"$#,##0.0")&"M."'
+        else '="Summary: FY29E adjusted EBITDA is "&TEXT(E13,"$#,##0.0")&"M."'
     )
     sponsor_link = _merge_write(
         ws,
@@ -977,9 +922,9 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
 
     ws.row_dimensions[50].height = 5
 
-    # Compact Cross-SKU Benchmark Table (Rows 51–57)
+    # The selected accelerator stays above the forecast. All nine remain in the chart.
     ws.row_dimensions[51].height = 20
-    _merge_write(ws, 51, 2, 51, 3, "Selected accelerators", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    _merge_write(ws, 51, 2, 51, 3, "Primary accelerator", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
     for ci, htxt in (
         (4, "Crit IT MW"),
         (5, "Billable Chips"),
@@ -991,48 +936,107 @@ def build_dashboard_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         _merge_write(ws, 51, ci, 51, ci, htxt, font=FONT_RPT_THEAD, align=ALIGN_RIGHT, fill=FILL_RPT_HEAD)
 
     u_tbl_start = int(u.get("tbl_start_r", 6))
-    featured_sku_offsets = (0, 1, 3, 4, 6, 7)  # H200, B200, GB300, Rubin, Helios, TPU v7
     short_sku_choices = ",".join(f'"{label}"' for label in SKU_LABELS)
-    for idx_b, sku_off in enumerate(featured_sku_offsets):
-        r_sku = 52 + idx_b
-        ur = u_tbl_start + sku_off
-        ws.row_dimensions[r_sku].height = 18
-        rf = FILL_RPT_ALT if r_sku % 2 == 0 else None
+    ws.row_dimensions[52].height = 18
+    _merge_write(
+        ws,
+        52,
+        2,
+        52,
+        3,
+        f'=IFERROR(CHOOSE({g1_id},{short_sku_choices}),"N/A")',
+        font=FONT_RPT_LABEL,
+        fill=FILL_RPT_ALT,
+        border=BDR_RPT_CELL,
+    )
+    for dest, source, fmt in (
+        (4, "E", FMT_DEC_1),
+        (5, "H", FMT_INT),
+        (6, "I", FMT_CURR_M),
+        (7, "M", FMT_CURR_2),
+        (8, "O", FMT_DEC_2),
+        (9, "P", FMT_CURR_2),
+    ):
+        lookup = f"INDEX({sh_ue}!{source}{u_tbl_start}:{source}{u_tbl_start + len(SKU_LABELS) - 1},{g1_ix})"
+        if dest >= 6:
+            lookup = f'IF({has_op}=1,{lookup},"N/A")'
         _merge_write(
             ws,
-            r_sku,
-            2,
-            r_sku,
-            3,
-            f"=CHOOSE({sh_ue}!A{ur},{short_sku_choices})",
-            font=FONT_RPT_LABEL,
-            fill=rf,
+            52,
+            dest,
+            52,
+            dest,
+            f'=IFERROR({lookup},"N/A")',
+            font=FONT_RPT_VAL_B if dest in (7, 9) else FONT_RPT_VAL,
+            align=ALIGN_RIGHT,
+            num_fmt=fmt,
+            fill=FILL_RPT_ALT,
             border=BDR_RPT_CELL,
         )
-        sku_cols = (
-            (4, "E", FMT_DEC_1),
-            (5, "H", FMT_INT),
-            (6, "I", FMT_CURR_M),
-            (7, "M", FMT_CURR_2),
-            (8, "O", FMT_DEC_2),
-            (9, "P", FMT_CURR_2),
+
+    # Active operating forecast, with the full annual schedules available beside it.
+    ws.row_dimensions[53].height = 20
+    _merge_write(ws, 53, 2, 53, 3, "Active forecast", font=FONT_RPT_THEAD, fill=FILL_RPT_HEAD)
+    for ci, htxt in (
+        (4, "Units"),
+        (5, "10 years"),
+        (6, "FY27E"),
+        (7, "FY29E"),
+        (8, "FY32E"),
+        (9, "FY36E"),
+    ):
+        _merge_write(
+            ws,
+            53,
+            ci,
+            53,
+            ci,
+            htxt,
+            font=FONT_RPT_THEAD,
+            align=ALIGN_CENTER if ci == 4 else ALIGN_RIGHT,
+            fill=FILL_RPT_HEAD,
         )
-        for c_dest, c_src, c_fmt in sku_cols:
-            cell_f = f'=IF({has_op}=1,{sh_ue}!{c_src}{ur},"N/A")' if c_dest >= 6 else f"={sh_ue}!{c_src}{ur}"
+
+    ic_rows = [
+        ("Total GAAP Revenue", "$M", sh_ts, f["rev"], FMT_CURR_M, True),
+        ("Adjusted EBITDA", "$M", sh_ts, f["adj_ebitda"], FMT_CURR_M, True),
+        ("Operating cash flow", "$M", sh_ts, f["cfo"], FMT_CURR_M, False),
+        ("Sponsor common cash flow", "$M", sh_vl, v["lev_tot_cf"], FMT_CURR_M, True),
+    ]
+    ckpt_cols = ("D", fy1, fy3, fy6, fy10)
+    for r_ic, (lbl, unit, sh_src, src_r, fmt, is_b) in enumerate(ic_rows, start=54):
+        ws.row_dimensions[r_ic].height = 18
+        rf = FILL_RPT_BAND if is_b else (FILL_RPT_ALT if r_ic % 2 == 0 else None)
+        rb = BDR_RPT_SUB if is_b else BDR_RPT_CELL
+        _merge_write(
+            ws,
+            r_ic,
+            2,
+            r_ic,
+            3,
+            lbl,
+            font=FONT_RPT_LABEL_B if is_b else FONT_RPT_LABEL,
+            fill=rf,
+            border=rb,
+        )
+        _merge_write(ws, r_ic, 4, r_ic, 4, unit, font=FONT_RPT_UNIT, align=ALIGN_CENTER, fill=rf, border=rb)
+        for c_off, src_col in enumerate(ckpt_cols, start=5):
             _merge_write(
                 ws,
-                r_sku,
-                c_dest,
-                r_sku,
-                c_dest,
-                cell_f,
-                font=FONT_RPT_VAL_B if c_dest in (7, 9) else FONT_RPT_VAL,
+                r_ic,
+                c_off,
+                r_ic,
+                c_off,
+                f"={sh_src}!{src_col}{src_r}",
+                font=FONT_RPT_VAL_B if (is_b or c_off == 5) else FONT_RPT_VAL,
                 align=ALIGN_RIGHT,
-                num_fmt=c_fmt,
+                num_fmt=fmt,
                 fill=rf,
-                border=BDR_RPT_CELL,
+                border=rb,
             )
 
+    _set_link(ws, "K54", "Annual operating results", f"{sh_ts}!A{f['rev']}", "Read the full annual forecast")
+    _set_link(ws, "K57", "Sponsor cash flows", f"{sh_vl}!A{v['lev_tot_cf']}", "See all sponsor cash flows")
     ws.row_dimensions[58].height = 22
     p2_takeaway_formula = (
         f"=IF({is_prop_only}=1,"

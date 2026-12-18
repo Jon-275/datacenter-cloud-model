@@ -7,16 +7,20 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from typing import Any
+from xml.etree import ElementTree
+from zipfile import ZipFile
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
-from contracts import DEAL_PRESETS, compute_active_digest  # noqa: E402
+from contracts import DEAL_PRESETS, TAB_ORDER, compute_active_digest  # noqa: E402
 from build_workbook import build_model_workbook  # noqa: E402
 from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO, run_corporate_portfolio  # noqa: E402
-from excel_eval import compile_workbook, load_workbook_cells  # noqa: E402
+from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
+from input_validation import expand_sqref  # noqa: E402
 from model_data import DEFAULT_INPUTS, run_model  # noqa: E402
 from xl_styles import q_col  # noqa: E402
 
@@ -77,6 +81,7 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             candidate = Path(temporary) / "model.xlsx"
             build_model_workbook(candidate)
+            self._check_portfolio_lists(candidate)
             literals, formulas, sheets = load_workbook_cells(candidate)
         compiled = compile_workbook(formulas, sheets)
         sheet = "Corporate Roll-Up"
@@ -85,6 +90,8 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
             for (tab, address), label in literals.items()
             if tab == sheet and address.startswith(("A", "E")) and address[1:].isdigit()
         }
+        self._check_portfolio_sources(compiled, literals)
+        self._check_named_portfolio(compiled, literals, labels)
         row_by_key = {
             "corp_total_rev_m": "Total Consolidated Corporate Revenue",
             "corp_adj_ebitda_m": "Consolidated Corporate Adjusted EBITDA",
@@ -166,6 +173,97 @@ class PreNtpAndCorporateRollupSheetTests(unittest.TestCase):
                     )
                     unshielded_book_tax = np.maximum(0.0, standalone["ebt"]) * standalone["inp"]["corp_tax_rate"]
                     self.assertGreater(float(np.max(unshielded_book_tax - standalone["book_tax_prov"])), 0.01)
+
+    def _check_portfolio_lists(self, candidate: Path) -> None:
+        """Assert that the exported menus present names first and retain every numeric code."""
+        sheet = TAB_ORDER.index("Corporate Roll-Up") + 1
+        with ZipFile(candidate) as package:
+            xml = ElementTree.fromstring(package.read(f"xl/worksheets/sheet{sheet}.xml"))
+        menus = {
+            address: rule.findtext("{*}formula1", "").strip('"').split(",")
+            for rule in xml.findall(".//{*}dataValidation[@type='list']")
+            for address in expand_sqref(rule.attrib["sqref"])
+        }
+        for row in range(6, 11):
+            for col, names, start in (
+                ("D", ["Follow active", "Self-build", "Leased colo", "Token sales", "Landlord", "Retrofit"], 0),
+                ("H", [f"FY{year}" for year in range(2027, 2037)], 1),
+                ("I", ["Wholly owned", "Consolidated VIE", "Equity-method JV"], 1),
+            ):
+                self.assertEqual(menus[f"{col}{row}"], names + [str(i) for i in range(start, start + len(names))])
+        link = xml.find(".//{*}hyperlink[@ref='H3']")
+        self.assertIsNotNone(link)
+        self.assertEqual(link.attrib["location"], "'Corporate Roll-Up'!A232")
+
+    def _check_portfolio_sources(self, compiled: CompiledWorkbook, literals: dict[tuple[str, str], Any]) -> None:
+        """A fixed campus must validate its own terms and the shared scenario before showing totals."""
+        sheet = "Corporate Roll-Up"
+        sample = literals | {("Inputs", "C4"): "Self-build", ("Inputs", "C5"): "Base", (sheet, "D7"): "Leased colo"}
+        for source, bad, issue in (
+            ("F51", None, "deal terms"),
+            ("F51", -1, "deal terms"),
+            ("E120", None, "scenario"),
+            ("E123", 1.5, "scenario"),
+            ("C5", "Invalid", "scenario"),
+        ):
+            with self.subTest(source=source, bad=bad):
+                result = compiled.evaluate(sample | {("Inputs", source): bad})
+                for address in ("A2", "C2", "H2", "D59"):
+                    self.assertIn("Check", str(result[sheet, address]))
+                self.assertIn(issue, result[sheet, "C7"])
+        # An explicit zero requests catalog pricing. Disabled sites and unused scenarios are isolated.
+        for edits in (
+            {("Inputs", "F51"): 0, ("Inputs", "G120"): None},
+            {("Inputs", "F51"): None, (sheet, "B7"): 0},
+        ):
+            self.assertIsInstance(compiled.evaluate(sample | edits)[sheet, "D59"], (int, float))
+
+    def _check_named_portfolio(
+        self, compiled: CompiledWorkbook, literals: dict[tuple[str, str], Any], labels: dict[str, int]
+    ) -> None:
+        """Check named choices, legacy IDs, parent liquidity and a reversible JV ownership edit."""
+        sheet = "Corporate Roll-Up"
+        self.assertEqual(literals[sheet, "D9"], "Landlord")
+        self.assertEqual(literals[sheet, "H9"], "FY2027")
+        self.assertEqual(literals[sheet, "I9"], "Equity-method JV")
+        flow_row = labels["Parent cash before funding"]
+        available = labels["Cash before common flows"]
+        equity = labels["Total Corporate Equity Cash Flow (incl. FY36 Terminal Exit)"]
+
+        def flows(values: dict[tuple[str, str], Any]) -> list[float]:
+            """Compare quarterly cash to catch offsetting timing changes."""
+            return [values[sheet, f"{q_col(q)}{flow_row}"] for q in range(1, 41)]
+
+        base = compiled.evaluate(literals)
+        self.assertEqual((base[sheet, "D29"], base[sheet, "D30"], base[sheet, "G9"]), (1200, 800, 400))
+        self.assertLess(base[sheet, f"N{available}"], 0)
+        self.assertIn(f"-${abs(base[sheet, f'N{available}']):,.1f}M", base[sheet, "H2"])
+        self.assertIn("Fixed", base[sheet, "C9"])
+        self.assertEqual(base[sheet, "L9"], 600)
+        full = literals | {(sheet, "I9"): "Wholly owned", (sheet, "J9"): 1}
+        changed = compiled.evaluate(full)
+        self.assertEqual((changed[sheet, "D29"], changed[sheet, "D30"]), (1200, 1200))
+        self.assertNotEqual(flows(changed), flows(base))
+        slots = list(DEFAULT_CORPORATE_SLOTS)
+        slots[3] = replace(slots[3], consolidation_mode=1, sponsor_stake_pct=1)
+        expected = run_corporate_portfolio(slots, DEFAULT_HOLDCO)
+        np.testing.assert_allclose(flows(changed), expected["parent_flow_m"], rtol=0, atol=0.01)
+        restored = compiled.evaluate(full | {(sheet, "I9"): "Equity-method JV", (sheet, "J9"): 0.25})
+        self.assertEqual(restored[sheet, "D30"], 800)
+        self.assertEqual(flows(restored), flows(base))
+        fixed = literals | {("Inputs", "C4"): "Leased colo", (sheet, "I6"): "Consolidated VIE", (sheet, "H6"): "FY2028"}
+        follow = compiled.evaluate(fixed | {(sheet, "D6"): "Follow active"})
+        self.assertIn("Active", follow[sheet, "C6"])
+        self.assertEqual(flows(follow), flows(compiled.evaluate(fixed | {(sheet, "D6"): "Leased colo"})))
+        numeric = fixed | {(sheet, "D6"): 0, (sheet, "I6"): 2, (sheet, "H6"): 2}
+        self.assertEqual(flows(follow), flows(compiled.evaluate(numeric)))
+        self.assertNotEqual(flows(follow), flows(compiled.evaluate(fixed)))
+        for coord, bad in (("D6", None), ("D6", "Missing"), ("H6", "FY2037"), ("I6", "JV")):
+            with self.subTest(coord=coord, bad=bad):
+                result = compiled.evaluate(literals | {(sheet, coord): bad})
+                self.assertEqual(result[sheet, f"D{equity}"], "Check slots")
+                for address in ("A2", "C2", "H2", "D29", "D30", "D31"):
+                    self.assertIn("Check", result[sheet, address])
 
     def test_air_screen_compares_generator_cases_on_a_300mw_campus(self) -> None:
         m_tier2 = run_model(

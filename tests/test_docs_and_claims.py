@@ -33,7 +33,7 @@ from export_web_fixtures import (  # noqa: E402
     load_canonical_fixtures,
 )
 from model_data import CHIP_CATALOG, COOLING_TIERS, DEFAULT_INPUTS  # noqa: E402
-from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest  # noqa: E402
+from release_manifest import MANIFEST_NAME, markdown_anchors, read_manifest, sha256_file  # noqa: E402
 from web_templates import render_deal_answer_key_markdown, render_explorer_html, render_inputs_dictionary_markdown  # noqa: E402
 
 XLSX_PATH = ROOT / "workbook" / "datacenter-neocloud-model.xlsx"
@@ -241,7 +241,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn("Review the website", (ROOT / relative).read_text(encoding="utf-8"))
         guide = (ROOT / "docs/model-guide.md").read_text(encoding="utf-8")
         self.assertIn('id="desktop-verification-v031"', guide)
-        self.assertIn("Validated on Mac.", (ROOT / "README.md").read_text(encoding="utf-8"))
+        manifest = read_manifest((ROOT / "site" / MANIFEST_NAME).read_bytes())
+        for path in ("README.md", "docs/model-guide.md"):
+            content = (ROOT / path).read_text(encoding="utf-8")
+            self.assertIn("desktop Excel", content)
+            if "Validated on Mac." in content:
+                self.assertIn("excel_macos", manifest.verified_builds)
+                self.assertEqual(manifest.artifacts[f"downloads/{XLSX_PATH.name}"], sha256_file(XLSX_PATH))
         self.assertNotIn("follows the workbook's tab order", guide)
         self.assertNotIn("Plain-English", (ROOT / "docs/glossary.md").read_text(encoding="utf-8"))
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
@@ -318,6 +324,46 @@ class DocsAndClaimsTests(unittest.TestCase):
             amounts = f"{base:.2f}x | {downside:.2f}x" if row == 98 else f"${base:,.1f}M | ${downside:,.1f}M"
             self.assertIn(f"| {label} | {amounts} |", comparison)
         self.assertIn(f"${case['Sensitivities', 'D104']:,.1f}M", comparison)
+
+        for row, label in ((17, "Project IRR"), (20, "First quarter at peak debt"), (22, "Weakest quarterly DSCR")):
+            pair = [case["Summary", f"{col}{row}"] for col in "DF"]
+            if row == 17:
+                pair = [f"{value:.2%}" for value in pair]
+            self.assertIn(f"| {label} | {pair[0]} | {pair[1]} |", comparison)
+        self.assertIn(f"{case['Inputs', 'C176']:.0f} key terms", guide)
+        for rank in (125, 126):
+            self.assertIn(case["Sensitivities", f"A{rank}"], comparison)
+
+    def test_guide_points_to_active_terms_thresholds_and_parent_cash(self) -> None:
+        """Keep the controls and ownership example in sync with the workbook a reader opens."""
+        guide = (ROOT / "docs" / "model-guide.md").read_text(encoding="utf-8")
+        inputs = self.wb_values["Inputs"]
+        self.assertEqual(inputs["D6"].value, "Show")
+        self.assertEqual(inputs["D51"].value, "Key")
+        self.assertEqual(inputs["D83"].value, "Advanced")
+        for cell in (
+            "D6",
+            "E178:I178",
+            "C176",
+            "B121",
+            "B144",
+            "D144",
+            "F144",
+            "A155:G163",
+            "B152",
+            "B153",
+            "H2",
+            "N232",
+        ):
+            self.assertIn(f"`{cell}`", guide)
+        for addr in ("B121", "B144"):
+            self.assertIn(self.wb_values["Sensitivities"][addr].value, guide)
+        portfolio = self.wb_values["Corporate Roll-Up"]
+        walk = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8").split("### Review a portfolio", 1)[1]
+        self.assertIn(f"-${abs(portfolio['N232'].value):,.0f}M", walk)
+        self.assertIn(f"{portfolio['L9'].value:,.0f} MW", walk)
+        self.assertIn("Wholly owned", walk)
+        self.assertIn("Equity-method JV", walk)
 
     def test_debt_schedule_explains_construction_interest(self) -> None:
         """Check the senior loan explanation names the balance and capacity share."""

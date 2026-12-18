@@ -7,7 +7,12 @@ from fractions import Fraction
 import math
 from numbers import Rational, Real
 
-from contracts import ContractValidationError, ValidationRule
+from contracts import MODE_INACTIVE_KEYS, ContractValidationError, ValidationRule
+
+
+def applicable_modes(key: str) -> tuple[int, ...]:
+    """Use the same operating scope for the model, the guide and private requests."""
+    return tuple(m for m in range(1, 5) if key not in MODE_INACTIVE_KEYS[m])
 
 
 RULE_DEAL_ID = ValidationRule("whole", "between", "1", "5", "Choose reference deal 1, 2, 3, 4, or 5.")

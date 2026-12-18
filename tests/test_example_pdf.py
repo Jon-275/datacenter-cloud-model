@@ -562,6 +562,26 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
                     reader = PdfReader(pdf_path)
                     self.assertEqual(len(reader.pages), 4)
                     if name == "custom-lease":
+                        decision = " ".join(reader.pages[0].extract_text().split())
+                        for text in (
+                            "Downside Case",
+                            "$5.185",
+                            "84.86%",
+                            "42.03%",
+                            "-42.83 pp",
+                            "$791.0M",
+                            "$1,242.1M",
+                            "+$451.0M",
+                            "3.12x",
+                            "2.39x",
+                            "2.38x in Q1 2030",
+                            "1.88x in Q1 2029",
+                            "REVIEW HOST",
+                            "emissions",
+                            "confirm rack and floor limits",
+                            "before rounding",
+                        ):
+                            self.assertIn(text, decision)
                         for report_page in reader.pages:
                             self.assertIn("Custom assumptions", report_page.extract_text())
                     page = " ".join(reader.pages[3].extract_text().split())

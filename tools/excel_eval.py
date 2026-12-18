@@ -230,7 +230,15 @@ def _cmp_num(a: float, op: str, b: float) -> bool:
 class ASTCompiler:
     """Compile tokenized Excel formulas into fast tuple-AST nodes."""
 
-    def __init__(self, tokens: list[tuple[str, str]], sheet: str, valid_sheets: set[str]):
+    def __init__(
+        self,
+        tokens: list[tuple[str, str]],
+        sheet: str,
+        valid_sheets: set[str],
+        formula_cells: dict[tuple[str, str], str] | None = None,
+    ):
+        """Bind formula presence to the current workbook graph, independent of its cached results."""
+        self.formula_cells = formula_cells
         self.tokens = tokens
         self.pos = 0
         self.sheet = sheet
@@ -355,6 +363,10 @@ class ASTCompiler:
                     else:
                         break
             self.consume(")")
+            if fn == "ISFORMULA":
+                if len(args) != 1 or args[0][0] != "REF" or self.formula_cells is None:
+                    raise FormulaEvalError("ISFORMULA requires one cell in a compiled workbook")
+                return ("LIT", args[0][1] in self.formula_cells)
             return ("FUNC", fn, tuple(args))
         raise FormulaEvalError(f"Unhandled token {tok!r}")
 
@@ -669,7 +681,7 @@ def _compile_graph(entries: tuple[tuple[tuple[str, str], str], ...], sheets: fro
         if "None" in f_str and "None" in re.sub(r'"(?:""|[^"])*"', "", f_str):
             raise FormulaEvalError(f"Unbound None coordinate in {node[0]}!{node[1]}: {f_str}")
         try:
-            compiler = ASTCompiler(tokenize(f_str), node[0], valid_sheets)
+            compiler = ASTCompiler(tokenize(f_str), node[0], valid_sheets, formulas)
             compiled[node] = compiler.compile()
         except Exception as exc:
             raise FormulaEvalError(f"Compile failed at {node[0]}!{node[1]} ({f_str}): {exc}") from exc

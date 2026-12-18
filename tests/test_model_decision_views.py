@@ -52,14 +52,43 @@ class ModelDecisionViewsTests(unittest.TestCase):
         self.assertEqual(debt[f"C{heading + 1}"].value, "Combined CFADS ($M)")
         self.assertEqual(debt[f"D{heading + 1}"].value, "Combined cash debt service ($M)")
 
+    def test_printed_comparison_keeps_the_offer_when_the_report_changes(self) -> None:
+        """Tie both columns to separate active cases, including the peak and weakest quarters."""
+        inputs = self.literals | {("Inputs", "C4"): 2, ("Inputs", "F51"): 6.10}
+        report = self.compiled.evaluate(inputs | {("Inputs", "C5"): 4})
+        self.assertIn("Delay", report["Summary", "B2"])
+        for col, scenario in (("D", 1), ("F", 3)):
+            active = self.compiled.evaluate(inputs | {("Inputs", "C5"): scenario})
+            for row, source in ((16, "I10"), (17, "I8"), (18, "I12"), (19, "I14"), (21, "I13")):
+                self.assertAlmostEqual(report["Summary", f"{col}{row}"], active["Summary", source])
+            self.assertIn(report["Summary", f"{col}20"], active["Summary", "B14"])
+            low = active["Debt & Preferred", "C54"]
+            quarter = active["Debt & Preferred", "B54"]
+            self.assertEqual(report["Summary", f"{col}22"], f"{low:.2f}x in {quarter}")
+        for row, expected in ((16, -42.83), (18, 451.0)):
+            self.assertAlmostEqual(report["Summary", f"H{row}"], expected, places=2 if row == 16 else 1)
+        for rank in (125, 126):
+            self.assertIn(report["Sensitivities", f"A{rank}"], report["Summary", "B23"])
+        cash = self.compiled.evaluate(self.literals | {("Inputs", "E93"): 0, ("Inputs", "E102"): 0})
+        for row in (20, 21, 22):
+            for col in ("D", "F"):
+                self.assertEqual(cash["Summary", f"{col}{row}"], "N/A")
+        self.assertEqual(cash["Summary", "H21"], "N/A")
+        heading = int(self.book["Checks"]["B24"].hyperlink.location.split("!A")[1])
+        self.assertEqual(cash["Checks", f"D{heading + 4}"], "N/A")
+        invalid = self.compiled.evaluate(inputs | {("Inputs", "F51"): None})
+        for cell in ("E12", "E13", "I10", "E54", "I57", "I46", "I48", "E82", "I93"):
+            self.assertEqual(invalid["Summary", cell], "N/A", cell)
+        self.assertIn("Input validity", invalid["Checks", f"A{heading + 1}"])
+
     def test_live_case_and_diligence(self) -> None:
         """One named selection must feed the summary, live deltas and action list."""
         named = self.compiled.evaluate(
             self.literals | {("Inputs", "C4"): "Leased colo", ("Inputs", "C5"): "Downside", ("Inputs", "F51"): 6.10}
         )
         self.assertAlmostEqual(named["Summary", "I10"], 0.420298, places=5)
-        self.assertIn("84.86%", named["Summary", "B24"])
-        self.assertIn("42.03%", named["Summary", "B24"])
+        self.assertAlmostEqual(named["Summary", "D16"], 0.8486, places=4)
+        self.assertEqual(named["Summary", "F16"], named["Summary", "I10"])
         self.assertIn("Downside", named["Corporate Roll-Up", "A12"])
         checks = self.book["Checks"]
         target = checks["B24"].hyperlink.location.split("!")[-1]

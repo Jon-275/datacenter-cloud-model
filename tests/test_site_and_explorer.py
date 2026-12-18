@@ -142,8 +142,8 @@ class SiteAndExplorerTests(unittest.TestCase):
                 "Export Summary",
             ],
         )
-        self.assertIn("same deal across five scenarios", workflow)
-        self.assertIn("The Explorer compares fictional projects.", home)
+        self.assertIn("Compare Base and Downside on Summary.", workflow)
+        self.assertIn("The PDF and Explorer show fixed, fictional examples.", home)
         self.assertIn("nine-accelerator cost and rate chart", home)
         self.assertIn("Combined debt coverage for Years 3–6", home)
         self.assertIn(">Follow the walkthrough</a>", home)

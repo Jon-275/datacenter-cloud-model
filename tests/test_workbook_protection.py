@@ -30,6 +30,8 @@ from sheets_core import (  # noqa: E402
     build_unit_economics_sheet,
     finalize_capex_links,
 )
+from deal_setup import build_deal_setup  # noqa: E402
+from workbook_navigation import build_preset_status  # noqa: E402
 from live_comparison import build_live_comparison  # noqa: E402
 from sheets_exec import build_cover_checks_sheet, build_dashboard_sheet, build_sensitivities_sheet  # noqa: E402
 from sheets_finance import (  # noqa: E402
@@ -74,6 +76,8 @@ def _build_release_registry() -> WorkbookRegistry:
         build_appendix_sheet(wb, ref)
         build_dashboard_sheet(wb, ref)
         build_sensitivities_sheet(wb, ref)
+        build_preset_status(wb, ref)
+        build_deal_setup(wb, ref)
         build_live_comparison(wb, ref)
         wb._sheets = [wb[n] for n in TAB_ORDER]
         return reg
@@ -202,7 +206,9 @@ class WorkbookProtectionAndValidationTests(unittest.TestCase):
 
                 covered = Counter()
                 for dv in dv_items:
-                    self.assertEqual(dv.get("allowBlank"), "0")
+                    for address in input_validation.expand_sqref(dv.get("sqref", "")):
+                        optional = int(address[1:]) >= 178
+                        self.assertEqual(dv.get("allowBlank"), "1" if optional else "0")
                     self.assertEqual(dv.get("showInputMessage"), "1")
                     self.assertEqual(dv.get("showErrorMessage"), "1")
                     self.assertEqual(dv.get("errorStyle"), "stop")

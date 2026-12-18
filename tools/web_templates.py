@@ -77,7 +77,7 @@ def render_index_html(fx: Any) -> str:
         <div class="hero-copy">
           <p class="eyebrow">Data Center, Cloud &amp; Compute Finance</p>
           <h1>Compare data center projects in Excel.</h1>
-          <p class="lead">See how power, equipment, pricing, and financing affect costs, cash flow, and returns for one site or a portfolio.</p>
+          <p class="lead">Compare sponsor returns and funding needs in Base and Downside. Test one site or trace cash across a portfolio.</p>
           <div class="actions">
             <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
             <a class="button secondary" href="downloads/datacenter-ic-example.pdf">View the summary (PDF)</a>
@@ -91,7 +91,7 @@ def render_index_html(fx: Any) -> str:
             <span>GB300 self-build · {d1.unlev_irr_pct:.1%} project IRR · {d1.lev_irr_pct:.1%} sponsor equity IRR</span>
           </div>
           <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
-            <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary showing check status, project and sponsor IRRs, unit TCO, and ten-year cash flows">
+            <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary comparing Base and Downside returns, sponsor equity, debt and coverage">
           </a>
           <figcaption>Cost {tco_hr_s} per chip-hour · Committed rate {rate_hr_s} per chip-hour · Serving cost {mtok_s}/1M tokens · {_fmt_dscr(d1)} combined DSCR.</figcaption>
         </figure>
@@ -101,7 +101,7 @@ def render_index_html(fx: Any) -> str:
         <div id="overview" class="wrap start-layout">
           <div>
             <h2>Work through a case in desktop Excel.</h2>
-            <p class="lead">Save a local copy of the workbook and open <strong>Start Here</strong>. The workbook recalculates as you edit. The Explorer compares fictional projects.</p>
+            <p class="lead">Save a local copy of the workbook and open <strong>Start Here</strong>. Use Excel to test your own terms. The PDF and Explorer show fixed, fictional examples.</p>
             <div class="actions">
               <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Open the five-minute walkthrough</a>
             </div>
@@ -113,11 +113,11 @@ def render_index_html(fx: Any) -> str:
             </li>
             <li>
               <h3>Set up the deal</h3>
-              <p>Choose a deal and scenario by name. Use Deal Setup to review the key terms.</p>
+              <p>Enter the offer in the highlighted column on Inputs. Check the effective price and record its source in Deal Setup.</p>
             </li>
             <li>
               <h3>Compare scenarios</h3>
-              <p>Compare the same deal across five scenarios. See how much equity each requires.</p>
+              <p>Compare Base and Downside on Summary. On Sensitivities, rank the risks and test a break-even limit.</p>
             </li>
             <li>
               <h3>Review open items</h3>
@@ -213,12 +213,12 @@ def render_index_html(fx: Any) -> str:
           <div>
             <h2>Review the example summary</h2>
           </div>
-          <p>The four-page report covers returns, unit costs, debt coverage, and assumptions. It uses example figures.</p>
+          <p>This fixed example shows the self-build project. Print Summary in Excel for a four-page report using your own terms.</p>
         </div>
         <div class="report-grid">
           <figure>
             <a href="assets/unit-economics.png">
-              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Summary page 2 showing chip-hour economics, the gross margin bridge, a six-accelerator benchmark table, and a nine-accelerator cost and rate chart">
+              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Summary page 2 showing chip-hour economics, the gross margin bridge, the operating forecast, and a nine-accelerator cost and rate chart">
             </a>
             <figcaption>
               <h3>Page 2: Unit Costs &amp; Margin Bridge</h3>
@@ -240,7 +240,7 @@ def render_index_html(fx: Any) -> str:
             </a>
             <figcaption>
               <h3>Page 4: Active Model Assumptions</h3>
-              <p>See the capacity, costs, prices, and financing behind the results. The page shows the effect of stress and lists any price override.</p>
+              <p>See the capacity, costs, prices, and financing behind the results. Check the open terms and any price override.</p>
             </figcaption>
           </figure>
         </div>
@@ -465,7 +465,7 @@ def render_explorer_html(fx: Any) -> str:
       <section class="page-hero wrap">
         <p class="eyebrow">Reference Case &amp; Hardware Benchmarks</p>
         <h1>Compare example projects and equipment</h1>
-        <p class="lead">These are fictional workbook examples. Compare results here, or download the workbook to test your own assumptions.</p>
+        <p class="lead">Compare five fictional deals in Base. Download the workbook to enter your own offer and see how Downside changes the funding need.</p>
         <div class="actions">
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
           <a class="button secondary" href="downloads/datacenter-ic-example.pdf">View the summary (PDF)</a>

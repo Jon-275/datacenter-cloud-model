@@ -9,9 +9,9 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Border, PatternFill
 from openpyxl.utils import get_column_letter
 
-from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
-from model_input_rules import MODEL_INPUT_RULES, PHASE_CAPACITY_KEYS, RULE_POS
-from model_data import CHIP_CATALOG, DEFAULT_INPUTS, SCENARIOS
+from contracts import DEAL_PRESETS, DealField, ValidationRule, WorkbookRegistry, qsheet
+from model_input_rules import PHASE_CAPACITY_KEYS, RULE_POS
+from model_data import CHIP_CATALOG, DEAL_KEYS, SCENARIOS, deal_field
 from start_here import _set_internal_link
 from input_validation import _cell_guard_term
 from xl_styles import (
@@ -223,13 +223,6 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         hc.border = table_rule
         hc.alignment = ALIGN_LEFT if c_i in (1, 10) else ALIGN_WRAP_CENTER
 
-    # Pre-merge deal input dictionaries for Deals 1..5
-    deal_dicts: list[dict[str, Any]] = []
-    for dp in DEAL_PRESETS:
-        merged = dict(DEFAULT_INPUTS)
-        merged.update(dp.overrides)
-        deal_dicts.append(merged)
-
     r = 7
 
     def sec(title: str, jump_label: str | None = None) -> None:
@@ -252,8 +245,12 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ) -> str:
         """Build an editable deal row using its shared model rule."""
         nonlocal r
+        fields: dict[str, DealField] = ref.setdefault("fields", {})
+        if key in fields or any(f.row == r for f in fields.values()):
+            raise ValueError(f"Duplicate field or source row for {key}")
+        field = fields[key] = deal_field(key, label, unit, r)
         # Check original cells before INDEX can turn a missing value into zero.
-        guards = [_cell_guard_term(f"{col}{r}", MODEL_INPUT_RULES[key]) for col in "EFGHI"]
+        guards = [_cell_guard_term(field.source(deal), field.rule) for deal in range(1, 6)]
         if None in guards:
             raise ValueError(f"Missing validation for {key}")
         terms = ",".join(str(g) for g in guards)
@@ -283,8 +280,8 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         )
         if not is_top10:
             c_comp.font = FONT_NOTE
-        for d_idx, dd in enumerate(deal_dicts):
-            write_cell(ws, r, 5 + d_idx, dd[key], num_fmt=fmt, is_input=True, fill=no_fill)
+        for d_idx, default in enumerate(field.defaults):
+            write_cell(ws, r, 5 + d_idx, default, num_fmt=fmt, is_input=True, fill=no_fill)
         c_n = ws.cell(r, 10, note)
         c_n.font = FONT_NOTE
 
@@ -295,7 +292,7 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         deal_edit_ranges.append(deal_range)
         if reg is not None:
             reg.register_cell("inputs", key, SH_INPUTS, "C", r, editable=False)
-            reg.add_editable_range(SH_INPUTS, deal_range, MODEL_INPUT_RULES[key])
+            reg.add_editable_range(SH_INPUTS, deal_range, field.rule)
         r += 1
         return coord
 
@@ -1293,14 +1290,14 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_inp(
         "propco_underwriting_owner_cost_m_mw_yr",
         "Annual Standalone Owner Operating Cost",
-        "$M/MW",
+        "$M/MW-yr",
         FMT_CURR_M,
         "Annual property costs paid by the owner after tenant reimbursements, per critical IT MW.",
     )
     add_inp(
         "propco_underwriting_reserve_m_mw_yr",
         "Annual Standalone Cash Tax and CapEx Reserve",
-        "$M/MW",
+        "$M/MW-yr",
         FMT_CURR_M,
         "Annual cash taxes and recurring capital reserves per critical IT MW, for the DSCR sizing test.",
     )
@@ -1327,6 +1324,9 @@ def build_assumptions_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         FMT_PCT,
         "Eligible share of replacement equipment placed in service. The rest uses the planning life.",
     )
+
+    if DEAL_KEYS != ref["fields"].keys():
+        raise ValueError(f"Missing deal fields {sorted(DEAL_KEYS - ref['fields'].keys())}")
 
     # Catalog rates matter only for rental deals without a committed override.
     def catalog_rate_ok(key: str) -> str:

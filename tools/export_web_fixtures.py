@@ -22,12 +22,12 @@ if str(TOOLS_DIR) not in sys.path:
 from contracts import (  # noqa: E402
     ACCOUNTING,
     DEAL_PRESETS,
-    MODE_INACTIVE_KEYS,
     PHYSICS,
     TAB_ORDER,
 )
 from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
 from export_metrics import LEGACY_SHA256, load_metrics, verify_metric_caches  # noqa: E402
+from model_input_rules import applicable_modes  # noqa: E402
 from model_data import (  # noqa: E402
     CHIP_CATALOG,
     COOLING_TIERS,
@@ -368,7 +368,7 @@ def _mode_scope_str(param_key: str) -> str:
         return "All"
     if param_key in ("eff_g1_commit_rate_hr", "eff_g2_commit_rate_hr"):
         return "M1, M2, M3"
-    active = [f"M{m}" for m in (1, 2, 3, 4) if param_key not in MODE_INACTIVE_KEYS[m]]
+    active = [f"M{m}" for m in applicable_modes(param_key)]
     return "All" if len(active) == 4 else ", ".join(active)
 
 

@@ -12,17 +12,16 @@ from lxml import etree as ET
 from openpyxl import load_workbook
 
 from check_workbook_privacy import _worksheet_parts, audit_workbook_privacy
-from contracts import MODE_INACTIVE_KEYS
 from excel_eval import MAIN_NS, evaluate_and_inject_cached_values, write_deterministic_zip
 from export_metrics import load_metrics, verify_metric_caches
-from model_data import resolve_inputs
+from model_data import DEAL_KEYS, deal_field, resolve_inputs
 from model_input_rules import MODEL_INPUT_RULES, validate_model_input
 from release_manifest import WORKBOOK, require_digest
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = ROOT / "workbook" / Path(WORKBOOK).name
-VERSION = "v0.6.0"
-DIGEST = "077e9febca1bd2cb708f41675e33d03434315b92dcc18495a814c45acf84ae0f"
+VERSION = "v0.7.0"
+DIGEST = "80ddda6b8f593bfe438d19205e469ae95ce1b6a6c821e06d8ae82c22c5a30740"
 Record = dict[str, Any]
 SELECTORS = ("active_deal_id", "scenario_id")
 
@@ -98,7 +97,7 @@ def parse(raw: bytes) -> Record:
     """Parse a versioned, local JSON brief without evaluating expressions."""
     request = json.loads(raw, object_pairs_hook=unique, parse_constant=number)
     shape(request, "version name as_of deal", "terms benchmarks scenarios required hurdles years")
-    require(request["version"] == VERSION, "Use the v0.6.0 request format")
+    require(request["version"] == VERSION, "Use the v0.7.0 request format")
     text(request["name"])
     study_date(request["as_of"])
     validate_model_input("active_deal_id", request["deal"])
@@ -143,19 +142,28 @@ class Release:
             if not name.startswith("inputs.") or key not in MODEL_INPUT_RULES or key in SELECTORS:
                 continue
             row = self.sheet[metric.ref.row - 1]
+            field = deal_field(key, row[0].value, metric.unit, metric.ref.row)
             cell = row[deal + 3]
+            require(
+                cell.coordinate == field.source(deal)
+                and cell.value == field.defaults[deal - 1]
+                and row[1].value == field.unit,
+                f"Wrong binding for {key}",
+            )
             require(cell.data_type == "n" and cell.protection.locked is False, f"Invalid source for {key}")
-            rule = MODEL_INPUT_RULES[key]
             fields[key] = dict(
                 label=row[0].value,
                 cell=cell.coordinate,
-                unit="$M/MW-yr" if key.startswith("propco_underwriting_") and key.endswith("_m_mw_yr") else metric.unit,
+                unit=metric.unit,
                 default=cell.value,
-                modes=[m for m in range(1, 5) if key not in MODE_INACTIVE_KEYS[m]],
+                modes=list(field.modes),
+                scope=field.scope,
+                review_modes=list(field.review_modes),
                 rule="Enter a positive chip-hour rate or omit for catalog pricing."
                 if key == "commit_rate_override_hr"
-                else rule.error_msg,
+                else field.rule.error_msg,
             )
+        require(fields.keys() == DEAL_KEYS, "Incomplete input dictionary")
         return fields
 
     def prepare(self, request: Record) -> Record:

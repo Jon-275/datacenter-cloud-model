@@ -9,6 +9,7 @@ from openpyxl.worksheet.worksheet import Worksheet
 
 from input_validation import _cell_guard_term
 from contracts import WorkbookRegistry, qsheet
+from sheets_core import DEAL_CHOICES, STRESS_CHOICES, _valid_selection, selector_number
 from workbook_case_formulas import CellKey, CellReference, _formula_parts, build_numbered_cases
 from xl_styles import FMT_CURR_M, FMT_DEC_1, fy_col, q_col, write_cell
 
@@ -18,6 +19,10 @@ CAMPUS = "Inputs"
 REVENUE = "Revenue & RPO"
 FIN = "Three Statements"
 CAP = "Capacity & Power"
+
+FOLLOW_ACTIVE = "Follow active"
+START_YEARS = tuple(f"FY{year}" for year in range(2027, 2037))
+OWNERSHIP = ("Wholly owned", "Consolidated VIE", "Equity-method JV")
 
 
 def exit_grid(wb: Workbook, ref: dict[str, Any]) -> int:
@@ -141,27 +146,47 @@ def project_slots(
         write_cell(ws, first - 1, 14 + q, f"Local Q{q}")
     blocks = {key: first + i * len(slots) for i, key in enumerate(keys)}
     fields = first + len(slots) * len(keys) + 2
+    for col, label in enumerate(("Input errors", "Deal ID", "Start year", "Method ID"), 8):
+        write_cell(ws, fields - 1, col, label, bold=True)
+    active = f"{qsheet(CAMPUS)}!{selector[1]}"
+    names = ",".join(f'"{name}"' for name in DEAL_CHOICES)
     bindings = []
     checks = []
     for i, sr in enumerate(slots):
         rr = fields + i
+        # Preserve 0 as an explicit link. A blank must never silently follow the active deal.
+        follow = f'OR(D{sr}="{FOLLOW_ACTIVE}",AND(ISNUMBER(D{sr}),D{sr}=0))'
+        ws[f"I{rr}"] = f"=IF({follow},{active},{selector_number(f'D{sr}', DEAL_CHOICES)[1:]})"
+        ws[f"J{rr}"] = selector_number(f"H{sr}", START_YEARS)
+        ws[f"K{rr}"] = selector_number(f"I{sr}", OWNERSHIP)
+        cr[f"slot_{sr}_year"] = f"$J${rr}"
+        cr[f"slot_{sr}_method"] = f"$K${rr}"
         violations = [
             _cell_guard_term(coordinate, rule)
             for sh, coordinate, rule in reg.editable_ranges
             if sh == ws.title and rule is not None and coordinate[1:] == str(sr)
         ]
+        violations.append(
+            f"IF(IFERROR(AND(I{rr}>=1,I{rr}<={len(DEAL_CHOICES)},INT(I{rr})=I{rr},J{rr}>=1,K{rr}>=1),FALSE),0,1)"
+        )
         ws[f"H{rr}"] = "=" + "+".join(v for v in violations if v)
-        select = f"IF(H{rr}>0,1,IF(D{sr}=0,{qsheet(CAMPUS)}!{selector[1]},D{sr}))"
+        select = f"IF(H{rr}>0,1,I{rr})"
+        ws[f"C{sr}"] = f'=IF(B{sr}=0,"Disabled",IF({follow},"Active · ","Fixed · ")&CHOOSE({select},{names}))'
+        ws[f"N{sr}"] = (
+            f'=IF(B{sr}=0,"Disabled",IF(H{rr}>0,"Check inputs",'
+            f'IF(K{rr}=3,TEXT(G{sr},"#,##0.0")&" MW managed only",'
+            f'IF(K{rr}=2,"Consolidated with minority interest",IF(J{sr}=1,"Fully consolidated","Full ownership uses 100%")))))'
+        )
         write_cell(ws, rr, 1, f"Slot {i + 1} · source phase MW")
         for j, r in enumerate(phase_rows):
             write_cell(ws, rr, 2 + j, f"=IFERROR(INDEX({qsheet(CAMPUS)}!E{r}:I{r},1,{select}),0)")
         write_cell(ws, rr, 5, f"=SUM(B{rr}:D{rr})")
         overrides = {
             selector: f"={select}",
-            (CAP, f"H{ref['cap']['horizon']}"): f"=IF(H{rr}>0,40,4*(11-H{sr}))",
+            (CAP, f"H{ref['cap']['horizon']}"): f"=IF(H{rr}>0,40,4*(11-J{rr}))",
             (CAMPUS, f"C{a['campus_dc_count_row']}"): f"=IF(H{rr}>0,1,E{sr})",
             (CAMPUS, f"C{a['exit_ebitda_mult_row']}"): f"={cr['corp_mult']}",
-            fee: f"=IF(I{sr}=3,{cr['jv_fee_pct']},0)",
+            fee: f"=IF(K{rr}=3,{cr['jv_fee_pct']},0)",
         }
         for col, r in zip("BCD", phase_rows):
             overrides[CAMPUS, f"C{r}"] = f"=IF(AND(H{rr}=0,E{rr}>0),{col}{rr}*F{sr}/E{rr},0)"
@@ -179,7 +204,11 @@ def project_slots(
             return [fy_col(y) for y in range(1, 11)]
         return [q_col(q) for q in range(1, 41)]
 
-    roots = {(sh, f"{col}{row}") for k in keys for sh, row, _ in source[k] for col in cols(k)} | {gap, excess}
+    # Project the source checks with the slot selector. INDEX alone turns a cleared quote into catalog pricing.
+    terms = (CAMPUS, "K162")
+    stress = _valid_selection(a["scenario_id"], len(STRESS_CHOICES))
+    scenario_ok = f"AND({stress},SUM({qsheet(CAMPUS)}!$K$155:$K$161)=0)"
+    roots = {(sh, f"{col}{row}") for k in keys for sh, row, _ in source[k] for col in cols(k)} | {gap, excess, terms}
     cases = build_numbered_cases(
         wb, ws, roots, selector=selector, start_row=fields + len(slots) + 2, deal_count=len(slots), overrides=bindings
     )
@@ -187,14 +216,15 @@ def project_slots(
         rr = fields + i
         reason = (
             f'IF(H{rr}>0,"Check slot inputs",IF(OR(E{rr}<=0,F{sr}<=0),"Enter phase MW",'
-            f'IF({case[excess]}>0.00000001,"Excess advance",IF({case[gap]}>0,"Check host lease",""))))'
+            f'IF({scenario_ok},IF({case[terms]},IF({case[excess]}>0.00000001,"Excess advance",'
+            f'IF({case[gap]}>0,"Check host lease","")),"Check deal terms"),"Check scenario")))'
         )
         ws[f"G{rr}"] = f'=IF(AND(ISNUMBER(B{sr}),B{sr}=0),"",IFERROR({reason},"Check slot inputs"))'
         ws[f"F{rr}"] = f'=IF(G{rr}="",0,1)'
         cr[f"slot_{sr}_bad"] = f"$F${rr}"
         reg.register_cell("corp", f"slot_{i + 1}_issue", ws.title, "G", rr)
         original = ws[f"C{sr}"].value
-        ws[f"C{sr}"] = f'=IF(F{rr}>0,G{rr}&" · Deal "&D{sr},{original[1:]})'
+        ws[f"C{sr}"] = f'=IF(F{rr}>0,G{rr}&" · row {sr}",{original[1:]})'
         for key in keys:
             r = blocks[key] + i
             sh, row, _ = source[key][0]
