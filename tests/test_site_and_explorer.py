@@ -126,30 +126,26 @@ class _AccessibilityParser(HTMLParser):
 class SiteAndExplorerTests(unittest.TestCase):
     """Verify zero-JS/tracker posture, WCAG 2.2 AA structure, SHA-256 download parity, and 1:1 Explorer figures."""
 
-    def test_homepage_opens_the_workbook_workflow_and_describes_the_report(self) -> None:
-        """Keep the primary route, sequence, and preview captions aligned with the workbook."""
+    def test_homepage_links_to_the_tools_without_repeating_the_guides(self) -> None:
+        """Keep the landing page short and preserve the old bookmarks."""
         home = (ROOT / "site/index.html").read_text(encoding="utf-8")
-        guide = "https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md"
-        self.assertIn(f'<a href="{guide}">Getting Started</a>', home)
-        workflow = home.split('<ol class="steps">', 1)[1].split("</ol>", 1)[0]
-        self.assertEqual(
-            re.findall(r"<h3>([^<]+)</h3>", workflow),
-            [
-                "Review the baseline",
-                "Set up the deal",
-                "Compare scenarios",
-                "Review open items",
-                "Export Summary",
-            ],
-        )
-        self.assertIn("Compare Base and Downside on Summary.", workflow)
-        self.assertIn("The PDF and Explorer show fixed, fictional examples.", home)
-        self.assertIn("nine-accelerator cost and rate chart", home)
-        self.assertIn("Combined debt coverage for Years 3–6", home)
-        self.assertIn(">Follow the walkthrough</a>", home)
-        self.assertNotIn("Open the walkthrough to edit a case, check results, and save a summary.", home)
-        self.assertNotIn("listing every active", home)
-        self.assertNotIn(".steps li::before", (ROOT / "site/styles.css").read_text(encoding="utf-8"))
+        body = home.split("<body>", 1)[1].split("</body>", 1)[0]
+        self.assertLessEqual(len(re.sub(r"<[^>]*>", " ", body).split()), 110)
+        self.assertEqual(body.count("<img "), 1)
+        self.assertEqual(body.count("Download the workbook"), 1)
+        self.assertNotRegex(body, r"<(?:table|details|ol)\b")
+        for name in ("overview", "compatibility", "start", "report", "canvas-heading", "modes"):
+            self.assertEqual(body.count(f'id="{name}"'), 1)
+        for target in (
+            "explorer.html",
+            "downloads/datacenter-neocloud-model.xlsx",
+            "downloads/datacenter-ic-example.pdf",
+            "docs/getting-started.md",
+            "docs/README.md",
+            "docs/model-guide.md#items-to-estimate-separately",
+        ):
+            self.assertIn(target, body)
+        self.assertIn("<!-- desktop-validation -->", body)
 
     def test_python_fallback_reports_only_active_engineering_exceptions(self) -> None:
         """Export the same Gen-2 and hosted slab decisions in the explicit Python fallback."""
@@ -313,9 +309,7 @@ class SiteAndExplorerTests(unittest.TestCase):
 
             # Injecting <script> or broken #fragment into built site fails `verify_site_html`
             orig_html = (strict_out / "index.html").read_text(encoding="utf-8")
-            (strict_out / "index.html").write_text(
-                orig_html.replace("#report", "#nonexistent-anchor"), encoding="utf-8"
-            )
+            (strict_out / "index.html").write_text(orig_html.replace("#main", "#nonexistent-anchor"), encoding="utf-8")
             with self.assertRaises(ValueError):
                 verify_site_html(strict_out)
 
@@ -327,14 +321,15 @@ class SiteAndExplorerTests(unittest.TestCase):
 
     def test_public_edit_directions_point_at_unlocked_input_cells(self) -> None:
         """Direct readers to the actual editable selectors and driver rows."""
-        home = (ROOT / "site/index.html").read_text(encoding="utf-8")
+        guide = (ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
         methods = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
-        self.assertIn("Enter the offer in the highlighted column on Inputs.", home)
-        self.assertIn("Check the effective price and record its source in Deal Setup.", home)
+        self.assertIn("**Edit case** on Summary", guide)
+        self.assertIn("**Deal Setup**", guide)
+        self.assertIn("model-guide.md#check-the-evidence", guide)
         reference = (ROOT / "docs/input-reference.md").read_text(encoding="utf-8")
         self.assertIn("Choose a deal in `Inputs!C4` and a scenario in `C5`", reference)
         self.assertIn("`Inputs!E8:I8`", reference)
-        self.assertNotIn("Inputs!C8", home)
+        self.assertNotIn("Inputs!C8", guide)
         self.assertIn("Inputs!E23:I28", methods)
         self.assertIn("Inputs!E51`, `E56", methods)
         self.assertIn("Inputs!E15`, `E58", methods)
@@ -353,11 +348,11 @@ class SiteAndExplorerTests(unittest.TestCase):
         """Each decision and threshold comes from its owning row in each Base Case."""
         explorer = (ROOT / "site/explorer.html").read_text(encoding="utf-8")
         self.assertIn("Five Base Case snapshots", explorer)
-        self.assertIn("per 1M tokens in serving cost", explorer)
         self.assertNotIn("Engineering &amp; Covenant Checks", explorer)
         site = _AccessibilityParser()
         site.feed(explorer)
         rows = {row[0]: row[2:] for row in site.tables[0].rows if len(row) == 7}
+        self.assertEqual(len(rows["Serving Cost per 1M Tokens"]), 5)
 
         workbook_path = ROOT / "workbook/datacenter-neocloud-model.xlsx"
         literals, formulas, sheets = load_workbook_cells(workbook_path)
@@ -449,7 +444,7 @@ class SiteAndExplorerTests(unittest.TestCase):
                         self.assertEqual(rows["Year-3 Annualized Debt Yield"], "N/A")
                         home = render_index_html(fixtures)
                         self.assertIn("N/A combined DSCR", home)
-                        self.assertIn("Combined debt coverage for Years 3–6 is N/A", home)
+                        self.assertNotIn("0.00x combined DSCR", home)
                         self.assertNotIn("0.00x against", home)
                         key = render_deal_answer_key_markdown(fixtures)
                         self.assertIn("$0.0M / N/A", key)
@@ -525,9 +520,9 @@ class SiteAndExplorerTests(unittest.TestCase):
             self.assertEqual(r_cells[2], f"{ct.base_pue:.2f}")
             self.assertEqual(r_cells[3], f"{ct.max_rack_kw_native:.0f} kW")
 
-        # Verify the Operating Models table and the Explorer callouts.
+        # Keep the comparisons on Explorer.
         idx_html = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="canvas-heading"', idx_html)
+        self.assertNotIn('class="kpi-strip"', (ROOT / "site/explorer.html").read_text(encoding="utf-8"))
         exp_html = (ROOT / "site" / "explorer.html").read_text(encoding="utf-8")
         self.assertEqual(exp_html.count('class="story-callout"'), 3)
         comparison = exp_html.split('class="story-callout">', 1)[1].split("</div>", 1)[0]

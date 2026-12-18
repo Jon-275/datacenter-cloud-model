@@ -33,15 +33,6 @@ def _fmt_dscr(deal: Any) -> str:
 def render_index_html(fx: Any) -> str:
     """Render `site/index.html` deterministically from `ModelFixtures`."""
     d1 = fx.deals[0]
-    coverage = (
-        "N/A because there is no material debt service"
-        if d1.dscr_flag == "N/A"
-        else f"{_fmt_dscr(d1)} against a {d1.min_dscr:.2f}x minimum"
-    )
-    tco_hr_s = f"${d1.tco_chip_hr:.2f}" if d1.tco_chip_hr is not None else "N/A"
-    rate_hr_s = f"${d1.committed_rate_hr:.3f}" if d1.committed_rate_hr is not None else "N/A"
-    mtok_s = f"${d1.tco_per_mtok:.2f}" if d1.tco_per_mtok is not None else "N/A"
-
     return f"""<!doctype html>
 <html lang="en">
   <head>
@@ -65,230 +56,42 @@ def render_index_html(fx: Any) -> str:
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Getting Started</a>
-        <a href="#modes">Operating Modes</a>
-        <a href="#report">Summary Report</a>
-        <a href="explorer.html">Deal &amp; Chip Explorer</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Walkthrough</a>
+        <a id="modes" href="explorer.html"><span id="canvas-heading">Explorer</span></a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides on GitHub</a>
       </nav>
     </header>
     <main id="main">
-      <section class="hero wrap">
-        <div class="hero-copy">
-          <p class="eyebrow">Data Center, Cloud &amp; Compute Finance</p>
-          <h1>Compare data center projects in Excel.</h1>
-          <p class="lead">Compare sponsor returns and funding needs in Base and Downside. Test one site or trace cash across a portfolio.</p>
+      <section id="start" class="hero wrap">
+        <div id="overview" class="hero-copy">
+          <p class="eyebrow">Excel financial model</p>
+          <h1>Compare data center investments</h1>
+          <p class="lead">Estimate how much equity you need, when debt peaks and what the sponsor earns. Review one site or a portfolio.</p>
           <div class="actions">
             <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
             <a class="button secondary" href="downloads/datacenter-ic-example.pdf">View the summary (PDF)</a>
           </div>
-          <p class="requirements">No macros required</p>
-          <p><a class="text-link" href="explorer.html">Compare example projects &rarr;</a></p>
-        </div>
-        <figure class="hero-report">
-          <div class="report-label">
-            <span>Example summary</span>
-            <span>GB300 self-build · {d1.unlev_irr_pct:.1%} project IRR · {d1.lev_irr_pct:.1%} sponsor equity IRR</span>
-          </div>
-          <a href="downloads/datacenter-ic-example.pdf" aria-label="Open the four-page synthetic financial summary PDF">
-            <img src="assets/summary.png" width="1160" height="1500" alt="Page 1 of the four-page financial summary comparing Base and Downside returns, sponsor equity, debt and coverage">
-          </a>
-          <figcaption>Cost {tco_hr_s} per chip-hour · Committed rate {rate_hr_s} per chip-hour · Serving cost {mtok_s}/1M tokens · {_fmt_dscr(d1)} combined DSCR.</figcaption>
-        </figure>
-      </section>
-
-      <section id="start" class="start section">
-        <div id="overview" class="wrap start-layout">
-          <div>
-            <h2>Work through a case in desktop Excel.</h2>
-            <p class="lead">Save a local copy of the workbook and open <strong>Start Here</strong>. Use Excel to test your own terms. The PDF and Explorer show fixed, fictional examples.</p>
-            <div class="actions">
-              <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Open the five-minute walkthrough</a>
-            </div>
-          </div>
-          <ol class="steps">
-            <li>
-              <h3>Review the baseline</h3>
-              <p>Open Summary to see the case, returns, peak debt and open reviews.</p>
-            </li>
-            <li>
-              <h3>Set up the deal</h3>
-              <p>Enter the offer in the highlighted column on Inputs. Check the effective price and record its source in Deal Setup.</p>
-            </li>
-            <li>
-              <h3>Compare scenarios</h3>
-              <p>Compare Base and Downside on Summary. On Sensitivities, rank the risks and test a break-even limit.</p>
-            </li>
-            <li>
-              <h3>Review open items</h3>
-              <p>Open Due diligence on Checks to find the owner and evidence for each issue.</p>
-            </li>
-            <li>
-              <h3>Export Summary</h3>
-              <p>Print Summary alone on Letter paper. Confirm four portrait pages before saving a PDF.</p>
-            </li>
-          </ol>
-        </div>
-      </section>
-
-      <section id="modes" class="wrap section-tight">
-        <h2 id="canvas-heading">Compare four operating models</h2>
-        <p>Choose the closest example on Inputs. Deal Setup shows the key terms for the selected operating model.</p>
-        <div class="table-scroll" tabindex="0" role="region" aria-labelledby="canvas-heading">
-          <table class="data-table">
-            <caption>Comparison of revenue, assets, costs, and financing across the four supported operating modes</caption>
-            <thead>
-              <tr>
-                <th scope="col">Operating Mode</th>
-                <th scope="col" class="col-text">Customer &amp; Contract</th>
-                <th scope="col" class="col-text">Unit Sold</th>
-                <th scope="col" class="col-text">Assets Owned</th>
-                <th scope="col" class="col-text">Main Costs</th>
-                <th scope="col" class="col-text">Financing</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr class="focal-row">
-                <th scope="row">1. Self-Build Neocloud</th>
-                <td class="text">Committed and on-demand GPU rental</td>
-                <td class="text"><code>$/Chip-hr</code></td>
-                <td class="text">Facility and GPUs</td>
-                <td class="text">Power, site operations, and depreciation</td>
-                <td class="text">Property and GPU loans</td>
-              </tr>
-              <tr>
-                <th scope="row">2. Leased-Colo Neocloud</th>
-                <td class="text">Committed and on-demand GPU rental</td>
-                <td class="text"><code>$/Chip-hr</code></td>
-                <td class="text">GPUs in a leased facility</td>
-                <td class="text">Rent, power, and GPU depreciation</td>
-                <td class="text">GPU loans</td>
-              </tr>
-              <tr>
-                <th scope="row">3. Token Factory</th>
-                <td class="text">Token usage through an API</td>
-                <td class="text"><code>$/1M tokens</code></td>
-                <td class="text">Facility and GPUs</td>
-                <td class="text">Power, engineering, and GPU depreciation</td>
-                <td class="text">Property and GPU loans</td>
-              </tr>
-              <tr>
-                <th scope="row">4. Pure PropCo Landlord</th>
-                <td class="text">Long-term wholesale leases</td>
-                <td class="text"><code>$/kW-month</code></td>
-                <td class="text">Facility. The tenant owns the equipment.</td>
-                <td class="text">Power charged to tenants and facility depreciation</td>
-                <td class="text">Property loans and preferred equity</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section class="questions">
-        <div class="wrap">
-          <h2>See what drives costs and returns</h2>
-          <div class="question-grid">
-            <article>
-              <span class="rule"></span>
-              <h3>Site and power</h3>
-              <p>Estimate deposits, utility access, and lease costs. Review emissions with the site team.</p>
-            </article>
-            <article>
-              <span class="rule"></span>
-              <h3>Equipment and cooling</h3>
-              <p>Compare power use, cooling, and equipment life. See how they change cost per chip-hour or per million tokens.</p>
-            </article>
-            <article>
-              <span class="rule"></span>
-              <h3>Debt and ownership</h3>
-              <p>Size loans for each site and assess returns for wholly owned projects and joint ventures.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section id="report" class="wrap section">
-        <div class="section-heading">
-          <div>
-            <h2>Review the example summary</h2>
-          </div>
-          <p>This fixed example shows the self-build project. Print Summary in Excel for a four-page report using your own terms.</p>
-        </div>
-        <div class="report-grid">
-          <figure>
-            <a href="assets/unit-economics.png">
-              <img loading="lazy" src="assets/unit-economics.png" width="1160" height="1500" alt="Summary page 2 showing chip-hour economics, the gross margin bridge, the operating forecast, and a nine-accelerator cost and rate chart">
-            </a>
-            <figcaption>
-              <h3>Page 2: Unit Costs &amp; Margin Bridge</h3>
-              <p>Compare chip-hour price and cost. Year 3 GAAP gross margin is {d1.y3_gaap_gm_pct:.1%}. Including hardware depreciation lowers it to {d1.y3_burdened_gm_pct:.1%}.</p>
-            </figcaption>
-          </figure>
-          <figure>
-            <a href="assets/capital-covenants.png">
-              <img loading="lazy" src="assets/capital-covenants.png" width="1160" height="1500" alt="Page 3 of the four-page financial summary showing balanced 10-year capital sources and uses alongside debt service coverage and lender floor">
-            </a>
-            <figcaption>
-              <h3>Page 3: Sources, Uses &amp; Debt Coverage</h3>
-              <p>See how the project raises and uses ${d1.sources_uses.total_m:,.1f}M. Combined debt coverage for Years {d1.dscr_start_year}–{d1.dscr_end_year} is {coverage}.</p>
-            </figcaption>
-          </figure>
-          <figure>
-            <a href="assets/input-decisions.png">
-              <img loading="lazy" src="assets/input-decisions.png" width="1160" height="1500" alt="Page 4 of the four-page financial summary listing active model assumptions with primary drivers highlighted in teal">
-            </a>
-            <figcaption>
-              <h3>Page 4: Active Model Assumptions</h3>
-              <p>See the capacity, costs, prices, and financing behind the results. Check the open terms and any price override.</p>
-            </figcaption>
-          </figure>
-        </div>
-        <a class="text-link" href="downloads/datacenter-ic-example.pdf">View the summary (PDF) &rarr;</a>
-      </section>
-
-      <section id="compatibility" class="wrap section compatibility">
-        <div>
-          <h2>Using the workbook</h2>
-          <p>Review what the model covers and what to estimate separately.</p>
-          <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-guide.md#items-to-estimate-separately">Read the model scope &rarr;</a>
-        </div>
-        <div class="faq">
-          <details open>
-            <summary>How should I open the workbook?</summary>
+          <div id="compatibility" class="requirements">
             <!-- desktop-validation -->
-          </details>
-          <details>
-            <summary>How does the model calculate interest and minimum cash?</summary>
-            <p>Interest uses the opening debt balance. The model adds equity if needed to meet the minimum cash balance before distributions.</p>
-          </details>
-          <details>
-            <summary>Why does the model show two gross margins?</summary>
-            <p>The GAAP view puts hardware depreciation in operating expenses. The burdened compute margin includes hardware depreciation in the cost of revenue.</p>
-          </details>
-          <details>
-            <summary>Where do confidential project inputs go?</summary>
-            <p>Enter private figures in your local workbook. This site has no forms or analytics.</p>
-          </details>
+          </div>
         </div>
-      </section>
-
-      <section class="wrap final-cta">
-        <h2>Test your own assumptions</h2>
-        <div class="actions">
-          <a class="button primary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Follow the walkthrough</a>
-          <a class="button secondary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
-        </div>
+        <figure id="report" class="hero-report">
+          <a href="downloads/datacenter-ic-example.pdf" aria-label="View the example Summary PDF">
+            <img src="assets/summary.png" width="1160" height="1500" alt="Example Summary comparing Base and Downside for a GB300 self-build">
+          </a>
+          <figcaption>Example · {d1.unlev_irr_pct:.1%} project IRR · {d1.lev_irr_pct:.1%} sponsor equity IRR · {_fmt_dscr(d1)} combined DSCR</figcaption>
+        </figure>
       </section>
     </main>
     <footer class="wrap">
-      <span>Data Center &amp; Cloud Model</span>
       <div>
-        <a href="explorer.html">Explorer</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-guide.md#items-to-estimate-separately">Model scope</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/workbook-schedules.md">Schedules</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md">Methods</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/requirements-and-benchmarks.md">Benchmarks</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
-        <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>
+      <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
     </footer>
   </body>
 </html>
@@ -447,56 +250,32 @@ def render_explorer_html(fx: Any) -> str:
         <span class="mark" aria-hidden="true">dc</span>Data Center &amp; Cloud Model
       </a>
       <nav aria-label="Main navigation">
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Getting Started</a>
-        <a href="index.html#report">Summary Report</a>
-        <a href="explorer.html" aria-current="page">Deal &amp; Chip Explorer</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/getting-started.md">Walkthrough</a>
+        <a href="explorer.html" aria-current="page">Explorer</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides on GitHub</a>
       </nav>
     </header>
     <div class="subnav-bar">
       <nav class="subnav wrap" aria-label="Explorer sections">
-        <a href="#deals">1. Base Case snapshots</a>
-        <a href="#chips">2. Nine Accelerator SKUs</a>
-        <a href="#cooling">3. Four Cooling Tiers</a>
-        <a href="#methodology">4. About these examples</a>
+        <a href="#deals">Deals</a>
+        <a href="#chips">Chips</a>
+        <a href="#cooling">Cooling</a>
+        <a href="#methodology">References</a>
       </nav>
     </div>
     <main id="main">
       <section class="page-hero wrap">
-        <p class="eyebrow">Reference Case &amp; Hardware Benchmarks</p>
-        <h1>Compare example projects and equipment</h1>
-        <p class="lead">Compare five fictional deals in Base. Download the workbook to enter your own offer and see how Downside changes the funding need.</p>
+        <h1>Compare deals and equipment</h1>
+        <p class="lead">These are fictional Base cases. Use the workbook to test your own offer.</p>
         <div class="actions">
           <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
           <a class="button secondary" href="downloads/datacenter-ic-example.pdf">View the summary (PDF)</a>
         </div>
-        <div class="kpi-strip">
-          <div class="kpi-card">
-            <span class="kpi-label">Default Campus Capacity</span>
-            <span class="kpi-val">{d1.stabilized_it_mw:.1f} MW IT</span>
-            <span class="kpi-note">{d1.stabilized_utility_mw:.1f} MW utility @ {d1.eff_pue:.2f} PUE</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Deal 1 Burdened Unit TCO</span>
-            <span class="kpi-val">${(d1.tco_chip_hr or 0.0):.2f} / hr</span>
-            <span class="kpi-note">${(d1.tco_per_mtok or 0.0):.2f} per 1M tokens in serving cost</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Deal 1 Yr-3 Margin Bridge</span>
-            <span class="kpi-val">{d1.y3_burdened_gm_pct:.1%} Burdened</span>
-            <span class="kpi-note">{d1.y3_gaap_gm_pct:.1%} unburdened GAAP GM</span>
-          </div>
-          <div class="kpi-card">
-            <span class="kpi-label">Deal 1 Project / Equity IRR</span>
-            <span class="kpi-val">{d1.unlev_irr_pct:.1%} / {d1.lev_irr_pct:.1%}</span>
-            <span class="kpi-note">{d1.lev_moic_x:.2f}x MOIC · DSCR {_fmt_dscr(d1)}</span>
-          </div>
-        </div>
       </section>
 
       <section id="deals" class="wrap section-tight">
-        <h2 id="deals-heading">1. Five Base Case snapshots</h2>
-        <p>These examples use Base. Choose a deal on Inputs to reproduce it. Use Compare cases in Excel to test changes to that deal. The cases use one 100 MW data center across 25, 35, and 40 MW phases. Deal 1 is shaded.</p>
+        <h2 id="deals-heading">Five Base Case snapshots</h2>
+        <p>Each site opens in three phases of 25, 35 and 40 MW. The shaded column shows the self-build.</p>
         <div class="story-callout">
           The leased case shows ${d2.sources_uses.total_m / 1000:,.2f}B in 10-year capital uses and a {d2.lev_irr_pct:.1%} sponsor equity IRR.
           The self-build case shows ${d1.sources_uses.total_m / 1000:,.2f}B and {d1.lev_irr_pct:.1%}.
@@ -576,8 +355,8 @@ def render_explorer_html(fx: Any) -> str:
       </section>
 
       <section id="chips" class="wrap section-tight">
-        <h2 id="chips-heading">2. Compare chips at the same power limit</h2>
-        <p>Compare how many tokens per second a site can serve with each chip type. The comparison uses Deal 1 assumptions and the same site power limit.</p>
+        <h2 id="chips-heading">Chips at the same power limit</h2>
+        <p>Compare how many tokens per second a site can serve with each chip type. All chips use the self-build assumptions.</p>
         <div class="story-callout">
           Modeled serving cost per million tokens is <strong>${c_gb300.tco_per_mtok:.2f}</strong> for the GB300 NVL72 and <strong>${c_h200.tco_per_mtok:.2f}</strong> for the H200.
         </div>
@@ -607,17 +386,13 @@ def render_explorer_html(fx: Any) -> str:
             </tbody>
           </table>
         </div>
-        <details class="drawer">
-          <summary>How much energy does each token use?</summary>
-          <p>The model divides the site's power use for serving tokens by the number of tokens it serves per second. <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token">See the calculation methods</a>.</p>
-        </details>
+        <p><a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md#token-throughput-pareto-speed-curves-and-joules-per-token">How the model calculates energy per token</a></p>
       </section>
 
       <section id="cooling" class="wrap section-tight">
-        <h2 id="cooling-heading">3. Four facility cooling tiers and physical limits</h2>
-        <p>Matches <code>Chip &amp; Cooling Specs</code>. Open Checks in the workbook to review the cooling and structural limits for the active design.</p>
+        <h2 id="cooling-heading">Cooling and floor loads</h2>
         <div class="story-callout">
-          <strong>Cooling Efficiency:</strong> Moving from <strong>Tier 1 Air ({t1_air.base_pue:.2f} PUE)</strong> to <strong>Tier 4 Chillerless Warm-Water ({t4_w45.base_pue:.2f} PUE, shaded)</strong> shifts more than <strong>13 MW</strong> from cooling overhead into IT racks on a fixed 100 MW utility connection.
+          At a fixed power limit, less energy spent on cooling leaves more for the racks. Compare air cooling ({t1_air.base_pue:.2f} PUE) with warm water ({t4_w45.base_pue:.2f} PUE).
         </div>
         <div class="table-scroll" tabindex="0" role="region" aria-labelledby="cooling-heading">
           <table class="data-table">
@@ -641,33 +416,15 @@ def render_explorer_html(fx: Any) -> str:
             </tbody>
           </table>
         </div>
-        <details class="drawer">
-          <summary>Cooling and slab checks</summary>
-          <p>Racks above the hall's native kW limit require a cooling check. Operator fleets show <code>AUTO-RETROFIT</code> for a supported retrofit. Landlord designs call for a tenant cooling review. The Tier 1 allowance is <code>+$0.75M/MW</code> with a <code>-0.08</code> PUE adjustment. Higher tiers use <code>+$0.35M/MW</code>.</p>
-          <p>If the catalog supplies no rack count and a rack exceeds the 1,800 kW Tier 1 fallback unit, <code>CHK-08 = FAIL</code> calls for a different cooling design.</p>
-          <p>Sponsor-built capacity above the slab rating shows <code>CHK-09 = SLAB-UPGRADED</code> and adds <code>+$0.18M/MW</code> for reinforcement. A breach at a leased facility calls for a host slab review. The Tier 4 estimate starts at 1.14 PUE and adds 0.06 below 43°C for liquid cooling. Confirm the design with the site engineer.</p>
-        </details>
+        <p><a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md#power-cooling-and-floor-loads">Cooling and floor loads</a> · <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/workbook-schedules.md#checks-how-to-audit-a-status-flag">Check a warning</a></p>
       </section>
 
       <section id="methodology" class="wrap section-tight">
-        <h2 id="methodology-heading">4. About these examples</h2>
-        <p>The tables use example inputs from the workbook. Enter private figures in a local copy.</p>
-        <div class="provenance-box">
-          <dl class="provenance-grid">
-            <div>
-              <dt>Forecast</dt>
-              <dd>Quarterly results from 2027 through 2036</dd>
-            </div>
-            <div>
-              <dt>Balance Sheet Check</dt>
-              <dd>40-quarter Balance Sheet equality verified (&lt; $0.01M tolerance across all modes)</dd>
-            </div>
-          </dl>
-        </div>
+        <h2 id="methodology-heading">References</h2>
         <div class="actions">
-          <a class="button primary" href="downloads/datacenter-neocloud-model.xlsx" download>Download the workbook</a>
-          <a class="button secondary" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md">Read Calculation Methods</a>
-          <a class="text-link" href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/input-reference.md">Browse Inputs Reference &rarr;</a>
+          <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/input-reference.md">Inputs</a>
+          <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/model-methods.md">Calculation methods</a>
+          <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/requirements-and-benchmarks.md">Benchmarks</a>
         </div>
       </section>
     </main>
@@ -675,7 +432,7 @@ def render_explorer_html(fx: Any) -> str:
       <span>Data Center &amp; Cloud Model</span>
       <div>
         <a href="index.html">Home</a>
-        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Documentation on GitHub</a>
+        <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/README.md">Guides on GitHub</a>
         <a href="https://github.com/Jon-275/datacenter-cloud-model/blob/main/docs/glossary.md">Glossary</a>
         <a href="downloads/LICENSE.txt">Apache 2.0 license</a>
       </div>
