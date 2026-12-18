@@ -7,6 +7,7 @@ import unittest
 from openpyxl import load_workbook
 
 from test_report_structure import build_model_workbook, compile_workbook, load_workbook_cells, q_col
+from report_spec import REPORT_CHARTS, SOURCE_COL
 
 
 class ModelDecisionViewsTests(unittest.TestCase):
@@ -77,6 +78,17 @@ class ModelDecisionViewsTests(unittest.TestCase):
                 self.assertEqual(result["Checks", "D18"], "AUDIT FAIL")
                 for col in "BDEFGHI":
                     self.assertEqual(result["Summary", f"{col}52"], "N/A")
+                for row in range(42, 50):
+                    self.assertEqual(result["Summary", f"H{row}"], "N/A")
+                self.assertNotIn("MW", result["Summary", "B4"])
+                for banner in ("B5", "B75", "B148"):
+                    self.assertIn("AUDIT FAIL", result["Summary", banner])
+                    self.assertNotIn("PASS", result["Summary", banner])
+                for chart in REPORT_CHARTS:
+                    for row in range(chart.row + 1, chart.row + len(chart.series) + 1):
+                        for column in range(SOURCE_COL, SOURCE_COL + chart.count):
+                            plotted = self.book["Summary"].cell(row, column).coordinate
+                            self.assertEqual(result["Summary", plotted], "", plotted)
         restored = self.compiled.evaluate(self.literals)
         self.assertEqual(restored["Summary", "B52"], "GB300")
         self.assertAlmostEqual(restored["Summary", "D52"], 100.0)

@@ -2,7 +2,7 @@
 
 December 17, 2026 · [Walkthrough](../getting-started.md) · [Model methods](../model-methods.md)
 
-Workbook SHA-256 is `d78c6e64a413da6ab5be5139edd6ea2fa26ab15c7687df816fcfb372fc4a1c79`.
+Workbook SHA-256 is `5d3b1b6e4ca8bcd100645c4af4eda149fc37937f0af080eb7ad7d1ce5f7f4daa`.
 
 ## Desktop checks
 

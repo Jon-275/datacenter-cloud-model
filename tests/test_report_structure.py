@@ -1652,7 +1652,9 @@ class ReportStructureTests(unittest.TestCase):
                 self.assertEqual([values[(cell.sheet, cell.coord)] for cell in check_cells], [dscr, advisory, master])
                 for address in ("B5", "B75", "B148"):
                     banner = values[("Summary", address)]
-                    for expected in (f"DSCR: {dscr}", f"Debt yield advisory: {advisory}", *text):
+                    # The raw covenant tests remain visible on Checks. Invalid deal inputs block the report.
+                    shown = ("N/A", "N/A") if case == "invalid paste" else (dscr, advisory)
+                    for expected in (f"DSCR: {shown[0]}", f"Debt yield advisory: {shown[1]}", *text):
                         self.assertIn(expected, banner)
                     self.assertNotIn("ALL 11", banner)
                 self.assertIn(f"Debt yield advisory: {advisory}", values[("Appendix", "B5")])

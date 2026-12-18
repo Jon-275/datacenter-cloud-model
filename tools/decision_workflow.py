@@ -7,6 +7,7 @@ from openpyxl import Workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
 from contracts import WorkbookRegistry, qsheet
+from report_spec import active_report_guard
 from sheets_summary import (
     ALIGN_L_WRAP,
     ALIGN_RIGHT,
@@ -295,24 +296,24 @@ def build_decision_workflow(wb: Workbook, ref: dict[str, Any]) -> None:
     summary["B110"] = (
         f"""="Active Model Assumptions  •  "&IF(ISNUMBER({open_terms}),{open_terms}&" key terms open","Check selection")"""
     )
-    valid = (
-        f"AND({reg.cell('review', 'price_valid').abs_ref},{reg.cell('review', 'deal_valid').abs_ref},"
-        f"{reg.cell('review', 'stress_errors').abs_ref}=0)"
-    )
-    active = {"B3", "B14", "B24", "B38", "B39", "B58", "B74", "B85", "B94", "I14"}
-    for rows, columns in (
-        (range(8, 14), "EI"),
-        (range(42, 50), "EI"),
-        ((52,), "BDEFGHI"),
-        (range(54, 58), "EFGHI"),
-        (range(78, 85), "DEHI"),
-        (range(87, 94), "DEFGHI"),
-    ):
-        active.update(f"{col}{row}" for row in rows for col in columns if summary[f"{col}{row}"].data_type == "f")
-    for coordinate in sorted(active):
-        cell = summary[coordinate]
-        issue = "Check the deal terms and scenario on Inputs" if coordinate in ("B3", "B24") else "N/A"
-        cell.value = f'=IF({valid},{cell.value[1:]},"{issue}")'
+    valid = active_report_guard(reg)
+    # Guard entire forecast blocks so new metrics cannot slip through a hand-picked column list.
+    # Preserve the case identity, independent scenario comparison, and page-four input record.
+    messages = {
+        "B3": "Check the deal terms and scenario on Inputs",
+        "B4": "Correct the active inputs before using this report.",
+        "B5": "Model integrity: AUDIT FAIL  •  DSCR: N/A  •  Debt yield advisory: N/A",
+        "B24": "Check the deal terms and scenario on Inputs",
+        "B38": "Check the active inputs before reviewing unit economics.",
+        "B74": "Check the active inputs before reviewing funding.",
+    }
+    for first, last in ((3, 14), (24, 24), (38, 58), (74, 94)):
+        for row in summary.iter_rows(min_row=first, max_row=last, min_col=2, max_col=9):
+            for cell in row:
+                if cell.data_type != "f" or cell.coordinate == "B75":  # B75 repeats the guarded B5 banner.
+                    continue
+                issue = messages.get(cell.coordinate, "N/A")
+                cell.value = f'=IF({valid},{cell.value[1:]},"{issue}")'
     _diligence(wb["Checks"], ref)
     ws = wb["Corporate Roll-Up"]
     ws.row_dimensions[12].height = 34
