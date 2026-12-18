@@ -1,5 +1,6 @@
-# Workbook guides for v0.6.0
+# Workbook guides
 
+<a id="workbook-guides-for-v060"></a>
 <a id="documentation"></a>
 <a id="get-started"></a>
 
@@ -7,29 +8,20 @@
 
 ## Review a deal
 
-Start with the [five-minute walkthrough](getting-started.md). It takes you from the self-build example to a leased site with a customer offer. The downloadable PDF shows the starting case. Print **Summary** in Excel for your own figures.
+Start with the [five-minute walkthrough](getting-started.md). Enter a customer quote, compare the equity needed in Base and Downside, and save a four-page report.
 
-| On Start Here | What to do in Excel |
-| --- | --- |
-| 1. Review the baseline | Read the deal and scenario on [Summary](model-guide.md#summary). Note the sponsor's return and the quarter when debt peaks. |
-| 2. Set up the deal | Choose the closest example on [Inputs](model-guide.md#inputs). Enter the terms from your contracts and quotes. |
-| 3. Compare scenarios | On [Sensitivities](model-guide.md#sensitivities), check how much more cash the sponsor needs if the price falls or service starts late. |
-| 4. Review open items | Open [Checks](workbook-schedules.md#checks). Resolve failures and identify the evidence still needed. |
-| 5. Export Summary | [Print the four pages](model-guide.md#print-the-four-page-report) and save a copy with the assumptions you used. |
+For your own deal, use the [workbook guide](model-guide.md). It covers each worksheet from **Start Here** through **Corporate Roll-Up**.
 
 <a id="look-up-inputs-and-calculations"></a>
 
 ## Find a worksheet
 
-Use the [workbook guide](model-guide.md) when you know which sheet you need. The [glossary](glossary.md) explains the terms and abbreviations.
-
-| Worksheet | Where to look |
+| Task | Where to look |
 | --- | --- |
-| Start Here | [Open a working copy](model-guide.md#start-here) |
-| Inputs | [Find a cell and its units](input-reference.md) or [compare a quote with the sample assumptions](requirements-and-benchmarks.md) |
-| Summary | [Read returns, debt and cash flow](model-guide.md#summary) |
-| Unit Economics | [Compare cost and selling price](model-guide.md#unit-economics) |
-| Chip & Cooling Specs | [Check power, cooling and floor loads](model-guide.md#chip-and-cooling-specs) |
-| Sensitivities | [Test one assumption at a time](model-guide.md#sensitivities) |
-| Corporate Roll-Up | [Set ownership and trace cash to the parent](model-guide.md#corporate-roll-up) |
-| Appendix | [Find a quarterly schedule](workbook-schedules.md) or [check a calculation](model-methods.md) |
+| Check an input, unit or limit | [Inputs reference](input-reference.md) |
+| Compare a quote with the sample terms | [Assumptions and benchmarks](requirements-and-benchmarks.md) |
+| Test a change in price, utilization or timing | [Sensitivities](model-guide.md#sensitivities) |
+| Trace a figure or resolve a warning | [Schedules and checks](workbook-schedules.md) |
+| See how the model calculates a return or sizes a loan | [Calculation methods](model-methods.md) |
+| Review ownership and cash available to the parent | [Corporate Roll-Up](model-guide.md#corporate-roll-up) |
+| Look up a term | [Glossary](glossary.md) |

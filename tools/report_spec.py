@@ -96,9 +96,18 @@ CHART_KEYS = (
 )
 
 
+def active_report_guard(reg: WorkbookRegistry) -> str:
+    """Use the same validity check for the active forecast, lender banner and charts."""
+    return (
+        f"AND({reg.cell('review', 'price_valid').abs_ref},{reg.cell('review', 'deal_valid').abs_ref},"
+        f"{reg.cell('review', 'stress_errors').abs_ref}=0)"
+    )
+
+
 def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start: int) -> None:
     """Bind report series to the owning schedule keys and persist their live values outside B:I."""
     financial, benchmark, coverage = REPORT_CHARTS
+    valid = active_report_guard(reg)
     fin_header = reg.q_header_row("Three Statements") - 1
     debt_header = reg.q_header_row("Debt & Preferred") - 1
     fin_sheet = qsheet("Three Statements")
@@ -136,10 +145,10 @@ def write_report_chart_sources(ws: Worksheet, reg: WorkbookRegistry, unit_start:
             (coverage.row + 1, f'=IF({has_service},{dscr},"")'),
             (coverage.row + 2, f"={floor}"),
         ):
-            ws.cell(row, SOURCE_COL + i, binding)
+            ws.cell(row, SOURCE_COL + i, f'=IF({valid},{binding[1:]},"")')
     labels = ",".join(f'"{name}"' for name in SKU_LABELS)
     for i in range(benchmark.count):
         row = unit_start + i
         ws.cell(benchmark.row, SOURCE_COL + i, f"=CHOOSE({unit_sheet}!A{row},{labels})")
         for offset, col in enumerate(("J", "K", "L", "N"), start=1):
-            ws.cell(benchmark.row + offset, SOURCE_COL + i, f"={unit_sheet}!{col}{row}")
+            ws.cell(benchmark.row + offset, SOURCE_COL + i, f'=IF({valid},{unit_sheet}!{col}{row},"")')

@@ -1386,10 +1386,14 @@ class ReportStructureTests(unittest.TestCase):
         quarters = [(debt_sheet, f"{q_col(q)}{debt_row}") for q in range(1, 41)]
         self.assertEqual(
             cell.value,
-            "=IF(AND('Inputs'!$K$4,'Inputs'!$K$5,'Inputs'!$K$151,'Inputs'!$K$162,SUM('Inputs'!$K$155:$K$161)=0),"
+            "=IF(AND('Inputs'!$K$151,'Inputs'!$K$162,'Inputs'!$K$164=0),"
             f'MAX({qsheet(debt_sheet)}!{quarters[0][1]}:{quarters[-1][1]}),"N/A")',
         )
 
+        for cleared in ("C4", "C5", "E51", "E120", "E123"):
+            with self.subTest(cleared=cleared):
+                invalid = self.compiled.evaluate(self.literals | {("Inputs", cleared): None})
+                self.assertEqual(invalid[result.sheet, result.coord], "N/A")
         no_debt = {f"E{reg.cell('inputs', key).row}": 0 for key in ("propco_max_ltc", "ddtl_advance_rate")}
         for edits, expected in (({}, 2488.7), ({"C4": 2}, 1645.6), ({"C5": 2}, 2363.3), (no_debt, 0.0)):
             with self.subTest(edits=edits):
@@ -1648,7 +1652,9 @@ class ReportStructureTests(unittest.TestCase):
                 self.assertEqual([values[(cell.sheet, cell.coord)] for cell in check_cells], [dscr, advisory, master])
                 for address in ("B5", "B75", "B148"):
                     banner = values[("Summary", address)]
-                    for expected in (f"DSCR: {dscr}", f"Debt yield advisory: {advisory}", *text):
+                    # The raw covenant tests remain visible on Checks. Invalid deal inputs block the report.
+                    shown = ("N/A", "N/A") if case == "invalid paste" else (dscr, advisory)
+                    for expected in (f"DSCR: {shown[0]}", f"Debt yield advisory: {shown[1]}", *text):
                         self.assertIn(expected, banner)
                     self.assertNotIn("ALL 11", banner)
                 self.assertIn(f"Debt yield advisory: {advisory}", values[("Appendix", "B5")])
@@ -1698,6 +1704,8 @@ class ReportStructureTests(unittest.TestCase):
                 "Sponsor cash-flow bridge": "'Valuation & Returns'!A141",
                 "Phase handoff": "'Capacity & Power'!A43",
                 "Base and Downside": "'Sensitivities'!A90",
+                "Annual operating results": "'Three Statements'!A" + str(self.ref["fin"]["rev"]),
+                "Sponsor cash flows": "'Valuation & Returns'!A" + str(self.ref["val"]["lev_tot_cf"]),
                 "All nine chart cost components": "'Unit Economics'!A5",
                 "Active billing basis and price": "'Unit Economics'!E18",
                 "Page 1 · Decision": "'Summary'!B2",
@@ -1749,6 +1757,9 @@ class ReportStructureTests(unittest.TestCase):
                     {**self.literals, ("Inputs", "C4"): 2, ("Inputs", "C5"): 3, ("Inputs", "F51"): override}
                 )
                 self.assertEqual(values[("Summary", "B6")], "Air review: Get emissions data from the site host.")
+                self.assertIn("confirm rack and floor limits", values["Summary", "F6"])
+                self.assertEqual(summary["F6"].hyperlink.location, "'Checks'!D14")
+                self.assertIn("before rounding", values["Summary", "B24"])
                 for address in ("B3", "B38"):
                     self.assertIn(expected, values[("Summary", address)])
                 self.assertEqual(values[("Summary", "I124")], f"{expected} / {expected}")
@@ -1772,9 +1783,11 @@ class ReportStructureTests(unittest.TestCase):
             self.assertEqual(token[("Summary", f"D{headline}")], "$/1M Tok")
             self.assertEqual(token[("Summary", f"E{headline}")], token[("Summary", f"E{detail}")])
         self.assertEqual(token[("Summary", "F48")], "Burdened Compute Gross Profit")
-        self.assertEqual(
-            [token[("Summary", f"B{r}")] for r in range(52, 58)], ["H200", "B200", "GB300", "Rubin", "Helios", "TPU v7"]
-        )
+        self.assertEqual(token["Summary", "B52"], "Rubin")
+        self.assertEqual(token["Summary", "G54"], token["Summary", "H42"])
+        self.assertEqual(token["Summary", "G55"], token["Summary", "E13"])
+        self.assertEqual(self.wb["Summary"]["B18"].hyperlink.location, "'Sensitivities'!A96")
+        self.assertEqual(self.wb["Summary"]["B23"].hyperlink.location, "'Sensitivities'!A120")
         cash = self.compiled.evaluate({**self.literals, ("Inputs", "E93"): 0, ("Inputs", "E102"): 0})
         for row in (88, 89, 91):
             self.assertTrue(all(cash[("Summary", f"{col}{row}")] == "N/A" for col in "EFGHI"))
@@ -1872,7 +1885,41 @@ class ReportStructureTests(unittest.TestCase):
 
         ws_inp = self.wb["Inputs"]
         editable_input_rows: set[int] = set()
+        # Only economic inputs print. Identify private source records from the generated validation inventory.
+        private_rows = {
+            row
+            for dv in ws_inp.data_validations.dataValidation
+            if dv.allow_blank
+            for part in dv.sqref.ranges
+            for row in range(part.min_row, part.max_row + 1)
+        }
+        self.assertIn(178, private_rows)
+        self.assertIn("$C$176", ws_sum["B110"].value)
+        marker = "Private document number 1234"
+        private_fields = {
+            ("Inputs", cell.coordinate): marker
+            for dv in ws_inp.data_validations.dataValidation
+            if dv.type == "textLength" and dv.allow_blank
+            for part in dv.sqref.ranges
+            for row in ws_inp.iter_rows(
+                min_row=part.min_row, max_row=part.max_row, min_col=part.min_col, max_col=part.max_col
+            )
+            for cell in row
+        }
+        self.assertIn(("Inputs", "E178"), private_fields)
+        self.assertIn(("Inputs", "G182"), private_fields)
+        edited = self.compiled.evaluate(self.literals | private_fields)
+        ref_pattern = re.compile(r"(?:'Inputs'|Inputs)!\$?[A-Z]+\$?(\d+)(?::\$?[A-Z]+\$?(\d+))?", re.I)
+        for row in ws_sum.iter_rows(min_row=2, max_row=151, min_col=2, max_col=9):
+            for cell in row:
+                self.assertNotIn(marker, str(edited.get(("Summary", cell.coordinate))), cell.coordinate)
+                if cell.data_type == "f":
+                    for start, end in ref_pattern.findall(cell.value):
+                        self.assertLess(max(int(start), int(end or start)), min(private_rows), cell.coordinate)
         for rr in range(4, ws_inp.max_row + 1):
+            if rr in private_rows:
+                self.assertNotIn(f"$C${rr}", referenced_input_coords)
+                continue
             if rr == 6:
                 continue
             has_unlocked = any(ws_inp.cell(rr, cc).protection.locked is False for cc in range(3, 10))
@@ -1949,9 +1996,10 @@ class ReportStructureTests(unittest.TestCase):
                     self.assertGreater(vals[("Summary", "E45")], 0)
                     self.assertIn(vals[("Summary", "E46")], ("On", "Off"))
                     self.assertEqual(vals[("Summary", "E47")], vals[("Summary", "E12")])
-                    for sku_r in range(52, 58):
-                        for sku_col in ("F", "G", "H", "I"):
-                            self.assertEqual(vals[("Summary", f"{sku_col}{sku_r}")], "N/A")
+                    for col in "FGHI":
+                        self.assertEqual(vals["Summary", f"{col}52"], "N/A")
+                        for row in range(54, 58):
+                            self.assertIsInstance(vals["Summary", f"{col}{row}"], (int, float))
                     self.assertEqual(vals[("Summary", "E119")], "N/A")  # GPU useful life gated to N/A in Mode 4
 
                 if deal_id == 5 and scen_id == 1:

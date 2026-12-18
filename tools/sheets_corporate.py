@@ -10,14 +10,15 @@ from openpyxl.utils import get_column_letter
 from contracts import DEAL_PRESETS, ValidationRule, WorkbookRegistry, qsheet
 from excel_eval import norm_addr, split_sheet_ref
 from corporate_engine import DEFAULT_CORPORATE_SLOTS, DEFAULT_HOLDCO
-from model_input_rules import RULE_CORPORATE_ARCHETYPE
+from sheets_core import DEAL_CHOICES, selector_rule
 from sheets_corporate_financials import CASH_FLOW_BRIDGE, write_corporate_financials
 from start_here import _set_internal_link
-from workbook_portfolio import exit_grid, project_slots
+from workbook_portfolio import FOLLOW_ACTIVE, OWNERSHIP, START_YEARS, exit_grid, project_slots
 from workbook_case_formulas import build_numbered_cases
 from xl_styles import (
     ALIGN_CENTER,
     ALIGN_LEFT,
+    ALIGN_WRAP_CENTER,
     ALIGN_WRAP_LEFT,
     BORDER_GRID,
     BORDER_HDR,
@@ -39,7 +40,6 @@ from xl_styles import (
     FONT_TBL_HDR,
     HT_DATA_ROW,
     HT_INPUT_ROW,
-    HT_TBL_HDR,
     add_section_row,
     fy_col,
     q_col,
@@ -71,16 +71,18 @@ RULE_DC_COUNT = ValidationRule(
 RULE_MW = ValidationRule(
     "decimal", "between", "0", "5000", "Enter Critical IT MW per data center between 0 and 5,000 MW."
 )
-RULE_START_YR = ValidationRule(
-    "whole", "between", "1", "10", "Enter NTP Start Fiscal Year between 1 (FY27) and 10 (FY36)."
+DEALS = (FOLLOW_ACTIVE, *DEAL_CHOICES)
+RULE_DEAL = ValidationRule(
+    "list",
+    None,
+    ",".join((*DEALS, *(str(i) for i in range(len(DEALS))))),
+    None,
+    "Choose Follow active or a named deal.",
+    "Deal selection",
+    "Follow active (0) tracks Inputs. A named deal (1–5) keeps its selection. All use the same scenario.",
 )
-RULE_CONS_MODE = ValidationRule(
-    "whole",
-    "between",
-    "1",
-    "3",
-    "Choose 1 (100% Consolidated), 2 (Consolidated VIE w/ NCI), or 3 (Unconsolidated Equity-Method JV).",
-)
+RULE_START_YR = selector_rule(START_YEARS)
+RULE_CONS_MODE = selector_rule(OWNERSHIP)
 RULE_PCT_0_1 = ValidationRule("decimal", "between", "0", "1", "Enter a percentage between 0% and 100%.")
 RULE_NONNEG = ValidationRule("decimal", "greaterThanOrEqual", "0", None, "Enter zero or a positive amount.")
 RULE_POS = ValidationRule("decimal", "greaterThan", "0", None, "Enter a strictly positive amount.")
@@ -98,9 +100,11 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     ws.column_dimensions["A"].width = 42
     ws.column_dimensions["B"].width = 12
     ws.column_dimensions["C"].width = 32
-    ws.column_dimensions["D"].width = 14.5
+    ws.column_dimensions["D"].width = 17
     for c_i in range(COL_FY_START, COL_FY_END + 1):
         ws.column_dimensions[get_column_letter(c_i)].width = 12.5
+    ws.column_dimensions["I"].width = 21
+    ws.column_dimensions["N"].width = 21
     for quarter in range(1, 41):
         ws.column_dimensions[q_col(quarter)].width = 14.0
 
@@ -114,8 +118,6 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     d = ref["debt"]
     f = ref["fin"]
 
-    q_in = qsheet(SH_INPUTS)
-
     # ------------------------------------------------------------------
     # Section 1: Modular Multi-Campus Portfolio Builder (Slots 1..5, 1..N DCs x Variable MW/DC)
     # ------------------------------------------------------------------
@@ -123,36 +125,36 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     add_section_row(ws, r, "1. Configure campuses", COL_FY_END, reg=reg)
     r += 1
 
-    set_row_height(ws, r, HT_TBL_HDR)
+    set_row_height(ws, r, 34)
     slot_headers = [
-        (1, "Regional Campus / Cluster Slot"),
-        (2, "Enabled"),
-        (3, "Archetype Description"),
-        (4, "Archetype (0-5)"),
-        (5, "Data Centers (N)"),
-        (6, "MW / DC"),
-        (7, "Cluster IT MW"),
-        (8, "NTP Start Yr"),
-        (9, "Consol. Mode"),
-        (10, "Sponsor Stake"),
-        (11, "Pipeline Mult"),
-        (12, "Pre-NTP Queue MW"),
-        (13, "Total Runway MW"),
-        (14, "Accounting Treatment"),
+        (1, "Campus group"),
+        (2, "Include (1 = yes)"),
+        (3, "Deal source or issue"),
+        (4, "Deal"),
+        (5, "Site count"),
+        (6, "MW per site"),
+        (7, "Group IT MW"),
+        (8, "Start year"),
+        (9, "Ownership method"),
+        (10, "Parent share (%)"),
+        (11, "Pipeline multiple (×)"),
+        (12, "Pipeline MW"),
+        (13, "Total MW incl. pipeline"),
+        (14, "Capacity treatment"),
     ]
     for col_i, h_t in slot_headers:
         hc = ws.cell(r, col_i, h_t)
         hc.font = FONT_TBL_HDR
         hc.fill = FILL_COL_HDR
-        hc.alignment = ALIGN_LEFT if col_i in (1, 3, 14) else ALIGN_CENTER
+        hc.alignment = ALIGN_WRAP_LEFT if col_i in (1, 3, 14) else ALIGN_WRAP_CENTER
         hc.border = BORDER_HDR
     r += 1
 
     slot_rows: list[int] = []
     for slot in DEFAULT_CORPORATE_SLOTS:
-        set_row_height(ws, r, HT_INPUT_ROW)
+        set_row_height(ws, r, 34)
         slot_rows.append(r)
-        write_cell(ws, r, 1, slot.name, bold=True, border=BORDER_GRID)
+        write_cell(ws, r, 1, slot.name, bold=True, align=ALIGN_WRAP_LEFT, border=BORDER_GRID)
         write_cell(
             ws,
             r,
@@ -164,19 +166,12 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             fill=FILL_INPUT,
             border=BORDER_GRID,
         )
-        write_cell(
-            ws,
-            r,
-            3,
-            f'=IF(D{r}=0,"0: Active Single-Campus Link",IFERROR(INDEX({q_in}!$E$6:$I$6,1,IF(D{r}>=1,D{r},99)),"INVALID"))',
-            border=BORDER_GRID,
-        )
+        write_cell(ws, r, 3, "", align=ALIGN_WRAP_LEFT, border=BORDER_GRID)
         write_cell(
             ws,
             r,
             4,
-            slot.archetype_id,
-            num_fmt=FMT_INT,
+            DEALS[int(slot.archetype_id)],
             is_input=True,
             align=ALIGN_CENTER,
             fill=FILL_INPUT,
@@ -216,8 +211,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             8,
-            slot.ntp_start_year,
-            num_fmt=FMT_INT,
+            START_YEARS[slot.ntp_start_year - 1],
             is_input=True,
             align=ALIGN_CENTER,
             fill=FILL_INPUT,
@@ -227,8 +221,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             ws,
             r,
             9,
-            slot.consolidation_mode,
-            num_fmt=FMT_INT,
+            OWNERSHIP[slot.consolidation_mode - 1],
             is_input=True,
             align=ALIGN_CENTER,
             fill=FILL_INPUT,
@@ -240,21 +233,11 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         write_cell(ws, r, 11, slot.pipeline_mult, num_fmt=FMT_MULT, is_input=True, fill=FILL_INPUT, border=BORDER_GRID)
         write_cell(ws, r, 12, f"=IF(ISNUMBER(K{r}),G{r}*K{r},0)", num_fmt=FMT_DEC_1, border=BORDER_GRID)
         write_cell(ws, r, 13, f"=G{r}+L{r}", num_fmt=FMT_DEC_1, bold=True, border=BORDER_GRID)
-        write_cell(
-            ws,
-            r,
-            14,
-            f'=IF(I{r}=1,"100% Consolidated",IF(I{r}=2,"Consolidated VIE (NCI)", "Equity-Method JV + Fee"))',
-            align=ALIGN_LEFT,
-            border=BORDER_GRID,
-        )
-
+        write_cell(ws, r, 14, "", align=ALIGN_WRAP_LEFT, border=BORDER_GRID)
         if reg is not None:
             idx_s = slot.slot_id
             reg.register_cell("corp", f"slot_{idx_s}_en", SH_CORP, "B", r, editable=True, rule=RULE_BIN)
-            reg.register_cell(
-                "corp", f"slot_{idx_s}_arch", SH_CORP, "D", r, editable=True, rule=RULE_CORPORATE_ARCHETYPE
-            )
+            reg.register_cell("corp", f"slot_{idx_s}_arch", SH_CORP, "D", r, editable=True, rule=RULE_DEAL)
             reg.register_cell("corp", f"slot_{idx_s}_dcc", SH_CORP, "E", r, editable=True, rule=RULE_DC_COUNT)
             reg.register_cell("corp", f"slot_{idx_s}_mw", SH_CORP, "F", r, editable=True, rule=RULE_MW)
             reg.register_cell("corp", f"slot_{idx_s}_yr", SH_CORP, "H", r, editable=True, rule=RULE_START_YR)
@@ -270,9 +253,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
     cr["queue_col"] = "L"
     cr["runway_col"] = "M"
     set_row_height(ws, r, HT_DATA_ROW)
-    write_cell(
-        ws, r, 1, "Total Configured Corporate Data Center Fleet", bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL
-    )
+    write_cell(ws, r, 1, "Configured sites and capacity", bold=True, fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
     write_cell(
         ws,
         r,
@@ -284,7 +265,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         fill=FILL_SUBTOTAL,
         border=BORDER_TOTAL,
     )
-    write_cell(ws, r, 3, "Active Regional Clusters", fill=FILL_SUBTOTAL, border=BORDER_TOTAL).font = FONT_NOTE
+    write_cell(ws, r, 3, "Included groups", fill=FILL_SUBTOTAL, border=BORDER_TOTAL).font = FONT_NOTE
     write_cell(ws, r, 4, "", fill=FILL_SUBTOTAL, border=BORDER_TOTAL)
     write_cell(
         ws,
@@ -599,6 +580,8 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
             tot_f = f"=SUM(E{row_idx}:N{row_idx})"
         elif agg == "max":
             tot_f = f"=MAX(E{row_idx}:N{row_idx})"
+            if key in {"s5_managed_mw", "s5_cons_mw", "tot_funnel_mw"}:
+                tot_f = f'=IF({cr["profile_errors"]}>0,"Check slots",{tot_f[1:]})'
         elif agg == "end":
             tot_f = f"=N{row_idx}"
         elif agg.startswith("custom:"):
@@ -774,11 +757,13 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         b_start = slot_blocks[block_key]
         parts: list[str] = []
         for index, sr in enumerate(slot_rows):
+            year = cr[f"slot_{sr}_year"]
+            method = cr[f"slot_{sr}_method"]
             if quarterly:
-                tau = f"({y_i}-($H${sr}-1)*4)"
+                tau = f"({y_i}-({year}-1)*4)"
                 start, end, periods = "O", "BB", 40
             else:
-                tau = f"({y_i}-$H${sr}+1)"
+                tau = f"({y_i}-{year}+1)"
                 start, end, periods = "E", "N", 10
             row = b_start + index
             val_lookup = f"IF(OR({tau}<1,{tau}>{periods}),0,INDEX(${start}${row}:${end}${row},1,{tau}))"
@@ -786,16 +771,16 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
                 cond = f"($B${sr}=1)"
                 mult = "1"
             elif mode_filter == "cons":
-                cond = f"AND($B${sr}=1,$I${sr}<=2)"
+                cond = f"AND($B${sr}=1,{method}<=2)"
                 mult = "1"
             elif mode_filter == "jv":
-                cond = f"AND($B${sr}=1,$I${sr}=3)"
+                cond = f"AND($B${sr}=1,{method}=3)"
                 mult = "1"
             elif mode_filter == "vie_nci":
-                cond = f"AND($B${sr}=1,$I${sr}=2)"
+                cond = f"AND($B${sr}=1,{method}=2)"
                 mult = f"(1-$J${sr})"
             else:  # jv_stake
-                cond = f"AND($B${sr}=1,$I${sr}=3)"
+                cond = f"AND($B${sr}=1,{method}=3)"
                 mult = f"$J${sr}"
             bad = cr[f"slot_{sr}_bad"]
             parts.append(f"IF(AND({bad}=0,{cond}),{val_lookup}*{mult},0)")
@@ -833,7 +818,9 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "Stage 3: Contracted / Secured Pre-NTP Scheduled MW",
         "MW",
         "Enabled campus MW awaiting NTP start year",
-        lambda y_i, cl, pl: "=" + "+".join(f"IF(AND($B${sr}=1,{y_i}<$H${sr}),$G${sr},0)" for sr in slot_rows),
+        lambda y_i, cl, pl: (
+            "=" + "+".join(f"IF(AND($B${sr}=1,{y_i}<{cr[f'slot_{sr}_year']}),$G${sr},0)" for sr in slot_rows)
+        ),
         FMT_DEC_1,
         "max",
     )
@@ -870,7 +857,7 @@ def build_corporate_rollup_sheet(wb: Workbook, ref: dict[str, Any]) -> None:
         "In construction or retired",
         lambda y_i, cl, pl: (
             "=MAX(0,("
-            + "+".join(f"IF(AND($B${sr}=1,{y_i}>=$H${sr}),$G${sr},0)" for sr in slot_rows)
+            + "+".join(f"IF(AND($B${sr}=1,{y_i}>={cr[f'slot_{sr}_year']}),$G${sr},0)" for sr in slot_rows)
             + f")-{cl}{s5_mgd_row_num})"
         ),
         FMT_DEC_1,
@@ -925,21 +912,35 @@ def finalize_corporate_navigation(wb: Workbook, ref: dict[str, Any]) -> None:
         ("E3", "Capacity", f"{corp_sheet}!A{capacity}"),
         ("F3", "Results", f"{corp_sheet}!A{financials}"),
         ("G3", "Archetypes", f"{corp_sheet}!A{archetypes}"),
+        ("H3", "Parent cash", f"{corp_sheet}!A{corp['corp_cash_available']}"),
     ):
         _set_internal_link(ws, address, label, target, label)
+    ws.merge_cells("A2:B2")
     ws.merge_cells("C2:D2")
+    ws.merge_cells("H2:K2")
     ws.merge_cells("E2:G2")
-    set_row_height(ws, 2, 28.0)
+    set_row_height(ws, 2, 36.0)
     set_row_height(ws, 3, 20.0)
+    invalid = f"{corp['profile_errors']}>0"
     for col, label, key in ((1, "managed IT", "s5_managed_mw"), (3, "consolidated IT", "s5_cons_mw")):
         write_cell(
             ws,
             2,
             col,
-            f'={year_label}&" {label}: "&TEXT({last_year}{corp[key]},"#,##0.0")&" MW"',
+            f'=IF({invalid},"Check campus inputs",{year_label}&" {label}: "&TEXT({last_year}{corp[key]},"#,##0.0")&" MW")',
             align=ALIGN_WRAP_LEFT,
             font=FONT_SUBTITLE,
         )
+    available = f"{last_year}{corp['corp_cash_available']}"
+    write_cell(
+        ws,
+        2,
+        8,
+        f'=IF({invalid},"Check campus inputs",{year_label}&" Q4 parent cash before calls and payouts: "'
+        f'&IF({available}<0,"-$","$")&TEXT(ABS({available}),"#,##0.0")&"M")',
+        align=ALIGN_WRAP_LEFT,
+        font=FONT_SUBTITLE,
+    )
     total = corp["port_tot_row"]
     status = (
         f'IF({corp["profile_errors"]}>0,"Check slot inputs",IF(G{total}=0,"No campuses",'

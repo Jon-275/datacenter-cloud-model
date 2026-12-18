@@ -272,6 +272,29 @@ def audit(plan: Record) -> str:
     return "\n\n".join(lines)
 
 
+def offer_comparison(cases: list[Record]) -> str:
+    """Compare the same deal and covenant window before any case-specific edits."""
+
+    def terms(case: Record) -> dict[str, float]:
+        """Compare economic values independently of names, sources or units."""
+        return {k: t["normalized"] for k, t in case["terms"].items()}
+
+    base = cases[0]
+    match = next((c for c in cases[1:] if c["stress"] == 3 and terms(c) == terms(base)), None)
+    if match is None:
+        return "Add Downside with the same offer to compare funding needs."
+    b, d = base["metrics"], match["metrics"]
+    if not all(isinstance(m[k], (int, float)) for m in (b, d) for k in ("equity", "equity_irr")):
+        return "Check the missing return or funding amount before comparing Downside."
+    equity = d["equity"] - b["equity"]
+    irr = 100 * (d["equity_irr"] - b["equity_irr"])
+    return (
+        f"With the same offer, Downside requires {fmt(abs(equity))} {'more' if equity >= 0 else 'less'} common equity. "
+        f"Sponsor IRR changes by {irr:+.2f} percentage points. "
+        f"Combined coverage moves from {fmt(b['dscr'], 'ratio')} to {fmt(d['dscr'], 'ratio')}."
+    )
+
+
 def reports(plan: Record) -> dict[str, str]:
     """Render the investment screen and a print-ready committee briefing from the same facts."""
     base = plan["cases"][0]
@@ -321,6 +344,8 @@ def reports(plan: Record) -> dict[str, str]:
 
 The Base case covers {m["mw"]:g} MW of planned IT capacity over 10 years. Project IRR is {fmt(m["project_irr"], "percent")} and project NPV is {fmt(m["project_npv"])}. The sponsor invests {fmt(m["equity"])} for an equity IRR of {fmt(m["equity_irr"], "percent")} and NPV of {fmt(m["equity_npv"])}.
 
+{offer_comparison(plan["cases"])}
+
 The screen uses {hurdles or "no additional investment hurdles"}. {downside} Unchanged terms come from the sample workbook."""
     debt_text = (
         f"Debt peaks at {fmt(m['peak_debt'])} in {m['peak_quarter']}."
@@ -346,7 +371,7 @@ The sponsor receives {fmt(m["distributions"])} before sale and {fmt(m["sale"])} 
             )
             or "No flagged tests."
         )
-        + "\n\nRead audit.md for the checks and follow-up. Confirm contract terms, power prices and site conditions separately."
+        + "\n\nRead audit.md for the checks and follow-up. Study sources are in assumptions.md. The evidence register in Excel is for your separate review."
     )
     cases = comparison(plan)
     slides = [summary, funding, "## Case comparison\n\n" + cases.split("\n\n")[0], risks_text]

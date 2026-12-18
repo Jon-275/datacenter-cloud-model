@@ -7,6 +7,7 @@ import unittest
 from openpyxl import load_workbook
 
 from test_report_structure import build_model_workbook, compile_workbook, load_workbook_cells, q_col
+from report_spec import REPORT_CHARTS, SOURCE_COL
 
 
 class ModelDecisionViewsTests(unittest.TestCase):
@@ -32,6 +33,23 @@ class ModelDecisionViewsTests(unittest.TestCase):
         """Find a named support row in the first column of a sheet."""
         return next(cell.row for (cell,) in self.book[sheet].iter_rows(max_col=1) if cell.value == text)
 
+    def test_optional_sources_and_portfolio_switch_pastes(self) -> None:
+        """Invalid optional entries need attention even though the economics are unchanged."""
+        baseline = self.compiled.evaluate(self.literals)
+        self.assertEqual(baseline["Checks", "D16"], "PASS")
+        for address, value in (("E178", "A" * 81), ("F182", -1), ("E182", "Unknown"), ("G899", "  "), ("D182", "bad")):
+            with self.subTest(address=address):
+                edited = self.compiled.evaluate(self.literals | {("Inputs", address): value})
+                self.assertEqual(edited["Checks", "D16"], "FAIL")
+                self.assertEqual(edited["Checks", "D18"], "AUDIT FAIL")
+                self.assertEqual(edited["Summary", "E8"], baseline["Summary", "E8"])
+        sheet = "Corporate Roll-Up"
+        cleared = self.compiled.evaluate(self.literals | {(sheet, "D6"): None})
+        self.assertEqual(cleared["Checks", "D16"], "FAIL")
+        for switch, expected in ((None, "Check inputs"), (0, "Disabled")):
+            edited = self.compiled.evaluate(self.literals | {(sheet, "B6"): switch})
+            self.assertEqual(edited[sheet, "N6"], expected)
+
     def test_analyst_links_between_edit_results_and_evidence(self) -> None:
         """Keep the edit, check and comparison loop in each first view."""
         for sheet, address, target in (
@@ -52,14 +70,72 @@ class ModelDecisionViewsTests(unittest.TestCase):
         self.assertEqual(debt[f"C{heading + 1}"].value, "Combined CFADS ($M)")
         self.assertEqual(debt[f"D{heading + 1}"].value, "Combined cash debt service ($M)")
 
+    def test_invalid_inputs_withhold_the_entire_accelerator_row(self) -> None:
+        """Do not print a plausible SKU or partial MW alongside unavailable forecasts."""
+        for address, value in (("E23", None), ("E9", 3.5), ("E11", -3), ("C5", None), ("E51", -1)):
+            with self.subTest(address=address):
+                result = self.compiled.evaluate(self.literals | {("Inputs", address): value})
+                self.assertEqual(result["Checks", "D18"], "AUDIT FAIL")
+                for col in "BDEFGHI":
+                    self.assertEqual(result["Summary", f"{col}52"], "N/A")
+                for row in range(42, 50):
+                    self.assertEqual(result["Summary", f"H{row}"], "N/A")
+                self.assertNotIn("MW", result["Summary", "B4"])
+                for banner in ("B5", "B75", "B148"):
+                    self.assertIn("AUDIT FAIL", result["Summary", banner])
+                    self.assertNotIn("PASS", result["Summary", banner])
+                for chart in REPORT_CHARTS:
+                    for row in range(chart.row + 1, chart.row + len(chart.series) + 1):
+                        for column in range(SOURCE_COL, SOURCE_COL + chart.count):
+                            plotted = self.book["Summary"].cell(row, column).coordinate
+                            self.assertEqual(result["Summary", plotted], "", plotted)
+        restored = self.compiled.evaluate(self.literals)
+        self.assertEqual(restored["Summary", "B52"], "GB300")
+        self.assertAlmostEqual(restored["Summary", "D52"], 100.0)
+
+    def test_printed_comparison_keeps_the_offer_when_the_report_changes(self) -> None:
+        """Tie both columns to separate active cases, including the peak and weakest quarters."""
+        inputs = self.literals | {("Inputs", "C4"): 2, ("Inputs", "F51"): 6.10}
+        report = self.compiled.evaluate(inputs | {("Inputs", "C5"): 4})
+        self.assertIn("Delay", report["Summary", "B2"])
+        for col, scenario in (("D", 1), ("F", 3)):
+            active = self.compiled.evaluate(inputs | {("Inputs", "C5"): scenario})
+            for row, source in ((16, "I10"), (17, "I8"), (18, "I12"), (19, "I14"), (21, "I13")):
+                self.assertAlmostEqual(report["Summary", f"{col}{row}"], active["Summary", source])
+            self.assertIn(report["Summary", f"{col}20"], active["Summary", "B14"])
+            low = active["Debt & Preferred", "C54"]
+            quarter = active["Debt & Preferred", "B54"]
+            self.assertEqual(report["Summary", f"{col}22"], f"{low:.2f}x in {quarter}")
+        for row, expected in ((16, -42.83), (18, 451.0)):
+            self.assertAlmostEqual(report["Summary", f"H{row}"], expected, places=2 if row == 16 else 1)
+        self.assertEqual(report["Summary", "F15"], "Downside · no delay")
+        self.assertIn("One change to Base at a time", report["Summary", "B23"])
+        delayed = self.compiled.evaluate(inputs | {("Inputs", "G123"): 2})
+        self.assertEqual(delayed["Summary", "F15"], "Downside · 2Q delay")
+        missing = self.compiled.evaluate(inputs | {("Inputs", "G123"): None})
+        self.assertEqual(missing["Summary", "F15"], "Downside · check")
+        for rank in (125, 126):
+            self.assertIn(report["Sensitivities", f"A{rank}"], report["Summary", "B23"])
+        cash = self.compiled.evaluate(self.literals | {("Inputs", "E93"): 0, ("Inputs", "E102"): 0})
+        for row in (20, 21, 22):
+            for col in ("D", "F"):
+                self.assertEqual(cash["Summary", f"{col}{row}"], "N/A")
+        self.assertEqual(cash["Summary", "H21"], "N/A")
+        heading = int(self.book["Checks"]["B24"].hyperlink.location.split("!A")[1])
+        self.assertEqual(cash["Checks", f"D{heading + 4}"], "N/A")
+        invalid = self.compiled.evaluate(inputs | {("Inputs", "F51"): None})
+        for cell in ("E12", "E13", "I10", "E54", "I57", "I46", "I48", "E82", "I93"):
+            self.assertEqual(invalid["Summary", cell], "N/A", cell)
+        self.assertIn("Input validity", invalid["Checks", f"A{heading + 1}"])
+
     def test_live_case_and_diligence(self) -> None:
         """One named selection must feed the summary, live deltas and action list."""
         named = self.compiled.evaluate(
             self.literals | {("Inputs", "C4"): "Leased colo", ("Inputs", "C5"): "Downside", ("Inputs", "F51"): 6.10}
         )
         self.assertAlmostEqual(named["Summary", "I10"], 0.420298, places=5)
-        self.assertIn("84.86%", named["Summary", "B24"])
-        self.assertIn("42.03%", named["Summary", "B24"])
+        self.assertAlmostEqual(named["Summary", "D16"], 0.8486, places=4)
+        self.assertEqual(named["Summary", "F16"], named["Summary", "I10"])
         self.assertIn("Downside", named["Corporate Roll-Up", "A12"])
         checks = self.book["Checks"]
         target = checks["B24"].hyperlink.location.split("!")[-1]

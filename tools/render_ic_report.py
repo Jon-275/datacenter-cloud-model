@@ -1479,19 +1479,19 @@ def _build_social_preview_pdf(
     cs.rect_fill(0.0, 0.0, cw, ch, C_SOCIAL_BG)
     cs.rect_fill(28.0, ch - 26.0, cw - 56.0, 3.0, C_SOCIAL_MINT)
 
-    cs.text(28.0, ch - 48.0, "MODULAR 1-TO-N DATA CENTER & COMPUTE MODEL", bold=True, size=8.5, rgb=C_SOCIAL_MINT)
-    cs.text(28.0, ch - 72.0, "Data Center, Neocloud & Compute", bold=True, size=20.0, rgb=C_WHITE)
-    cs.text(28.0, ch - 95.0, "17-Tab Financial & Thermodynamic Model", bold=True, size=17.0, rgb=C_WHITE)
+    cs.text(28.0, ch - 48.0, "EXCEL WORKBOOK   /   INVESTMENT REVIEW", bold=True, size=8.5, rgb=C_SOCIAL_MINT)
+    cs.text(28.0, ch - 72.0, "Data center investment model", bold=True, size=20.0, rgb=C_WHITE)
+    cs.text(28.0, ch - 95.0, "Compare returns, equity needs and peak debt", bold=True, size=17.0, rgb=C_WHITE)
     cs.text(
         28.0,
         ch - 116.0,
-        "40 Quarters  •  9 Accelerator SKUs  •  Pre-NTP Queue & Corporate JV Roll-Up",
+        "Test how pricing, power costs and delays affect a single site or a portfolio.",
         bold=False,
         size=8.5,
         rgb=(0.82, 0.89, 0.92),
     )
 
-    # Extract up to 4 headline metric pairs from Summary Page 1 (with clean defaults)
+    # Use only the figures shown on Summary page one.
     found_kpis: list[tuple[str, str]] = []
     if pages:
         for r_obj in pages[0]:
@@ -1521,14 +1521,6 @@ def _build_social_preview_pdf(
                             idx_s += 3
                             continue
                     idx_s += 1
-    defaults = [
-        ("Critical IT Capacity", "100.0 MW"),
-        ("Effective Cooling PUE", "1.14"),
-        ("Horizon", "40 Quarters"),
-        ("Audit Integrity", "ALL PASS"),
-    ]
-    while len(found_kpis) < 4:
-        found_kpis.append(defaults[len(found_kpis)])
 
     # 2x2 KPI cards on bottom-left
     for idx, (k_lbl, k_val) in enumerate(found_kpis[:4]):
@@ -1570,9 +1562,11 @@ def _build_social_preview_pdf(
                 by_s = y_zero if val_i >= 0.0 else (y_zero - bh)
                 cs.rect_fill(bx + offset_x, by_s, bw, bh, clr_i)
 
-    cs.text(
-        28.0, 16.0, "Macro-Free .xlsx  •  4-Page Tagged IC PDF  •  Apache-2.0", bold=False, size=7.5, rgb=C_SOCIAL_MINT
-    )
+    for row in pages[0] if pages else ():
+        if row.kind == "kicker" and row.spans:
+            case = row.spans[0].text.partition("•")[-1].strip()
+            cs.text(28.0, 16.0, case, bold=False, size=7.5, rgb=C_SOCIAL_MINT)
+            break
 
     w = _DeterministicPDFWriter()
     cat_id = w.add_obj(b"")

@@ -22,8 +22,8 @@ from campus_contracts import (
 from campus_valuation import ExitWindow, common_proceeds
 from benchmark_finance import gpu_balance_factor, property_balance_factor
 from irr_policy import annualized_irr
-from contracts import ACCOUNTING, DEAL_PRESETS, PHYSICS, ContractValidationError
-from model_input_rules import PHASE_CAPACITY_KEYS, validate_model_input
+from contracts import ACCOUNTING, DEAL_PRESETS, PHYSICS, PRENTP_INPUT_KEYS, ContractValidationError, DealField
+from model_input_rules import MODEL_INPUT_RULES, PHASE_CAPACITY_KEYS, applicable_modes, validate_model_input
 
 
 N_QUARTERS = PHYSICS.n_quarters
@@ -618,6 +618,19 @@ def get_scenario(scen_id: int | float) -> ScenarioSpec:
     """Look up a scenario after checking its workbook selector domain."""
     selector = int(validate_model_input("scenario_id", scen_id))
     return SCENARIOS[selector - 1]
+
+
+DEAL_KEYS = frozenset(DEFAULT_INPUTS).difference(PRENTP_INPUT_KEYS, ("active_deal_id", "scenario_id"))
+
+
+def deal_field(key: str, label: str, unit: str, row: int) -> DealField:
+    """Bind the maintained defaults, scope and bounds to a registered Inputs location."""
+    from deal_terms import review_modes
+
+    if key not in DEAL_KEYS or not label or not unit or row < 7:
+        raise ContractValidationError(f"Invalid deal field {key}")
+    defaults = tuple(deal.overrides.get(key, DEFAULT_INPUTS[key]) for deal in DEAL_PRESETS)
+    return DealField(key, label, unit, row, MODEL_INPUT_RULES[key], defaults, applicable_modes(key), review_modes(key))
 
 
 def resolve_inputs(

@@ -1,40 +1,53 @@
 # Review an investment with the workbook
 
-You can complete the [walkthrough](getting-started.md) in Excel alone. For a review that needs separate case files, a list of missing evidence and an investment memo, use `$dc-investment-analyst`. Each study covers one campus and leaves the original workbook unchanged.
+The [walkthrough](getting-started.md) takes you through a deal in Excel. If you also need a workbook for each scenario, a list of open items and an investment memo, use `$dc-investment-analyst`. Each study covers one campus and leaves the original workbook unchanged.
 
 ## Try a first study
 
-Open the project folder in an assistant that supports project skills. Start a new chat and try this request.
+Open the project folder in an assistant that supports project skills. Start a new chat with this request.
 
-> Use $dc-investment-analyst with examples/analyst/deal.json. How much equity do I need in Downside? What would cause me to miss the lender's coverage requirement?
+> Use $dc-investment-analyst with examples/analyst/deal.json. How much more equity do we need in Downside? At what price would we miss the lender's coverage requirement?
 
-1. Open **Summary** in `case-00.xlsx` for Base and `case-01.xlsx` for Downside. The sponsor contributes $791.0M in Base and $1,242.1M in Downside. Both use the $6.10 offer from the [walkthrough](getting-started.md#3-compare-scenarios).
-2. Check `scenarios.md` for the effective price, returns and debt coverage. In Downside, coverage is 2.39x over the test period and 1.88x in the weakest quarter.
-3. Read `assumptions.md` and `audit.md` before sharing `memo.md`. The study's severe downside case uses a separate quote. It is independent of the Custom column in Excel.
+Open **Summary** in `case-00.xlsx` for Base and `case-01.xlsx` for Downside. Both use the fictional [$6.10 offer](getting-started.md#3-compare-scenarios).
 
-The example uses fictional terms. For a live deal, use an approved environment and a new request. Keep the original documents, review every sample assumption and keep confidential terms out of public searches and the repository.
+| Measure | Base | Downside |
+| --- | ---: | ---: |
+| Sponsor equity | $791.0M | $1,242.1M |
+| Sponsor IRR | 84.86% | 42.03% |
+| Combined debt coverage | 3.12x | 2.39x |
+| Weakest quarter | 2.38x | 1.88x |
+
+The sponsor needs another **$451.0M**. Check `scenarios.md` for the effective price in each case. The $4.00 offer is a separate test.
+
+Read `assumptions.md` and `audit.md` before sharing `memo.md`. Keep the study private. It includes your sources. If you continue in Excel, record the documents you review on **Deal Setup**.
 
 ## What could change the decision?
 
-Read `thresholds.md` to see how each risk affects equity returns, cash needed and debt coverage. Each test changes one assumption from Base. The largest change appears first. The size of the shock matters.
+Open `thresholds.md`. Each row in the first table changes one Base assumption. The largest change in sponsor IRR comes first.
 
-The study tests selling prices from 40% to 150% of Base, power costs from zero to three times Base, delays up to eight quarters and utilization up to the operating limit. It reports a break-even range when the results cross a target consistently. A result that passes throughout the range can still fail outside it. Review gaps and unavailable results in the report. Check the lender's minimum separately from any targets you set.
+The second table shows how low prices can fall before coverage misses a target. In this example, the lender requires 1.25x and the study tests a stricter 1.50x. Compare the minimum prices in those two columns.
+
+This test moves all rental rates together. Before quoting a price, rerun the case at the exact rate you plan to offer.
+
+The study tests more points than the nine in Excel. Prices range from 40% to 150% of Base, power costs from zero to three times Base, delays up to eight quarters and utilization up to its operating limit.
+
+Stay within the tested range. If results are missing or change direction, check the trials in `analysis.json`.
 
 ## Focus on one question
 
-| Example request | What to review |
-| --- | --- |
-| Use `$dc-deal-intake` to map my lease and power quote. What is missing? | Compare the source, date, unit and cell in `assumptions.md` with **Inputs**. Resolve conflicts before relying on the case. |
-| Use `$dc-market-benchmarking` to check the tariff against local utility rates. | Check scope and dates in `benchmarks.md`. The skill can research public sources when asked. The workbook has no live market feed. |
-| Use `$dc-scenario-analysis` to test lower prices and a later start. | Compare **Summary** with `scenarios.md`. Check peak borrowing and equity needed as well as returns. |
-| Use `$dc-model-audit` to explain the open checks and test the cash flows. | Start with **Checks** and `audit.md`. Review every discrepancy and advisory. A passing model can still depend on missing site evidence. |
-| Use `$dc-investment-memo` to draft the decision and list conditions. | Read `memo.md`. Open `slides.html` in a browser to present or print. Confirm the figures and unresolved risks before sharing. |
+| Task | Skill | What to check |
+| --- | --- | --- |
+| Review the lease and power quote | `$dc-deal-intake` | Compare dates, units, sources and cells in `assumptions.md` with **Inputs**. Resolve conflicts. |
+| Compare electricity rates | `$dc-market-benchmarking` | Check dates and scope in `benchmarks.md`. Ask for public research if needed. The workbook has no live price feed. |
+| Test a price cut or delay | `$dc-scenario-analysis` | Compare `scenarios.md` with **Summary**. Check equity, peak debt and returns. |
+| Investigate a warning | `$dc-model-audit` | Trace differences using `audit.md` and **Checks**. A passing result can still leave site questions open. |
+| Prepare a recommendation | `$dc-investment-memo` | Review `memo.md` for figures and open conditions. Open `slides.html` in a browser to present or print. |
 
-You can start at any step with an existing request. Keep the original request and completed study together. Use a new folder for each revision. Save any manual Excel edits or changes to the memo separately.
+For a live deal, use an approved environment. Keep confidential terms out of public searches and the repository. File the original documents and request with the study. Save revisions and manual edits separately.
 
 ## Run the example yourself
 
-From the repository root, use Python 3.12 and uv. Run the setup command once. On Windows, replace `.venv/bin/python` with `.venv/Scripts/python.exe`.
+If you prefer the command line, use Python 3.12 and uv from the project folder. Run `uv sync --locked` once. On Windows, replace `.venv/bin/python` with `.venv/Scripts/python.exe`.
 
 ```sh
 uv sync --locked
@@ -43,27 +56,46 @@ uv sync --locked
 .venv/bin/python tools/analyst.py verify examples/analyst/deal.json --out private/example
 ```
 
-The first workbook is Base. Each additional workbook follows the order in the [example request](../examples/analyst/deal.json). The output folder must be new. Use a direct path under `private/` or outside this project. Treat a folder without `receipt.json` as incomplete.
+Choose a new output folder under `private/` or outside the project. The workbooks start with Base, then follow the order in the [request](../examples/analyst/deal.json). If `receipt.json` is missing, the study is incomplete.
 
 ## Prepare a request
 
-Start with these four fields in `private/deal.json`. Choose the closest starting point from the [inputs reference](input-reference.md).
+Save a new request in `private/deal.json`. These four fields are required.
 
 ```json
-{"version": "v0.6.0", "name": "Leased site", "as_of": "2026-12-16", "deal": 2}
+{
+  "version": "v0.7.0",
+  "name": "Leased site",
+  "as_of": "2026-12-16",
+  "deal": 2
+}
 ```
 
-Deal 1 builds a GPU campus. Deal 2 leases space. Deal 3 sells tokens. Deal 4 leases a facility to a tenant. Deal 5 models a retrofit. The starting point sets the defaults for all terms you leave out.
+Choose the closest example. Deal 1 builds a campus, 2 leases space, 3 sells tokens, 4 rents a facility to a tenant and 5 models a retrofit. Any term you omit keeps its [sample value](input-reference.md).
 
-- **Terms.** Run `fields` for that deal to see editable inputs, allowed operating modes and units. Under `terms`, use the field name as the key. Supply a number, unit, source with page or section, date and evidence type. Use `contract`, `quoted`, `published`, `estimate` or `sample`. Use a date no later than the study date.
-- **Units.** Enter 20 with unit `%` or 0.20 with unit `fraction`. The workbook stores both as 0.20. A tariff of $0.065/kWh becomes $65/MWh. Use the exact listed unit for other inputs. Separate demand charges and taxes before comparing rates. For chip-hour pricing, omit the override to use the catalog. An explicit quote must be positive.
-- **Evidence.** List material field names under `required`. Each case uses its own terms. If Downside replaces a contracted price with an estimate, the price stays open for Downside. A sample or missing term also stays open. An empty list means you have specified no evidence requirements. Review the remaining sample assumptions even when the list is clear.
-- **Benchmarks.** Add dated ranges under `benchmarks`. Use the same basis as the input. Explain the location, contract length and exclusions in `scope`. Set `comparable` to false to show a source separately. A benchmark never changes the deal.
-- **Cases.** Each scenario starts with Base terms. Add a unique name and a `stress` code. Use 1 for Base, 2 for Upside, 3 for Downside and 4 for a six-month delay. Codes 2 through 4 change several assumptions together. Scenario terms replace Base inputs before the multiplier applies. For a single sensitivity, choose 1 and edit one term.
-- **Credit.** Set `years` to the first and last forecast years for combined coverage, such as `[3, 6]`. The quarterly test excludes debt service of $50,000 or less. Under `hurdles`, use a decimal for `equity_irr` and a multiple for `dscr`. These investment tests apply to every case and leave the workbook's lender test unchanged.
+### Enter terms and sources
+
+Run `fields` for your deal to see names, units and applicable operating modes. Use the field name as the key in `terms`.
+
+For each term, include `value`, `unit`, `source` with page or section, `date` and `kind`. Choose `contract`, `quoted`, `published`, `estimate` or `sample`. Date each source on or before `as_of`.
+
+- **Units.** Enter 20 with `%` or 0.20 with `fraction`. Both mean 20%. An electricity rate of $0.065/kWh converts to $65/MWh. Separate demand charges and taxes. Use the listed units for other inputs.
+- **Prices.** Omit the chip-hour override to use catalog pricing. A quote must be positive.
+- **Evidence.** List field names in `required`. Missing values, samples and estimates stay open for that case. An empty list means you requested no evidence checks.
+- **Benchmarks.** Add dated ranges under `benchmarks` on the same basis as each input. Record location, term and exclusions in `scope`. Set `comparable` to `false` to show a source separately. Benchmarks leave deal terms unchanged.
+
+### Set scenarios and credit tests
+
+Give each entry under `scenarios` a unique name and a `stress` code. Use 1 for Base, 2 for Upside, 3 for Downside and 4 for a six-month delay. Codes 2–4 change several assumptions. To isolate one change, use 1 and edit a single term.
+
+Each scenario starts from Base. Its own terms replace Base values before the multiplier applies.
+
+Set `years` to the first and last years for combined coverage, such as `[3, 6]`. The weakest-quarter test excludes payments of $50,000 or less. Under `hurdles`, enter `equity_irr` as a decimal and `dscr` as a multiple. These targets apply to every case. The lender's test stays separate.
 
 ## What verification covers
 
-The tool checks the original workbook, recalculates each copy and compares its cash flows and debt balances with the project's separate campus calculation. Both use the same assumptions. Review the [methods](model-methods.md) for accounting and timing choices.
+The tool checks the original workbook, recalculates each copy and compares cash flows and loan balances with a separate campus calculation. Both use the same assumptions and [methods](model-methods.md).
 
-The `verify` command rebuilds the study from the supplied request and compares the saved files. Use the same software versions and the original request. Reopening and saving in Excel can change the file. A match confirms reproducibility. It cannot confirm the authenticity of a quote or the suitability of a projection. Use `analysis.json` to trace the figures to workbook cells and check the software versions and file fingerprints. Keep a copy of the toolkit with each study you need to reproduce.
+Run `verify` with the original request and software versions. It rebuilds the study and compares files. Even saving a workbook in Excel can change the file. Keep the toolkit with the study. Use `analysis.json` to check cell references, software versions and file fingerprints.
+
+A match means you can reproduce the results. You still need to confirm the quotes and judge whether the forecast is reasonable.

@@ -22,12 +22,12 @@ if str(TOOLS_DIR) not in sys.path:
 from contracts import (  # noqa: E402
     ACCOUNTING,
     DEAL_PRESETS,
-    MODE_INACTIVE_KEYS,
     PHYSICS,
     TAB_ORDER,
 )
 from excel_eval import CompiledWorkbook, compile_workbook, load_workbook_cells  # noqa: E402
 from export_metrics import LEGACY_SHA256, load_metrics, verify_metric_caches  # noqa: E402
+from model_input_rules import applicable_modes  # noqa: E402
 from model_data import (  # noqa: E402
     CHIP_CATALOG,
     COOLING_TIERS,
@@ -228,58 +228,61 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "active_deal_id": ("Name or 1..5", "Choose a deal by name or number to set the active column."),
     "scenario_id": ("Name or 1..4", "Choose Base, Upside, Downside or Delay."),
     "operating_mode": ("1..4", "1=Self-Build Neocloud, 2=Leased-Colo, 3=Token Factory, 4=Turnkey PropCo."),
-    "primary_chip_id": ("1..9", "Gen-1 accelerator SKU deployed across Phases 1-3 at initial RFS."),
+    "primary_chip_id": ("1..9", "Chip installed when each phase opens."),
     "refresh_chip_id": ("1..9", "If row 15 is on, each phase switches to this chip after the contract term in row 55."),
     "cooling_tier_id": ("1..4", "1=Air Hall, 2=Air+L2A Sidecar, 3=Chiller DLC, 4=Warm-Water ASHRAE W45."),
-    "gpu_useful_life_yrs": ("4..6", "GAAP book straight-line life (4y Nebius, 5y Lambda, 6y CoreWeave)."),
+    "gpu_useful_life_yrs": ("4..6", "Years over which the model depreciates equipment in equal amounts."),
     "workload_profile_id": ("1..4", "1=Chat 60 tok/s, 2=Reasoning 75 tok/s, 3=Agentic 100 tok/s, 4=Batch 20 tok/s."),
-    "use_fp4_precision": ("0, 1", "Enables native FP4/MXFP4 throughput multiplier on supported silicon."),
-    "enable_yr6_refresh": ("0, 1", "Replaces Gen-1 racks with Gen-2 SKU after initial contract term."),
-    "campus_dc_count": ("1..200", "Number of modular data centers (1 to N) scaled across the campus."),
-    "phase1_mw": (">= 0", "Anchor hall Critical IT power capacity per data center energized at Phase 1 RFS."),
-    "phase1_rfs_q": ("1..32", "Base Ready-for-Service quarter for Phase 1 before schedule delay."),
-    "phase2_mw": (">= 0", "Second hall Critical IT power capacity per data center energized at Phase 2 RFS."),
-    "phase2_rfs_q": ("1..32", "Base Ready-for-Service quarter for Phase 2 before schedule delay."),
-    "phase3_mw": (">= 0", "Third hall Critical IT power capacity per data center energized at Phase 3 RFS."),
-    "phase3_rfs_q": ("1..32", "Base Ready-for-Service quarter for Phase 3 before schedule delay."),
-    "land_interconnect_m_mw": (">= 0", "Non-depreciable powered land and utility substation basis per IT MW."),
-    "core_shell_m_mw": (">= 0", "Powered shell civil and structural cost per Critical IT MW."),
-    "base_mep_m_mw": (">= 0", "Baseline air-cooled electrical and mechanical plant per IT MW."),
+    "use_fp4_precision": ("0, 1", "Apply the FP4 performance gain only to chips that support it."),
+    "enable_yr6_refresh": ("0, 1", "Replace each phase's racks when its first contract ends."),
+    "campus_dc_count": ("1..200", "Number of buildings that share this construction plan."),
+    "phase1_mw": (">= 0", "IT capacity added per building in phase 1."),
+    "phase1_rfs_q": ("1..32", "Quarter phase 1 opens before any delay."),
+    "phase2_mw": (">= 0", "IT capacity added per building in phase 2."),
+    "phase2_rfs_q": ("1..32", "Quarter phase 2 opens before any delay."),
+    "phase3_mw": (">= 0", "IT capacity added per building in phase 3."),
+    "phase3_rfs_q": ("1..32", "Quarter phase 3 opens before any delay."),
+    "land_interconnect_m_mw": (
+        ">= 0",
+        "Land and utility connection costs per IT MW. The model does not depreciate them.",
+    ),
+    "core_shell_m_mw": (">= 0", "Civil works and building structure per IT MW."),
+    "base_mep_m_mw": (">= 0", "Electrical and mechanical equipment per IT MW before cooling upgrades."),
     "build_quarters": ("1..12", "Spread costs evenly through the service quarter."),
     "sales_tax_rate": ("0%..100%", "Statutory state and local sales tax rate before data center exemptions."),
-    "dc_tax_exemption_pct": ("0%..100%", "Share of qualified MEP and IT equipment exempt from sales tax."),
+    "dc_tax_exemption_pct": ("0%..100%", "Share of qualifying equipment exempt from sales tax."),
     "shell_life_yrs": ("10..50", "GAAP straight-line depreciation life for core and shell."),
     "mep_life_yrs": ("5..30", "GAAP straight-line depreciation life for electrical, cooling, and CDUs."),
     "maint_capex_pct_rev": ("0%..100%", "Recurring facility CapEx deducted in REIT AFFO and lender CFADS."),
-    "propco_lease_kw_mo": (">= 0", "Base triple-net landlord lease rate billed per Critical IT kW-month."),
-    "propco_annual_escalator": ("0%..100%", "Annual compounding rent escalator applied to NNN and colocation leases."),
+    "propco_lease_kw_mo": (">= 0", "Monthly rent the tenant pays per kW of IT capacity."),
+    "propco_annual_escalator": ("0%..100%", "Annual increase in property and colocation rents."),
     "propco_nnn_passthrough": ("0%..100%", "Share of metered utility power passed through to PropCo tenants."),
     "cross_connect_rack_mo": (">= 0", "Monthly recurring fiber cross-connect fee per active rack."),
-    "compute_it_share": ("0%..100%", "Share of Critical IT MW allocated to compute racks vs fabric/storage."),
-    "rma_spare_buffer": ("0%..100%", "Non-billable hot-spare GPU share reserved for RMA replacements."),
-    "commit_rate_override_hr": (">= 0", "Custom committed $/chip-hr override (0 uses Chip & Cooling Specs catalog)."),
+    "compute_it_share": ("0%..100%", "Share of IT power for compute racks. The rest goes to networking and storage."),
+    "rma_spare_buffer": ("0%..100%", "Share of chips held as spares and excluded from billing."),
+    "commit_rate_override_hr": (">= 0", "Price per chip-hour. Enter 0 to use the catalog rate."),
     "eff_g1_commit_rate_hr": (
         "Calculated",
-        "Resolved Gen-1 committed $/chip-hr rate from custom override or catalog times stress.",
+        "Initial fleet price after the scenario adjustment.",
     ),
     "eff_g2_commit_rate_hr": (
         "Calculated",
-        "Resolved Gen-2 committed $/chip-hr rate from custom override or catalog times stress.",
+        "Replacement fleet price after the scenario adjustment.",
     ),
-    "committed_share": ("0%..100%", "Share of billable fleet contracted under multi-year take-or-pay RPO."),
+    "committed_share": ("0%..100%", "Share of billable chips customers agree to pay for regardless of usage."),
     "contract_term_qtrs": ("1..40", "Duration of committed take-or-pay compute contracts in quarters."),
-    "customer_prepay_pct": ("0%..100%", "Upfront customer prepayment as a share of committed IT CapEx."),
-    "spot_base_util": ("0%..100%", "Baseline utilization achieved on the uncontracted spot GPU pool."),
+    "customer_prepay_pct": ("0%..100%", "Customer advance as a share of contracted equipment cost."),
+    "spot_base_util": ("0%..100%", "Expected use of chips outside committed contracts."),
     "secondary_rate_retain": (
         "0%..100%",
         "Share of the committed rate earned after the contract ends for either generation. The effective share after stress ranges from 20% to 95%.",
     ),
-    "hw_vendor_deposit_pct": ("0%..100%", "OEM hardware deposit paid two quarters ahead of tranche RFS."),
+    "hw_vendor_deposit_pct": ("0%..100%", "Equipment deposit due two quarters before each phase opens."),
     "unpaid_capex_ap_pct": (
         "0%..100%",
         "Share of equipment cost paid one quarter after delivery. Any unpaid balance at sale is due at closing.",
     ),
-    "colo_rent_kw_mo": (">= 0", "Turnkey third-party colocation lease rate paid per Critical IT kW-month."),
+    "colo_rent_kw_mo": (">= 0", "Monthly rent paid to the host per kW of IT capacity."),
     "colo_lease_term_qtrs": (
         "1..80",
         "Contiguous host coverage from each hall's RFS. A longer term models an agreed extension.",
@@ -288,20 +291,20 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
         "0%..100%",
         "Incremental borrowing rate used to value ASC 842 ROU assets and liabilities.",
     ),
-    "input_price_m_tok": (">= 0", "Uncached prompt prefill API price per 1 million input tokens."),
-    "cached_input_disc": ("0%..100%", "Price ratio billed on prefix-cached input tokens relative to uncached."),
-    "output_price_m_tok": (">= 0", "Bandwidth-bound decode API price per 1 million output tokens."),
-    "output_token_share": ("0%..100%", "Decode output token share of total served token volume."),
-    "prompt_cache_hit_rate": ("0%..100%", "Share of input prefill tokens hitting KV prefix cache."),
+    "input_price_m_tok": (">= 0", "Price per million uncached input tokens."),
+    "cached_input_disc": ("0%..100%", "Price for cached inputs as a share of the full price."),
+    "output_price_m_tok": (">= 0", "Price per million output tokens."),
+    "output_token_share": ("0%..100%", "Share of all tokens that are outputs."),
+    "prompt_cache_hit_rate": ("0%..100%", "Share of input tokens served from cache."),
     "fp4_throughput_mult": (">= 0", "Throughput uplift when native FP4/MXFP4 serving is active."),
     "pd_disagg_mult": (">= 0", "Throughput uplift from prefill/decode disaggregation and speculative decode."),
-    "inference_fleet_util": ("0%..100%", "24x7 diurnal latency-bounded serving utilization ceiling."),
-    "grid_power_mwh": (">= 0", "Firm utility substation electricity tariff in dollars per MWh."),
+    "inference_fleet_util": ("0%..100%", "Maximum average utilization that still meets response time targets."),
+    "grid_power_mwh": (">= 0", "Price per MWh from the grid."),
     "btm_gas_share": ("0%..100%", "Share of site electricity supplied by behind-the-meter generation."),
-    "btm_power_mwh": (">= 0", "All-in fuel and O&M generation cost for behind-the-meter power."),
-    "power_annual_esc": ("0%..100%", "Annual compounding escalation rate on blended electricity tariffs."),
+    "btm_power_mwh": (">= 0", "Fuel, operations and maintenance per MWh generated on site."),
+    "power_annual_esc": ("0%..100%", "Annual increase in the combined cost of electricity."),
     "water_chem_mwh": (">= 0", "Cooling tower makeup water and closed-loop glycol/PG-25 treatment per MWh."),
-    "dc_ops_staff_mw_yr": (">= 0", "24x7 critical facility engineers, rack technicians, and site security."),
+    "dc_ops_staff_mw_yr": (">= 0", "Annual cost of round-the-clock site staff and security."),
     "rma_maint_pct_it": ("0%..100%", "Annualized out-of-warranty optics, NIC, and server maintenance % of IT BOM."),
     "prop_tax_ins_mw_yr": (">= 0", "Annual real-property tax and facility insurance per Critical IT MW."),
     "sre_infra_pct_rev": ("0%..100%", "Cloud orchestration and SRE payroll reported in Tech & Infrastructure."),
@@ -309,22 +312,37 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "rd_pct_rev": ("0%..100%", "Variable R&D scaling with revenue in operating modes 1-3."),
     "sga_base_qtr_m": (">= 0", "Fixed quarterly corporate G&A base ($1.50M/qtr override in Mode 4)."),
     "sga_pct_rev": ("0%..100%", "Variable sales, general, and administrative expense % of revenue."),
-    "ar_days": (">= 0", "Days sales outstanding applied strictly to non-prepaid cash-billed revenue."),
-    "ap_days": (">= 0", "Days payable outstanding applied to direct cash COGS and cash OpEx."),
-    "base_sofr": ("0%..50%", "Floating benchmark interest rate for PropCo senior and GPU DDTL debt."),
-    "propco_max_ltc": ("0%..100%", "Maximum senior construction-to-permanent Loan-to-Cost ratio on facility CapEx."),
+    "ar_days": (">= 0", "Collection period for customer balances after prepayments."),
+    "ap_days": (">= 0", "Payment period for direct costs and operating expenses paid in cash."),
+    "base_sofr": ("0%..50%", "Base rate on property and equipment loans."),
+    "propco_underwriting_basis": (
+        "1..2",
+        "1 uses operating cash flow. 2 uses property income alone and excludes equipment debt.",
+    ),
+    "propco_underwriting_rent_kw_mo": (
+        ">= 0",
+        "Enter monthly rent per kW at stabilization. Divide annual rent per kW by 12. Zero gives no rental income.",
+    ),
+    "scen_price_mult": ("> 0", "Multiply the starting rate by this factor."),
+    "scen_util_delta": ("-50%..50%", "Add this change to spot and inference utilization."),
+    "scen_capex_mult": ("> 0", "Multiply capital costs by this factor."),
+    "scen_delay_qtrs": ("0..8", "Shift each opening by this many quarters."),
+    "scen_power_mult": ("> 0", "Multiply the blended electricity rate by this factor."),
+    "scen_spread_bps": ("-500..1000", "Add this many basis points to the loan spreads."),
+    "scen_retain_delta": ("-50%..50%", "Adjust the share of the original price retained after the contract ends."),
+    "propco_max_ltc": ("0%..100%", "Maximum share of construction costs the property lender will fund."),
     "propco_spread_bps": (">= 0", "Senior PropCo credit spread in basis points over SOFR."),
-    "propco_amort_qtrs": ("1..120", "Post-stabilization straight-line amortization horizon for PropCo debt."),
+    "propco_amort_qtrs": ("1..120", "Quarters to repay property debt in equal amounts after stabilization."),
     "propco_min_dscr_cov": ("> 0", "Loan sizing and DSCR floor. The test defaults to Years 3–6."),
     "propco_min_debt_yield": ("1%..50%", "Loan sizing and the Year 3 Q4 advisory target."),
-    "enable_pref_equity": ("0, 1", "Enables structured perpetual preferred equity tranche on facility build."),
+    "enable_pref_equity": ("0, 1", "Use preferred equity to fund construction."),
     "pref_share_of_fac": ("0%..100%", "Share of facility CapEx funded by perpetual preferred equity."),
     "pref_pik_div_rate": (
         "0%..50%",
         "Annual preferred dividend rate. Cash starts after the last active phase is ready.",
     ),
     "pref_moic_floor": (">= 1.00x", "Minimum multiple on invested preferred capital at Q40 exit waterfall."),
-    "ddtl_advance_rate": ("0%..100%", "GPU SPV DDTL advance rate against net unprepaid IT hardware CapEx."),
+    "ddtl_advance_rate": ("0%..100%", "Share of equipment cost the lender funds after customer advances."),
     "ddtl_spread_bps": (">= 0", "GPU DDTL credit spread in basis points over SOFR."),
     "ddtl_amort_qtrs": (
         "1..40",
@@ -334,14 +352,17 @@ INPUT_METADATA: dict[str, tuple[str, str]] = {
     "fee_amort_qtrs": ("1..80", "Straight-line non-cash amortization window for debt issuance fees."),
     "corp_tax_rate": ("0%..100%", "Blended federal and state statutory corporate income tax rate."),
     "year1_bonus_depr_pct": ("0%..100%", "First-year accelerated tax bonus depreciation on qualified IT hardware."),
-    "min_cash_buffer_m": (">= 0", "Minimum operating cash floor maintained via sponsor equity cures."),
-    "cash_sweep_threshold_m": (">= 0", "Post-stabilization cash balance above which excess cash sweeps to equity."),
-    "common_dist_sweep_pct": ("0%..100%", "Share of post-ramp surplus cash above threshold distributed quarterly."),
-    "wacc": ("1.0%..50.0%", "Weighted Average Cost of Capital used to discount Unlevered Project NPV."),
-    "cost_of_equity": ("1.0%..50.0%", "Sponsor Cost of Equity hurdle rate used to discount Levered Equity NPV."),
+    "min_cash_buffer_m": (">= 0", "The sponsor adds equity if cash falls below this amount."),
+    "cash_sweep_threshold_m": (">= 0", "Keep this much cash before distributing any surplus."),
+    "common_dist_sweep_pct": ("0%..100%", "Share of surplus cash distributed each quarter after ramp-up."),
+    "wacc": ("1.0%..50.0%", "Discount rate for project cash flows before financing."),
+    "cost_of_equity": ("1.0%..50.0%", "Discount rate for the sponsor's equity cash flows."),
     "exit_cap_rate": ("1.0%..50.0%", "Exit capitalization rate applied to Year-10 Site NOI in Mode 4."),
     "exit_ebitda_mult": (">= 0", "Terminal EV / Year-10 Adjusted EBITDA multiple in Modes 1-3."),
-    "terminal_method": ("1..2", "1 = Exit Cap Rate (Mode 4) or EV/EBITDA (Modes 1-3); 2 = Asset Salvage."),
+    "terminal_method": (
+        "1..2",
+        "1 uses the property cap rate or the operating business EBITDA multiple. 2 uses asset sale proceeds.",
+    ),
     "hw_salvage_pct": ("0%..100%", "Terminal hardware residual value % of active gross IT BOM under Method 2."),
 }
 
@@ -368,7 +389,7 @@ def _mode_scope_str(param_key: str) -> str:
         return "All"
     if param_key in ("eff_g1_commit_rate_hr", "eff_g2_commit_rate_hr"):
         return "M1, M2, M3"
-    active = [f"M{m}" for m in (1, 2, 3, 4) if param_key not in MODE_INACTIVE_KEYS[m]]
+    active = [f"M{m}" for m in applicable_modes(param_key)]
     return "All" if len(active) == 4 else ", ".join(active)
 
 
@@ -2157,14 +2178,14 @@ def export_all(
     ]
 
     if sync_docs:
-        gs_path = ROOT / "docs" / "getting-started.md"
-        if gs_path.is_file():
-            gs_updated = _replace_sync_block(
-                gs_path.read_text(encoding="utf-8"),
+        methods_path = ROOT / "docs" / "model-methods.md"
+        if methods_path.is_file():
+            methods_updated = _replace_sync_block(
+                methods_path.read_text(encoding="utf-8"),
                 "DEAL_ANSWER_KEY",
                 render_deal_answer_key_markdown(fixtures),
             )
-            targets.append((gs_path, gs_updated))
+            targets.append((methods_path, methods_updated))
 
         ir_path = ROOT / "docs" / "input-reference.md"
         if ir_path.is_file():

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import math
 import os
@@ -562,6 +562,26 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
                     reader = PdfReader(pdf_path)
                     self.assertEqual(len(reader.pages), 4)
                     if name == "custom-lease":
+                        decision = " ".join(reader.pages[0].extract_text().split())
+                        for text in (
+                            "Downside Case",
+                            "$5.185",
+                            "84.86%",
+                            "42.03%",
+                            "-42.83 pp",
+                            "$791.0M",
+                            "$1,242.1M",
+                            "+$451.0M",
+                            "3.12x",
+                            "2.39x",
+                            "2.38x in Q1 2030",
+                            "1.88x in Q1 2029",
+                            "REVIEW HOST",
+                            "emissions",
+                            "confirm rack and floor limits",
+                            "before rounding",
+                        ):
+                            self.assertIn(text, decision)
                         for report_page in reader.pages:
                             self.assertIn("Custom assumptions", report_page.extract_text())
                     page = " ".join(reader.pages[3].extract_text().split())
@@ -643,26 +663,38 @@ class ExamplePDFAndPreviewsTests(unittest.TestCase):
             finally:
                 wb.close()
         exp_c1 = _independent_workbook_charts(self.xlsx_path)[0]
-        social_pdf = _build_social_preview_pdf(
-            summary_pages,
-            ChartSpec(
-                title="10-Year Financial Profile ($M)",
-                subtitle="",
-                alt_text="",
-                categories=exp_c1.categories,
-                bar_series=(
-                    ("GAAP Revenue", exp_c1.bar_series[0], C_NAVY),
-                    ("Adjusted EBITDA", exp_c1.bar_series[1], C_TEAL),
-                ),
-                stacked=False,
-                y_prefix="$",
-                y_suffix="M",
+        chart = ChartSpec(
+            title="10-Year Financial Profile ($M)",
+            subtitle="",
+            alt_text="",
+            categories=exp_c1.categories,
+            bar_series=(
+                ("GAAP Revenue", exp_c1.bar_series[0], C_NAVY),
+                ("Adjusted EBITDA", exp_c1.bar_series[1], C_TEAL),
             ),
+            stacked=False,
+            y_prefix="$",
+            y_suffix="M",
         )
+        social_pdf = _build_social_preview_pdf(summary_pages, chart)
         with TemporaryDirectory() as tmpdir:
             sp_pdf = Path(tmpdir) / "social.pdf"
             sp_pdf.write_bytes(social_pdf)
             s_text = PdfReader(str(sp_pdf)).pages[0].extract_text() or ""
+            self.assertIn("Data center investment model", s_text)
+            self.assertIn("Compare returns, equity needs and peak debt", s_text)
+            self.assertNotRegex(s_text.lower(), r"\b\d+[- ]tabs?\b")
+            self.assertIn("GB300 Self-Build", s_text)
+            first_page = list(summary_pages[0])
+            label = next(i for i, row in enumerate(first_page) if row.kind == "kicker")
+            header = first_page[label]
+            leased = replace(header.spans[0], text="1 / Decision and returns • 2: GB300 Leased-Colo • Downside Case")
+            first_page[label] = replace(header, spans=(leased,))
+            sp_pdf.write_bytes(_build_social_preview_pdf([first_page], chart))
+            edited = PdfReader(str(sp_pdf)).pages[0].extract_text() or ""
+            self.assertIn("GB300 Leased-Colo", edited)
+            self.assertIn("Downside Case", edited)
+            self.assertNotIn("self-build", edited.lower())
             self.assertIn("GAAP Revenue", s_text)
             self.assertIn("Adjusted EBITDA", s_text)
 

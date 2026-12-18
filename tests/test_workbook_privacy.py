@@ -194,6 +194,21 @@ class WorkbookPrivacyTests(unittest.TestCase):
                     audit_workbook_privacy(candidate)
                 self.assertEqual(check_workbook_privacy.main(["--allow-custom-inputs", str(candidate)]), 0)
 
+    def test_private_site_and_evidence_do_not_ship(self) -> None:
+        """Both free text fields stay private even if the price is unchanged."""
+        release = integrated_release_workbook()
+        assert release is not None
+        for addr in ("F178", "G183"):
+            with self.subTest(addr=addr), TemporaryDirectory() as scratch:
+                part, root = self._sheet_part("Inputs", src_xlsx=release)
+                cell = root.find(f".//{MAIN_NS}c[@r='{addr}']")
+                assert cell is not None
+                cell.set("t", "inlineStr")
+                ET.SubElement(ET.SubElement(cell, MAIN_NS + "is"), MAIN_NS + "t").text = "Private example"
+                path = self._mutate_zip(scratch, {part: ET.tostring(root)}, src_xlsx=release)
+                with self.assertRaisesRegex(PrivacyAuditError, f"Non-synthetic Inputs!{addr}"):
+                    audit_workbook_privacy(path)
+
     def test_release_checks_editable_coordinates_against_the_reference(self) -> None:
         """Cell style changes cannot hide an edited value or introduce a new input."""
         release = integrated_release_workbook()

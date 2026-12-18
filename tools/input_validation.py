@@ -164,9 +164,13 @@ def _cell_guard_term(ref: str, rule: ValidationRule) -> str | None:
         opts = [o.strip() for o in f1[1:-1].split(",") if o.strip()]
         ors = ",".join(f"{ref}={o}" if o.lstrip("-").replace(".", "", 1).isdigit() else f'{ref}="{o}"' for o in opts)
         cond = f"OR({ors})"
-    elif rule.kind in ("whole", "decimal"):
+        if "0" in opts:
+            cond = f"AND(NOT(ISBLANK({ref})),{cond})"
+    elif rule.kind == "textLength" and rule.operator == "between" and f2 is not None:
+        cond = f"AND(ISTEXT({ref}),LEN(TRIM({ref}))>={f1},LEN({ref})<={f2})"
+    elif rule.kind in ("whole", "decimal", "date"):
         parts = [f"ISNUMBER({ref})"]
-        if rule.kind == "whole":
+        if rule.kind in ("whole", "date"):
             parts.append(f"{ref}=INT({ref})")
         op = rule.operator or "between"
         if op == "between":
@@ -213,8 +217,15 @@ def _collect_sheet_guard_terms(
     seen: set[str] = set()
     active_col_rules: list[tuple[str, ValidationRule]] = []
 
+    evidence_counted = False
     for sh, sqref, rule in reg.editable_ranges:
         if sh != sheet_name or rule is None:
+            continue
+        if rule.evidence:
+            # Evidence uses row-level checks. Column C here is the live term, not another editable source.
+            if not evidence_counted:
+                terms.append(reg.cell("review", "invalid_metadata").abs_ref)
+                evidence_counted = True
             continue
         for part in sqref.split():
             part_coords = expand_sqref(part)

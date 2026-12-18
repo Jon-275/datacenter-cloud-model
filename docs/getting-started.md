@@ -1,114 +1,94 @@
 # Five-minute walkthrough
 
-A customer offers $6.10 per chip-hour at a leased site. How much equity would you need if prices and utilization fell? Use the example below to compare the offer under Base and Downside, check the risks and print your report.
+A customer offers $6.10 per chip-hour at a leased site. If prices and utilization fall, how much more equity will the sponsor need?
 
 [Download the workbook](../workbook/datacenter-neocloud-model.xlsx) · [View the summary (PDF)](examples/datacenter-ic-example.pdf) · [Workbook guide](model-guide.md)
 
-Open the workbook in desktop Excel and save a working copy. On the **Formulas** tab, set **Calculation Options** to **Automatic**. The sample PDF shows the starting case. It stays the same when you edit the workbook.
+Save a copy in desktop Excel. Under **Formulas**, set **Calculation Options** to **Automatic**. The PDF shows the starting case. Your changes appear in Excel.
 
 ## 1. Review the baseline
 
-On **Start Here**, select **Review the baseline**. Check the heading on **Summary**. You should see Deal 1, **GB300 Self-Build**, in the **Base Case**.
+On **Start Here**, select **Review the baseline**. Check that **Summary** shows **GB300 Self-Build** and **Base Case**.
 
-Page 1 shows a projected internal rate of return (IRR) of 29.8% before financing and 53.9% on the sponsor's equity. Debt peaks at $2,488.7M in Q4 2028. Select the quarter to see the loan balances, then return to **Summary**. The site still needs an air review.
-
-On page 2, compare the Year 3 margins in `I46` and `I48`. Including equipment depreciation lowers the margin from 89.2% to 55.8%.
+- Page 1 shows a 29.8% project return and a 53.9% return on sponsor equity. Debt peaks at $2,488.7M in Q4 2028. Select the quarter to see the loan balances.
+- On page 2, including depreciation lowers the Year 3 gross margin from 89.2% to 55.8% (`I46` and `I48`).
 
 ## 2. Set up the deal
 
-1. Select **Edit case** on Summary. On **Inputs**, choose **Leased colo** in `C4` and **Downside** in `C5`. Check that the deal name reads **GB300 Leased-Colo**.
-2. Select **Deal Setup** in the top left. Beside **Committed price override**, select **Edit F51**. Enter `6.10` and select **Deal Setup** again.
-3. Look for **Changed** beside the price override. In **Opening rate**, the quote is $6.10 per chip-hour. Downside applies the multiplier in `Inputs!G120`, so the effective rate is `$6.10 × 0.85 = $5.185`.
+Select **Edit case** on Summary. Change three cells on **Inputs**.
 
-Leave the multiplier alone. Changing `F51` changes this deal's quote. Changing `G120` affects every deal in Downside.
+| Cell | Choose or enter |
+| --- | --- |
+| `C4` | Leased colo |
+| `C5` | Downside |
+| `F51` | 6.10 |
+
+Open **Deal Setup**. Look for **Changed** in `D158` beside **Committed price override**. Row 154 shows the $6.10 quote and the Downside rate of `$6.10 × 0.85 = $5.185` per chip-hour.
+
+Leave `Inputs!G120` alone. It sets the price adjustment for every deal in Downside.
 
 ## 3. Compare scenarios
 
-Select **Compare cases** to open **Live scenario comparison** on **Sensitivities**. Compare Base in column B with Downside in column D.
+Select **Review Summary**. Under **Same deal and terms**, compare Base in column D with Downside in column F.
+
+**The sponsor needs another $451.0M.** Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values.
 
 | Measure | Base | Downside |
 | --- | ---: | ---: |
 | Sponsor common equity | $791.0M | $1,242.1M |
+| Project IRR | 42.83% | 24.16% |
 | Peak quarter-end debt | $1,645.6M | $1,727.9M |
+| First quarter at peak debt | Q3 2028 | Q3 2028 |
 | Combined debt service coverage ratio (DSCR) | 3.12x | 2.39x |
+| Weakest quarterly DSCR | 2.38x in Q1 2030 | 1.88x in Q1 2029 |
 
-The sponsor needs another $451.0M of equity, calculated before rounding. Sponsor equity IRR falls from `84.86%` in Base to `42.03%` in Downside. The 42.83 percentage-point gap uses unrounded values.
+Both cases use the same offer and start on time. Downside changes the price, utilization, equipment costs, electricity rate, borrowing spreads and the share of the price retained after the contract ends.
 
-Both cases use the same offer. Downside also changes utilization, capital costs, the electricity tariff, borrowing spreads and the rate after the first contract. To test price alone, use [Custom](model-guide.md#sensitivities). Leave Downside selected for the report.
+Select **Compare cases** to open **Live scenario comparison**. Choose **Rank shocks**. The largest hits to equity IRR are **Selling price −15%** and **Service delay +2 quarters**. Each test changes one assumption from Base. Leave Downside selected.
 
 ## 4. Review open items
 
-Select **Review Summary** below the comparison. On page 3, compare coverage over the full test period (2.39x) with the weakest quarter (1.88x in Q1 2029). The workbook tests the combined figure against the lender's minimum.
+Select **Compare live scenarios**, then **Review Summary**. On page 3, the loan test uses combined coverage (2.39x). Coverage falls in the weakest quarter (1.88x in Q1 2029).
 
-Select **Open reviews**. The model and debt checks pass, but two questions remain for the host.
+Select **Open reviews**. The debt checks pass. Ask the host two questions.
 
-1. **What are the site's emissions?** Select **Air or host review**. The sheet shows **Pending host data**. Ask the host for annual [NOx emissions](glossary.md#nox) and the limit that applies to the site. Select **Back to open reviews**.
-2. **Can the floor carry the replacement racks?** Read `Checks!F14`. Each rack weighs 1,800 kg, below the 2,000 kg limit. The load on the floor reaches 25 kN/m², above the 24 kN/m² limit. Select **Rack and slab evidence** to see both ratings. Ask the host to confirm the limits and any reinforcement needed. Select **Back to open reviews**.
+| Review | What to confirm |
+| --- | --- |
+| **Air or host review** | What are annual [NOx emissions](glossary.md#nox) and the site limit? The workbook shows **Pending host data**. |
+| **Rack and slab evidence** | Can the floor take 25 kN/m²? Its rating is 24 kN/m². Each rack weighs 1,800 kg, within the 2,000 kg limit. Ask whether the floor needs reinforcement. |
 
-On **Checks**, select **Due diligence**. Note the owner and evidence needed for each open item. Select a review to trace the result. The [check codes](workbook-schedules.md#checks) explain the other flags.
+Select **Back to open reviews** after each check. Open **Due diligence** to see who owns each item. All 19 key terms are open because the offer is fictional. For a real deal, [record the source](model-guide.md#check-the-evidence) for each scenario.
 
 ## 5. Export Summary
 
-1. From **Due diligence**, select **Back to Summary**. Check the heading for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions**. That last label records your price edit.
-2. Choose **File** and then **Print**. Print only the active **Summary** sheet. Select Letter paper and portrait orientation.
-3. Preview all four pages. Check the funding figures on page 3 and the assumptions on page 4. Save the PDF with your working copy.
+1. Select **Back to Summary**. Check for **GB300 Leased-Colo**, **Downside Case** and **Custom assumptions**. The last label reflects the new quote.
+2. If you see **AUDIT FAIL**, stop. Open **Checks**, correct the inputs and recalculate. Excel may draw a zero line for missing values or show partial totals on page 4.
+3. Choose **File** then **Print**. Print only **Summary** on Letter paper in portrait. Preview all four pages. Check the equity increase on page 1 and open terms on page 4.
+4. On Mac, choose **Save as PDF** from the **PDF** menu. Save the report with your workbook.
 
 ### Restore the sample
 
-After saving your work, reopen the untouched download or undo the three edits. Enter `0` in `Inputs!F51` to use the catalog price. Set `Inputs!C4` and `Inputs!C5` to `1`. Check for Deal 1 Base and the original returns on **Summary**.
+Reopen the original download, or set `Inputs!F51` to `0` for catalog pricing and both `Inputs!C4` and `Inputs!C5` to `1`. Check that sponsor IRR returns to 53.9%.
 
 ## Worked examples
 
-The table shows each deal in Base with its sample terms. Deal 2 uses the catalog price, so its sponsor IRR is 69.3%. The walkthrough used a different quote.
-
-To test equipment life, select Deal 1 Base and change `Inputs!E12`. Restore it to `5` when finished. To test a delay, set `Inputs!C5` to `4`, then restore it to `1`.
-
-<!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
-| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |
-| --- | --- | --- | --- | --- | --- | --- |
-| **1: GB300 Self-Build** | 1: Self-Build Neocloud, Tier 4: ASHRAE W45 DLC | $2.80/chip-hr TCO / $5.450/hr rate | 89.2% GAAP / 55.8% burdened compute | 29.8% / 53.9% (10.66x MOIC) | $2,488.7M / 2.55x | Model integrity and required debt coverage pass · Site air review required |
-| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud, Tier 3: Chiller DLC | $2.73/chip-hr TCO / $5.450/hr rate | 82.5% GAAP / 54.5% burdened compute | 39.2% / 69.3% (12.18x MOIC) | $1,645.6M / 2.86x | Host slab review · Host review required |
-| **3: Rubin Token Factory** | 3: Full-Stack Token Factory, Tier 4: ASHRAE W45 DLC | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% burdened compute | 50.0% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x | Model integrity and required debt coverage pass · Site air review required |
-| **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord, Tier 3: Chiller DLC | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% property GAAP | 20.2% / 32.7% (10.82x MOIC) | $812.2M / 1.85x | Model integrity and required debt coverage pass · Site air review required |
-| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud, Tier 1: Air Hall | $3.29/chip-hr TCO / $5.450/hr rate | 89.0% GAAP / 47.3% burdened compute | 30.6% / 54.5% (10.76x MOIC) | $2,452.2M / 2.55x | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
-
-- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** Unlevered IRR moves to `26.0%`, Levered IRR moves to `44.5%`, Sponsor Common Equity rises to `$1,244.1M`, and combined Years 3–6 DSCR moves to `2.24x`.
-- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** All-in unit TCO moves from `$3.28/chip-hr` (`47.5%` Year-3 Burdened GM) at `4` years to `$2.47/chip-hr` (`61.4%` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`89.2%`) does not change.
-<!-- END SYNC:DEAL_ANSWER_KEY -->
-
-### What these comparisons reveal
-
-- **Own or lease.** Leasing the hall avoids the upfront build cost. Rent counts as a direct cost, which lowers gross margin in the leased example.
-- **Hardware book life.** A longer book life spreads depreciation over more years. The model calculates cash taxes using a separate schedule.
-- **Delayed energization.** Moving service dates back postpones revenue and raises the sponsor equity requirement in the delay example.
-
+<a id="what-these-comparisons-reveal"></a>
 <a id="pre-ntp-and-queue-security-test-permits-and-utility-collateral"></a>
-
-### Review air and collateral
-
-Return to Deal 1 Base. On **Pre-NTP & Queue Security**, the air screen compares `3.69` short tons of annual emissions with the synthetic `100.00` threshold. The site still needs an air review.
-
-Select **Exposure** to compare balances at the same date. At the Q1 2027 peak, the `$48.0M` requirement includes `$31.2M` in standby letters of credit and `$16.8M` in restricted cash. The sponsor contributes `$1,040.4M` under the default split.
-
-Select **Edit L/C substitution share** to return to row 23. Set `E23` to `0%` for all cash. Sponsor equity is `$1,058.3M` and sponsor IRR is `53.0%`. At `100%` letters of credit, these are `$1,030.7M` and `54.4%`. Restore `65%`.
-
+<a id="review-air-and-collateral"></a>
 <a id="corporate-roll-up-scale-a-multi-campus-portfolio"></a>
+<a id="review-a-portfolio"></a>
 
-### Review a portfolio
+The five examples use the original prices. Deal 2 uses the catalog rate in place of the $6.10 quote.
 
-On **Corporate Roll-Up**, the sample shows `1,200 MW` of managed capacity and `800 MW` of consolidated capacity. The `400 MW` equity-method joint venture appears in managed capacity only. The `2,975 MW` of total power runway includes the managed capacity and `1,775 MW` of pre-construction pipeline.
-
-To test full ownership of that joint venture, set `I9 = 1` and `J9 = 100%`. Consolidated capacity rises to `1,200 MW`. Select **Results** and check `D38`. Ten-year consolidated revenue moves from `$153,529.8M` to `$162,861.0M`. Restore `I9 = 3` and `J9 = 25%`.
+[Compare the five deals](model-methods.md#worked-examples) · [Test utility collateral](model-methods.md#review-air-and-collateral) · [Buy out a joint venture](model-methods.md#review-a-portfolio)
 
 ## Troubleshooting
 
-To jump to a cell with the keyboard, open **Go To** in Excel and enter a reference such as `Summary!I46`, `'Pre-NTP & Queue Security'!E23` or `'Corporate Roll-Up'!I9`. Keep the single quotes around sheet names that contain spaces.
-
-| If you see this | Try this |
+| Problem | What to check |
 | --- | --- |
-| Excel blocks an edit | On **Inputs**, select **Deal Setup** and follow the edit link beside the term. The **Assumption** column shows the result. |
-| The quote is right but the effective price differs | Check the scenario in `Inputs!C5` and the multiplier on **Opening rate**. |
-| The printed case differs from the comparison | Check the active deal and scenario on **Summary**. Custom only appears on **Sensitivities**. |
-| A return is unavailable | Review **Checks** for invalid inputs or excess customer advances. Then check **Return Solver Status** on **Valuation & Returns**. |
-| Checks flags a pasted value | Select **Check pasted inputs** on **Checks**. Correct the flagged range using the [input limits](input-reference.md). |
-| A link does not open | Use **Go To** or open the sheet directly. The [workbook guide](model-guide.md) lists the sections. |
+| A link selects a cell but goes no further | Open the sheet directly. In **Go To**, enter a reference such as `Summary!I46`. Press Tab if the recent addresses are selected. |
+| An input is hidden or locked | Follow **Edit** on **Deal Setup**. For hidden rows, choose **Select All** in the **Show** filter at `Inputs!D6`. |
+| Excel rejects a percentage | If Excel already shows %, enter just the number. Check the result. |
+| A quote or printed result looks wrong | Check the active scenario and **Opening rate**. Custom appears only on **Sensitivities**. |
+| A return is missing | Review [Checks](workbook-schedules.md#checks) for missing inputs or excess advances. Then check **Return Solver Status** on **Valuation & Returns**. |
+| A paste triggers a warning | Select **Check pasted inputs** and correct the flagged [values](input-reference.md). |

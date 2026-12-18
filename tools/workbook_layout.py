@@ -680,7 +680,8 @@ def _apply_outlines(
                         rows_by_num[r_num] = r_el
                         created = True
                     r_el.set("outlineLevel", "1")
-                    r_el.attrib.pop("hidden", None)
+                    if sheet_name != "Inputs" or sheet_pr.get("filterMode") != "1":
+                        r_el.attrib.pop("hidden", None)
                     r_el.attrib.pop("collapsed", None)
             if created:
                 sheet_data[:] = sorted(sheet_data, key=lambda r: int(r.get("r")))

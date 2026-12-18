@@ -92,6 +92,7 @@ def _public_link(link: str, routes: dict[str, str], github_sections: dict[str, d
     source = normpath(unquote(url.path))
     if source in EVIDENCE_GUIDES and source not in routes:
         return None
+    # Pinned guides can still link to the former ledger. Preserve their public destination.
     if source == "development/desktop-verification.md":
         return "../index.html#compatibility"
     if source in github_sections:
@@ -266,6 +267,8 @@ def render_public_guides(
     walkthrough_only: bool = False,
 ) -> dict[str, RenderedGuide]:
     """Compile the approved guides and capture their links by source filename."""
+    if not routes.items() <= (PUBLIC_GUIDES | EVIDENCE_GUIDES).items():
+        raise ValueError("Unapproved guide source or output path")
     if walkthrough_only and github_revision is None:
         raise ValueError("Walkthrough-only guides require a reviewed GitHub revision")
     github_sections: dict[str, dict[str, str]] = {}

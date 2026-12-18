@@ -116,7 +116,7 @@ class DealSetupTests(unittest.TestCase):
                 view = self.case(**edits)
                 self.assertEqual((view["B154"], view["D154"]), ("Check", "Check"))
                 self.assertTrue(view["E158"].startswith("Edit "))
-        self.assertEqual(self.case(C5="invalid")["F157"], "Self-build")
+        self.assertEqual(self.case(C5="invalid")["H157"], "Self-build")
 
     def test_each_visible_field_tracks_its_own_baseline(self) -> None:
         """Editing a source changes its own status and leaves unrelated terms unchanged."""
@@ -126,7 +126,7 @@ class DealSetupTests(unittest.TestCase):
                 source = baseline[f"E{row}"][5:]
                 with self.subTest(deal=deal, source=source):
                     value = baseline[source]
-                    replacement = 2 if value == 1 else 1
+                    replacement = 0.123 if source[1:] in ("112", "114", "46") else 2 if value == 1 else 1
                     view = self.case(C4=deal, **{source: replacement})
                     self.assertEqual(view[f"D{row}"], "Changed")
                     if row != 157:
