@@ -4,6 +4,9 @@ Estimate how much equity you need, when borrowing peaks and what the sponsor ear
 
 **[Download the workbook](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-neocloud-model.xlsx)** · **[View the summary (PDF)](https://jon-275.github.io/datacenter-cloud-model/downloads/datacenter-ic-example.pdf)** · **[Review the website](https://jon-275.github.io/datacenter-cloud-model/)**
 
+<a id="get-started"></a>
+<a id="review-your-own-deal"></a>
+
 ## Review a deal
 
 Save a copy in desktop Excel. Set calculation to **Automatic**. No macros required.
@@ -21,6 +24,8 @@ The [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/g
 Use the [workbook guide](docs/model-guide.md) to trace a result or review a portfolio. See [all guides](docs/README.md) for input limits, schedules, calculation methods and the glossary.
 
 For a separate investment memo, see [Data Center Investment Analyst](docs/analyst-skills.md).
+
+<a id="help"></a>
 
 [Report an issue](https://github.com/Jon-275/datacenter-cloud-model/issues/new/choose) with your Excel version and the steps to reproduce it. Use fictional data.
 
