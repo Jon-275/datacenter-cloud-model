@@ -23,7 +23,7 @@ Select **Edit case** on Summary. Change three cells on **Inputs**.
 | `C5` | Downside |
 | `F51` | 6.10 |
 
-Open **Deal Setup**. Row 154 should show **Changed** beside the $6.10 quote. Downside cuts the price by 15%, giving an effective rate of `$6.10 × 0.85 = $5.185` per chip-hour.
+Open **Deal Setup**. Look for **Changed** in `D158` beside **Committed price override**. Row 154 shows the $6.10 quote and the Downside rate of `$6.10 × 0.85 = $5.185` per chip-hour.
 
 Leave `Inputs!G120` alone. It sets the price adjustment for every deal in Downside.
 
@@ -42,7 +42,7 @@ Select **Review Summary**. Under **Same deal and terms**, compare Base in column
 | Combined debt service coverage ratio (DSCR) | 3.12x | 2.39x |
 | Weakest quarterly DSCR | 2.38x in Q1 2030 | 1.88x in Q1 2029 |
 
-Both cases use the same offer and start on time. Downside changes the price, utilization, construction costs, electricity rate, borrowing spreads and renewal rate.
+Both cases use the same offer and start on time. Downside changes the price, utilization, equipment costs, electricity rate, borrowing spreads and the share of the price retained after the contract ends.
 
 Select **Compare cases** to open **Live scenario comparison**. Choose **Rank shocks**. The largest hits to equity IRR are **Selling price −15%** and **Service delay +2 quarters**. Each test changes one assumption from Base. Leave Downside selected.
 

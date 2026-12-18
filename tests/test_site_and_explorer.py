@@ -392,7 +392,12 @@ class SiteAndExplorerTests(unittest.TestCase):
         deal = replace(fx.deals[0], avg_dscr=0.0, dscr_flag="N/A")
         case = replace(fx, deals=(deal, *fx.deals[1:]))
         self.assertIn("N/A combined DSCR", render_index_html(case))
-        self.assertIn(f"DSCR moves to `{fx.probes.delay_stress_dscr_x:.2f}x`", render_deal_answer_key_markdown(case))
+        delay = render_deal_answer_key_markdown(case).split("### Delay the opening", 1)[1].split("###", 1)[0]
+        self.assertIn("Combined DSCR, Years 3–6", delay)
+        self.assertTrue(delay.rstrip().endswith(f"| {fx.probes.delay_stress_dscr_x:.2f}x |"))
+        zero = replace(case, probes=replace(fx.probes, delay_stress_dscr_x=0.0, delay_stress_dscr_flag="REVIEW"))
+        delay_zero = render_deal_answer_key_markdown(zero).split("### Delay the opening", 1)[1].split("###", 1)[0]
+        self.assertTrue(delay_zero.rstrip().endswith("| 0.00x |"))
         measured = replace(deal, dscr_flag="REVIEW")
         case = replace(case, deals=(measured, *fx.deals[1:]))
         self.assertIn("0.00x combined DSCR", render_index_html(case))
@@ -448,7 +453,9 @@ class SiteAndExplorerTests(unittest.TestCase):
                         self.assertNotIn("0.00x against", home)
                         key = render_deal_answer_key_markdown(fixtures)
                         self.assertIn("$0.0M / N/A", key)
-                        self.assertIn("combined Years 3–6 DSCR is `N/A`", key)
+                        delay = key.split("### Delay the opening", 1)[1].split("###", 1)[0]
+                        self.assertIn("Combined DSCR, Years 3–6", delay)
+                        self.assertTrue(delay.rstrip().endswith("| N/A |"))
 
     def test_explorer_reconciles_five_deals_nine_chips_and_four_cooling_tiers(self) -> None:
         """Verify zero drift on `export_web_fixtures.py --check --sync-docs` and 1:1 Explorer table reconciliation."""

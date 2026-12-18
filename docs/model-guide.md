@@ -68,7 +68,7 @@ A passing [coverage test](workbook-schedules.md#debt-and-preferred) can mask a w
 
 Select **Back to Summary**. [Preview and print Summary only](getting-started.md#5-export-summary). Columns B through I print. The navigation stays on screen.
 
-Page 4 rounds some costs. For exact annual staffing and property costs per MW, select rows 81 and 83 in the deal column on **Inputs**. Read the formula bar.
+Page 4 rounds some costs. For exact amounts, choose **Select All** in the **Show** filter at `Inputs!D6`. Select row 81 for staffing or 83 for property costs in the deal column. The formula bar shows the annual cost per MW.
 
 ## Unit Economics
 

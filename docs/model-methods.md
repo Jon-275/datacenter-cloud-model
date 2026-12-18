@@ -104,7 +104,9 @@ For a Tier 1 retrofit without a catalog count, allow 1,800 kW per unit. At 144 k
 
 ## Construction and equipment payments
 
-**CapEx & D&A** spreads land, shell and [building systems](glossary.md#mep) costs evenly through the service quarter. The forecast starts in Q1. A four-quarter build ending in Q3 has three equal payments. For replacement racks, the landlord adds $0.45M per MW for each 100 kW increase in rack power.
+**CapEx & D&A** spreads land, shell and [building systems](glossary.md#mep) costs evenly through the service quarter. The forecast starts in Q1. A four-quarter build ending in Q3 has three equal payments.
+
+When the operator replaces the fleet, each 100 kW increase in rack power adds $0.45M per MW before the scenario adjustment. In the landlord example, the tenant owns the equipment.
 
 | Payment | Default timing |
 | --- | --- |
@@ -210,7 +212,7 @@ Multiply interest on the opening balance by the share of campus MW still awaitin
 | Funding | Draw and repayment |
 | --- | --- |
 | Chip rentals, Modes 1 and 2 | When equipment enters service, apply the delayed draw term loan advance rate to hardware additions net of customer prepayments. Interest and equal principal payments start next quarter. |
-| Token sales, Mode 3 | Use the separate hardware advance rate. The loan runs for the shorter of the requested term and the contract term, without relying on take-or-pay revenue. |
+| Token sales, Mode 3 | Apply the advance rate in row 102 of Inputs to the full equipment cost. There is no customer advance to deduct. The loan runs for the shorter of the requested term and the contract term, without relying on take-or-pay revenue. |
 | Preferred equity | Dividends accrue during construction and switch to cash after the last phase opens. At sale the higher of the accrued balance and contractual minimum ranks ahead of common equity. |
 
 For chip rentals, the draw quarter leaves one fewer quarter for repayment. Use the shorter of that period and the requested term. A one-quarter contract supports no equipment loan. **Summary** shows the effective term. Property sizing and **Unit Economics** use the same rule.
@@ -309,7 +311,7 @@ To reconcile parent cash, use the **quarterly** columns. The annual line shows o
 
 1. Add the parent's share of distributions and management fees. Subtract funding contributions, overhead, coupons and letter of credit fees.
 2. Replace consolidated campus taxes with the group estimate. Include changes in cash escrow covered by letters of credit.
-3. Borrow to cover shortfalls, then call equity for any remaining gap. An unused credit line can incur a fee even with no active campuses.
+3. If a campus is active, include the convertible note proceeds in Q1. The parent calls equity for any remaining shortfalls. An unused credit line can incur a fee even with no active campuses.
 4. Retain cash up to outstanding note principal and escrow substitutions. Distribute the excess.
 
 ### Sale and parent equity value

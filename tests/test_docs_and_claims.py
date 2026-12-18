@@ -330,6 +330,10 @@ class DocsAndClaimsTests(unittest.TestCase):
         self.assertIn(f"({case['Debt & Preferred', 'C54']:.2f}x in {case['Debt & Preferred', 'B54']})", coverage)
         self.assertIn("**Edit case** on Summary", guide)
         self.assertIn("`Inputs!G120`", guide)
+        self.assertEqual(case["Inputs", "D158"], "Changed")
+        self.assertIn(f"**{case['Inputs', 'D158']}** in `D158`", guide)
+        self.assertAlmostEqual(case["Inputs", "B154"], 6.10)
+        self.assertAlmostEqual(case["Inputs", "D154"], rate)
         self.assertIn(f"`$6.10 × {factor:.2f} = ${rate:.3f}`", guide)
         self.assertIn(
             f"Sponsor equity IRR falls from `{reference:.2%}` in Base to `{live:.2%}` in Downside.",

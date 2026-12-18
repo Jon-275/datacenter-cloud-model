@@ -8,7 +8,7 @@ Estimate how much equity you need, when borrowing peaks and what the sponsor ear
 
 Save a copy in desktop Excel. Set calculation to **Automatic**. No macros required.
 
-The [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) shows how a $6.10 offer per chip-hour affects the equity needed at a leased site. If you use the [workbook](workbook/datacenter-neocloud-model.xlsx) in this repository, follow the [matching walkthrough](docs/getting-started.md).
+The [five-minute walkthrough](https://jon-275.github.io/datacenter-cloud-model/guides/getting-started.html) shows how a $6.10 offer per chip-hour affects the equity needed at a leased site. For the steps below, use the [workbook](workbook/datacenter-neocloud-model.xlsx) in this repository and its [matching walkthrough](docs/getting-started.md).
 
 1. Choose a deal on **Inputs**. Enter your terms and check the price on **Deal Setup**.
 2. Compare Base and Downside on **Summary**. Note the change in equity, returns and debt coverage.

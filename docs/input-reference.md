@@ -1,6 +1,6 @@
 # Inputs reference
 
-Choose the deal in `C4` and scenario in `C5`. Open **Deal Setup** in `A1` to check the terms. Select **Edit** to change one value or **Enter deal terms** to work down the highlighted column. For hidden rows, choose **Select All** in the **Show** filter at `D6`.
+Choose a deal in `Inputs!C4` and a scenario in `C5`. Open **Deal Setup** in `A1` to check the terms. Select **Edit** to change one value or **Enter deal terms** to work down the highlighted column. For hidden rows, choose **Select All** in the **Show** filter at `D6`.
 
 | To change | Edit | Applies to |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ Read each column independently. A chip and a cooling tier with the same code may
 ### Timing and units to check
 
 - **Equipment replacement.** Count from the date each phase opens. With replacement enabled, a phase that opens in quarter 8 on a 20-quarter contract replaces its equipment in quarter 28.
-- **Standalone rent.** Row 137 takes monthly rent per kW. If the lender quotes $1,980 per kW per year, enter 165. Rows 138 and 139 use annual costs in millions per MW.
+- **Standalone rent.** Enter **monthly rent per kW** in row 137, even though the note mentions annualized rent. If the lender quotes $1,980 per kW per year, enter 165. Rows 138 and 139 use annual costs in millions per MW.
 - **Sale costs.** Rows 131–134 cover obligations outside the forecast. The model already settles unpaid equipment invoices and customer advances at sale.
 
 <!-- BEGIN SYNC:INPUTS_DICTIONARY -->
@@ -408,6 +408,7 @@ Enter one cluster per row in rows 6–10. Use rows 14–21 for [HoldCo](glossary
 | `J` | Sponsor Stake | % | 0%..100% | `100%, 100%, 100%, 25%, 85%` | Enter the parent's share for a VIE or joint venture. **Wholly owned** always uses 100%, even if J still shows a smaller stake. |
 | `K` | Pipeline Mult | x | >= 0 | `1.5x, 1.0x, 2.0x, 1.5x, 1.5x` | At 1.5×, each 100 MW of planned sites adds 150 MW of early pipeline. This capacity is separate from operating sites. |
 
+<a id="parent-holdco-overhead-lc-line-convertible-notes-nol-inputs-rows-14-21"></a>
 <a id="parent-holdco-overhead-lc-line-convertible-notes--nol-inputs-rows-14-21"></a>
 
 ### Parent costs, financing and taxes
