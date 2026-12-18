@@ -106,7 +106,7 @@ For a Tier 1 retrofit without a catalog count, allow 1,800 kW per unit. At 144 k
 
 **CapEx & D&A** spreads land, shell and [building systems](glossary.md#mep) costs evenly through the service quarter. The forecast starts in Q1. A four-quarter build ending in Q3 has three equal payments.
 
-When the operator replaces the fleet, each 100 kW increase in rack power adds $0.45M per MW before the scenario adjustment. In the landlord example, the tenant owns the equipment.
+At a self-build or token site, replacing the fleet adds $0.45M per MW for each 100 kW increase in rack power before the scenario adjustment. The model excludes this upgrade cost for leased space and landlords.
 
 | Payment | Default timing |
 | --- | --- |
