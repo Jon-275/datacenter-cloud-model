@@ -146,10 +146,10 @@ nav a[aria-current="page"] {
 
 .hero {
   display: grid;
-  grid-template-columns: 1.07fr 1fr;
+  grid-template-columns: 1.25fr 1fr;
   gap: 60px;
   align-items: center;
-  padding: 60px 0 84px;
+  padding: clamp(32px, 6vh, 68px) 0;
 }
 
 .page-hero {
@@ -268,7 +268,8 @@ p {
   border: 1px solid var(--line);
   border-radius: 12px;
   box-shadow: 0 20px 50px #122d3614;
-  transform: rotate(1deg);
+  width: min(100%, 440px, max(330px, 48vh));
+  justify-self: center;
 }
 
 .report-label {
@@ -876,7 +877,7 @@ footer div {
     gap: 36px;
   }
   .hero-report {
-    transform: none;
+    width: min(100%, 380px);
   }
   .kpi-strip,
   .question-grid,

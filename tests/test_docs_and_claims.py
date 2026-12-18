@@ -1027,20 +1027,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("docs/model-methods.md", "Life 4y", f"{p.life_4yr_burd_gm_pct:.1%}"),
             ClaimContract("docs/model-methods.md", "Life 6y", f"${p.life_6yr_tco_hr:.2f}/chip-hr"),
             ClaimContract("docs/model-methods.md", "Life 6y", f"{p.life_6yr_burd_gm_pct:.1%}"),
-            # site/index.html hero & report gallery claims
+            # The homepage shows only the three figures under the example report.
             ClaimContract(
                 "site/index.html",
-                "hero",
+                "preview",
                 f"{d1.unlev_irr_pct:.1%} project IRR · {d1.lev_irr_pct:.1%} sponsor equity IRR",
             ),
-            ClaimContract("site/index.html", "hero", f"${(d1.tco_chip_hr or 0.0):.2f} per chip-hour"),
-            ClaimContract("site/index.html", "hero", f"${(d1.committed_rate_hr or 0.0):.3f} per chip-hour"),
-            ClaimContract("site/index.html", "hero", f"${(d1.tco_per_mtok or 0.0):.2f}/1M tokens"),
-            ClaimContract("site/index.html", "hero", f"{d1.avg_dscr:.2f}x combined DSCR"),
-            ClaimContract("site/index.html", "page2", f"GAAP gross margin is {d1.y3_gaap_gm_pct:.1%}"),
-            ClaimContract("site/index.html", "page2", f"depreciation lowers it to {d1.y3_burdened_gm_pct:.1%}"),
-            ClaimContract("site/index.html", "page3", f"${d1.sources_uses.total_m:,.1f}M"),
-            ClaimContract("site/index.html", "page3", f"{d1.avg_dscr:.2f}x against a {d1.min_dscr:.2f}x minimum"),
+            ClaimContract("site/index.html", "preview", f"{d1.avg_dscr:.2f}x combined DSCR"),
         ]
         self.assertGreaterEqual(len(contracts), 45)
 
@@ -1053,7 +1046,7 @@ class DocsAndClaimsTests(unittest.TestCase):
                 f"{cc.doc_path} ({cc.section_hint}): missing reconciled figure {cc.expected_text!r}",
             )
 
-        # Mechanism B: Unregistered numeric token audit on answer-key block and site/index.html hero/report cards
+        # Mechanism B: Unregistered numeric token audit on answer-key block and the entire homepage
         num_tok_re = re.compile(r"\$\d[\d,]*(?:\.\d+)?M?|\b\d+\.\d+%|\b\d+\.\d+x\b")
         registered_blob = " ".join(cc.expected_text for cc in contracts)
         registered_tokens = set(num_tok_re.findall(registered_blob))
@@ -1066,9 +1059,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             self.assertIn(tok, registered_tokens, f"Unregistered numeric token {tok!r} in worked examples")
 
         idx_text = doc_texts["site/index.html"]
-        hero_and_report = idx_text.split('<section id="start"', 1)[0]
-        for tok in num_tok_re.findall(hero_and_report):
-            self.assertIn(tok, registered_tokens, f"Unregistered numeric token {tok!r} in site/index.html hero/report")
+        expected = [
+            value
+            for cc in contracts
+            if cc.doc_path == "site/index.html"
+            for value in num_tok_re.findall(cc.expected_text)
+        ]
+        self.assertCountEqual(num_tok_re.findall(idx_text), expected)
 
         # Mechanism C: Cell-by-cell reconciliation of site/explorer.html tables against .xlsx cells
         class _ExplorerTableParser(HTMLParser):
