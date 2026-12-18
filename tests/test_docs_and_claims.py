@@ -176,6 +176,26 @@ class DocsAndClaimsTests(unittest.TestCase):
         cls.wb_formulas.close()
         cls.wb_values.close()
 
+    def test_example_tables_and_monthly_rent(self) -> None:
+        """Keep comparisons readable and the loan input consistent with the workbook units."""
+        examples = render_deal_answer_key_markdown(self.fixtures)
+        for deal in self.fixtures.deals:
+            rows = [line for line in examples.splitlines() if line.startswith(f"| **{deal.short_label}**")]
+            self.assertEqual(len(rows), 3)
+            self.assertIn(f"{deal.unlev_irr_pct:.1%} / {deal.lev_irr_pct:.1%}", rows[0])
+            self.assertIn(f"${deal.peak_debt_m:,.1f}M", rows[0])
+            self.assertIn(f"{deal.y3_gaap_gm_pct:.1%}", rows[1])
+            self.assertIn(deal.cooling_short, rows[2])
+        for row in examples.splitlines():
+            if row.startswith("|"):
+                self.assertLessEqual(row.count("|"), 5, row)
+        self.assertEqual(self.wb_values["Inputs"]["B137"].value, "$/kW-mo")
+        rent = next(
+            row for row in render_inputs_dictionary_markdown(self.fixtures).splitlines() if row.startswith("| 137 |")
+        )
+        self.assertIn("monthly rent per kW", rent)
+        self.assertNotIn("annualized rent", rent)
+
     def test_walkthrough_uses_all_in_chip_costs(self) -> None:
         """Cross-check exported deal and useful-life costs against the report's all-in metric."""
         summary = self.wb_values["Summary"]
@@ -362,7 +382,7 @@ class DocsAndClaimsTests(unittest.TestCase):
         for addr in ("B121", "B144"):
             self.assertIn(self.wb_values["Sensitivities"][addr].value, guide)
         portfolio = self.wb_values["Corporate Roll-Up"]
-        walk = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8").split("### Review a portfolio", 1)[1]
+        walk = (ROOT / "docs" / "model-methods.md").read_text(encoding="utf-8").split("### Review a portfolio", 1)[1]
         self.assertIn(f"-${abs(portfolio['N232'].value):,.0f}M", walk)
         self.assertIn(f"{portfolio['L9'].value:,.0f} MW", walk)
         self.assertIn("Wholly owned", walk)
@@ -862,48 +882,48 @@ class DocsAndClaimsTests(unittest.TestCase):
             ClaimContract("README.md", "intro", "a single site to a portfolio"),
             ClaimContract("README.md", "intro", "over 10 years"),
             ClaimContract("docs/model-guide.md", "sensitivities", "five formula-driven grids are screening estimates"),
-            # UC-3 Pre-NTP & UC-4 Corporate Roll-Up walkthroughs in docs/getting-started.md
+            # UC-3 Pre-NTP & UC-4 Corporate Roll-Up walkthroughs in docs/model-methods.md
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "UC3 GrossSec",
                 f"${float(ev_base[('Pre-NTP & Queue Security', 'O36')]):,.1f}M",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "UC3 LCPosted",
                 f"${float(ev_base[('Pre-NTP & Queue Security', 'O37')]):,.1f}M",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "UC3 RestCash",
                 f"${float(ev_base[('Pre-NTP & Queue Security', 'O38')]):,.1f}M",
             ),
-            ClaimContract("docs/getting-started.md", "UC3 BaseEq", f"${float(ev_base[('Summary', 'I12')]):,.1f}M"),
-            ClaimContract("docs/getting-started.md", "UC3 CashEq", f"${float(ev_uc3_cash[('Summary', 'I12')]):,.1f}M"),
-            ClaimContract("docs/getting-started.md", "UC3 CashIRR", f"{float(ev_uc3_cash[('Summary', 'I10')]):.1%}"),
-            ClaimContract("docs/getting-started.md", "UC3 LCEq", f"${float(ev_uc3_lc[('Summary', 'I12')]):,.1f}M"),
-            ClaimContract("docs/getting-started.md", "UC3 LCIRR", f"{float(ev_uc3_lc[('Summary', 'I10')]):.1%}"),
+            ClaimContract("docs/model-methods.md", "UC3 BaseEq", f"${float(ev_base[('Summary', 'I12')]):,.1f}M"),
+            ClaimContract("docs/model-methods.md", "UC3 CashEq", f"${float(ev_uc3_cash[('Summary', 'I12')]):,.1f}M"),
+            ClaimContract("docs/model-methods.md", "UC3 CashIRR", f"{float(ev_uc3_cash[('Summary', 'I10')]):.1%}"),
+            ClaimContract("docs/model-methods.md", "UC3 LCEq", f"${float(ev_uc3_lc[('Summary', 'I12')]):,.1f}M"),
+            ClaimContract("docs/model-methods.md", "UC3 LCIRR", f"{float(ev_uc3_lc[('Summary', 'I10')]):.1%}"),
             ClaimContract(
-                "docs/getting-started.md", "UC4 ManagedMW", f"{float(ev_base[('Corporate Roll-Up', 'D29')]):,.0f} MW"
+                "docs/model-methods.md", "UC4 ManagedMW", f"{float(ev_base[('Corporate Roll-Up', 'D29')]):,.0f} MW"
             ),
             ClaimContract(
-                "docs/getting-started.md", "UC4 ConsolMW", f"{float(ev_base[('Corporate Roll-Up', 'D30')]):,.0f} MW"
+                "docs/model-methods.md", "UC4 ConsolMW", f"{float(ev_base[('Corporate Roll-Up', 'D30')]):,.0f} MW"
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "UC4 RunwayMW",
-                f"`{float(ev_base[('Corporate Roll-Up', 'D31')]):,.0f} MW` of total power runway",
+                f"`{float(ev_base[('Corporate Roll-Up', 'D31')]):,.0f} MW` of total capacity",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "UC4 PreNTPPipelineMW",
-                f"`{float(ev_base[('Corporate Roll-Up', 'L11')]):,.0f} MW` of pre-construction pipeline",
+                f"`{float(ev_base[('Corporate Roll-Up', 'L11')]):,.0f} MW` of planned capacity",
             ),
             ClaimContract(
-                "docs/getting-started.md", "UC4 BaseRev", f"${float(ev_base[('Corporate Roll-Up', 'D38')]):,.1f}M"
+                "docs/model-methods.md", "UC4 BaseRev", f"${float(ev_base[('Corporate Roll-Up', 'D38')]):,.1f}M"
             ),
             ClaimContract(
-                "docs/getting-started.md", "UC4 ConsolRev", f"${float(ev_uc4_m1[('Corporate Roll-Up', 'D38')]):,.1f}M"
+                "docs/model-methods.md", "UC4 ConsolRev", f"${float(ev_uc4_m1[('Corporate Roll-Up', 'D38')]):,.1f}M"
             ),
             # Deal-1 worked checks in docs/model-methods.md
             ClaimContract(
@@ -927,82 +947,82 @@ class DocsAndClaimsTests(unittest.TestCase):
                 "GB300 ServeTCO",
                 f"${float(ev_base[('Unit Economics', 'C30')]):.2f} / 1M blended tokens",
             ),
-            # Deal 1..5 in docs/getting-started.md answer key
-            ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.3f}/hr rate"),
+            # Deal 1..5 in docs/model-methods.md answer key
+            ClaimContract("docs/model-methods.md", "Deal 1", f"${(d1.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("docs/model-methods.md", "Deal 1", f"${(d1.committed_rate_hr or 0.0):.3f}/hr rate"),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 1",
                 f"{d1.y3_gaap_gm_pct:.1%} GAAP / {d1.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 1",
                 f"{d1.unlev_irr_pct:.1%} / {d1.lev_irr_pct:.1%} ({d1.lev_moic_x:.2f}x MOIC)",
             ),
-            ClaimContract("docs/getting-started.md", "Deal 1", f"${d1.peak_debt_m:,.1f}M / {d1.avg_dscr:.2f}x"),
-            ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 2", f"${(d2.committed_rate_hr or 0.0):.3f}/hr rate"),
+            ClaimContract("docs/model-methods.md", "Deal 1", f"${d1.peak_debt_m:,.1f}M / {d1.avg_dscr:.2f}x"),
+            ClaimContract("docs/model-methods.md", "Deal 2", f"${(d2.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("docs/model-methods.md", "Deal 2", f"${(d2.committed_rate_hr or 0.0):.3f}/hr rate"),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 2",
                 f"{d2.y3_gaap_gm_pct:.1%} GAAP / {d2.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 2",
                 f"{d2.unlev_irr_pct:.1%} / {d2.lev_irr_pct:.1%} ({d2.lev_moic_x:.2f}x MOIC)",
             ),
-            ClaimContract("docs/getting-started.md", "Deal 2", f"${d2.peak_debt_m:,.1f}M / {d2.avg_dscr:.2f}x"),
-            ClaimContract("docs/getting-started.md", "Deal 3", f"${(d3.tco_per_mtok or 0.0):.2f}/1M tok TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 3", f"${d3.api_rev_per_mtok:.2f}/1M tok API"),
+            ClaimContract("docs/model-methods.md", "Deal 2", f"${d2.peak_debt_m:,.1f}M / {d2.avg_dscr:.2f}x"),
+            ClaimContract("docs/model-methods.md", "Deal 3", f"${(d3.tco_per_mtok or 0.0):.2f}/1M tok TCO"),
+            ClaimContract("docs/model-methods.md", "Deal 3", f"${d3.api_rev_per_mtok:.2f}/1M tok API"),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 3",
                 f"{d3.y3_gaap_gm_pct:.1%} GAAP / {d3.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 3",
                 f"{d3.unlev_irr_pct:.1%} / {d3.lev_irr_pct:.1%} ({d3.lev_moic_x:.2f}x MOIC)",
             ),
-            ClaimContract("docs/getting-started.md", "Deal 3", f"${d3.peak_debt_m:,.1f}M / {d3.avg_dscr:.2f}x"),
-            ClaimContract("docs/getting-started.md", "Deal 4", f"${d4.propco_lease_kw_mo:.0f}/kW-mo NNN"),
+            ClaimContract("docs/model-methods.md", "Deal 3", f"${d3.peak_debt_m:,.1f}M / {d3.avg_dscr:.2f}x"),
+            ClaimContract("docs/model-methods.md", "Deal 4", f"${d4.propco_lease_kw_mo:.0f}/kW-mo NNN"),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 4",
                 f"{d4.y3_gaap_gm_pct:.1%} property GAAP",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 4",
                 f"{d4.unlev_irr_pct:.1%} / {d4.lev_irr_pct:.1%} ({d4.lev_moic_x:.2f}x MOIC)",
             ),
-            ClaimContract("docs/getting-started.md", "Deal 4", f"${d4.peak_debt_m:,.1f}M / {d4.avg_dscr:.2f}x"),
-            ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
-            ClaimContract("docs/getting-started.md", "Deal 5", f"${(d5.committed_rate_hr or 0.0):.3f}/hr rate"),
+            ClaimContract("docs/model-methods.md", "Deal 4", f"${d4.peak_debt_m:,.1f}M / {d4.avg_dscr:.2f}x"),
+            ClaimContract("docs/model-methods.md", "Deal 5", f"${(d5.tco_chip_hr or 0.0):.2f}/chip-hr TCO"),
+            ClaimContract("docs/model-methods.md", "Deal 5", f"${(d5.committed_rate_hr or 0.0):.3f}/hr rate"),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 5",
                 f"{d5.y3_gaap_gm_pct:.1%} GAAP / {d5.y3_burdened_gm_pct:.1%} burdened compute",
             ),
             ClaimContract(
-                "docs/getting-started.md",
+                "docs/model-methods.md",
                 "Deal 5",
                 f"{d5.unlev_irr_pct:.1%} / {d5.lev_irr_pct:.1%} ({d5.lev_moic_x:.2f}x MOIC)",
             ),
-            ClaimContract("docs/getting-started.md", "Deal 5", f"${d5.peak_debt_m:,.1f}M / {d5.avg_dscr:.2f}x"),
-            ClaimContract("docs/getting-started.md", "Deal 5 flags", "AUTO-RETROFIT"),
-            ClaimContract("docs/getting-started.md", "Deal 5 flags", "SLAB-UPGRADED"),
-            # Probes in docs/getting-started.md
-            ClaimContract("docs/getting-started.md", "Stress 4", f"{p.delay_stress_u_irr_pct:.1%}"),
-            ClaimContract("docs/getting-started.md", "Stress 4", f"{p.delay_stress_l_irr_pct:.1%}"),
-            ClaimContract("docs/getting-started.md", "Stress 4", f"${p.delay_stress_eq_m:,.1f}M"),
-            ClaimContract("docs/getting-started.md", "Stress 4", f"{p.delay_stress_dscr_x:.2f}x"),
-            ClaimContract("docs/getting-started.md", "Life 4y", f"${p.life_4yr_tco_hr:.2f}/chip-hr"),
-            ClaimContract("docs/getting-started.md", "Life 4y", f"{p.life_4yr_burd_gm_pct:.1%}"),
-            ClaimContract("docs/getting-started.md", "Life 6y", f"${p.life_6yr_tco_hr:.2f}/chip-hr"),
-            ClaimContract("docs/getting-started.md", "Life 6y", f"{p.life_6yr_burd_gm_pct:.1%}"),
+            ClaimContract("docs/model-methods.md", "Deal 5", f"${d5.peak_debt_m:,.1f}M / {d5.avg_dscr:.2f}x"),
+            ClaimContract("docs/model-methods.md", "Deal 5 flags", "AUTO-RETROFIT"),
+            ClaimContract("docs/model-methods.md", "Deal 5 flags", "SLAB-UPGRADED"),
+            # Probes in docs/model-methods.md
+            ClaimContract("docs/model-methods.md", "Stress 4", f"{p.delay_stress_u_irr_pct:.1%}"),
+            ClaimContract("docs/model-methods.md", "Stress 4", f"{p.delay_stress_l_irr_pct:.1%}"),
+            ClaimContract("docs/model-methods.md", "Stress 4", f"${p.delay_stress_eq_m:,.1f}M"),
+            ClaimContract("docs/model-methods.md", "Stress 4", f"{p.delay_stress_dscr_x:.2f}x"),
+            ClaimContract("docs/model-methods.md", "Life 4y", f"${p.life_4yr_tco_hr:.2f}/chip-hr"),
+            ClaimContract("docs/model-methods.md", "Life 4y", f"{p.life_4yr_burd_gm_pct:.1%}"),
+            ClaimContract("docs/model-methods.md", "Life 6y", f"${p.life_6yr_tco_hr:.2f}/chip-hr"),
+            ClaimContract("docs/model-methods.md", "Life 6y", f"{p.life_6yr_burd_gm_pct:.1%}"),
             # site/index.html hero & report gallery claims
             ClaimContract(
                 "site/index.html",
@@ -1034,12 +1054,12 @@ class DocsAndClaimsTests(unittest.TestCase):
         registered_blob = " ".join(cc.expected_text for cc in contracts)
         registered_tokens = set(num_tok_re.findall(registered_blob))
 
-        gs_text = doc_texts["docs/getting-started.md"]
-        ak_body = gs_text.split("<!-- BEGIN SYNC:DEAL_ANSWER_KEY -->", 1)[1].split(
+        examples = doc_texts["docs/model-methods.md"]
+        ak_body = examples.split("<!-- BEGIN SYNC:DEAL_ANSWER_KEY -->", 1)[1].split(
             "<!-- END SYNC:DEAL_ANSWER_KEY -->", 1
         )[0]
         for tok in num_tok_re.findall(ak_body):
-            self.assertIn(tok, registered_tokens, f"Unregistered numeric token {tok!r} in getting-started answer key")
+            self.assertIn(tok, registered_tokens, f"Unregistered numeric token {tok!r} in worked examples")
 
         idx_text = doc_texts["site/index.html"]
         hero_and_report = idx_text.split('<section id="start"', 1)[0]
@@ -1456,15 +1476,13 @@ class DocsAndClaimsTests(unittest.TestCase):
             f"Missing return-driver tree in model-guide.md. {std_hint}",
         )
 
-        # 4. Comparison insights in docs/getting-started.md & Deal-1 worked examples in docs/model-methods.md
-        gs_text = (ROOT / "docs" / "getting-started.md").read_text(encoding="utf-8")
-        self.assertIn(
-            "### What these comparisons reveal",
-            gs_text,
-            f"Missing comparison insights in getting-started.md. {std_hint}",
-        )
-
-        mm_text = (ROOT / "docs" / "model-methods.md").read_text(encoding="utf-8")
+        # 4. Keep advanced examples in the reference and link to them from the short walkthrough.
+        guide = (ROOT / "docs/getting-started.md").read_text(encoding="utf-8")
+        mm_text = (ROOT / "docs/model-methods.md").read_text(encoding="utf-8")
+        self.assertNotIn("SYNC:DEAL_ANSWER_KEY", guide)
+        for section in ("worked-examples", "review-air-and-collateral", "review-a-portfolio"):
+            self.assertIn(f"(model-methods.md#{section})", guide)
+        self.assertIn("### What these comparisons reveal", mm_text)
         self.assertIn(
             "## Facts and assumptions to test",
             mm_text,

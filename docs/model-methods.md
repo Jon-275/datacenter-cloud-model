@@ -1,201 +1,417 @@
 # Calculation methods
 
-The workbook forecasts each quarter from 2027 through 2036. The examples use the 100 MW self-build site unless stated otherwise.
-
-To check a figure on **Summary**, find the same period in the [calculation schedules](workbook-schedules.md). For a difference in returns, start with [project and sponsor cash flows](#project-and-sponsor-irr-verification). For a difference in borrowing, check [loan sizing and repayment](#gpu-ddtl-and-preferred-moic-floor).
-
-[Workbook guide](model-guide.md) · [Inputs reference](input-reference.md) · [Glossary](glossary.md) · [Calculation schedules](workbook-schedules.md) · [Market benchmarks](requirements-and-benchmarks.md)
-
-## Facts and assumptions to test
-
-Separate physical relationships, model conventions, and site-specific rules from the assumptions you plan to vary.
-
-| Physical relationships and model context | Forecast assumptions to stress-test |
-| --- | --- |
-| `1 MW = 1,000 kW` and `1 MWh = 3.6 x 10^9 Joules`. Each model quarter has 2,190 hours. | **Energization schedule (`Inputs!E23:I28`, `C5 = 4`).** Delays can defer revenue while construction interest accrues. |
-| `Utility MW = Critical IT MW x Effective PUE`. Check cooling performance against site conditions. | **Rate and prepayment (`Inputs!E51`, `E56`).** Test the advance against signed revenue and the hardware loan against remaining cost. |
-| Air permit thresholds vary by site and pollutant. The workbook estimates emissions for planning. | **After the contract (`Inputs!E15`, `E58`).** Compare the cost of replacement with renting the existing fleet at a lower rate. The default is 50% of the committed price. |
-| The planning tax schedule uses straight-line lives for residual basis. The original and replacement IT cohorts have separate bonus eligibility and rate assumptions. | **GAAP GPU useful life (`Inputs!E12`).** A longer life changes book depreciation and burdened gross margin. Cash tax uses a separate schedule. |
-| The single-site cash tax schedule applies the general post-2017 federal `NOL` limit to positive annual taxable income. [Federal NOL rules](https://uscode.house.gov/us/usc/119-120/t26/s172/) | **Token pricing (`Inputs!E13`, `E66:I71`).** Vary output share, cache hit rate and response speed to test margin per million tokens. |
+Start with a figure on **Summary**. Match the deal, scenario and quarter in the [calculation schedules](workbook-schedules.md). The examples use Deal 1 in Base, a 100 MW self-build. See [worked examples](#worked-examples) to compare all five deals.
 
 ## Calculation order
 
-Interest on property and equipment loans uses opening balances. The workbook calculates funding needs before distributing cash.
+The workbook covers 40 quarters from 2027 through 2036. Each quarter has 2,190 hours. Select the deal in `Inputs!C4` and the scenario in `C5`.
 
-1. **Select a case.** Inputs combines the deal (`C4`) and stress (`C5`). Chip & Cooling Specs supplies rack power, cooling and structural limits.
-2. **Schedule construction.** Pre-NTP & Queue Security sets utility deposits and escrow. Capacity & Power tracks service dates. CapEx & D&A spreads facility spending by phase and schedules [equipment deposits](glossary.md#oem).
-3. **Size borrowing.** Debt & Preferred calculates [construction interest](glossary.md#idc), property loans, GPU loans and preferred funding.
-4. **Forecast operations.** Depreciation starts when each phase enters service. Revenue & RPO and OpEx & Leases record customer commitments, power costs and lease expenses.
-5. **Fund the campus.** Three Statements adds operating, investing and financing cash flows before common equity to opening cash. New equity covers a shortfall below the minimum balance. Starting in the third quarter after the last active phase enters service, the sponsor receives the configured share of cash above the sweep threshold.
-6. **Check the result.** Review project and sponsor returns, reconcile parent cash in Corporate Roll-Up, then inspect [Checks](workbook-schedules.md#checks) for failures and open items.
+| To check | Start here |
+| --- | --- |
+| When the site can open | [Air review and utility deposits](#air-review-and-utility-deposits), then [power, cooling and floor loads](#power-cooling-and-floor-loads) |
+| When you need cash | [Construction and equipment payments](#construction-and-equipment-payments) and [loan draws](#borrowing-and-debt-coverage) |
+| How much you can bill | [Chip contracts and prepayments](#rpo-backlog-and-customer-prepayments), [token sales](#token-sales) and [lease dates](#leased-halls) |
+| What the site earns | [Gross margins](#gaap-versus-burdened-compute-gross-margin) and [taxes](#depreciation-and-taxes) |
+| What the sponsor earns | [Equity contributions and returns](#project-and-sponsor-irr-verification) and [break-even trials](#break-even-trials) |
+| How much cash reaches the parent | [Portfolio ownership and cash flow](#portfolio-ownership-and-cash-flow) |
+
+## Facts and assumptions to test
+
+Use [Inputs](input-reference.md) to change the assumptions. Column E applies to Deal 1. Check the [benchmarks](requirements-and-benchmarks.md) against your own terms.
+
+| Change | Watch for |
+| --- | --- |
+| Service dates (`Inputs!E23:I28`) or Delay (`C5 = 4`) | Revenue starts later. Interest may keep accruing during construction. |
+| Price and customer advance (`Inputs!E51`, `E56`) | The contract must support the advance. Only the remaining hardware cost can support a loan. |
+| End of contract (`Inputs!E15`, `E58`) | Compare replacement cost with renting the existing fleet at the default 50% of the committed price. |
+| GPU life (`Inputs!E12`) | A longer life reduces annual book depreciation and raises burdened margin. Tax lives are separate. |
+| Token sales (`Inputs!E13`, `E66:I71`) | Response speed, output share and cache hits affect margin per million tokens. |
 
 <a id="pre-ntp-permitting-epa-nox-physics-and-queue-collateral"></a>
+<a id="pre-ntp-air-planning-and-queue-collateral"></a>
 
-## Pre-NTP air planning and queue collateral
+## Air review and utility deposits
 
-This schedule estimates generator emissions, tests the assumed schedule, and reconciles utility collateral. Site air review is required for every generator case.
+**Pre-NTP & Queue Security** uses the longest of three lead times before construction can start. Compare zoning plus the queue study, air review and transformer delivery.
 
-- **Air planning screen (`ADV-02`).** Estimate annual NOx in short tons from modeled generator power, annual runtime and the selected emissions factor.
-  `Estimated_NOx_Short_Tons_per_Year = Total_Campus_IT_MW * 1,000 * Backup_Gen_Share * Estimated_Annual_Runtime_Hours * Emission_Factor_g_kWh / 907,184.74`.
-  Case 1 uses Tier 4 SCR at `0.67 g/kWh`, case 2 uses Tier 2 diesel at `6.40 g/kWh`, and case 3 uses a grid and fuel-cell scenario at `0.05 g/kWh`. The 100 and 250 short tons per year comparisons and the 2, 6 and 1 quarter review durations are synthetic planning assumptions. Verify site sources, thresholds and scheduling with the permitting authority. Record the source, date and basis for any site threshold used in that review. EPA explains that Title V requirements may depend on actual or potential emissions. It identifies lower thresholds in some nonattainment areas. [EPA Title V applicability](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit)
-- **300 MW example.** At 100% generator sizing and 50 estimated hours per year, case 1 estimates 11.08 short tons per year against the synthetic 100 comparison. Case 2 estimates 105.82 against the synthetic 250 comparison. Site air review is required in both cases.
-- **Queue and ESA collateral.** Un-energized capacity carries study, substation and retail ESA security. Energized capacity carries retail ESA security until the release tenor has elapsed after the last active phase is ready for service. Security is split between off-balance-sheet [Standby L/Cs](glossary.md#standby-lc) with operating fees and balance-sheet [Restricted Cash](glossary.md#restricted-cash) treated as investing cash flow.
-- **Transformer deposits and accounting.** Pay transformer slot deposits in the quarter before construction begins, with Q1 as the earliest payment. Credit the deposits against MEP capital cost. Expense pursuit costs in Q1 under `ASC 970-360`, amortize connection rights from ready-for-service under `ASC 805-50`, and accrete brownfield [AROs](glossary.md#aro) quarterly under `ASC 410-20`.
-- **Deal 1 example (Pre-NTP & Queue Security, rows 15 and 36–38).** At 100 MW and 50 estimated hours per year, case 1 estimates 3.69 short tons per year. The air advisory calls for site review. The separate `CHK-12` reconciles utility escrow, transformer deposits and connection rights. Q1 utility security of `$48.0M` splits into `$31.2M` Standby L/Cs and `$16.8M` restricted cash.
+### Air review
+
+Every generator case needs a site review (`ADV-02`). For a leased site, ask the host for emissions data.
+
+1. Multiply campus IT MW by 1,000 and the share covered by generators to get generator kW.
+2. Multiply by annual runtime and the emissions factor below to get grams of NOx.
+3. Divide by 907,184.74 for short tons per year.
+
+| Planning case | Grams per kWh | Comparison in short tons per year | Review time |
+| --- | ---: | ---: | ---: |
+| 1. Tier 4 SCR | 0.67 | 100 | 2 quarters |
+| 2. Tier 2 diesel | 6.40 | 250 | 6 quarters |
+| 3. Grid and fuel cell | 0.05 | 100 | 1 quarter |
+
+At 300 MW with full backup and 50 hours of runtime, case 1 produces 11.08 short tons a year. Case 2 produces 105.82. Both fall below the example thresholds.
+
+Confirm the source inventory, applicable limit and timing with the permitting authority. Record the source, date and basis for the limit. [EPA guidance on Title V](https://www.epa.gov/title-v-operating-permits/who-has-obtain-title-v-permit) covers actual and potential emissions and lower thresholds in some nonattainment areas.
+
+### Utility security
+
+Before power arrives, the utility may require security for studies, the substation and the retail electricity agreement. Only the retail security continues after energization. Its release period starts when the last active phase opens.
+
+[Standby letters of credit](glossary.md#standby-lc) stay off the balance sheet and carry an operating fee. [Restricted cash](glossary.md#restricted-cash) ties up funds and appears in investing cash flow. `CHK-12` reconciles escrow, transformer deposits and connection rights.
+
+See [how letters of credit affect sponsor equity](#review-air-and-collateral) in Deal 1.
 
 <a id="thermodynamic-pue-ashrae-w45-inlet-gate-and-structural-checks"></a>
 <a id="physical-power-cooling-compatibility-and-structural-coupling"></a>
+<a id="cooling-pue-ashrae-w45-inlet-gate-and-structural-checks"></a>
 
-## Cooling PUE, ASHRAE W45 inlet gate and structural checks
+## Power, cooling and floor loads
 
-**Capacity & Power** starts with the IT load. Multiply it by power usage effectiveness (PUE) to find the utility capacity the site needs. **Unit Economics** holds utility capacity fixed instead. Divide by each design's PUE to see how much power reaches the equipment.
+**Capacity & Power** starts with the IT load. Multiply active IT MW by [power usage effectiveness](glossary.md#pue) (PUE) to size the utility connection. During a refresh, weight each generation's PUE by its share of active IT MW.
 
-- **Utility capacity.**
-  `Utility_MW[q] = Active_Critical_IT_MW[q] * Effective_PUE[q]`
-  During a fleet refresh, `Effective_PUE[q]` weights Gen-1 and Gen-2 [PUE](glossary.md#pue) by active IT megawatt share.
-- **Tier 4 cooling assumptions.** [ASHRAE W45](glossary.md#ashrae-w45) describes supply-water temperature. The model assumes 1.14 PUE for liquid-cooled equipment rated for at least 43 C. Below 43 C it adds 0.06 for a [trim chiller](glossary.md#trim-chiller). Air-cooled equipment uses 1.34 in Tiers 3–4 and 1.38 in Tiers 1–2 before retrofit credits. Treat these as screening assumptions. Confirm local weather, heat exchanger temperature differences, redundancy and equipment limits before relying on chiller-free operation.
-- **Cooling fit (`CHK-08`).** An active rack above the hall's native limit triggers `AUTO-RETROFIT` for an operator fleet. The same breach in a landlord design calls for a tenant cooling review. Confirm the required cooling and the division of work with the tenant. The modeled facility allowance is `$0.75M/MW` for Tier 1 Air and `$0.35M/MW` for Tiers 2–4. The Tier 1 retrofit reduces PUE by 0.08. The tenant owns its hardware.
-- **Structural fit (`CHK-09`).** A modeled facility slab upgrade adds `$0.18M/MW` when rack weight or floor pressure exceeds the hall rating. A host slab review asks the lease provider to confirm the rating when no sponsor reinforcement is modeled. Checks and the printed assumptions page identify each affected generation and its first service quarter. The workbook reports refresh equipment deployed within the forecast and labels landlord equipment as tenant design.
-- **Rack spacing, cooling and energy.**
-  `Compute_Racks_per_MW = (1,000 * Compute_IT_Share) / Rack_IT_kW`
-  Energy at workload uses each generation's active IT capacity, utilization, thermal load factor, and PUE. An operator fleet that stays powered draws at least 25% of nameplate IT power plus facility overhead. An explicit zero spot or inference utilization means no demand for that stream, even under a positive stress adjustment.
-  Standard `600 mm` [EIA racks](glossary.md#eia-rack) use `1.00x` width vs. `1.25x` on `750 mm` [OCP ORW](glossary.md#ocp-orw) racks (`AMD Helios`). Networking adds `14%` racks. Tier B [L2A sidecars](glossary.md#l2a) add `35%` rack slots. Tiers 3-4 use the catalog in-row [CDU](glossary.md#cdu) count.
-- **Tier 1 retrofit sizing.** When the catalog has no rack count per cooling unit, the model uses a 1,800 kW fallback unit. Divide that rating by the rack's kW and round down to whole racks per unit. Divide the rack-equivalent count by that allowance and round up to units. At 144 kW, a unit serves at most 12 racks. A single rack above the rating produces a cooling sizing failure in Checks. Capacity & Power and Unit Economics use the same physical count. Retrofit costs still use the per-MW allowances.
-- **Deal 1 example (`Unit Economics` row 9).** At `114.0 MW` facility utility power and `1.14` PUE (`GB300 NVL72`), `100.00 MW` reaches IT racks (`638` racks and 44,536 billable GPUs after `3%` [RMA](glossary.md#rma) spares).
+**Unit Economics** starts with a fixed utility connection. Divide utility MW by PUE to find the power available to the racks.
+
+**Deal 1 example (Unit Economics, row 9).** A 114.0 MW connection at 1.14 PUE supplies 100.00 MW to the GB300 NVL72 fleet. The site has 638 racks and 44,536 billable GPUs after setting aside 3% as [spares](glossary.md#rma).
+
+### Power use
+
+One MW equals 1,000 kW. One MWh equals 3.6 billion joules. Energy use depends on active capacity, utilization, heat load and PUE for each generation.
+
+A powered operator fleet draws at least 25% of rated IT power plus facility overhead. Setting spot or inference utilization to zero stops sales from that stream, even if a scenario raises demand.
+
+### Cooling and floor limits
+
+| Check | How the workbook handles it |
+| --- | --- |
+| Tier 4 liquid cooling | PUE starts at 1.14. An inlet rating below 43°C adds 0.06 for a [trim chiller](glossary.md#trim-chiller). |
+| Air cooling | Before upgrades, PUE is 1.34 in Tiers 3–4 and 1.38 in Tiers 1–2. |
+| Rack power (`CHK-08`) | An operator rack over the hall limit triggers `AUTO-RETROFIT`. The allowance is $0.75M/MW in Tier 1 and $0.35M/MW in Tiers 2–4. Tier 1 PUE falls by 0.08. |
+| Rack weight or floor pressure (`CHK-09`) | Reinforcement adds $0.18M/MW where the sponsor pays. For a leased hall, ask the host to confirm the floor rating. |
+
+[ASHRAE W45](glossary.md#ashrae-w45) describes supply-water temperature. Check weather, heat exchanger temperature differences, redundancy and equipment limits before assuming the site can run without chillers.
+
+On **Checks** and page 4 of **Summary**, look for the affected generation and its first quarter in service. Only replacements deployed during the forecast count. For a landlord, the tenant owns the equipment. Confirm who pays for cooling work if the tenant's design exceeds the hall limit.
+
+### Rack count and space
+
+Divide 1,000 times the compute share of IT power by kW per rack to get compute racks per MW. Allow 14% more racks for networking. A 750 mm [OCP ORW](glossary.md#ocp-orw) rack such as AMD Helios takes 1.25 times the width of a 600 mm [EIA rack](glossary.md#eia-rack).
+
+Tier B [sidecars](glossary.md#l2a) need 35% more rack slots. Tiers 3–4 use the catalog count of in-row [cooling units](glossary.md#cdu).
+
+For a Tier 1 retrofit without a catalog count, allow 1,800 kW per unit. At 144 kW per rack, only 12 whole racks fit. Divide the rack equivalents by 12 and round up to whole units. A rack above 1,800 kW fails sizing. Both sheets use the same count. Retrofit costs still depend on MW.
 
 <a id="po-to-cash-to-rfs-timing-and-depreciation-cohorts"></a>
+<a id="construction-cash-timing-and-book-versus-planning-tax-depreciation"></a>
 
-## Construction cash timing and book versus planning tax depreciation
+## Construction and equipment payments
 
-Facility spending and equipment deposits can precede depreciation. Final equipment invoices may settle after energization. Bonus depreciation on eligible equipment can reduce taxable income without changing book operating income.
+**CapEx & D&A** spreads land, shell and [building systems](glossary.md#mep) costs evenly through the service quarter. The forecast starts in Q1. A four-quarter build ending in Q3 has three equal payments. For replacement racks, the landlord adds $0.45M per MW for each 100 kW increase in rack power.
 
-- **Straight-line spending by phase.** Spread land, shell and [MEP](glossary.md#mep) costs evenly over the build quarters through the service date. If construction starts before Q1, spread the full cost across the remaining quarters beginning in Q1. For example, four planned quarters ending in Q3 produce three equal installments. When replacement rack power rises, PropCo adds $0.45M per MW for each 100 kW increase.
-- **Hardware deposits and invoices.** In Modes 1–3, rows 59 and 60 on Inputs set the deposit and unpaid balance. By default, the buyer pays 20% two quarters before service, 60% at delivery and 20% one quarter later. The first possible deposit is in Q1. The buyer settles any unpaid balance at sale.
-  `Cash_IT_CapEx[q] = Deposit_Paid[q] + (GAAP_IT_Additions[q] - Deposit_Applied[q]) - (CapEx_AP_End[q] - CapEx_AP_Beg[q])`
-- **Book and planning tax depreciation.** Land does not depreciate. The book schedule uses straight-line lives from `RFS`. The planning tax schedule uses straight-line recovery of `156Q` for shell, `60Q` for MEP, and `20Q` for remaining IT and maintenance basis. It approximates tax recovery without the statutory MACRS declining-balance tables or placement conventions. For original and replacement IT, enter the eligible share and bonus rate separately. The quarterly schedule shows bonus, remaining-basis depreciation, and ending IT tax basis by cohort. The `60%` defaults are planning assumptions. Law basis reviewed December 4, 2026. Qualified property generally has a `100%` federal allowance if acquired and placed in service after January 19, 2025, subject to eligibility and elections. [IRS bonus guidance](https://www.irs.gov/irb/2026-06_IRB)
-- **Cash taxes and loss carryforwards.** A fiscal year starts with the prior year's remaining NOL. At year-end, a loss adds to the carryforward, or positive income uses up to `80%` of that income, limited by the opening NOL. Q1–Q3 installments use positive year-to-date taxable income. Q4 settles the difference, including modeled refunds of overpayments. This calendar-year screen models a single post-2017 NOL pool. It excludes separate state rules, carrybacks and ownership-change restrictions. The book provision still uses a separate simplified book-income and deferred-tax bridge. [Federal NOL rules](https://uscode.house.gov/us/usc/119-120/t26/s172/)
-- **Project and sponsor tax.** Project returns assume no borrowing. Exclude capitalized interest from investment and the facility salvage basis, and remove its depreciation from operating expense. Apply the tax rate to positive adjusted operating income. Sponsor returns reflect the financed campus, including cash tax installments and the annual settlement.
+| Payment | Default timing |
+| --- | --- |
+| Transformer deposit | One quarter before construction, no earlier than Q1. Credit the deposit against building systems. |
+| Hardware deposit | 20% two quarters before service, no earlier than Q1. |
+| Delivery | Pay 60% at delivery and 20% the next quarter. Set the split in **Inputs**, rows 59–60. |
+| Sale | Settle unpaid invoices. |
+
+For equipment in Modes 1–3, add deposits paid to equipment additions. Subtract deposits applied and the increase in unpaid equipment invoices to get cash spending.
+
+## Depreciation and taxes
+
+Book depreciation starts at [ready for service](glossary.md#rfs) and follows the straight-line method. Land does not depreciate.
+
+The workbook expenses pursuit costs in Q1 (`ASC 970-360`). It amortizes connection rights from service (`ASC 805-50`) and increases brownfield [retirement obligations](glossary.md#aro) quarterly for accretion (`ASC 410-20`).
+
+### Tax depreciation
+
+Set the eligible share and bonus rate separately for original and replacement equipment. The default 60% bonus rate is a planning assumption. Check each group's bonus, remaining depreciation and closing tax basis by quarter.
+
+The workbook writes off the remaining basis evenly over 156 quarters for the shell, 60 for building systems and 20 for IT and maintenance. It omits statutory MACRS declining-balance tables and placement conventions.
+
+[IRS bonus guidance](https://www.irs.gov/irb/2026-06_IRB), reviewed December 4, 2026, describes a general 100% federal allowance for qualifying property acquired and placed in service after January 19, 2025. Confirm eligibility and elections before changing the assumption.
+
+### Cash taxes
+
+**Three Statements** estimates payments in Q1–Q3 using positive taxable income to date. Q4 settles the annual liability, including any refund of overpayments. Book tax uses a separate estimate of book income and deferred tax.
+
+An annual loss increases the site's loss carryforward. In a profitable year, the deduction is the smaller of the opening loss balance and 80% of taxable income. This follows a single post-2017 pool under the [federal loss rules](https://uscode.house.gov/us/usc/119-120/t26/s172/). State rules, carrybacks and ownership changes fall outside the estimate.
+
+Sponsor returns include installments and settlement. Project returns exclude borrowing. They remove capitalized interest from investment and facility salvage value, reverse its depreciation and tax only positive adjusted operating income.
 
 <a id="token-throughput-and-interactivity-pareto-math"></a>
+<a id="token-throughput-pareto-speed-curves-and-joules-per-token"></a>
 
-## Token throughput, Pareto speed curves and Joules per token
+## Token sales
 
-Compare the response speed a user needs with the total throughput each chip can deliver. Faster responses can require smaller batches. That can raise cost per million tokens. Confirm the workload and throughput assumptions with measurements from the intended hardware.
+Faster responses can mean smaller batches and a higher cost per million tokens. Compare hardware using the same workload and response time.
 
-- **Throughput, price and energy per token.**
-  `Eff_TPS = Base_TPS[Workload] * FP4_Mult * PD_Disagg_Mult * Domain_Factor`
-  `Blended_Token_Price = ((1 - Output_Share) * Uncached_Input * ((1 - Cache_Hit) + Cache_Hit * Cache_Ratio) + Output_Share * Output_Price) * Stress_Mult`
-  `Joules_per_Token = ((Rack_IT_kW * 1,000 / Chips_per_Rack) * Infer_Load_Factor * Effective_PUE) / (Compute_IT_Share * (1 - RMA_Spare_Buffer) * Eff_TPS)`
-- **Deal 1 example (`Unit Economics!C28:C31`).** For the Reasoning workload, the GB300 uses `0.269 Joules / Token`. Power and water cost $0.005 per million tokens. Including hardware depreciation, the facility, staffing and interest brings the cost to `$0.21 / 1M blended tokens`. The $0.49 per million tokens in `C31` is a reference price. Deal 1 sells chip-hours.
+- **Throughput.** Multiply the workload's tokens per second by the FP4, [prefill and decode](glossary.md#pd-disagg) and domain factors.
+- **Price.** Weight cached and uncached input prices by the cache hit rate. Blend this input price with the output price using the output share. Apply the scenario multiplier.
+- **Energy.** Divide rack watts by chips per rack. Multiply by the inference load factor and PUE. Divide by the compute share, the fraction of chips available after spares and effective tokens per second.
+
+**Deal 1 example (Unit Economics, C28–C31).** For the Reasoning workload, the GB300 uses `0.269 Joules / Token`. Power and water cost $0.005 per million tokens. Equipment depreciation, facility costs, staffing and interest bring the total to `$0.21 / 1M blended tokens`. Deal 1 sells chip-hours, so the $0.49 per million tokens in `C31` is for comparison only.
 
 <a id="rpo-backlog-and-customer-prepayments"></a>
 
-## RPO backlog and customer prepayments
+## Chip contracts and customer advances
 
-A customer advance brings in cash before service starts. The campus records a liability until it provides the contracted service.
+**Revenue & RPO** tracks three dates. Signing adds to backlog. An advance brings in cash. Service earns revenue.
 
-- **Bookings and RPO (`CHK-04`).** The model books the contract one quarter before service, or in Q1 if earlier.
-  `TCV_Booking = Billable_Tranche_Chips * Committed_Share * 2,190 * Effective_Committed_Rate * Contract_Quarters`
-  `Ending_RPO[q] = Beginning_RPO[q] + New_Bookings[q] - Recognized_Committed_Revenue[q]`
-  Current RPO includes committed revenue due in the next eight quarters through the end of the forecast. In Q40, current RPO is zero even if the remaining contract extends beyond the forecast.
-- **Customer advances (`CHK-05` and `CHK-15`).** Calculate the advance for each phase and equipment generation as hardware cost times committed share times prepayment rate. Apply the smaller of the scheduled quarterly amount and committed revenue during covered service. Subtract the applied amount from revenue before calculating receivables. Ending deferred revenue equals opening deferred revenue plus advances received less amounts applied.
-- **Excess advance.** If the advance exceeds the signed commitment, the excess stays in deferred revenue. The workbook flags the contract and withholds returns. Correct the rate, term or prepayment before relying on the case. Model separate loans and refundable deposits outside this schedule.
+### Backlog (`CHK-04`)
+
+Book the contract one quarter before service, no earlier than Q1. For each phase, multiply billable chips by the committed share, 2,190 hours per quarter, the effective hourly rate and contract quarters.
+
+Add bookings to opening backlog and subtract committed revenue earned. Current backlog covers the next eight quarters up to the forecast end. In Q40 it is zero, even if the contract continues.
+
+### Customer advances (`CHK-05` and `CHK-15`)
+
+For each phase and generation, multiply hardware cost by the committed share and the prepayment rate. Add the advance to deferred revenue.
+
+During service, apply the smaller of the scheduled amount and that quarter's committed revenue. Reduce deferred revenue by that amount. Only the unpaid part of earned revenue goes into receivables.
+
+An advance above the signed commitment leaves a liability and blocks returns. Check the price, term and prepayment. Treat loans and refundable deposits separately.
 
 <a id="asc-842-colocation-lease-accounting"></a>
+<a id="escalated-asc-842-colocation-lease-accounting"></a>
 
-## Escalated ASC 842 colocation lease accounting
+## Leased halls
 
-A multi-year data-hall lease commits the operator to fixed cash payments even when no building loan is drawn. Before hall handover (`RFS`), signed leases appear in off-balance-sheet disclosures. At `RFS`, their discounted present value moves onto the Balance Sheet.
+In Mode 2, compare the last quarter of each customer commitment with the lease end date on **OpEx & Leases**. Use a longer term for an agreed continuous extension at the same rent and escalation.
 
-- **Lease balances (Mode 2).** Before handover, review the undiscounted rent under [uncommenced leases](glossary.md#uncommenced-lease). At handover, the model discounts rent, including increases, at one quarter of the annual discount rate. The right-of-use asset and lease liability start at that present value. Interest accrues on the opening liability plus new leases. The cash flow statement adjusts for asset amortization and principal payments.
-- **Lease coverage and extension.** Each leased hall operates from its RFS quarter through the last quarter covered by its configured term. Enter a longer term to model an agreed continuous extension at the configured rent and escalation. Once coverage ends, earned compute revenue and prepayment recognition stop for that hall. The workbook retains booked obligations, cash receipts, scheduled hardware purchases, and debt. `CHK-14` flags compute commitments beyond the host lease. Evaluate a replacement hall or customer settlement separately.
-- **Exit.** A leased hall must remain available after sale to support continuing value. If a hall expires in the final year, annualize the last quarter's earnings from continuing halls. Keep fixed overhead and the power cost of the remaining fleet. A lease ending at sale counts only with explicit renewal. With no continuing halls, going-concern enterprise value is zero. Both sale methods deduct unearned advances.
+| When | How the workbook treats the lease |
+| --- | --- |
+| Before handover | Disclose undiscounted rent under [uncommenced leases](glossary.md#uncommenced-lease), off the balance sheet. |
+| At handover | Discount rent, including increases, using the annual discount rate divided by four. The right-of-use asset and lease liability both start at that present value. |
+| During the lease | Interest accrues on opening liabilities plus new leases. Cash flow adjusts for asset amortization and principal payments. |
+| After expiry | Stop compute revenue and the release of advances for that hall. Keep booked commitments, cash receipts, scheduled purchases and debt. `CHK-14` flags customer commitments beyond the lease. |
+
+Price a replacement hall or customer settlement separately.
+
+**At sale**, a hall needs coverage beyond closing to support continuing value. A lease ending at sale needs explicit renewal. If any hall expires in the final year, annualize the last quarter's earnings from continuing halls. Keep fixed overhead and the remaining fleet's power costs.
+
+With no continuing halls, going-concern enterprise value is zero. Both sale methods deduct unearned advances.
 
 <a id="gpu-ddtl-and-preferred-moic-floor"></a>
+<a id="propco-facility-debt-gpu-ddtl-and-preferred-moic-floor"></a>
 
-## PropCo facility debt, GPU DDTL and preferred MOIC floor
+## Borrowing and debt coverage
 
-The property loan and the equipment loan have different repayment schedules. Check each facility against the terms offered by the lender.
+**Debt & Preferred** calculates interest on opening loan balances. Any equipment debt left in Q40 reduces common equity proceeds.
 
-- **PropCo senior loan (Modes 1, 3, 4).** Four limits set the maximum loan size. They are the loan-to-cost cap, a `5%` common equity cushion, the debt yield sizing target (`9.50%` by default), and the DSCR sizing target (`1.25x` by default). Interest capitalizes on the un-energized MW share `MAX(0, 1 - Active_IT_MW[q] / Total_Campus_MW)`. Capitalized interest falls to zero once all halls reach `RFS`. The loan then amortizes over `80` quarters by default.
-- **Integrated property loan sizing.** The estimate includes electricity and water at a minimum of 25% of powered IT capacity, adjusted for PUE. The accelerator benchmark applies the same floor using each chip's load and PUE. Standalone sizing uses the entered property costs and reserves.
-- **Contract-backed GPU debt (Modes 1 and 2).** Draw the delayed draw term loan (DDTL) when the hardware enters service. The advance applies to hardware additions after customer prepayments. Interest and equal principal payments start in the next quarter. The number of installments is the smaller of the requested tenor and the contract length minus the draw quarter. A one-quarter contract has no GPU term loan. Summary shows the effective repayment term. PropCo sizing and Unit Economics use the same eligibility.
-- **Token-factory hardware financing (Mode 3).** The model advances against hardware additions under a separate financing assumption. The loan runs for the shorter of the requested repayment period and the contract term. It does not rely on take-or-pay revenue. A loan balance remaining at Q40 reduces common equity exit proceeds in each applicable mode.
-- **Required coverage (`CHK-10`).** Set the [first and last covenant years](input-reference.md#covenant-years) to match the loan. The default is Years 3–6. Cash available for debt service equals adjusted EBITDA less cash taxes and maintenance CapEx. Divide the period total by total cash interest and principal payments. The combined ratio determines the required result. Summary shows N/A if total payments are $0.05M or less.
-- **Lowest quarter.** Compare the combined ratio with the lowest quarterly DSCR in the same period. The minimum excludes quarters with payments of $0.05M or less. The combined calculation includes all quarters.
-- **Deal 1 example (Debt & Preferred).** For Years 3–6, divide $5,796.1M of available cash in `C49` by $2,274.2M of debt service in `D49`. The result is 2.55x. Row 54 shows a low of 2.12x in Q3 2030. Only 2.55x determines the required result.
-- **Debt yield (`ADV-01`).** Divide four times Year 3 Q4 EBITDA by ending debt. Compare the result with the sizing target separately from the required coverage test.
-- **Preferred equity.** Dividends accrue during construction and switch to cash after the last phase opens. At sale, preferred investors receive the higher of the accrued balance and their contractual minimum before common investors receive proceeds.
+### Property loan
+
+For Modes 1, 3 and 4, the lowest of four limits sets borrowing. Compare the loan-to-cost cap, a 5% common equity cushion, the debt yield target (9.50% by default) and the coverage target (1.25x by default).
+
+For an integrated site, power and water costs assume at least 25% of powered IT capacity, adjusted for PUE. The chip comparison uses each design's load and PUE. Standalone property sizing uses the entered costs and reserves.
+
+Multiply interest on the opening balance by the share of campus MW still awaiting power. Add that amount to project cost. Once all halls open, capitalization ends and repayment runs for 80 quarters by default.
+
+### Equipment loans and preferred equity
+
+| Funding | Draw and repayment |
+| --- | --- |
+| Chip rentals, Modes 1 and 2 | When equipment enters service, apply the delayed draw term loan advance rate to hardware additions net of customer prepayments. Interest and equal principal payments start next quarter. |
+| Token sales, Mode 3 | Use the separate hardware advance rate. The loan runs for the shorter of the requested term and the contract term, without relying on take-or-pay revenue. |
+| Preferred equity | Dividends accrue during construction and switch to cash after the last phase opens. At sale the higher of the accrued balance and contractual minimum ranks ahead of common equity. |
+
+For chip rentals, the draw quarter leaves one fewer quarter for repayment. Use the shorter of that period and the requested term. A one-quarter contract supports no equipment loan. **Summary** shows the effective term. Property sizing and **Unit Economics** use the same rule.
+
+### Lender tests
+
+Set the [covenant years](input-reference.md#covenant-years) to match the loan. The default is Years 3–6. Cash available for debt service equals adjusted EBITDA less cash taxes and maintenance spending.
+
+| Measure | Calculation |
+| --- | --- |
+| Combined DSCR (`CHK-10`) | Divide total available cash by total cash interest and principal for all quarters in the period. This decides whether coverage passes. Debt service of $0.05M or less gives `N/A`. |
+| Weakest quarter | Find the lowest quarterly ratio in the same period. Exclude quarters with debt service of $0.05M or less. |
+| Debt yield (`ADV-01`) | Divide four times Year 3 Q4 EBITDA by ending debt. Compare with the sizing target separately. |
+
+**Deal 1 example (Debt & Preferred).** In Years 3–6, $5,796.1M of cash (`C49`) divided by $2,274.2M of debt service (`D49`) gives 2.55x coverage. The low is 2.12x in Q3 2030 (row 54). The lender test uses 2.55x.
 
 ## GAAP versus burdened compute gross margin
 
-The model classifies accelerator depreciation as an operating expense. Burdened compute gross margin includes it in the cost of serving customers. Compare both measures when evaluating hardware life and pricing.
+**Three Statements** includes facility depreciation in gross profit. The workbook treats equipment depreciation as an operating expense. Burdened margin includes that equipment cost in the cost of serving customers.
 
-```text
-Direct_Cash_COGS              = Metered_Power + Water + Colo_Rent + Site_Staff + RMA_Maint + Prop_Tax_Ins
-GAAP_Gross_Profit             = Total_Revenue - Direct_Cash_COGS - Facility_Book_D&A
-Burdened_Compute_Gross_Profit = GAAP_Gross_Profit - Server_GPU_Switch_Storage_Book_D&A
-Site_NOI                      = Total_Revenue - Direct_Cash_COGS
-Adjusted_EBITDA               = Site_NOI - Platform_SRE - R&D - SG&A - Pursuit_DevEx - Standby_LC_Fees
-GAAP_EBIT                     = Burdened_Compute_Gross_Profit - OpEx - ESA_Intang_Amort - ARO_Accretion
-```
+**Deal 1 example (Summary page 2).** Year 3 gross profit of $1,928.3M divided by $2,161.5M of revenue gives 89.2%. Deduct $721.2M of equipment depreciation first and the margin falls to 55.8%.
 
-- **Landlord cash flow.** Add facility depreciation, connection rights amortization and retirement obligation accretion to net income to get funds from operations (FFO). Subtract recurring maintenance investment for adjusted FFO. Variable overhead excludes power reimbursements.
-- **Period totals.** For income statement margins and debt service coverage, divide the period totals. Debt yield and debt as a share of net property and equipment use closing balances.
-- **Deal 1 example (Summary page 2).** On **Three Statements**, Year 3 gross profit of $1,928.3M divided by $2,161.5M of revenue gives 89.2%. Deduct $721.2M of equipment depreciation first and the margin falls to 55.8%. Check `(G10 - G12) / G7`. The separate `$1.94/chip-hr` in `Unit Economics!J9` measures hardware depreciation per chip-hour.
+Check `(G10 - G12) / G7` on **Three Statements**. The $1.94/chip-hr in `Unit Economics!J9` measures depreciation per chip-hour.
+
+| Measure | Start with | Subtract |
+| --- | --- | --- |
+| Site operating income | Revenue | Power, water, rent, site staff, equipment maintenance, property tax and insurance |
+| GAAP gross profit | Site operating income | Facility depreciation |
+| Burdened gross profit | GAAP gross profit | Server, GPU, switch and storage depreciation |
+| Adjusted EBITDA | Site operating income | Platform support, research, administration, pursuit costs and standby letter of credit fees |
+| Operating profit | Burdened gross profit | Operating overhead, connection rights amortization and retirement obligation accretion |
+
+For a landlord, add facility depreciation, connection rights amortization and retirement obligation accretion to net income for funds from operations. Subtract recurring maintenance investment for adjusted funds from operations. Exclude power reimbursements when calculating variable overhead.
+
+Use period totals for margins and coverage. Use closing balances for debt yield and debt as a share of net property and equipment.
 
 ## Project and sponsor IRR verification
 
-On **Valuation & Returns**, row 10 shows the project's cash flows before financing. Row 15 shows the common sponsor's cash flows after financing. Check the signs and timing of contributions, distributions and sale proceeds before comparing rates.
+On **Valuation & Returns**, compare the project's cash flows before financing (row 10) with the sponsor's share after financing (row 15).
 
-**Deal 1 example.** Add $4,956.6M of distributions in `D13` to $6,131.9M at sale in `D14`. Divide by the $1,040.4M the sponsor invested (the absolute value of `D12`). The sponsor receives 10.66 times its investment. IRR also takes account of when the cash arrives.
+**Three Statements** adds operating, investing and financing cash flows before common equity to opening cash. The sponsor funds any gap below the minimum balance. From the third quarter after the final active phase opens, the sponsor receives the selected share of cash above the sweep threshold.
 
-Both return calculations use their own 40 quarterly cash flows. The model checks a proposed quarterly IRR by comparing its absolute discounted cash flow residual with the sum of the discounted absolute cash flows. The residual must be at most one part in 100 million. The model annualizes a verified rate as `(1 + quarterly rate)^4 - 1`.
+**Deal 1 example.** The sponsor contributes $1,040.4M (`D12`), receives $4,956.6M in distributions (`D13`) and gets $6,131.9M at sale (`D14`). That's 10.66 times the investment.
 
-Sustained sponsor equity payback is the quarter after the last cumulative cash deficit. It includes modeled exit proceeds and is unavailable when cumulative cash flow is still negative at the end of the forecast.
+The multiple measures how much the sponsor receives. IRR also reflects when the cash arrives. Payback starts the quarter after the last cumulative deficit, including sale proceeds. If the deficit remains at sale, there is no payback.
 
-The model certifies one root using cash flow sign changes. When there is more than one sign change, it tests the discount polynomial separately on both sides of a zero return. If a calculation engine reports an inaccurate rate for a certified root, a bounded 44-step search retries from the cash flows. The numerical search accepts quarterly compounding factors from 0.01 to 100. A zero return can be valid. If the model finds multiple roots or cannot certify or resolve a single root, the report shows `N/A`. See **Return Solver Status** in **Valuation & Returns** for the reason. For a valid contract, check NPV and MOIC alongside the IRR status. An unsupported advance blocks these returns too.
+### When IRR is unavailable
 
+Check **Return Solver Status**. Multiple possible rates or an unresolved rate produce `N/A`. Zero can be a valid return. For a valid contract, compare net present value and the cash multiple. An unsupported advance blocks all three measures.
+
+The workbook checks each 40-quarter cash flow separately.
+
+1. Count sign changes. If there is more than one, test the discount polynomial on both sides of zero for a unique rate.
+2. Check that the absolute net present value is at most one part in 100 million of the sum of absolute discounted cash flows.
+3. If the rate fails that check but the solution is unique, retry with a 44-step search. Quarterly compounding factors range from 0.01 to 100.
+4. Annualize a verified rate as `(1 + quarterly rate)^4 − 1`.
 
 ## Break-even trials
 
-[Sensitivities](model-guide.md#test-a-break-even-limit) changes one driver from Base and recalculates borrowing at every point. Returns and combined coverage must meet or exceed their targets. Common equity must stay at or below the funding limit.
+[Sensitivities](model-guide.md#test-a-break-even-limit) runs nine trials per driver. Each changes one assumption from Base and recalculates borrowing.
 
-| Driver | What the nine trials change |
+| Driver | Range |
 | --- | --- |
-| Price | Test 40% through 150% of Base. For chip rentals the displayed rate is the opening committed price. Spot prices move too. Inference uses the blended token price. Property rent excludes fees. |
-| Power | Test zero through three times the blended Base tariff per MWh. Keep the generation mix fixed. |
-| Delay | Shift service by zero through eight whole quarters from the original dates. The additional delay above Base subtracts any delay already in Base. |
-| Utilization | Test spot use from zero to 98% of uncommitted capacity or inference use from zero to 90%. |
+| Price | 40% to 150% of Base. Chip rentals show the opening committed rate, but spot prices move too. Inference uses the blended token price. Property rent excludes fees. |
+| Power | Zero to three times the Base tariff per MWh. The supply mix stays fixed. |
+| Delay | Zero to eight quarters from the original service dates. Subtract any delay already in Base to find the additional delay. |
+| Utilization | Zero to 98% of uncommitted capacity for spot use, or zero to 90% for inference. |
 
-Read **Minimum** as the lowest passing trial and **Maximum** as the highest. The adjacent failing trial bounds the estimate. Two limits can differ because returns include sale proceeds while coverage uses cash available during the lender's test period.
+Returns and combined coverage must reach their targets. Common equity must stay within budget. **Minimum** and **Maximum** show the lowest and highest passing trials. The next failed trial bounds the estimate.
+
+The limits can differ. Returns include the sale. Coverage depends on cash during the lender's test period.
 
 <a id="multi-campus-corporate-consolidation-and-federal-nol-shield"></a>
 
-## Multi-campus corporate consolidation and Federal NOL shield
+## Portfolio ownership and cash flow
 
-Each slot uses its selected deal, phase mix and stress. The model resizes each phase to the slot's megawatts per site and applies the site count before calculating costs, debt and cash. The 100 MW profiles are for comparison. Fixed campus costs and minimum cash apply once per slot.
+On **Corporate Roll-Up**, each slot uses its selected deal, phase mix and scenario. Scale each phase to MW per site, then apply the site count before calculating costs, borrowing and cash. Fixed campus costs and minimum cash apply once per slot. The 100 MW profiles are for comparison.
 
 ### Ownership and fees
 
-- **Wholly owned.** Consolidate the full campus and retain all its common cash flows.
-- **Consolidated VIE.** Include the full campus in the statements. Deduct the minority share of earnings, net distributions and sale proceeds. Partners also fund their share of capital calls.
-- **Equity-method JV.** Exclude the venture's revenue, spending and borrowing from consolidated balances. The venture pays HoldCo a quarterly fee on gross revenue. Calculate its earnings, taxes and distributions after that expense. Recognize the parent's share of earnings and separately track its contributions, distributions and sale proceeds.
+| Structure | What the parent records |
+| --- | --- |
+| Wholly owned | All campus results and common cash flows. |
+| Consolidated VIE | Full campus results, less the minority share of earnings, net distributions and sale proceeds. Partners fund their share of capital calls. |
+| Equity-method JV | The parent's share of earnings after the venture pays the management fee and taxes. The venture's revenue, spending and loans stay outside consolidated balances. |
+
+The joint venture pays the parent a quarterly fee on gross revenue. Track contributions, distributions and sale proceeds separately from earnings.
 
 ### Parent tax and cash flow
 
-HoldCo estimates taxable income from annual book earnings before tax. It adds losses to the carryforward and limits deductions to the smaller of the opening pool or the selected share of positive earnings. The default cap is 80%. Set it to zero to model no deduction. The valuation allowance reduces the recorded deferred tax asset and affects book tax expense. It leaves cash tax unchanged.
+The parent uses annual book income before tax to estimate taxable income. Losses increase the carryforward. Deductions cannot exceed the opening balance or the selected share of positive earnings. The default is 80%. Set it to zero for no deduction.
 
-The parent receives its share of campus cash distributions and contributes its share of funding. Add management fees, subtract overhead, coupons and letter-of-credit fees, and replace consolidated campus tax payments with the group estimate. Changes in cash escrow replaced by letters of credit also affect parent cash.
+The valuation allowance reduces the deferred tax asset and changes book tax expense. Cash tax stays the same.
 
-On **Corporate Roll-Up**, the parent cash line shows the last quarter of each year before equity calls and payouts. Use the quarterly columns to find earlier funding needs. Borrowing funds shortfalls. The parent calls equity for the remaining deficit and retains surplus cash up to outstanding note principal and letter-of-credit substitutions. Distributions come from cash above those claims. With no enabled campuses, an unused credit facility can still incur a commitment fee.
+To reconcile parent cash, use the **quarterly** columns. The annual line shows only the last quarter before equity calls and payouts.
+
+1. Add the parent's share of distributions and management fees. Subtract funding contributions, overhead, coupons and letter of credit fees.
+2. Replace consolidated campus taxes with the group estimate. Include changes in cash escrow covered by letters of credit.
+3. Borrow to cover shortfalls, then call equity for any remaining gap. An unused credit line can incur a fee even with no active campuses.
+4. Retain cash up to outstanding note principal and escrow substitutions. Distribute the excess.
 
 ### Sale and parent equity value
 
-All campuses sell at the end of Year 10. A campus starting in Year 2 has nine years of construction and operating history at sale. Value each campus using its own then-current rights, assets and obligations. Use the parent multiple for compute operations, the property cap rate for landlords, or the selected salvage method.
+All campuses sell at the end of Year 10. A Year 2 start leaves nine years of construction and operations at sale. Apply the parent's compute multiple, the property cap rate or the selected salvage method to each campus at its age and condition at closing.
 
-At closing, reserve cash for unpaid equipment invoices before calculating any equity contribution. Suspend the regular cash sweep. Pay equipment vendors and other claims before distributing the remaining sale proceeds to common equity. A buyer takes normal operating receivables and payables with the business. On liquidation, collect receivables and pay operating invoices at face value.
+**At the campus**, suspend regular distributions. Reserve cash for unpaid equipment invoices before sizing the final equity call. A buyer takes normal operating receivables and payables. In liquidation, collect receivables and pay invoices at face value.
 
-Add campus cash and releasable escrow. Deduct retirement obligations, exit costs, deferred revenue, debt and the greater of accrued preferred equity or its contractual minimum. Common proceeds cannot fall below zero at each campus. Allocate these proceeds by ownership.
+Add cash and releasable escrow to sale value. Pay equipment vendors, retirement obligations, exit costs, unearned advances and debt. Deduct the higher of accrued preferred equity and its contractual minimum. Allocate the remaining proceeds by ownership, with a floor of zero at each campus.
 
-At HoldCo, add remaining parent cash and settle note principal and outstanding escrow substitutions. Show any unpaid claims separately. The model assumes limited liability and no continuing parent fee income or overhead after sale. Add final common proceeds to distributions, subtract contributions and discount the quarterly cash flows at the parent's cost of equity. Section 6 of **Corporate Roll-Up** reconciles the cash movements.
+**At the parent**, add remaining cash and settle notes and escrow substitutions. Show unpaid claims separately. The workbook assumes limited liability. Fees and overhead end at sale.
+
+Section 6 reconciles parent cash. Add final common proceeds to distributions, subtract contributions and discount the quarterly amounts at the parent's cost of equity.
+
+## Worked examples
+
+Use **Base** and the original inputs for each deal. For Deal 2, set `Inputs!F51` to zero to use the catalog price. The [walkthrough](getting-started.md) uses a $6.10 quote instead.
+
+<!-- BEGIN SYNC:DEAL_ANSWER_KEY -->
+### Returns and borrowing
+
+| Deal | Project IRR / sponsor IRR (equity multiple) | Peak debt / combined coverage |
+| --- | --- | --- |
+| **1: GB300 Self-Build** | 29.8% / 53.9% (10.66x MOIC) | $2,488.7M / 2.55x |
+| **2: GB300 Leased-Colo** | 39.2% / 69.3% (12.18x MOIC) | $1,645.6M / 2.86x |
+| **3: Rubin Token Factory** | 50.0% / 70.5% (22.20x MOIC) | $1,814.9M / 5.00x |
+| **4: Turnkey PropCo** | 20.2% / 32.7% (10.82x MOIC) | $812.2M / 1.85x |
+| **5: Air Retrofit / Custom** | 30.6% / 54.5% (10.76x MOIC) | $2,452.2M / 2.55x |
+
+### Pricing and Year 3 margins
+
+| Deal | Unit cost / selling price | Gross margin |
+| --- | --- | --- |
+| **1: GB300 Self-Build** | $2.80/chip-hr TCO / $5.450/hr rate | 89.2% GAAP / 55.8% burdened compute |
+| **2: GB300 Leased-Colo** | $2.73/chip-hr TCO / $5.450/hr rate | 82.5% GAAP / 54.5% burdened compute |
+| **3: Rubin Token Factory** | $0.14/1M tok TCO / $0.49/1M tok API | 93.8% GAAP / 74.1% burdened compute |
+| **4: Turnkey PropCo** | N/A (tenant fleet) / $152/kW-mo NNN | 42.1% property GAAP |
+| **5: Air Retrofit / Custom** | $3.29/chip-hr TCO / $5.450/hr rate | 89.0% GAAP / 47.3% burdened compute |
+
+### Site checks
+
+| Deal | Business model | Cooling | Follow-up |
+| --- | --- | --- | --- |
+| **1: GB300 Self-Build** | 1: Self-Build Neocloud | Tier 4: ASHRAE W45 DLC | Model integrity and required debt coverage pass · Site air review required |
+| **2: GB300 Leased-Colo** | 2: Leased-Colo Neocloud | Tier 3: Chiller DLC | Host slab review · Host review required |
+| **3: Rubin Token Factory** | 3: Full-Stack Token Factory | Tier 4: ASHRAE W45 DLC | Model integrity and required debt coverage pass · Site air review required |
+| **4: Turnkey PropCo** | 4: Turnkey PropCo Landlord | Tier 3: Chiller DLC | Model integrity and required debt coverage pass · Site air review required |
+| **5: Air Retrofit / Custom** | 1: Self-Build Neocloud | Tier 1: Air Hall | `AUTO-RETROFIT`, `SLAB-UPGRADED` · Site air review required |
+
+### Delay the opening
+
+Choose Deal 1 and set `Inputs!C5` to 4 for a six-month delay. This scenario also changes costs, borrowing rates and utilization. Set `C5` back to 1 when you finish.
+
+| Project IRR | Sponsor IRR | Sponsor equity | Combined DSCR, Years 3–6 |
+| ---: | ---: | ---: | ---: |
+| 26.0% | 44.5% | $1,244.1M | 2.24x |
+
+### Change equipment life
+
+In Deal 1 Base, choose **Select All** in the **Show** filter at `Inputs!D6`. Change the book life in `E12`. Restore it to 5 years after the test.
+
+| Book life | All-in cost | Year 3 margin after depreciation |
+| --- | ---: | ---: |
+| 4 years | $3.28/chip-hr | 47.5% |
+| 6 years | $2.47/chip-hr | 61.4% |
+
+Year 3 GAAP gross margin stays at 89.2% in both cases.
+<!-- END SYNC:DEAL_ANSWER_KEY -->
+
+### What these comparisons reveal
+
+- **Lease or build.** Leasing avoids the initial construction cost. Rent reduces gross margin.
+- **Equipment life.** A longer book life lowers annual depreciation. Cash taxes follow a separate schedule.
+- **Delay.** A later start pushes back revenue and increases the sponsor's funding requirement.
+
+### Review air and collateral
+
+Start with Deal 1 in Base. On **Pre-NTP & Queue Security**, estimated annual emissions of 3.69 short tons fall below the sample limit of 100.00. The site still needs an air review.
+
+Select **Exposure**. In Q1 2027, security peaks at $48.0M. Letters of credit cover $31.2M. That leaves $16.8M in restricted cash.
+
+Select **Edit L/C substitution share**. Change `E23` to see how much equity each option requires.
+
+| Letters of credit | Sponsor equity | Sponsor IRR |
+| ---: | ---: | ---: |
+| 0% | $1,058.3M | 53.0% |
+| 65% | $1,040.4M | 53.9% |
+| 100% | $1,030.7M | 54.4% |
+
+Restore `E23` to 65% before continuing.
+
+### Review a portfolio
+
+On **Corporate Roll-Up**, the parent manages 1,200 MW and consolidates 800 MW. The difference is a 400 MW joint venture in row 9. Its pipeline multiple of 1.5 adds 600 MW of planned capacity.
+
+The portfolio has `2,975 MW` of total capacity, including `1,775 MW` of planned capacity. Select **Parent cash** to trace the shortfall of -$498M in `H2` before capital calls and payouts.
+
+To test a buyout, change `I9` and `J9`. Select **Results** and check ten-year consolidated revenue in `D38`.
+
+| Ownership | Stake | Consolidated capacity | Revenue |
+| --- | ---: | ---: | ---: |
+| Equity-method JV | 25% | 800 MW | $153,529.8M |
+| Wholly owned | 100% | 1,200 MW | $162,861.0M |
+
+Restore **Equity-method JV** and **25%**. Managed capacity stays at 1,200 MW throughout.

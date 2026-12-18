@@ -686,10 +686,24 @@ def render_explorer_html(fx: Any) -> str:
 
 
 def render_deal_answer_key_markdown(fx: Any) -> str:
-    """Render the synchronized Reference Deal Answer-Key block for `docs/getting-started.md`."""
-    lines = [
-        "| Reference deal (`Inputs!C4`) | Mode & cooling | Unit TCO / primary rate | Year 3 gross margins | Unlevered / Levered IRR | Peak debt & combined DSCR | Checks and follow-up |",
-        "| --- | --- | --- | --- | --- | --- | --- |",
+    """Compare the five Base examples and isolate the two self-build exercises."""
+    returns = [
+        "### Returns and borrowing",
+        "",
+        "| Deal | Project IRR / sponsor IRR (equity multiple) | Peak debt / combined coverage |",
+        "| --- | --- | --- |",
+    ]
+    margins = [
+        "### Pricing and Year 3 margins",
+        "",
+        "| Deal | Unit cost / selling price | Gross margin |",
+        "| --- | --- | --- |",
+    ]
+    reviews = [
+        "### Site checks",
+        "",
+        "| Deal | Business model | Cooling | Follow-up |",
+        "| --- | --- | --- | --- |",
     ]
     for d in fx.deals:
         if d.mode_id == 4:
@@ -716,24 +730,37 @@ def render_deal_answer_key_markdown(fx: Any) -> str:
             )
         )
         site_review = "Host review required" if d.mode_id == 2 else "Site air review required"
-        lines.append(
-            f"| **{d.short_label}** | {d.mode_label}, {d.cooling_short} | {unit_col} | {gm_col} | {irr_col} | {debt_col} | {stat_col} · {site_review} |"
-        )
+        name = f"**{d.short_label}**"
+        returns.append(f"| {name} | {irr_col} | {debt_col} |")
+        margins.append(f"| {name} | {unit_col} | {gm_col} |")
+        reviews.append(f"| {name} | {d.mode_label} | {d.cooling_short} | {stat_col} · {site_review} |")
 
     p = fx.probes
-    delayed_coverage = "is `N/A`" if p.delay_stress_dscr_flag == "N/A" else f"moves to `{p.delay_stress_dscr_x:.2f}x`"
-    lines.append("")
-    lines.append(
-        f"- **6-month energization delay (`Inputs!C4 = 1`, `Inputs!C5 = 4`):** "
-        f"Unlevered IRR moves to `{p.delay_stress_u_irr_pct:.1%}`, Levered IRR moves to `{p.delay_stress_l_irr_pct:.1%}`, "
-        f"Sponsor Common Equity rises to `${p.delay_stress_eq_m:,.1f}M`, and combined Years {fx.deals[0].dscr_start_year}–{fx.deals[0].dscr_end_year} DSCR {delayed_coverage}."
-    )
-    lines.append(
-        f"- **GPU useful life (`4 yr` vs. `6 yr` GAAP life on Deal 1):** "
-        f"All-in unit TCO moves from `${p.life_4yr_tco_hr:.2f}/chip-hr` (`{p.life_4yr_burd_gm_pct:.1%}` Year-3 Burdened GM) at `4` years "
-        f"to `${p.life_6yr_tco_hr:.2f}/chip-hr` (`{p.life_6yr_burd_gm_pct:.1%}` Year-3 Burdened GM) at `6` years, while unburdened Year-3 GAAP Gross Margin (`{p.life_gaap_gm_pct:.1%}`) does not change."
-    )
-    return "\n".join(lines)
+    first = fx.deals[0]
+    coverage = "N/A" if p.delay_stress_dscr_flag == "N/A" else f"{p.delay_stress_dscr_x:.2f}x"
+    trials = [
+        "### Delay the opening",
+        "",
+        "Choose Deal 1 and set `Inputs!C5` to 4 for a six-month delay. This scenario also changes costs, "
+        "borrowing rates and utilization. Set `C5` back to 1 when you finish.",
+        "",
+        f"| Project IRR | Sponsor IRR | Sponsor equity | Combined DSCR, Years {first.dscr_start_year}–{first.dscr_end_year} |",
+        "| ---: | ---: | ---: | ---: |",
+        f"| {p.delay_stress_u_irr_pct:.1%} | {p.delay_stress_l_irr_pct:.1%} | ${p.delay_stress_eq_m:,.1f}M | {coverage} |",
+        "",
+        "### Change equipment life",
+        "",
+        "In Deal 1 Base, choose **Select All** in the **Show** filter at `Inputs!D6`. "
+        "Change the book life in `E12`. Restore it to 5 years after the test.",
+        "",
+        "| Book life | All-in cost | Year 3 margin after depreciation |",
+        "| --- | ---: | ---: |",
+        f"| 4 years | ${p.life_4yr_tco_hr:.2f}/chip-hr | {p.life_4yr_burd_gm_pct:.1%} |",
+        f"| 6 years | ${p.life_6yr_tco_hr:.2f}/chip-hr | {p.life_6yr_burd_gm_pct:.1%} |",
+        "",
+        f"Year 3 GAAP gross margin stays at {p.life_gaap_gm_pct:.1%} in both cases.",
+    ]
+    return "\n\n".join("\n".join(rows) for rows in (returns, margins, reviews, trials))
 
 
 def _slugify_section(title: str) -> str:
