@@ -1,0 +1,1 @@
+- Keep one Summary preview on the homepage and link Explorer to the detailed guides.
